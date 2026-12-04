@@ -1,12 +1,6 @@
 # Character Builder
 
-> **v0.9.943 Quality of Life, Bug Fix & Compatibility Update:** fixes the Pact of the Tome missing import, adds configurable Custom Background starting gold (default 50 GP), and offers the Dungeon Dudes suggested Custom Array in GM settings. Foundry 14.371 / D&D5e 6.1.2 are the QA targets; declared verified versions remain unchanged until live testing.
-
-> **v0.9.942 Core Stabilization:** the former independent Character Validator/GM repair wizard has been removed. Character Creation and Level Up still enforce their own native Advancement, prerequisite, ownership and transaction safeguards. Foundry V14.370 and D&D5e 6.1.1 are the declared verified versions (live conversion QA remains recommended).
-
-**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14. The v0.9.942 baseline focused on the Builder/Level Up core: safer Warcraft feature replacement with Active Effects, cross-level Always Prepared spell consolidation, and removal of the standalone GM Character Validator. The Warcraft class-variant interface and Free Level Up remain available. Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
-
-> **Post-migration status:** the `v0.9.x1–x4` series was the D&D5e 6.x migration branch. v0.9.921 preserves the stabilized D&D5e 6.x runtime baseline on the normal `v0.9.9xx` line and continues the evidence-driven compatibility-fix policy.
+**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14.
 
 It uses the official D&D5e documents and native Advancement system as its rules spine. Character Builder guides the choices, prepares them in drafts, validates the result, and commits the completed transaction to the live Actor.
 
@@ -125,13 +119,13 @@ Character creation includes:
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
+GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 12, 10, 8); applying it fills the existing editable slots, and saving is explicit.
+
 Confirmed creation steps remain reviewable. Returning to Ability Scores & Background, Species, Class, Spell Selection, or Starting Equipment does not discard anything and does not show a warning. A protected confirmation appears only when the player actually changes a confirmed option, including Shop purchases. After confirmation, the affected stage is unlocked, dependent choices are invalidated only when required, and the stage must be confirmed again before Character Creation can finish.
 
 Character Creation Drafts are recovered by their source Actor after a reload. Character Builder also prevents multiple Builder windows for the same Actor and preserves duplicate Drafts for GM inspection instead of deleting potentially recoverable work.
 
 At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choice rollback residue. A Tool mapping newly materialized by a temporary TraitAdvancement choice and later reversed is removed only when the final Draft no longer references it, it did not exist before the transaction, and it contains only the default proficiency-0 structure. Pre-existing or customized Tool entries are restored/preserved rather than guessed from `value` alone.
-
-GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 12, 10, 8); applying it fills the existing editable slots, and saving is explicit.
 
 The Starting Equipment Shop supports mundane level-1 equipment, exact quantities, containers, returns, source equipment, captured starting budgets, and configurable GM Bonus Gold. The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop. Custom Background Gold Amount defaults to 50 GP and may be set to any non-negative whole number (0 disables the grant). It applies when a Custom Background is selected, without rewriting an existing embedded background or its equipment snapshot.
 
@@ -164,6 +158,10 @@ It supports:
 - feature and spell replacements;
 - class-owned and feature-owned spells;
 - final review and protected commit.
+
+### Warcraft class variants
+
+Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
 ### Subclass review before continuing
 
@@ -406,7 +404,7 @@ The GM can also configure:
 - Level Up mode;
 - multiclass rules;
 - Feat, ASI +2, and Epic Boon permissions;
-- Starting Equipment Shop bonus gold;
+- Starting Equipment Shop bonus gold and Custom Background Gold Amount;
 - Hit Point advancement methods;
 - Wizard scribing rules;
 - optional GM-managed Short/Long Rest availability;
