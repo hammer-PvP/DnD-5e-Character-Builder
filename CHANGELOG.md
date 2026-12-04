@@ -1,3 +1,10 @@
+## 0.9.943 — Quality of Life, Bug Fix & Compatibility Update
+
+- **Pact of the Tome:** import the existing `readAdvancementRecords` helper to prevent a ReferenceError when applying Tome selections. Thanks to the community reporter for identifying the missing import and proposing the correction. The acquisition and maintenance logic is unchanged.
+- **Custom Background Gold Amount:** GM-configurable world setting, default 50 GP (0 disables the grant). The existing native starting-equipment budget handles this amount; previously embedded backgrounds and their snapshots are preserved. Other Background benefits are unchanged.
+- **Suggested Custom Array:** apply the Dungeon Dudes example (17, 15, 13, 12, 10, 8) from GM settings. Values remain editable and are saved only with the settings form. The player-facing method remains Custom Array.
+- **Compatibility:** target Foundry 14.371 and D&D5e 6.1.2. Retain the previous declared verified versions pending live GM/Player QA. No speculative core workarounds; the Character Migrator remains out of scope.
+
 ## 0.9.942 — Core Stabilization (Foundry V14 / D&D5e 6.1.x)
 
 - **Hero conversion with source-specific Effects:** do not transplant incompatible features containing Active Effects across Warcraft class identity replacements; retire the previous grant tree and apply the replacement with native D&D5e Advancement to retain its own effects and activities (e.g. Paladin Lay on Hands → Death Coil).

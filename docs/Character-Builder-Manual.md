@@ -560,6 +560,7 @@ At least one method must remain enabled.
 - **Enabled:** Players can assign the six GM-configured positional slots.
 - **Disabled:** The saved six values remain stored but are not offered.
 - **Values:** Each slot must be a whole number from 1 to 20. Equal numbers remain distinct slots.
+- **Suggested Array:** With Custom Array enabled, Apply Suggested Array fills the six slots with the Dungeon Dudes example (17, 15, 13, 12, 10, 8). Edit freely and save the settings to apply. Players still see Custom Array.
 
 ### Roll
 
@@ -591,6 +592,13 @@ At least one method must remain enabled.
 - **Effect:** Adds the configured GP to a Character Creation Draft as soon as creation begins. The currency remains available whether or not the Shop is opened.
 - **Disabled equivalent:** Set to 0.
 - **Existing Actors:** Not changed.
+
+### Custom Background Gold Amount
+
+- **Scope:** World, GM-only.
+- **Default:** 50 GP. Set to 0 to disable this grant.
+- **Effect:** Sets the currency-only starting equipment contribution for a newly selected Custom Background. Class equipment and Shop Bonus Gold are independent; unspent currency remains available through the existing Shop budget.
+- **Existing Actors and confirmed Background snapshots:** Not rewritten. Other Custom Background benefits are unchanged.
 
 ## Level Up Availability
 

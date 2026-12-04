@@ -2,7 +2,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
-import { normalizedAdvancementName, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { normalizedAdvancementName, readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 
 /**
  * Reusable Pact of the Tome selection logic. The acquisition mode is used by

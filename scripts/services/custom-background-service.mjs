@@ -1,4 +1,4 @@
-import { MODULE_ID, ABILITIES } from "../constants.mjs";
+import { MODULE_ID, ABILITIES, normalizeCustomBackgroundGold } from "../constants.mjs";
 
 export const CUSTOM_BACKGROUND_UUID = "CharacterBuilder.CustomBackground";
 
@@ -46,6 +46,9 @@ export class CustomBackgroundService {
       .map(option => ({ uuid: option.uuid }));
 
     const fixed = Object.fromEntries(ABILITIES.map(ability => [ability.key, 0]));
+    // Capture the World setting in the source document. Existing embedded
+    // backgrounds and their equipment snapshots are not rewritten.
+    const gold = normalizeCustomBackgroundGold(game.settings.get(MODULE_ID, "settings")?.customBackgroundGold);
     return {
       name: "Custom Background",
       type: "background",
@@ -58,7 +61,7 @@ export class CustomBackgroundService {
             "<p><strong>Origin Feat:</strong> Choose one Origin Feat from enabled content sources.</p>",
             "<p><strong>Skill Proficiencies:</strong> Choose two different skills.</p>",
             "<p><strong>Tool Proficiency:</strong> Choose one tool proficiency.</p>",
-            "<p><strong>Equipment:</strong> 1 GP and no equipment package.</p>"
+            `<p><strong>Equipment:</strong> ${gold} GP and no equipment package.</p>`
           ].join(""),
           chat: ""
         },
@@ -144,15 +147,15 @@ export class CustomBackgroundService {
             flags: {}
           }
         },
-        startingEquipment: [{
+        startingEquipment: gold > 0 ? [{
           type: "currency",
-          count: 1,
+          count: gold,
           key: "gp",
           requiresProficiency: false,
           _id: "cbCustomGold0001",
           group: null,
           sort: 100000
-        }],
+        }] : [],
         wealth: ""
       },
       effects: [],

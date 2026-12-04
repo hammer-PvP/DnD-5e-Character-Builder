@@ -1,8 +1,10 @@
 # Character Builder
 
+> **v0.9.943 Quality of Life, Bug Fix & Compatibility Update:** fixes the Pact of the Tome missing import, adds configurable Custom Background starting gold (default 50 GP), and offers the Dungeon Dudes suggested Custom Array in GM settings. Foundry 14.371 / D&D5e 6.1.2 are the QA targets; declared verified versions remain unchanged until live testing.
+
 > **v0.9.942 Core Stabilization:** the former independent Character Validator/GM repair wizard has been removed. Character Creation and Level Up still enforce their own native Advancement, prerequisite, ownership and transaction safeguards. Foundry V14.370 and D&D5e 6.1.1 are the declared verified versions (live conversion QA remains recommended).
 
-**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14. **v0.9.942** focuses on the Builder/Level Up core: safer Warcraft feature replacement with Active Effects, cross-level Always Prepared spell consolidation, and removal of the standalone GM Character Validator. The Warcraft class-variant interface and Free Level Up remain available. Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
+**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14. The v0.9.942 baseline focused on the Builder/Level Up core: safer Warcraft feature replacement with Active Effects, cross-level Always Prepared spell consolidation, and removal of the standalone GM Character Validator. The Warcraft class-variant interface and Free Level Up remain available. Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
 > **Post-migration status:** the `v0.9.x1–x4` series was the D&D5e 6.x migration branch. v0.9.921 preserves the stabilized D&D5e 6.x runtime baseline on the normal `v0.9.9xx` line and continues the evidence-driven compatibility-fix policy.
 
@@ -129,7 +131,9 @@ Character Creation Drafts are recovered by their source Actor after a reload. Ch
 
 At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choice rollback residue. A Tool mapping newly materialized by a temporary TraitAdvancement choice and later reversed is removed only when the final Draft no longer references it, it did not exist before the transaction, and it contains only the default proficiency-0 structure. Pre-existing or customized Tool entries are restored/preserved rather than guessed from `value` alone.
 
-The Starting Equipment Shop supports mundane level-1 equipment, exact quantities, containers, returns, source equipment, captured starting budgets, and configurable GM Bonus Gold. The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop.
+GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 12, 10, 8); applying it fills the existing editable slots, and saving is explicit.
+
+The Starting Equipment Shop supports mundane level-1 equipment, exact quantities, containers, returns, source equipment, captured starting budgets, and configurable GM Bonus Gold. The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop. Custom Background Gold Amount defaults to 50 GP and may be set to any non-negative whole number (0 disables the grant). It applies when a Custom Background is selected, without rewriting an existing embedded background or its equipment snapshot.
 
 
 ## Rules Progression Model

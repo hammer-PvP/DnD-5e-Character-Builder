@@ -86,6 +86,8 @@
                       </label>
                       {{/each}}
                     </div>
+                    <p class="hint"><strong>Suggested Array — Dungeon Dudes:</strong> 17, 15, 13, 12, 10, 8.</p>
+                    <button type="button" data-action="apply-suggested-array">Apply Suggested Array</button>
                   </div>
 
                   <div class="cb-settings-subsection">
@@ -112,6 +114,11 @@
                     <label>Shop Bonus Gold</label>
                     <input type="number" name="shopBonusGold" value="{{settings.shopBonusGold}}" min="0" step="1">
                     <p class="hint">Additional GP added to the Draft as soon as character creation begins. It remains available whether or not the player opens the Shop.</p>
+                  </div>
+                  <div class="form-group cb-settings-form-group">
+                    <label>Custom Background Gold Amount</label>
+                    <input type="number" name="customBackgroundGold" value="{{settings.customBackgroundGold}}" min="0" step="1" required>
+                    <p class="hint">Starting GP granted by a newly selected Custom Background (default 50 GP). Set to 0 to disable this grant. Class equipment and Shop Bonus Gold are separate.</p>
                   </div>
                 </fieldset>
 

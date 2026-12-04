@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.9.942";
-export const MODULE_BUILD = "core-stabilization";
+export const MODULE_VERSION = "0.9.943";
+export const MODULE_BUILD = "quality-of-life-compatibility";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -55,6 +55,12 @@ export const ABILITIES = [
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const CUSTOM_ARRAY_SLOT_COUNT = 6;
+export const SUGGESTED_CUSTOM_ARRAY = Object.freeze([17, 15, 13, 12, 10, 8]);
+export const DEFAULT_CUSTOM_BACKGROUND_GOLD = 50;
+
+export function normalizeCustomBackgroundGold(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : DEFAULT_CUSTOM_BACKGROUND_GOLD;
+}
 export const POINT_BUY_BUDGET = 27;
 export const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 
@@ -384,6 +390,7 @@ export function defaultSettings() {
     promptOnCreate: true,
     rulesMode: "modern2024",
     shopBonusGold: 0,
+    customBackgroundGold: DEFAULT_CUSTOM_BACKGROUND_GOLD,
     sources: Object.values(SOURCE_DEFINITIONS).map(source => ({
       id: source.id,
       enabled: source.defaultEnabled,

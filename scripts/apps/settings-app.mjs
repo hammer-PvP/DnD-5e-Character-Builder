@@ -1,4 +1,4 @@
-import { MODULE_ID, CUSTOM_ARRAY_SLOT_COUNT, RULES_MODES, defaultSettings } from "../constants.mjs";
+import { MODULE_ID, CUSTOM_ARRAY_SLOT_COUNT, SUGGESTED_CUSTOM_ARRAY, normalizeCustomBackgroundGold, RULES_MODES, defaultSettings } from "../constants.mjs";
 import { SplashTutorialService } from "../services/splash-tutorial-service.mjs";
 import { ContentSourceService } from "../services/content-source-service.mjs";
 import { RulesCompatibilityService } from "../services/rules-compatibility-service.mjs";
@@ -49,6 +49,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       const value = Number(settings.customArray?.[index] ?? [15, 14, 13, 12, 10, 8][index]);
       return Number.isInteger(value) ? Math.min(20, Math.max(1, value)) : [15, 14, 13, 12, 10, 8][index];
     });
+    settings.customBackgroundGold = normalizeCustomBackgroundGold(settings.customBackgroundGold);
     if (game.user.isGM) {
       settings.sources = await ContentSourceService.synchronizedRows(settings.sources, { force: true });
     }
@@ -126,6 +127,14 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     root.querySelector('[name="allowMulticlassing"]')?.addEventListener("change", () => this.#refreshMulticlassRequirements());
     root.querySelector('[name="requireArcanaCheckForSpellScrollScribing"]')?.addEventListener("change", () => this.#refreshScribeSettings());
     root.querySelector('[name="customArray"]')?.addEventListener("change", () => this.#refreshCustomArraySettings());
+    root.querySelector('[data-action="apply-suggested-array"]')?.addEventListener("click", event => {
+      event.preventDefault();
+      if (!game.user.isGM || !root.querySelector('[name="customArray"]')?.checked) return;
+      SUGGESTED_CUSTOM_ARRAY.forEach((score, index) => {
+        const input = root.querySelector(`[name="customArray.${index}"]`);
+        if (input) input.value = String(score);
+      });
+    });
     root.querySelector('[name="rollMode"]')?.addEventListener("change", () => this.#refreshRollSettings());
     root.querySelector('[name="enableEpicBoons"]')?.addEventListener("change", () => this.#refreshEpicBoonSettings());
     root.querySelector('[name="halfLongRestRecoveryOnShortRest"]')?.addEventListener("change", () => this.#refreshShortRestHomebrewSettings());
@@ -161,6 +170,11 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     const customArray = Array.from({ length: CUSTOM_ARRAY_SLOT_COUNT }, (_, index) =>
       Number(form.querySelector(`[name="customArray.${index}"]`)?.value)
     );
+    const rawCustomBackgroundGold = form.querySelector('[name="customBackgroundGold"]')?.value?.trim() ?? "";
+    const customBackgroundGold = Number(rawCustomBackgroundGold);
+    if (!rawCustomBackgroundGold || !Number.isSafeInteger(customBackgroundGold) || customBackgroundGold < 0) {
+      return ui.notifications.error("Custom Background Gold Amount must be a non-negative whole number.");
+    }
     const rawShopBonusGold = Number(form.querySelector('[name="shopBonusGold"]')?.value ?? 0);
     const shopBonusGold = Number.isFinite(rawShopBonusGold)
       ? Math.max(0, Math.trunc(rawShopBonusGold))
@@ -208,6 +222,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       rollAbilityScores: { mode: rollMode, limit: rollLimit },
       rollSets,
       shopBonusGold,
+      customBackgroundGold,
       levelUpMode: String(form.querySelector('[name="levelUpMode"]')?.value ?? "milestone"),
       levelUpReadySound: String(form.querySelector('[name="levelUpReadySound"]')?.value ?? "").trim(),
       allowMulticlassing: form.querySelector('[name="allowMulticlassing"]')?.checked ?? false,
@@ -386,6 +401,8 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
 
   #refreshCustomArraySettings() {
     const enabled = this.element?.querySelector?.('[name="customArray"]')?.checked ?? false;
+    const suggested = this.element?.querySelector?.('[data-action="apply-suggested-array"]');
+    if (suggested) suggested.disabled = !enabled;
     this.element?.querySelectorAll?.('[name^="customArray."]').forEach(input => {
       input.disabled = !enabled;
       input.closest("label")?.classList.toggle("disabled", !enabled);
