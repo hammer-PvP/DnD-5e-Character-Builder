@@ -1,3 +1,4 @@
+import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
@@ -196,6 +197,7 @@ export class ActorCommitService {
       await actor.unsetFlag(MODULE_ID, "draftActorId");
       await actor.unsetFlag(MODULE_ID, "creationTransaction");
       await progress(100, "Complete", "The character was created successfully.");
+      await DASKnownFormsSyncService.safelySync(actor);
       return { actor, transactionId };
     } catch (error) {
       console.error(`${MODULE_ID} | Character Creation commit failed during ${stage}.`, error);

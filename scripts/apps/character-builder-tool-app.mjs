@@ -1,3 +1,4 @@
+import { GlobalRestConfigApp } from "./global-rest-config-app.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpService } from "../services/level-up-service.mjs";
 import { EpicBoonService } from "../services/epic-boon-service.mjs";
@@ -62,7 +63,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
         const boonEligibility = EpicBoonService.grantEligibility(actor);
         const levelUpEligible = mode !== "free" && !levelUpDisabledReason;
         const epicBoonEligible = epicBoonEnabled && boonEligibility.eligible;
-        const restEligible = managedRestAccess && created;
+        const restEligible = managedRestAccess && RestAccessService.eligibleActor(actor);
         const restAccess = RestAccessService.state(actor);
         const shortRestAvailable = restAccess.short?.available === true;
         const longRestAvailable = restAccess.long?.available === true;
@@ -304,46 +305,15 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     await this.#runBatch(() => ProgressionToolService.grantEpicBoons(actors), { epicBoon: true });
   }
 
-  #refreshRestActionButton(restType, actors) {
-    const type = restType === "short" ? "short" : "long";
-    const button = this.element.querySelector(`[data-action="${type}-rest-access"]`);
-    if (!button) return;
-    const allGranted = actors.length > 0 && actors.every(actor => RestAccessService.available(actor, type));
-    const action = allGranted ? "revoke" : "grant";
-    button.dataset.restAction = action;
-    button.disabled = this.busy || actors.length === 0;
-    const verb = button.querySelector("[data-rest-action-verb]");
-    const detail = button.querySelector("[data-rest-action-detail]");
-    if (verb) verb.textContent = `${action === "grant" ? "Grant" : "Revoke"} ${RestAccessService.label(type)}`;
-    if (detail) detail.textContent = action === "grant" ? "Grant to selected" : "Revoke from selected";
-    button.classList.toggle("cb-tool-rest-revoke", action === "revoke");
+  #refreshRestActionButton(restType) {
+    const button = this.element.querySelector(`[data-action="${restType}-rest-access"]`);
+    if (button) button.disabled = this.busy;
   }
 
   async #changeRestAccess(event, restType) {
     event.preventDefault();
     if (this.busy) return;
-    const actors = this.#selectedActors("rest");
-    if (!actors.length) return ui.notifications.warn("Select at least one completed Player Character.");
-    const type = restType === "short" ? "short" : "long";
-    const label = RestAccessService.label(type);
-    const allGranted = actors.every(actor => RestAccessService.available(actor, type));
-    const action = allGranted ? "revoke" : "grant";
-    const verb = action === "grant" ? "Grant" : "Revoke";
-    const names = actors.map(actor => `<li>${foundry.utils.escapeHTML(actor.name)}</li>`).join("");
-    const content = action === "grant"
-      ? `<p>Make <strong>${label}</strong> available to <strong>${actors.length}</strong> selected character${actors.length === 1 ? "" : "s"}?</p><ul>${names}</ul><p>Mixed selections are normalized to Granted. The player chooses when to use the rest, and the grant is consumed only after the authoritative rest and Character Keeper finish successfully.</p>`
-      : `<p>Revoke <strong>${label}</strong> availability from <strong>${actors.length}</strong> selected character${actors.length === 1 ? "" : "s"}?</p><ul>${names}</ul><p>This removes only the GM authorization. It does not undo a rest that has already completed.</p>`;
-    const confirmed = await this.#confirm({
-      title: `${verb} ${label}`,
-      content,
-      yes: `${verb} ${label}`
-    });
-    if (!confirmed) return;
-
-    const operation = action === "grant"
-      ? () => RestAccessService.grantMany(actors, type)
-      : () => RestAccessService.revokeMany(actors, type);
-    await this.#runBatch(operation, { restType: type, restAction: action });
+    try { await GlobalRestConfigApp.open(restType); } catch (error) { ui.notifications.error(error.message); }
   }
 
   async #runBatch(operation, { xpMode = false, epicBoon = false, restType = null, restAction = null } = {}) {

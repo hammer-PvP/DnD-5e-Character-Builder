@@ -1,4 +1,4 @@
-<div class="cb-keeper-shell {{#if busy}}busy{{/if}}">
+<div class="cb-keeper-shell {{#if busy}}busy{{/if}} {{#if interrupted}}cb-keeper-has-interruption{{/if}}">
   <header class="cb-keeper-header">
     <div class="cb-keeper-actor">
       <img src="{{actor.img}}" alt="{{actor.name}}">
@@ -30,7 +30,7 @@
         {{#each actions}}
         <button type="button" class="cb-keeper-action {{#if selected}}selected{{/if}} {{#if complete}}complete{{/if}}"
           data-action="select-rest-action" data-action-id="{{id}}" {{#if ../busy}}disabled{{/if}}>
-          <img src="{{img}}" alt="">
+          {{#if isSupplies}}<i class="{{icon}} cb-keeper-action-symbol" aria-hidden="true"></i>{{else}}<img src="{{img}}" alt="">{{/if}}
           <span>
             <strong>{{label}}</strong>
             <small data-keeper-action-status data-default-text="{{description}}">{{#if complete}}Choice ready{{else}}{{description}}{{/if}}</small>
@@ -47,8 +47,22 @@
       {{/unless}}
     </aside>
 
-    <main class="cb-keeper-main">
-      {{#if selected}}
+    <main class="cb-keeper-main {{#if foodActionSelected}}cb-keeper-food-action{{else}}{{#unless selected}}cb-keeper-no-feature{{/unless}}{{/if}}">
+      {{#if foodActionSelected}}
+      <header class="cb-keeper-feature-header"><div class="cb-keeper-feature-title"><i class="fa-solid fa-utensils cb-keeper-action-symbol"></i><div><span class="cb-kicker">Survival Management</span><h2>Food &amp; Drinks</h2><p>Review and confirm your supplies before completing the rest.</p></div></div><button type="button" class="cb-primary-confirm" data-action="confirm-rest-supplies" {{#if supplySelectionLocked}}disabled{{/if}} {{#if busy}}disabled{{/if}}><i class="fa-solid fa-check"></i><span><strong>{{#if suppliesConfirmed}}Choice Ready{{else}}Confirm Supplies{{/if}}</strong><small>Consume only after the rest</small></span></button></header>
+      <div class="cb-keeper-scroll"><section class="cb-keeper-section cb-keeper-survival">
+        <div class="cb-survival-status">
+          {{#if survival.settings.nutrition.enabled}}<div><strong>Nutrition:</strong> {{survival.nutrition.days}} consecutive days without food · {{survival.nutrition.levels}} Exhaustion · {{#if survival.foodProvided}}Food provided by GM — satisfied{{else if survival.nutritionSelected}}Satisfied by inventory{{else}}No food selected{{/if}}</div>{{/if}}
+          {{#if survival.settings.hydration.enabled}}<div><strong>Hydration:</strong> {{survival.hydration.days}} consecutive days without drinks · {{survival.hydration.levels}} Exhaustion · {{#if survival.drinksProvided}}Drinks provided by GM — satisfied{{else if survival.hydrationSelected}}Satisfied by inventory{{else}}No drink selected{{/if}}</div>{{/if}}
+          <div>Other Exhaustion: {{survival.other}} · Total: {{survival.total}} / 6</div>
+        </div>
+        {{#if survival.allSatisfied}}<p class="cb-survival-severity-healthy">All enabled survival requirements are satisfied. GM-provided supplies need no inventory consumption.</p>{{else}}<p class="cb-rest-dialog-warnings">Missing supplies. Review your selection or continue without them; survival penalties may apply.</p>{{/if}}
+        <p class="hint">Select supplies now. Inventory is only changed after the native rest and Keeper operations complete.</p>
+        <button type="button" class="cb-food-explorer-launch" data-action="open-rest-supplies" {{#if supplySelectionLocked}}disabled{{/if}} {{#if busy}}disabled{{/if}}><i class="fa-solid fa-basket-shopping"></i><span><strong>Select Food &amp; Drinks</strong><small>{{selectedServingCount}} serving(s) selected · Browse your inventory</small></span><i class="fa-solid fa-chevron-right"></i></button>
+        {{#if supplies.length}}<div class="cb-food-selection-summary">{{#each supplies}}<div class="cb-food-summary-row"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{#if nutrition}}Nutritious {{/if}}{{#if hydration}}Hydrating {{/if}}{{#if benefit}}· {{benefit}}{{/if}}{{#if reason}}· {{reason}}{{/if}}</small></span><strong>×{{selectedCount}}</strong></div>{{/each}}</div>{{/if}}
+        {{#if missingSuppliesConfirmation}}<div class="cb-food-missing-confirm"><h3><i class="fa-solid fa-triangle-exclamation"></i> Rest Without Supplies</h3><p>One or more enabled needs are not satisfied. Projected additional Exhaustion: {{missingSuppliesConfirmation.gain}}. Recovery of deprivation-related Exhaustion may be restricted.</p><p>Completing this rest without supplies is allowed.</p><div class="cb-food-explorer-filters"><button type="button" data-action="review-rest-supplies">Review Supplies</button><button type="button" data-action="continue-without-supplies"><i class="fa-solid fa-check"></i> Continue Without Supplies</button></div></div>{{/if}}
+      </section></div>
+      {{else if selected}}
       <header class="cb-keeper-feature-header {{#if selected.isPrepareSpells}}cb-keeper-feature-header-compact{{/if}}">
         <div class="cb-keeper-feature-title">
           <span class="cb-keeper-feature-icons" aria-hidden="true">
@@ -766,17 +780,23 @@
     </main>
   </div>
 
+  {{#if interrupted}}<p class="cb-keeper-interrupted" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> Native rest execution is uncertain. Close this window safely or ask the GM to review the Actor. Do not run another rest.</p>{{/if}}
   <footer class="cb-keeper-footer">
-    {{#if nativeRestCompleted}}
+    {{#if recoveryAvailable}}
+    <button type="button" data-action="cancel-rest-management" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-xmark"></i> Close</button>
+    {{#if canRecover}}
+      {{#if interrupted}}<button type="button" data-action="acknowledge-native-rest" {{#if busy}}disabled{{/if}}>Confirm Native Rest Completed</button>{{/if}}
+      <button type="button" data-action="resolve-interrupted-rest" {{#if busy}}disabled{{/if}}>Resolve Without Replay</button>
+    {{/if}}
+    {{else}}
+    <button type="button" data-action="cancel-rest-management" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-xmark"></i> {{#if externalMode}}Close{{else}}Cancel{{/if}}</button>
+    {{/if}}
+    {{#if nativeRestCompleted}}{{#if canRecover}}
     <button type="button" class="cb-keeper-recover" data-action="recover-rest-management" {{#if busy}}disabled{{/if}}>
       <i class="fa-solid fa-rotate-left"></i>
       <span><strong>Discard Pending Changes</strong><small>Keep the completed native rest and close Keeper</small></span>
     </button>
-    {{else}}
-    <button type="button" data-action="cancel-rest-management" {{#if busy}}disabled{{/if}}>
-      <i class="fa-solid fa-xmark"></i> {{#if externalMode}}Close{{else}}Cancel{{/if}}
-    </button>
-    {{/if}}
+    {{/if}}{{/if}}
     {{#unless externalMode}}
     {{#unless nativeRestCompleted}}
     <button type="button" class="cb-keeper-discard" data-action="discard-rest-changes" {{#unless hasRestChanges}}hidden{{/unless}} {{#if busy}}disabled{{/if}}>

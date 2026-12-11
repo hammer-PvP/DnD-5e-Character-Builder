@@ -1,0 +1,17 @@
+<div class="cb-food-explorer-shell">
+  <header><h2><i class="fa-solid fa-utensils"></i> Food &amp; Drinks Explorer</h2><p class="hint">Choose any number of available servings. Consumption and benefits occur only after the Long Rest.</p></header>
+  <div class="cb-food-explorer-status"><span>Nutrition: <strong data-status="nutrition"></strong></span><span>Hydration: <strong data-status="hydration"></strong></span></div>
+  {{#if separate}}<p class="hint">Separate servings required for nutrition and hydration.</p>{{/if}}
+  <input type="search" data-search placeholder="Search food and drinks…" aria-label="Search supplies">
+  <div class="cb-food-explorer-filters"><button type="button" data-filter="all" class="active">All</button><button type="button" data-filter="food">Food</button><button type="button" data-filter="drinks">Drinks</button><button type="button" data-filter="selected">Selected</button></div>
+  <div class="cb-food-explorer-list">
+    {{#each rows}}
+    <div class="cb-food-explorer-row" data-supply-row="{{id}}">
+      <img src="{{img}}" alt=""><div class="cb-food-explorer-details"><strong>{{name}}</strong><small>{{#if nutrition}}Nutritious {{/if}}{{#if hydration}}Hydrating{{/if}}{{#if unclassified}}Unclassified Food — satisfies neither need{{/if}}</small>{{#if benefit}}<small>{{benefit}}</small>{{/if}}{{#if reason}}<small class="cb-rest-dialog-warnings">{{reason}}</small>{{/if}}</div>
+      <div class="cb-food-explorer-quantity"><small>{{capacity}} servings available</small><div class="cb-food-explorer-stepper"><button type="button" data-step="-1" aria-label="Remove one serving" {{#unless selectable}}disabled{{/unless}}>−</button><input type="number" data-quantity="{{id}}" min="0" max="{{capacity}}" step="1" value="{{selectedCount}}" aria-label="Servings of {{name}}" {{#unless selectable}}disabled{{/unless}}><button type="button" data-step="1" aria-label="Add one serving" {{#unless selectable}}disabled{{/unless}}>+</button></div></div>
+    </div>
+    {{else}}<p>No Food consumables found in this inventory.</p>{{/each}}
+  </div>
+  <div><strong data-selection-count></strong><p class="hint" data-selection-status></p></div>
+  <footer class="cb-food-explorer-filters"><button type="button" data-clear>Clear</button><button type="button" data-cancel>Cancel</button><button type="button" data-confirm><i class="fa-solid fa-check"></i> Confirm Selection</button></footer>
+</div>

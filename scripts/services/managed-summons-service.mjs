@@ -1,3 +1,5 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
+import { FreshSummonHPService } from "./fresh-summon-hp-service.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { PrimalCompanionAssistanceService } from "./primal-companion-assistance-service.mjs";
@@ -72,6 +74,9 @@ export class ManagedSummonsService {
     if (this.#initialized) return;
     this.#initialized = true;
 
+    Hooks.on("dnd5e.preSummon", (activity, _profile, options) => {
+      if (DASCompatibilityService.atLeast("full")) FreshSummonHPService.capture(activity, options);
+    });
     Hooks.on("dnd5e.postSummon", (activity, profile, createdTokens, options) => {
       void this.#afterSummon(activity, profile, createdTokens, options).catch(error => {
         console.warn(`${MODULE_ID} | Managed Summons post-summon lifecycle failed.`, error);
@@ -142,6 +147,10 @@ export class ManagedSummonsService {
   }
 
   static async #afterSummon(activity, profile, createdTokens, _options) {
+    if (DASCompatibilityService.summonDelegated(activity)) {
+      await FreshSummonHPService.reconcile(activity, createdTokens, _options);
+      return;
+    }
     if (!this.enabled()) return;
     const summoner = activity?.actor ?? activity?.item?.actor;
     const tokens = [...(createdTokens ?? [])].filter(token => token?.id && token?.parent?.id && token?.actor);

@@ -1,3 +1,8 @@
+import { RestSuppliesExplorerApp } from "./rest-supplies-explorer-app.mjs";
+import { SurvivalManagementService } from "../services/survival-management-service.mjs";
+import { RestSuppliesService } from "../services/rest-supplies-service.mjs";
+import { CalendarIntegrationService } from "../services/calendar-integration-service.mjs";
+import { DASKnownFormsSyncService } from "../services/das-known-forms-sync-service.mjs";
 import { chooseRuneWeapon } from "../services/warcraft-runeforging-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { SourceRegistry } from "../services/source-registry.mjs";
@@ -14,11 +19,12 @@ import { RestDecisionAssistanceService } from "../services/rest-decision-assista
 import { WarBondManagerApp } from "./war-bond-manager-app.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const SUPPLIES_ACTION = "food-drinks";
 
 function cloneRestConfig(config = {}) {
   const copy = {};
   for (const [key, value] of Object.entries(config ?? {})) {
-    if (typeof value === "function") {
+    if (key === "request" || typeof value === "function") {
       copy[key] = value;
       continue;
     }
@@ -77,6 +83,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.operationToken = null;
     this.formBaseline = null;
     this.unconfirmedActionId = null;
+    this.missingSuppliesConfirmation = null;
+    this.supplyExplorerOpen = false;
   }
 
   static DEFAULT_OPTIONS = {
@@ -107,7 +115,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     RestManagementApp.#instances.delete(key);
     if (this.externalMode) return;
     const session = RestSessionService.get(this.actor);
-    const pristine = session?.id && !session.nativeRestCompleted
+    const pristine = session?.id && !session.nativeRestCompleted && !session.nativeExecutionPending && !session.supplySelection?.ids?.length && !session.supplySelection?.confirmed
       && !Object.keys(session.operations ?? {}).length
       && !Object.keys(session.rollLocks ?? {}).length;
     if (pristine) {
@@ -130,18 +138,21 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       return existing;
     }
 
+    const grant = RestAccessService.enabled() ? RestAccessService.entry(actor, type) : null;
+    if (grant?.scope === "global" && !RestSessionService.get(actor)?.nativeRestCompleted && !RestSessionService.get(actor)?.nativeExecutionPending) CalendarIntegrationService.requireActive(grant.calendarId);
     const registry = new SourceRegistry();
     await registry.load();
     let session = await RestSessionService.getOrCreate(actor, type);
     const actions = await RuntimeFeatureService.actions(actor, type, registry, session);
-    if (!actions.length) {
+    if (!actions.length && !SurvivalManagementService.applies(session) && !session.nativeExecutionPending && !Object.keys(session.operations ?? {}).length) {
       if (session.nativeRestCompleted) {
         session = await this.#applyPostNativeRestEffectLifecycle(actor, type, session);
         session = await this.#applyAutomaticRestLifecycle(actor, type, session);
         const homebrewResult = type === "short"
           ? await ShortRestHomebrewService.apply(actor, { session })
           : null;
-        await RestAccessService.consume(actor, type, { restSessionId: session.id });
+        if (type === "long") await DASKnownFormsSyncService.safelySync(actor);
+        await RestAccessService.consume(actor, type, { restSessionId: session.id, grantId: session.grantId });
         await RestSessionService.clear(actor);
         notifyRestCompletion(type === "short" ? "Short Rest" : "Long Rest", homebrewResult);
         return homebrewResult;
@@ -180,7 +191,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       const homebrewResult = type === "short"
         ? await ShortRestHomebrewService.apply(actor, { session })
         : null;
-      await RestAccessService.consume(actor, type, { restSessionId: session.id });
+      if (type === "long") await DASKnownFormsSyncService.safelySync(actor);
+      await RestAccessService.consume(actor, type, { restSessionId: session.id, grantId: session.grantId });
       await RestSessionService.clear(actor);
       notifyRestCompletion(type === "short" ? "Short Rest" : "Long Rest", homebrewResult);
       return execution.result;
@@ -268,21 +280,33 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       this.actions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);
     }
 
+    const survival = this.externalMode ? null : SurvivalManagementService.context(this.actor, this.session);
+    const supplies = survival ? RestSuppliesService.inventory(this.actor, this.session) : [];
+    if (survival) {
+      const supplied = RestSuppliesService.preview(this.actor,this.session);
+      survival.nutritionSelected = supplied.nutrition;
+      survival.hydrationSelected = supplied.hydration;
+      survival.allSatisfied = (!survival.settings.nutrition.enabled || survival.nutritionSelected) && (!survival.settings.hydration.enabled || survival.hydrationSelected);
+      this.actions.push({ id: SUPPLIES_ACTION, kind: SUPPLIES_ACTION, label: "Food & Drinks", icon: "fa-solid fa-utensils", description: "Review nutrition, hydration and rest supplies." });
+    }
     const selectedId = this.externalMode
       ? "scribe-spell"
       : (this.session?.activeActionId && this.actions.some(row => row.id === this.session.activeActionId)
         ? this.session.activeActionId
         : this.actions[0]?.id ?? null);
     const selectedBase = this.actions.find(row => row.id === selectedId) ?? null;
-    const selected = selectedBase
+    const selected = selectedBase && selectedBase.id !== SUPPLIES_ACTION
       ? this.#decorateAction(await RuntimeFeatureService.actionContext(this.actor, selectedBase, this.registry, this.session))
       : null;
 
     const actionRows = this.actions.map(action => ({
       ...action,
+      isSupplies: action.id === SUPPLIES_ACTION,
       selected: action.id === selectedId,
-      complete: Boolean(this.session?.completedActionIds?.includes(action.id))
+      complete: action.id === SUPPLIES_ACTION ? Boolean(this.session?.supplySelection?.confirmed) : Boolean(this.session?.completedActionIds?.includes(action.id))
     }));
+    const interrupted = Boolean(this.session?.nativeExecutionPending && !this.session?.nativeRestCompleted);
+    const recoveryAvailable = Boolean(interrupted || this.session?.nativeRestCompleted);
     const title = this.externalMode
       ? "Character Keeper — Scribe Spell"
       : `Character Keeper — ${this.restType === "short" ? "Short" : "Long"} Rest`;
@@ -301,10 +325,20 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       actions: actionRows,
       selected,
       hasActions: actionRows.length > 0,
+      survival,
+      supplies: supplies.filter(row=>row.selected),
+      selectedServingCount: this.session?.supplySelection?.ids?.length ?? 0,
+      missingSuppliesConfirmation: this.missingSuppliesConfirmation,
+      foodActionSelected: selectedId === SUPPLIES_ACTION,
+      suppliesConfirmed: Boolean(this.session?.supplySelection?.confirmed),
+      interrupted,
+      recoveryAvailable,
+      canRecover: recoveryAvailable && game.user.isGM && (!game.users?.activeGM || game.users.activeGM.id === game.user.id),
+      supplySelectionLocked: Boolean(this.session?.nativeRestCompleted || this.session?.nativeExecutionPending),
       busy: this.busy,
       busyLabel: this.busyLabel,
       nativeRestCompleted: Boolean(this.session?.nativeRestCompleted),
-      hasRestChanges: Boolean(Object.keys(this.session?.operations ?? {}).length),
+      hasRestChanges: Boolean(Object.keys(this.session?.operations ?? {}).length || this.session?.supplySelection?.ids?.length || this.session?.supplySelection?.confirmed),
       continueLabel: this.session?.nativeRestCompleted
         ? "Apply Pending Changes"
         : `Continue ${this.restType === "short" ? "Short" : "Long"} Rest`,
@@ -361,6 +395,11 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.formBaseline = this.#serializeCurrentActionForm();
     this.unconfirmedActionId = null;
     this.#refreshRestFlowState();
+    if (this.session?.nativeExecutionPending && !this.session?.nativeRestCompleted) {
+      for (const control of root.querySelectorAll("button[data-action], input, select")) {
+        if (!["cancel-rest-management","select-rest-action","open-document","acknowledge-native-rest","resolve-interrupted-rest"].includes(control.dataset.action)) control.disabled = true;
+      }
+    }
   }
 
   async #onAction(event) {
@@ -368,9 +407,26 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     event.stopPropagation();
     const target = event.currentTarget;
     const action = target.dataset.action;
-    if (this.busy && !["open-document"].includes(action)) return;
+    if ((this.busy || this.supplyExplorerOpen) && !["open-document"].includes(action)) return;
     try {
+      const saved = this.externalMode ? null : RestSessionService.get(this.actor);
+      const locked = saved?.nativeExecutionPending && !saved?.nativeRestCompleted;
+      if (locked && !["cancel-rest-management", "select-rest-action", "open-document", "acknowledge-native-rest", "resolve-interrupted-rest"].includes(action)) return;
       switch (action) {
+        case "confirm-rest-supplies": {
+          this.session = RestSessionService.get(this.actor);
+          if (this.session?.nativeRestCompleted || this.session?.nativeExecutionPending || !SurvivalManagementService.applies(this.session)) break;
+          RestSuppliesService.validate(this.actor, this.session);
+          this.session = await RestSessionService.update(this.actor, { supplySelection: { confirmed: true } });
+          await this.render({ force: true });
+          break;
+        }
+        case "acknowledge-native-rest":
+          await this.#resolveInterrupted(true);
+          break;
+        case "resolve-interrupted-rest":
+          await this.#resolveInterrupted(false);
+          break;
         case "select-rest-action":
           await this.#selectAction(target.dataset.actionId);
           break;
@@ -382,6 +438,31 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           break;
         case "invoke-native-feature":
           await this.#invokeNativeFeature();
+          break;
+        case "open-rest-supplies": {
+          if (this.#hasUnconfirmedChanges() || this.supplyExplorerOpen) break;
+          this.session = RestSessionService.get(this.actor);
+          if (!this.session || this.session.nativeRestCompleted || this.session.nativeExecutionPending || !SurvivalManagementService.applies(this.session)) break;
+          const sessionId=this.session.id;
+          this.supplyExplorerOpen=true;
+          try {
+            const ids=await RestSuppliesExplorerApp.select(this,this.actor,this.session);
+            if(ids===null) break;
+            const current=RestSessionService.get(this.actor);
+            if(current?.id!==sessionId || current.nativeExecutionPending || current.nativeRestCompleted) throw new Error("Rest session changed while selecting supplies.");
+            RestSuppliesService.validate(this.actor,{...current,supplySelection:{ids}});
+            this.missingSuppliesConfirmation=null;
+            this.session=await RestSessionService.update(this.actor,{supplySelection:{ids,confirmed:true}});
+            await this.render({force:true});
+          } finally {this.supplyExplorerOpen=false;}
+          break;
+        }
+        case "review-rest-supplies":
+          this.missingSuppliesConfirmation=null;
+          await this.render({force:true});
+          break;
+        case "continue-without-supplies":
+          await this.#continueRest(this.missingSuppliesConfirmation?.fingerprint);
           break;
         case "continue-rest":
           await this.#continueRest();
@@ -510,8 +591,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     await this.render({ force: true });
   }
 
-  async #continueRest() {
-    if (this.busy || this.externalMode) return;
+  async #continueRest(acceptedFingerprint = null) {
+    if (this.busy || this.externalMode || this.supplyExplorerOpen) return;
     if (this.#hasUnconfirmedChanges()) {
       const action = this.#selectedAction();
       ui.notifications.warn(`Confirm or discard the unconfirmed ${action?.label ?? "Character Keeper"} changes before continuing the ${this.restLabel}.`);
@@ -527,6 +608,9 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     let homebrewResult = null;
     try {
       this.session = RestSessionService.get(this.actor) ?? this.session;
+      const grant = RestAccessService.enabled() ? RestAccessService.entry(this.actor, this.restType) : null;
+      if (grant?.scope === "global" && !this.session?.nativeRestCompleted) CalendarIntegrationService.requireActive(grant.calendarId);
+      if (this.session?.nativeExecutionPending && !this.session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review the session before another rest.");
       const stagedOperations = Object.values(this.session?.operations ?? {});
       if (!this.session?.nativeRestCompleted && stagedOperations.length) {
         const preflightActions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);
@@ -545,6 +629,21 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         }
       }
       if (!this.session?.nativeRestCompleted) {
+        if (SurvivalManagementService.applies(this.session)) {
+          this.session = await RestSuppliesService.prepare(this.actor, this.session);
+          const plan=this.session.survivalPlan;
+          const fingerprint=RestSuppliesService.confirmationFingerprint(this.session);
+          if (RestSuppliesService.needsConfirmation(this.session,acceptedFingerprint)) {
+            // Explicit two-step confirmation inside Keeper. Do not rely on a
+            // DialogV2 boolean or disable a native submit button before submit.
+            this.missingSuppliesConfirmation={fingerprint,gain:plan.projectedGain};
+            this.session=await RestSessionService.selectAction(this.actor,SUPPLIES_ACTION);
+            this.#setBusy(false);
+            await this.render({force:true});
+            return;
+          }
+          this.missingSuppliesConfirmation=null;
+        }
         this.session = await RestDecisionAssistanceService.prepareBeforeRest(this.actor, this.session);
         if (RestExecutionHandoffService.restRecoveryActive()) {
           this.session = await RestSessionService.update(this.actor, {
@@ -572,6 +671,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           throw new Error(execution.reason || `${execution.provider} could not complete the ${this.restLabel}.`);
         }
         if (!execution.completed) {
+          ui.notifications.warn(execution.reason || "Native rest did not complete. Review the native rest dialog or other module restrictions.");
           this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, this.session) ?? this.session;
           this.session = await RestSessionService.update(this.actor, {
             status: "pending",
@@ -627,17 +727,22 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         });
       }
 
+      if (this.session.survivalPlan) {
+        this.session = await RestSuppliesService.apply(this.actor, this.session);
+        this.session = await SurvivalManagementService.apply(this.actor, this.session);
+      }
       if (this.restType === "short") {
         homebrewResult = await ShortRestHomebrewService.apply(this.actor, { session: this.session });
       }
 
-      await RestAccessService.consume(this.actor, this.restType, { restSessionId: this.session?.id ?? null });
+      if (this.restType === "long") await DASKnownFormsSyncService.safelySync(this.actor);
+      await RestAccessService.consume(this.actor, this.restType, { restSessionId: this.session?.id ?? null, grantId: this.session?.grantId });
       await RestSessionService.clear(this.actor);
       notifyRestCompletion(this.restLabel, homebrewResult);
       await this.close();
     } catch (error) {
       this.session = RestSessionService.get(this.actor) ?? this.session;
-      if (!this.session?.nativeRestCompleted && this.session?.restDecisionPreparation?.prepared) {
+      if (!this.session?.nativeRestCompleted && !this.session?.nativeExecutionPending && this.session?.restDecisionPreparation?.prepared) {
         this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, this.session) ?? this.session;
         this.session = await RestSessionService.update(this.actor, { status: "pending", externalRestHandoff: null });
       }
@@ -651,7 +756,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
   async #discardRestChanges() {
     if (this.busy || this.externalMode || this.session?.nativeRestCompleted) return;
     this.session = RestSessionService.get(this.actor) ?? this.session;
-    const hasConfirmed = Boolean(Object.keys(this.session?.operations ?? {}).length);
+    const hasConfirmed = Boolean(Object.keys(this.session?.operations ?? {}).length || this.session?.supplySelection?.ids?.length || this.session?.supplySelection?.confirmed);
     const hasUnconfirmed = this.#hasUnconfirmedChanges();
     if (!hasConfirmed && !hasUnconfirmed) return;
 
@@ -693,8 +798,10 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
   async #cancelManagement() {
     if (this.busy) return;
     if (this.externalMode) return this.close();
-    if (this.session?.nativeRestCompleted) {
-      ui.notifications.warn("The native rest already completed. Apply or recover the pending Character Keeper changes before clearing this session.");
+    this.session = RestSessionService.get(this.actor) ?? this.session;
+    if (this.session?.nativeRestCompleted || this.session?.nativeExecutionPending) {
+      // Closing is always safe; cancelling or discarding the durable session is not.
+      await this.close();
       return;
     }
     if (Object.keys(this.session?.rollLocks ?? {}).length) {
@@ -706,10 +813,33 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     await this.close();
   }
 
+  async #resolveInterrupted(acknowledge) {
+    if (this.busy || this.externalMode || !game.user.isGM || RestExecutionHandoffService.isExecuting(this.actor)) return;
+    const session = RestSessionService.get(this.actor);
+    if (!session?.id) return;
+    const title = acknowledge ? "Confirm Native Rest Already Completed" : "Resolve Interrupted Rest";
+    const content = acknowledge
+      ? "<p>Only confirm after inspecting the Actor and verifying that the native recovery already happened. This marks the native rest complete without running it again. Pending Keeper and survival operations can then be applied.</p>"
+      : "<p>This closes the session and consumes its authorization without running another rest, applying pending operations, reversing recovery or changing World Time. Inspect and manually reconcile any pending choices, inventory, effects and survival status first.</p>";
+    const confirmed = await ProtectedTransactionDialogService.confirm({
+      key: `resolve-rest:${this.actor.id}:${session.id}`, matchClass: "cb-resolve-rest-dialog",
+      dialogOptions: { classes: ["dnd5e-character-builder", "character-builder", "cb-resolve-rest-dialog"], window: { title }, content, yes: { label: acknowledge ? "Confirm Already Completed" : "Resolve Without Replay" }, no: { label: "Keep Session" } },
+      fallback: () => Dialog.confirm({ title, content, defaultYes: false })
+    });
+    if (!confirmed) return;
+    this.#setBusy(true, "Resolving interrupted session…");
+    try {
+      if (acknowledge) this.session = await RestSessionService.acknowledgeNativeCompletion(this.actor, session.id);
+      else { await RestSessionService.resolveInterrupted(this.actor, session.id); await this.close(); return; }
+    } finally { this.#setBusy(false); }
+    await this.render({ force: true });
+  }
+
   async #recoverManagement() {
     if (this.busy || this.externalMode) return;
     this.session = RestSessionService.get(this.actor) ?? this.session;
     if (!this.session?.nativeRestCompleted) return this.#cancelManagement();
+    if (this.session.survivalPlan && (!this.session.suppliesApplied || !this.session.survivalApplied)) throw new Error("Mandatory survival operations remain pending. Resolve them before discarding optional Keeper changes.");
     const title = "Discard Pending Character Keeper Changes";
     const content = `<p>The native ${this.restLabel} has already completed.</p><p>Discard the pending Character Keeper choices and close this session? The completed rest and its native recovery will remain in place.</p>`;
     const confirmed = await ProtectedTransactionDialogService.confirm({
@@ -1211,9 +1341,9 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     root.classList.toggle("busy", this.busy);
     root.querySelectorAll("button, input, select").forEach(control => {
       if (this.busy) {
-        control.dataset.cbKeeperWasDisabled = control.disabled ? "true" : "false";
+        if (!Object.hasOwn(control.dataset,"cbKeeperWasDisabled")) control.dataset.cbKeeperWasDisabled = control.disabled ? "true" : "false";
         control.disabled = true;
-      } else {
+      } else if (Object.hasOwn(control.dataset,"cbKeeperWasDisabled")) {
         control.disabled = control.dataset.cbKeeperWasDisabled === "true";
         delete control.dataset.cbKeeperWasDisabled;
       }
@@ -1265,7 +1395,9 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     const selected = this.#selectedAction();
     this.unconfirmedActionId = dirty ? selected?.id ?? null : null;
     const operations = RestSessionService.get(this.actor)?.operations ?? this.session?.operations ?? {};
-    const hasConfirmed = Boolean(Object.keys(operations).length);
+    const saved = RestSessionService.get(this.actor) ?? this.session;
+    const interrupted = Boolean(saved?.nativeExecutionPending && !saved?.nativeRestCompleted);
+    const hasConfirmed = Boolean(Object.keys(operations).length || saved?.supplySelection?.ids?.length || saved?.supplySelection?.confirmed);
     const hasChanges = dirty || hasConfirmed;
 
     root.classList.toggle("has-unconfirmed-changes", dirty);
@@ -1293,7 +1425,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
     const continueButton = root.querySelector('[data-action="continue-rest"]');
     if (continueButton) {
-      continueButton.disabled = this.busy || dirty;
+      continueButton.disabled = this.busy || dirty || interrupted;
       const hint = continueButton.querySelector("small");
       if (hint) hint.textContent = dirty
         ? "Confirm or discard the current edits before resting"
@@ -1301,8 +1433,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     }
     const discardButton = root.querySelector('[data-action="discard-rest-changes"]');
     if (discardButton) {
-      discardButton.hidden = !hasChanges;
-      discardButton.disabled = this.busy || !hasChanges;
+      discardButton.hidden = !hasChanges || interrupted;
+      discardButton.disabled = this.busy || !hasChanges || interrupted;
     }
   }
 

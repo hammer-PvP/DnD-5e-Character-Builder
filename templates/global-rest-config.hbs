@@ -1,0 +1,15 @@
+<section class="cb-rest-dialog-body">
+  <header class="cb-app-header"><i class="fa-solid {{#if long}}fa-bed{{else}}fa-mug-hot{{/if}}"></i><div><h1>Global {{label}}</h1><p>Grant a rest to all eligible Player Characters.</p></div></header>
+  <div class="cb-rest-dialog-status"><strong><i class="fa-solid fa-calendar-days"></i> World Calendar — {{#if clock.active}}Active{{else}}Unavailable{{/if}}</strong><span>{{clock.label}}</span><div class="cb-rest-calendar-buttons"><button type="button" data-action="calendar">Calendar Configuration</button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>
+  <div class="cb-rest-dialog-line"><span>Eligible Characters</span><strong>{{count}}</strong></div>
+  <div class="cb-rest-dialog-line"><span>Rest Duration</span><strong>{{duration}}</strong></div>
+  <fieldset><legend>World Time</legend>
+    <label><input type="radio" name="mode" value="duration" {{checked durationMode}}> Advance World Time — {{duration}}</label>
+    {{#if long}}<label><input type="radio" name="mode" value="newDay" {{checked newDayMode}}> Start a New Day</label>{{/if}}
+    <label><input type="radio" name="mode" value="none" {{checked noneMode}}> Do Not Advance World Time</label>
+  </fieldset>
+  {{#if long}}<fieldset><legend>Supplies Provided by the GM</legend><label><input type="checkbox" name="foodProvided" {{checked foodProvided}}> Food Provided</label><label><input type="checkbox" name="drinksProvided" {{checked drinksProvided}}> Drinks Provided</label></fieldset>{{/if}}
+  {{#if reasons}}<div class="cb-rest-dialog-warnings" role="status">{{#each reasons}}<p><i class="fa-solid fa-triangle-exclamation"></i> {{this}}</p>{{/each}}</div>{{/if}}
+  {{#if pending}}<button type="button" data-action="resume" {{#unless canResume}}disabled{{/unless}}>Resume Incomplete Global Rest</button>{{/if}}
+  <footer class="cb-footer"><button type="button" data-action="cancel" {{#if busy}}disabled{{/if}}>Cancel</button><button type="button" class="gold-button" data-action="grant" {{#if disabled}}disabled{{/if}}>Grant {{label}}</button></footer>
+</section>

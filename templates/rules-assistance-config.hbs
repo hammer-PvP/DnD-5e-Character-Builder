@@ -14,25 +14,38 @@
   </div>
   {{/unless}}
 
+  <p class="cb-rules-assistance-note">{{dasStatus}}</p>
+  {{#if dasVersionNotice}}
+  <div class="{{#if dasVersionUnreviewed}}cb-rules-assistance-master-warning{{else}}cb-rules-assistance-note{{/if}}" role="status">
+    <i class="fa-solid {{#if dasVersionUnreviewed}}fa-triangle-exclamation{{else}}fa-circle-info{{/if}}"></i>
+    <span>{{dasVersionNotice}}</span>
+  </div>
+  {{/if}}
   <div class="cb-rules-assistance-summary" data-assistance-rule-summary>
-    <strong>{{enabledCount}}</strong> of <strong>{{totalCount}}</strong> assistance rules enabled.
+    <strong>{{enabledCount}}</strong> of <strong>{{totalCount}}</strong> assistance rules enabled in CB. {{delegatedCount}} managed by DAS.
   </div>
 
   <div class="cb-rules-assistance-list">
     {{#each rules}}
-    <article class="cb-rules-assistance-row" data-rule-key="{{key}}">
+    <article class="cb-rules-assistance-row{{#if delegated}} cb-rules-assistance-delegated{{/if}}" data-rule-key="{{key}}" data-delegated="{{#if delegated}}true{{else}}false{{/if}}">
       <label class="cb-rules-assistance-toggle">
+        {{#if delegated}}
+        <input type="checkbox" disabled title="Managed by DAS. Your saved CB preference is preserved.">
+        {{else}}
         <input type="checkbox" {{checked enabled}}>
+        {{/if}}
         <span>
           <strong>{{label}}</strong>
           <small>{{description}}</small>
         </span>
       </label>
       <div class="cb-rules-assistance-row-actions">
+        {{#unless delegated}}
         {{#if configureAction}}
         <button type="button" class="cb-rules-assistance-configure" data-action="{{configureAction}}"><i class="fa-solid fa-sliders"></i> {{configureLabel}}</button>
         {{/if}}
-        <span class="cb-badge">{{tag}}</span>
+        {{/unless}}
+        <span class="cb-badge">{{#if delegated}}Managed by DAS{{else}}{{#if partialDelegation}}Partial DAS{{else}}{{tag}}{{/if}}{{/if}}</span>
       </div>
     </article>
     {{/each}}
@@ -40,10 +53,10 @@
 
   <section class="cb-rules-assistance-subsettings">
     <label class="cb-rules-assistance-toggle cb-managed-summons-folder-toggle">
-      <input type="checkbox" name="managedSummons.organizeFolders" {{checked organizeManagedSummonFolders}}>
+      <input type="checkbox" name="managedSummons.organizeFolders" {{checked organizeManagedSummonFolders}} {{#if foldersDelegated}}disabled{{/if}}>
       <span>
         <strong>Managed Summons — Organize Companion Actors in Folders</strong>
-        <small>When enabled, managed summons are stored per summoner in an Actor folder named &lt;FirstName&gt; - Companions.</small>
+        <small>{{#if foldersDelegated}}Managed by DAS{{else}}When enabled, managed summons are stored per summoner in an Actor folder named &lt;FirstName&gt; - Companions.{{/if}}</small>
       </span>
     </label>
   </section>

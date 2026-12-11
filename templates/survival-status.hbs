@@ -1,0 +1,13 @@
+<section class="cb-rest-dialog-body cb-survival-status-body">
+ <header class="cb-app-header"><i class="fa-solid fa-utensils"></i><div><h1>Survival Status</h1><p>{{name}}</p></div></header>
+ {{#unless calendar.active}}<p class="cb-rest-dialog-warnings">World Calendar unavailable. Showing the last recorded status.</p>{{/unless}}
+ {{#each rows}}<div class="cb-survival-detail"><div><strong>{{name}}</strong><small>{{text}}</small><small>First penalty: Day {{firstPenalty}}</small></div><strong class="cb-survival-severity-{{severity}}">{{label}}</strong></div>{{/each}}
+ <div class="cb-survival-breakdown"><div><small>Malnutrition</small><strong>{{nutrition.levels}}</strong></div><div><small>Dehydration</small><strong>{{hydration.levels}}</strong></div><div><small>Other Sources</small><strong>{{other}}</strong></div></div>
+ <div class="cb-rest-dialog-line"><strong>Total Exhaustion</strong><strong>{{total}}/6</strong></div><div class="cb-survival-bar" aria-label="Exhaustion {{total}} of 6">{{#each segments}}<span class="{{#if filled}}filled{{/if}}"></span>{{/each}}</div>
+ {{#if canEdit}}{{#if editing}}<fieldset><legend>Adjust Survival Status — GM Only</legend><label>Nutrition — consecutive days <input type="number" name="nutrition.days" value="{{nutrition.days}}" min="0" step="1"></label><label>Malnutrition — Exhaustion levels <input type="number" name="nutrition.levels" value="{{nutrition.levels}}" min="0" max="6" step="1"></label><label>Hydration — consecutive days <input type="number" name="hydration.days" value="{{hydration.days}}" min="0" step="1"></label><label>Dehydration — Exhaustion levels <input type="number" name="hydration.levels" value="{{hydration.levels}}" min="0" max="6" step="1"></label><small>Other Exhaustion sources are preserved. Changing days alone does not remove accumulated Exhaustion.</small>
+ <div class="cb-rest-dialog-line"><strong>Projected Total Exhaustion</strong><strong data-survival-preview>{{total}}/6</strong></div>
+ <p class="cb-rest-dialog-warnings" data-survival-preview-warning hidden></p>
+ <button type="button" data-action="reset-deprivation">Reset Deprivation Counters</button>
+ <button type="button" data-action="reset-survival">Reset All Survival Penalties</button></fieldset>{{/if}}{{/if}}
+ <footer class="cb-footer">{{#if editing}}<button type="button" data-action="cancel-edit">Cancel</button><button type="button" class="gold-button" data-action="save" {{#if busy}}disabled{{/if}}>Save Adjustments</button>{{else}}<button type="button" data-action="close">Close</button>{{#if canEdit}}<button type="button" data-action="edit">Adjust Survival Status</button>{{/if}}{{/if}}</footer>
+</section>

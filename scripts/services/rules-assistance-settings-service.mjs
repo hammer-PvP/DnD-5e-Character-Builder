@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import {
   MODULE_ID,
   RULES_ASSISTANCE_DEFINITIONS,
@@ -13,9 +14,14 @@ export class RulesAssistanceSettingsService {
   static settings(candidate = null) {
     const stored = candidate ?? globalThis.game?.settings?.get?.(MODULE_ID, "settings") ?? {};
     const merge = globalThis.foundry?.utils?.mergeObject;
-    return merge
+    const resolved = merge
       ? merge(defaultSettings(), stored, { inplace: false })
       : this.#deepMerge(defaultSettings(), stored);
+    const old = stored.rulesAssistance?.rules ?? {};
+    for (const key of ["hexDamageRider", "huntersMarkDamageRider"]) {
+      if (!Object.hasOwn(old, key) && Object.hasOwn(old, "sourceTargetDamageRiders")) resolved.rulesAssistance.rules[key] = old.sourceTargetDamageRiders;
+    }
+    return resolved;
   }
 
   static masterEnabled(candidate = null) {
@@ -26,16 +32,25 @@ export class RulesAssistanceSettingsService {
     const definition = this.definition(ruleIdOrKey);
     if (!definition) return false;
     const settings = this.settings(candidate);
+    const raw = candidate ?? globalThis.game?.settings?.get?.(MODULE_ID, "settings") ?? {};
+    // Preserve the original shared Hex/Hunter's Mark preference on upgrade.
+    if (["hex", "hunters-mark"].includes(definition.ruleId)) {
+      const rules = raw.rulesAssistance?.rules ?? {};
+      return (rules[definition.key] ?? rules.sourceTargetDamageRiders ?? settings.rulesAssistance?.rules?.[definition.key]) !== false;
+    }
     return settings.rulesAssistance?.rules?.[definition.key] !== false;
   }
 
   static ruleEnabled(ruleIdOrKey, candidate = null) {
-    return this.masterEnabled(candidate) && this.configuredRuleEnabled(ruleIdOrKey, candidate);
+    const definition = this.definition(ruleIdOrKey);
+    if (!definition) return false;
+    return this.masterEnabled(candidate) && this.configuredRuleEnabled(ruleIdOrKey, candidate)
+      && !DASCompatibilityService.delegated(definition.ruleId);
   }
 
   static managedSummonFoldersEnabled(candidate = null) {
     const settings = this.settings(candidate);
-    return settings.rulesAssistance?.managedSummons?.organizeFolders !== false;
+    return !DASCompatibilityService.delegated("managed-summons") && settings.rulesAssistance?.managedSummons?.organizeFolders !== false;
   }
 
   static definition(ruleIdOrKey) {
@@ -47,7 +62,9 @@ export class RulesAssistanceSettingsService {
     const settings = this.settings(candidate);
     return RULES_ASSISTANCE_DEFINITIONS.filter(rule => !rule.requiresModule || globalThis.game?.modules?.get?.(rule.requiresModule)?.active).map(rule => ({
       ...rule,
-      enabled: settings.rulesAssistance?.rules?.[rule.key] !== false
+      enabled: this.configuredRuleEnabled(rule.ruleId, candidate),
+      delegated: DASCompatibilityService.delegated(rule.ruleId),
+      partialDelegation: DASCompatibilityService.atLeast("full") && ["contextual-roll-modifiers", "temporary-transformation-actor-cleanup"].includes(rule.ruleId)
     }));
   }
 
@@ -55,10 +72,16 @@ export class RulesAssistanceSettingsService {
     const rows = this.rows(candidate);
     return {
       masterEnabled: this.masterEnabled(candidate),
-      enabledCount: rows.filter(rule => rule.enabled).length,
+      enabledCount: rows.filter(rule => rule.enabled && !rule.delegated).length,
+      delegatedCount: rows.filter(rule => rule.delegated).length,
+      das: DASCompatibilityService.state(),
       totalCount: rows.length,
       rows
     };
+  }
+
+  static summaryText({ enabledCount, totalCount, delegatedCount }) {
+    return `${enabledCount} of ${totalCount} assistance rules enabled in CB. ${delegatedCount} managed by DAS.`;
   }
 
   static #deepMerge(base, other) {

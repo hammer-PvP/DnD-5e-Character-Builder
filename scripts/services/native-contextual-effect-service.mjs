@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { ContextualRollModifierService } from "./contextual-roll-modifier-service.mjs";
 import { EffectLifecycleService } from "./effect-lifecycle-service.mjs";
@@ -73,7 +74,7 @@ export class NativeContextualEffectService {
     for (const concentration of this.#effects(actor).filter(effect => this.#isConcentrationEffect(effect))) {
       const item = this.#sourceItem(actor, concentration);
       const adapter = OFFICIAL_EFFECT_ADAPTERS.find(row => this.#matchesAdapter(item, row));
-      if (!adapter || !adapter.concentration || adapter.target !== "self") continue;
+      if (!adapter || !adapter.concentration || adapter.target !== "self" || DASCompatibilityService.contextualDelegated(adapter.id)) continue;
       results.push(await this.#ensureEffect(actor, item, concentration, adapter, { reason }));
     }
     return results.filter(Boolean);
@@ -85,7 +86,7 @@ export class NativeContextualEffectService {
     const actor = activity?.actor;
     if (!item || !actor) return;
     const adapter = OFFICIAL_EFFECT_ADAPTERS.find(row => this.#matchesAdapter(item, row));
-    if (!adapter) return;
+    if (!adapter || DASCompatibilityService.contextualDelegated(adapter.id)) return;
 
     const concentration = EffectLifecycleService.concentrationEffectFromUsage(activity, results);
     if (adapter.concentration && !concentration) return;

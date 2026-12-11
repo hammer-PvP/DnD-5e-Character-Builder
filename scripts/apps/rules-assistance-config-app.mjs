@@ -37,6 +37,11 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
       enabledCount: summary.enabledCount,
       totalCount: summary.totalCount,
       rules: summary.rows,
+      dasStatus: summary.das.label,
+      dasVersionNotice: summary.das.versionNotice,
+      dasVersionUnreviewed: summary.das.enabled && !summary.das.sourceReviewed,
+      delegatedCount: summary.delegatedCount,
+      foldersDelegated: summary.rows.some(rule => rule.ruleId === "managed-summons" && rule.delegated),
       organizeManagedSummonFolders: RulesAssistanceSettingsService.managedSummonFoldersEnabled(settings)
     };
   }
@@ -69,10 +74,14 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
 
 
   #refreshSummary() {
-    const inputs = [...this.element.querySelectorAll('[data-rule-key] input[type="checkbox"]')];
-    const enabled = inputs.filter(input => input.checked).length;
+    const rows = [...this.element.querySelectorAll('[data-rule-key]')];
+    const delegated = rows.filter(row => row.dataset.delegated === "true").length;
+    const enabled = rows.filter(row => row.dataset.delegated !== "true"
+      && row.querySelector('input[type="checkbox"]')?.checked).length;
     const summary = this.element.querySelector("[data-assistance-rule-summary]");
-    if (summary) summary.innerHTML = `<strong>${enabled}</strong> of <strong>${inputs.length}</strong> assistance rules enabled.`;
+    if (summary) summary.textContent = RulesAssistanceSettingsService.summaryText({
+      enabledCount: enabled, totalCount: rows.length, delegatedCount: delegated
+    });
   }
 
   async #save(event) {
@@ -81,16 +90,19 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
     this.busy = true;
     try {
       const stored = game.settings.get(MODULE_ID, "settings") ?? {};
-      const settings = foundry.utils.mergeObject(defaultSettings(), stored, { inplace: false });
+      const settings = RulesAssistanceSettingsService.settings(stored);
       settings.rulesAssistance ??= {};
       settings.rulesAssistance.rules ??= {};
       settings.rulesAssistance.managedSummons ??= {};
-      settings.rulesAssistance.managedSummons.organizeFolders = Boolean(
-        this.element.querySelector('[name="managedSummons.organizeFolders"]')?.checked
-      );
+      const folders = this.element.querySelector('[name="managedSummons.organizeFolders"]');
+      if (folders && !folders.disabled && !RulesAssistanceSettingsService.rows(settings).some(rule => rule.ruleId === "managed-summons" && rule.delegated)) settings.rulesAssistance.managedSummons.organizeFolders = folders.checked;
+      const delegatedKeys = new Set(RulesAssistanceSettingsService.rows(settings)
+        .filter(rule => rule.delegated).map(rule => rule.key));
       for (const row of this.element.querySelectorAll("[data-rule-key]")) {
         const key = String(row.dataset.ruleKey ?? "");
-        if (!RulesAssistanceSettingsService.definition(key)) continue;
+        const definition = RulesAssistanceSettingsService.definition(key);
+        if (!definition || row.querySelector('input[type="checkbox"]')?.disabled
+          || delegatedKeys.has(key)) continue;
         settings.rulesAssistance.rules[key] = Boolean(row.querySelector('input[type="checkbox"]')?.checked);
       }
       await game.settings.set(MODULE_ID, "settings", settings);

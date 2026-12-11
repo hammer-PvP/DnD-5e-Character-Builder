@@ -227,6 +227,27 @@
                     <p class="hint"><strong>Optional; disabled by default.</strong> When enabled, Short Rest and Long Rest remain visible on character sheets but are locked until the GM grants that rest from Character Builder Tool. Each completed native rest consumes its grant. Disable this option to leave rests fully available under normal D&amp;D5e behavior.</p>
                   </div>
 
+                  <section class="cb-settings-form-group">
+                    <h3>Rest Management Settings</h3>
+                    <label>Short Rest Duration (minutes) <input type="number" name="restManagement.shortMinutes" value="{{settings.restManagement.shortMinutes}}" min="1" max="10080" step="1"></label>
+                    <label>Long Rest Duration (hours) <input type="number" name="restManagement.longHours" value="{{longRestHours}}" min="0.016666666666666666" max="168" step="any"></label>
+                    <label>Start of Day (hour) <input type="number" name="restManagement.startHour" value="{{settings.restManagement.startHour}}" min="0" max="23" step="1"></label>
+                    <p class="hint">Only global grants advance World Time. Individual grants never advance the clock.</p>
+                  </section>
+                  <section class="cb-settings-form-group">
+                    <h3>Survival Management Settings</h3>
+                    <p class="hint">Requires GM-managed global rests and an active native D&amp;D5e calendar. Individual administrative rests do not count survival days.</p>
+                    <label><input type="checkbox" name="requireSeparateSurvivalServings" {{checked settings.requireSeparateSurvivalServings}}> Require Separate Food and Drink Servings</label>
+                    <p class="hint">Off by default: one dual-purpose serving satisfies both needs. When enabled, separate servings are required.</p>
+                    {{#each settings.survivalManagement}}
+                    <fieldset>
+                      <legend>{{#if (dnd5eCharacterBuilderEq @key 'nutrition')}}Nutrition{{else}}Hydration{{/if}}</legend>
+                      <label><input type="checkbox" name="survivalManagement.{{@key}}.enabled" {{checked enabled}}> Enable management</label>
+                      <label>Grace period (days) <input type="number" name="survivalManagement.{{@key}}.grace" value="{{grace}}" min="0" max="365" step="1"></label>
+                      <label>Daily Exhaustion penalty <input type="number" name="survivalManagement.{{@key}}.penalty" value="{{penalty}}" min="1" max="6" step="1"></label>
+                    </fieldset>
+                    {{/each}}
+                  </section>
                   <hr>
                   <div class="cb-player-sheet-integrity-setting">
                     <div>
@@ -271,7 +292,7 @@
                         <strong>Rules Automation Assistance</strong>
                       </label>
                       <p class="hint">Helps automate selected rules and passive mechanics that are not fully handled by the D&amp;D5e system. Configure each assistance rule individually.</p>
-                      <p class="cb-rules-assistance-count" data-rules-assistance-summary>{{rulesAssistanceEnabledCount}} of {{rulesAssistanceRuleCount}} assistance rules enabled.</p>
+                      <p class="cb-rules-assistance-count" data-rules-assistance-summary>{{rulesAssistanceEnabledCount}} of {{rulesAssistanceRuleCount}} assistance rules enabled in CB. {{rulesAssistanceDelegatedCount}} managed by DAS.</p>
                     </div>
                     <button type="button" data-action="configure-assistance-rules">
                       <i class="fa-solid fa-sliders"></i> Configure Assistance Rules

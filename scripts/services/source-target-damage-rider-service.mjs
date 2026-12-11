@@ -49,7 +49,11 @@ export class SourceTargetDamageRiderService {
   }
 
   static enabled() {
-    return RulesAssistanceSettingsService.ruleEnabled(RULE_ID);
+    return ADAPTERS.some(adapter => this.#adapterEnabled(adapter));
+  }
+
+  static #adapterEnabled(adapter) {
+    return Boolean(adapter && RulesAssistanceSettingsService.ruleEnabled(adapter.sourceIdentifier));
   }
 
   static diagnostics(actor) {
@@ -74,7 +78,7 @@ export class SourceTargetDamageRiderService {
       const resolved = this.#resolveEffectSource(effect);
       if (!resolved?.sourceItem || resolved.controllerActor?.uuid !== attack.actor.uuid) continue;
       const adapter = ADAPTERS.find(row => row.sourceIdentifier === resolved.sourceItem.system?.identifier);
-      if (!adapter || (adapter.status && !effect.statuses?.has?.(adapter.status))) continue;
+      if (!this.#adapterEnabled(adapter) || (adapter.status && !effect.statuses?.has?.(adapter.status))) continue;
       const rider = this.#selectRiderActivity(attack.actor, resolved.sourceItem, adapter);
       if (rider) matches.push({ effect, rider, adapter });
     }
@@ -118,7 +122,7 @@ export class SourceTargetDamageRiderService {
 
     const sourceIdentifier = activity?.item?.system?.identifier;
     const adapter = ADAPTERS.find(row => row.sourceIdentifier === sourceIdentifier);
-    if (adapter?.effectApplication !== "direct-native-choice") return;
+    if (!this.#adapterEnabled(adapter) || adapter.effectApplication !== "direct-native-choice") return;
 
     const declaredEffectIds = this.#declaredEffectIds(activity);
     if (!declaredEffectIds.length) return;
@@ -326,7 +330,7 @@ export class SourceTargetDamageRiderService {
     if (!this.enabled() || !data || typeof data !== "object") return;
 
     const statuses = new Set(Array.from(data.statuses ?? effect?.statuses ?? []));
-    const candidates = ADAPTERS.filter(adapter => adapter.bindAppliedEffect && (!adapter.status || statuses.has(adapter.status)));
+    const candidates = ADAPTERS.filter(adapter => this.#adapterEnabled(adapter) && adapter.bindAppliedEffect && (!adapter.status || statuses.has(adapter.status)));
     if (!candidates.length) return;
 
     const originUuid = data.origin ?? effect?.origin ?? null;

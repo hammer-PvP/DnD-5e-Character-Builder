@@ -1,3 +1,39 @@
+## 0.10.3 — Native Consumable Compatibility Fix
+
+- Use D&D5e's derived `requiresSpellSlot` and native effective consumption cost rather than the serialized Spell Slot default. This permits normal Heal consumables such as Goodberry's Magical Berries without an item-specific exception.
+- Resolve deterministic one-serving costs with the native consumption target resolver at base scaling. Ignore genuinely zero-cost targets, retain safeguards against additional resource consumption and ambiguous or unsupported automatic use, and show specific incompatibility reasons in the explorer.
+- Preserve the v0.10.2 Explorer layout, selection, optional separate servings, partial or empty rest confirmation, native healing/effect pipeline, Item Creator ownership, and per-serving replay journal. No changes to Crafting Core, Wild Shape, DAS compatibility services or rest execution.
+- QA: three exported Item fixtures (Magical Berries, Fresh Cane Juice, Messenger's Bread), directed Node mock tests and syntax/package validation. Target Foundry 14.371 / D&D5e 6.1.2, using supplied DAS Core 0.303.0 source. Live Foundry, multiplayer and Item Creator runtime QA remain pending; previous verified manifest versions retained.
+
+## 0.10.2 — Survival Supplies Explorer & Consumption Fix
+
+- Replace the looping missing-supplies confirmation with an explicit, selection-bound Keeper confirmation; allow empty and partial selections, and notify if the native rest does not complete.
+- Separate the compact Food & Drinks summary from an independent searchable inventory explorer. Show all visible identified Food consumables with reasons for unsupported use, quantities, native properties, and benefits. Allow additional voluntary servings and repeated servings from the same stack.
+- Add optional Require Separate Food and Drink Servings (off by default). Count dual-purpose servings once by default; preserve GM-provided supplies and independently enabled needs.
+- Support unambiguous self-use Heal and Utility activities with native one-use consumption; preserve linked native effects and delegate Item Creator blueprint handling to its active runtime through the native use hooks. Journal each serving individually to prevent replay. Do not duplicate source stacking policy.
+- Fix Keeper busy-state restoration so previously disabled controls remain disabled. Preserve all Wild Shape, DAS compatibility, progression and global-rest services. Target Foundry 14.371 / D&D5e 6.1.2; live QA of the Item Creator runtime and native food effects remains pending. Previous verified manifest versions retained.
+
+## 0.10.1 — Rest Execution Fix & Character Keeper UX Polish
+
+- Native D&D5e rest execution uses a real ChatMessage request only where required by the native permission gate, instead of a boolean. Keep native chat results and the authoritative GM grant, with no additional World Time advance. Preserve native request document identity.
+- Preserve an uncertain rest session when closing Keeper; disable replay/discard, expose active-GM acknowledgement of already completed native recovery or administrative resolution without replay, and consume the original grant when resolving. Do not infer completion after an exception.
+- Move Food & Drinks into the existing Keeper action navigation; persist and confirm supplies, distinguish GM-provided supplies, fix missing-supplies confirmation and route Review Supplies to the dedicated action.
+- Expand GM Survival Status editing with independent day/level resets and a projected total. Preserve unrelated Exhaustion and native condition handling.
+- No changes to Wild Shape rules, lifecycle, Known Forms synchronization, DAS ownership, progression or global-rest UI. Target Foundry 14.371 / D&D5e 6.1.2; live QA pending. Previous manifest verified versions retained.
+
+## 0.10.0 — DAS Interoperability & Character Keeper 2.0 (rebuilt test build)
+
+- Rebuild from 0.9.943; restore the original Character Builder Tool markup and progression controls. Independent global-rest windows, eligible PCs without player owners, native NPC rest access, human-readable durations and hours in Long Rest settings.
+- Apply the agreed Full Automation ownership for Mage Armor, Wild Shape restoration, ammunition, summons, companion and steed. Disable delegated folders while preserving preferences; retain Summon Profile Level Guard, isolated fresh HP reconciliation and Beacon healing propagation. Keep approved known-form synchronization intact. Non-Wild Shape cleanup remains separate.
+- Add Survival Status in the existing 3-by-2 character sheet grid; green/yellow/red, owner read-only access, GM correction and condition-based Exhaustion updates with a journaled endpoint. Keep prior verified manifest versions until live QA.
+
+- **DAS compatibility correction (unpublished 0.10.0):** remove the exact-version execution gate. Display the installed version and a non-blocking warning for versions not yet source-reviewed; 0.302.0 and 0.303.0 are source-reviewed, not live-certified. Delegated rules remain owned by DAS across version updates. Show inactive CB checkboxes for delegated rows, preserve saved GM preferences, and retain the delegated count when editing rules or returning to Settings.
+- Add operational DAS detection, tier-based rule delegation and independent Hex/Hunter's Mark preferences; preserve uncovered CB assistance, warn about Weapon Mastery selection conflicts, synchronize committed Wild Shape forms, and delegate summon lifecycle in Full with fresh HP reconciliation.
+- Add global rest events, individual GM grants, native calendar validation, configurable duration/start of day, one world-time advance, and managed native execution without per-character clock advance. Respect calendar/manual daily recovery; preserve pending grants on calendar changes.
+- Add opt-in nutrition/hydration, inventory selection, GM-provided supplies, calendar-day deprivation ledger and native Exhaustion integration. Supported self-use food Activities run after rest and Keeper choices; uncertain execution is locked rather than automatically repeated.
+- Preserve the original Builder and Level Up functionality, independent CB assistance, existing homebrew settings, and the legacy unrestricted Rest Recovery adapter. Character Migrator and standalone Validator remain out of scope.
+- QA: Node syntax, directed mock tests and package integrity; live Foundry QA pending. Content-specific DAS coverage, native food effects, external Exhaustion attribution, multi-client concurrency and administrative repair of uncertain sessions require further validation. This is an installable test build, not a certified stable release. Previous manifest verified versions retained; target 14.371 / 6.1.2.
+
 ## 0.9.943 — Quality of Life, Bug Fix & Compatibility Update
 
 - **Pact of the Tome:** import the existing `readAdvancementRecords` helper to prevent a ReferenceError when applying Tome selections. Thanks to the community reporter for identifying the missing import and proposing the correction. The acquisition and maintenance logic is unchanged.

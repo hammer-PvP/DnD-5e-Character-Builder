@@ -1,3 +1,4 @@
+import { RestAccessService } from "./rest-access-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
 /**
@@ -15,6 +16,13 @@ export class RestSessionService {
   static async getOrCreate(actor, restType) {
     const type = restType === "short" ? "short" : "long";
     const current = this.get(actor);
+    const grant = RestAccessService.enabled() ? RestAccessService.entry(actor, type) : null;
+    if (RestAccessService.enabled() && !grant?.available && !current?.nativeRestCompleted) throw new Error("This rest is not authorized by the GM.");
+    if (current?.id && current.restType === type && !current.nativeRestCompleted && RestAccessService.enabled() && current.grantId !== grant?.grantId) {
+      // A legacy pre-0.10 session lacks a grant id. Do not silently bind its
+      // staged choices to a different authorization.
+      throw new Error("This rest session has an older authorization. Cancel its pending choices and reopen the rest.");
+    }
     if (current?.id && current.restType === type && current.status !== "complete") return current;
     if (current?.id && current.restType !== type && current.status !== "complete") {
       throw new Error(`Finish or cancel the pending ${current.restType === "short" ? "Short" : "Long"} Rest management session first.`);
@@ -22,6 +30,8 @@ export class RestSessionService {
     const session = {
       id: foundry.utils.randomID(),
       restType: type,
+      grantId: grant?.grantId ?? null,
+      grant: grant ? foundry.utils.deepClone(grant) : null,
       createdAt: Date.now(),
       createdBy: game.user.id,
       status: "pending",
@@ -82,6 +92,7 @@ export class RestSessionService {
 
   static async markNativeRestCompleted(actor, result = null) {
     return this.update(actor, {
+      nativeExecutionPending: false,
       nativeRestCompleted: true,
       nativeRestCompletedAt: Date.now(),
       nativeRestResult: result ? this.#serializableRestResult(result) : null,
@@ -92,6 +103,7 @@ export class RestSessionService {
   static async discardChanges(actor, { preserveRollLocks = true } = {}) {
     const current = this.get(actor);
     if (!current?.id) throw new Error("No Character Keeper rest session is active.");
+    if (current.nativeExecutionPending && !current.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution.");
     if (current.nativeRestCompleted) {
       throw new Error("The native rest already completed. Use recovery to discard only the pending Character Keeper changes.");
     }
@@ -103,6 +115,9 @@ export class RestSessionService {
     // a new value so the reset is a true replacement rather than a merge.
     const next = foundry.utils.deepClone(current);
     next.operations = {};
+    next.supplySelection = { ids: [], confirmed: false };
+    next.supplyPlan = null;
+    next.survivalPlan = null;
     next.completedActionIds = [];
     next.restDecisionPreparation = null;
     next.rollLocks = preserveRollLocks
@@ -132,7 +147,39 @@ export class RestSessionService {
   static async cancel(actor) {
     const session = this.get(actor);
     if (!session?.id) return;
+    if (session.nativeExecutionPending && !session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution.");
     if (session.nativeRestCompleted) throw new Error("This rest has already completed and its pending Character Keeper changes must be applied or recovered.");
+    await this.clear(actor);
+  }
+
+  static #assertRecoveryGM(actor) {
+    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id) || !actor?.isOwner) throw new Error("Only the active GM may resolve an interrupted rest.");
+  }
+
+  // Explicit administrative acknowledgement, never rerun an uncertain native rest.
+  static async acknowledgeNativeCompletion(actor, sessionId) {
+    this.#assertRecoveryGM(actor);
+    const session = this.get(actor);
+    if (!session?.nativeExecutionPending || session.nativeRestCompleted || session.id !== sessionId) throw new Error("The interrupted rest session changed.");
+    return this.update(actor, { nativeExecutionPending: false, nativeRestCompleted: true,
+      nativeRestCompletedAt: Date.now(), status: "applying", nativeRestResult: { administrativeConfirmation: true },
+      recoveryAcknowledgedBy: game.user.id, recoveryAcknowledgedAt: Date.now() });
+  }
+
+  static async resolveInterrupted(actor, sessionId) {
+    this.#assertRecoveryGM(actor);
+    const session = this.get(actor);
+    if (!session || session.id !== sessionId || !(session.nativeExecutionPending || session.nativeRestCompleted)) throw new Error("The interrupted rest session changed.");
+    if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) throw new Error("A separate failed transaction requires GM inspection first.");
+    // Resolve without applying or reversing ANY actor changes. Consume only
+    // the original grant; the GM must reconcile partially applied operations.
+    if (session.grantId) {
+      const grant = RestAccessService.entry(actor, session.restType);
+      if (grant?.grantId !== session.grantId) throw new Error("The original rest authorization is missing or changed.");
+      if (grant.available) await RestAccessService.consume(actor, session.restType, { grantId: session.grantId, restSessionId: session.id, administrativelyResolved: true });
+      else if (!grant.consumedAt || grant.restSessionId !== session.id) throw new Error("The original authorization was not consumed by this session.");
+      if (RestAccessService.entry(actor, session.restType)?.available) throw new Error("Could not consume the original authorization.");
+    }
     await this.clear(actor);
   }
 
@@ -140,17 +187,20 @@ export class RestSessionService {
     const session = this.get(actor);
     if (!session?.id) return;
     if (!session.nativeRestCompleted) throw new Error("This Character Keeper session can still be cancelled normally.");
+    if (session.survivalPlan && (!session.suppliesApplied || !session.survivalApplied)) throw new Error("Mandatory survival operations remain pending.");
     if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) {
       throw new Error("This Actor is safety-locked after a failed Character Keeper rollback. A GM must inspect it before the session can be cleared.");
     }
+    // Discarding optional Keeper work must never re-authorize an already
+    // completed native rest.
+    if (session.grantId) await RestAccessService.consume(actor, session.restType, { grantId:session.grantId, restSessionId:session.id });
     await this.clear(actor);
   }
 
   static #serializableRestResult(result) {
-    try {
-      return foundry.utils.deepClone(result);
-    } catch (_error) {
-      return { completed: true };
-    }
+    return { completed: true, type: result.type ?? null,
+      messageId: result.message?.id ?? null,
+      dhp: Number.isFinite(result.dhp) ? result.dhp : null,
+      dhd: Number.isFinite(result.dhd) ? result.dhd : null };
   }
 }

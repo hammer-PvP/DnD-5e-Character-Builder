@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 
@@ -68,7 +69,7 @@ export class TransformationActorCleanupService {
    * original Actor. Other transformation presets remain completely native.
    */
   static async wrapRevertOriginalForm(actor, wrapped, args = []) {
-    if (!actor || typeof wrapped !== "function" || !this.wildShapeLifecycleEnabled() || !this.#isWildShape(actor)) {
+    if (!actor || typeof wrapped !== "function" || !this.wildShapeLifecycleEnabled() || DASCompatibilityService.wildShapeDelegated(actor) || !this.#isWildShape(actor)) {
       return wrapped(...args);
     }
 
@@ -90,7 +91,7 @@ export class TransformationActorCleanupService {
   }
 
   static #restoreWildShapeAtZeroHp(actor) {
-    if (!this.wildShapeLifecycleEnabled() || !actor || !this.#isWildShape(actor)) return;
+    if (!this.wildShapeLifecycleEnabled() || !actor || DASCompatibilityService.wildShapeDelegated(actor) || !this.#isWildShape(actor)) return;
     if (Number(actor.system?.attributes?.hp?.value ?? 0) > 0) return;
     if (!actor.isOwner) return;
 
@@ -113,7 +114,7 @@ export class TransformationActorCleanupService {
   }
 
   static #capture(actor) {
-    if (!this.enabled() || !actor || game.user?.isGM) return;
+    if (!this.enabled() || !actor || game.user?.isGM || DASCompatibilityService.wildShapeDelegated(actor)) return;
     const originalActorId = String(actor.getFlag?.("dnd5e", "originalActor") ?? "").trim();
     if (!originalActorId || !actor.getFlag?.("dnd5e", "isPolymorphed")) return;
 
@@ -122,7 +123,7 @@ export class TransformationActorCleanupService {
       .map(String).filter(id => id && id !== originalActorId))];
     const temporaryActorIds = candidateIds.filter(id => {
       const candidate = game.actors?.get?.(id);
-      if (!candidate) return false;
+      if (!candidate || DASCompatibilityService.wildShapeDelegated(candidate)) return false;
       return String(candidate.getFlag?.("dnd5e", "originalActor") ?? "") === originalActorId;
     });
     if (!temporaryActorIds.length) return;
@@ -132,7 +133,8 @@ export class TransformationActorCleanupService {
       originalActorId,
       temporaryActorIds,
       requesterId: game.user?.id ?? null,
-      capturedAt: Date.now()
+      capturedAt: Date.now(),
+      wildShape: this.#isWildShape(actor)
     });
   }
 
@@ -183,7 +185,7 @@ export class TransformationActorCleanupService {
   }
 
   static async #handleRequest(payload) {
-    if (!this.enabled()) return;
+    if (!this.enabled() || (payload?.wildShape && DASCompatibilityService.atLeast("full"))) return;
     await this.#execute(payload);
   }
 
@@ -200,7 +202,7 @@ export class TransformationActorCleanupService {
     const safeIds = requestedIds.filter(id => {
       if (!id || id === originalActorId) return false;
       const candidate = game.actors?.get?.(id);
-      if (!candidate) return false;
+      if (!candidate || DASCompatibilityService.wildShapeDelegated(candidate)) return false;
       // originalActor survives the native player's flag cleanup and is the
       // authoritative proof that this document belongs to this transformation
       // chain. Never infer temporary status from name/type/folder/ownership.

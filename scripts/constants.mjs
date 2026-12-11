@@ -1,5 +1,5 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.9.943";
+export const MODULE_VERSION = "0.10.3";
 export const MODULE_BUILD = "quality-of-life-compatibility";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
@@ -145,10 +145,17 @@ export const RULES_ASSISTANCE_DEFINITIONS = Object.freeze([
     tag: "Roll Context"
   }),
   Object.freeze({
-    key: "sourceTargetDamageRiders",
-    ruleId: "source-target-damage-riders",
-    label: "Source-to-Target Damage Riders",
-    description: "Adds native damage rider Activities when the attacker's own mark or curse is active on the selected target. Hunter's Mark and Hex use this generic relationship.",
+    key: "hexDamageRider",
+    ruleId: "hex",
+    label: "Hex",
+    description: "Applies the native Hex effect choice and its source-owned damage rider.",
+    tag: "Damage Context"
+  }),
+  Object.freeze({
+    key: "huntersMarkDamageRider",
+    ruleId: "hunters-mark",
+    label: "Hunter's Mark",
+    description: "Adds the source-owned Hunter's Mark damage rider when its mark is active.",
     tag: "Damage Context"
   }),
   Object.freeze({
@@ -245,7 +252,7 @@ export const RULES_ASSISTANCE_DEFINITIONS = Object.freeze([
 ]);
 
 export function defaultRulesAssistanceRules() {
-  return Object.fromEntries(RULES_ASSISTANCE_DEFINITIONS.map(rule => [rule.key, rule.defaultEnabled !== false]));
+  return Object.fromEntries(RULES_ASSISTANCE_DEFINITIONS.filter(rule => !["hex", "hunters-mark"].includes(rule.ruleId)).map(rule => [rule.key, rule.defaultEnabled !== false]));
 }
 
 export const GLANCING_BLOW_BAND_DEFINITIONS = Object.freeze([
@@ -427,6 +434,9 @@ export function defaultSettings() {
     shortRestHomebrewCooldownMinutes: 5,
     blindSkillToolChecks: false,
     gmManagedRestAccess: false,
+    restManagement: { shortMinutes: 60, longMinutes: 480, startHour: 6 },
+    requireSeparateSurvivalServings: false,
+    survivalManagement: { nutrition: { enabled: false, grace: 4, penalty: 1 }, hydration: { enabled: false, grace: 0, penalty: 1 } },
     playerSheetIntegrity: false,
     playerSheetIntegrityConfig: {
       rules: defaultPlayerSheetIntegrityRules(),

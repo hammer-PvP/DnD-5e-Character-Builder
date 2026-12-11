@@ -1,3 +1,4 @@
+import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { activeWarcraft } from "./warcraft-progression-service.mjs";
 import { documentFingerprint, fieldChanges, reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
@@ -269,6 +270,7 @@ export class LevelUpCommitService {
       await this.#deleteSafetyBackup(safetyBackup);
       safetyBackup = null;
       await progress(100, "Complete", "The Level Up was applied successfully.");
+      await DASKnownFormsSyncService.safelySync(actor);
       return { actor, history: history.at(-1), newMaximum, newValue, transactionToken: token };
     } catch (error) {
       console.error(`${MODULE_ID} | Level Up commit failed during ${stage}.`, error);

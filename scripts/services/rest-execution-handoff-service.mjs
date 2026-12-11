@@ -1,3 +1,8 @@
+import { SurvivalManagementService } from "./survival-management-service.mjs";
+import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
+import { RestAccessService } from "./rest-access-service.mjs";
+import { RestSessionService } from "./rest-session-service.mjs";
+import { GlobalRestService } from "./global-rest-service.mjs";
 const REST_RECOVERY_MODULE_ID = "rest-recovery";
 const REST_RECOVERY_APP_CLASS = "rest-recovery-rest-workflow";
 const DISCOVERY_FAILSAFE_MS = 5000;
@@ -13,10 +18,13 @@ const COMPLETION_FAILSAFE_MS = 30000;
  */
 export class RestExecutionHandoffService {
   static #pending = new Map();
+  static #executing = new Set();
 
   static restRecoveryActive() {
     return game.modules.get(REST_RECOVERY_MODULE_ID)?.active === true;
   }
+
+  static isExecuting(actor) { return this.#executing.has(actor?.uuid ?? actor?.id); }
 
   static provider() {
     return this.restRecoveryActive() ? REST_RECOVERY_MODULE_ID : "dnd5e";
@@ -24,7 +32,22 @@ export class RestExecutionHandoffService {
 
   static async execute(actor, restType, restConfig = {}, { sessionId = null } = {}) {
     if (!actor || actor.type !== "character") throw new Error("A Player Character Actor is required to start a rest.");
+    const key = actor.uuid ?? actor.id;
+    if (this.#executing.has(key)) throw new Error("A native rest is already executing for this character.");
+    this.#executing.add(key);
+    try { return await this.#execute(actor, restType, restConfig, sessionId); }
+    finally { this.#executing.delete(key); }
+  }
+
+  static async #execute(actor, restType, restConfig, sessionId) {
     const type = restType === "short" ? "short" : "long";
+    const managed = RestAccessService.enabled();
+    const grant = managed ? RestAccessService.entry(actor, type) : null;
+    const session = RestSessionService.get(actor);
+    if (managed && (!grant?.available || !session?.id || session.id !== sessionId || session.grantId !== grant.grantId || session.nativeRestCompleted)) throw new Error("The rest authorization is missing, stale, or already used.");
+    if (session?.nativeExecutionPending && !session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review it.");
+    if (grant?.scope === "global") CalendarIntegrationService.requireActive(grant.calendarId);
+    if (managed && this.restRecoveryActive()) throw new Error("Disable Rest Recovery before using GM-managed rests. Character Builder now manages rest timing directly.");
     const provider = this.provider();
     const config = {
       ...this.#cloneConfig(restConfig),
@@ -32,16 +55,70 @@ export class RestExecutionHandoffService {
       characterBuilderRestBypass: true
     };
 
+    // The native request field is a foreign ChatMessage document, not a bypass boolean.
+    const Message = foundry.documents.BaseChatMessage;
+    if (!(config.request instanceof Message)) delete config.request;
+    if (managed) {
+      config.advanceTime = false;
+      config.advanceBastionTurn = false;
+      config.duration = grant.duration ?? (type === "short" ? GlobalRestService.settings().shortMinutes : GlobalRestService.settings().longMinutes);
+      const clock = grant.scope === "global" ? CalendarIntegrationService.requireActive(grant.calendarId) : null;
+      // Calendar-managed recharge is handled by the single world-time advance.
+      // Manual recharge occurs once per actor only when the global event crosses a date boundary.
+      const newDate = clock && Number.isFinite(grant.worldTimeFrom) && Number.isFinite(grant.worldTimeTo)
+        && SurvivalManagementService.dayAt(clock.calendar, grant.worldTimeTo) > SurvivalManagementService.dayAt(clock.calendar, grant.worldTimeFrom);
+      config.newDay = Boolean(newDate);
+      config.recoverDailyUses = Boolean(newDate && clock.manualRecovery);
+      if (session?.survivalPlan) config.exhaustionDelta = 0; // selective recovery is performed once after supplies by SurvivalManagementService
+      if (type === "long" && !session?.survivalPlan && SurvivalManagementService.recoveryBlocked(actor)) config.exhaustionDelta = 0;
+    }
     if (provider === "dnd5e") {
-      const result = await actor.initiateRest(config);
-      return {
-        completed: Boolean(result),
-        cancelled: !result,
-        failed: false,
-        provider,
-        result: result || null,
-        sessionId
-      };
+      // A native result alone is not proof of completion: preRestCompleted can veto
+      // the update while returning a result. Observe the actual completion hook.
+      let completed = false;
+      const hook = Hooks.on("dnd5e.restCompleted", (target, _result, rest) => {
+        if (target === actor && rest?.type === type && rest?.characterBuilderRestBypass) completed = true;
+      });
+      // The native dialog can return different duration/newDay options. Reapply
+      // the authoritative grant immediately after it closes and before recovery.
+      const before = managed ? Hooks.on(`dnd5e.${type}Rest`, (target, rest) => {
+        if (target !== actor || !rest?.characterBuilderRestBypass) return;
+        if (grant.scope === "global") {
+          const clock = CalendarIntegrationService.status();
+          if (!clock.active || (grant.calendarId && clock.id !== grant.calendarId)) return false;
+        }
+        for (const key of ["advanceTime", "advanceBastionTurn", "duration", "newDay", "recoverDailyUses", "exhaustionDelta"]) {
+          if (Object.hasOwn(config, key)) rest[key] = config[key];
+        }
+      }) : null;
+      try {
+        if (managed) {
+          // The GM or an unrestricted player needs no native request at all.
+          // For restricted player rests, create a genuine request linked to the
+          // existing one-use CB authorization. Never change allowRests globally.
+          if (!game.user.isGM && !game.settings.get("dnd5e", "allowRests") && !config.request) {
+            const previous = game.messages.get(session.nativeRequestId);
+            const valid = previous instanceof Message && previous.getFlag("dnd5e-character-builder", "restGrantId") === grant.grantId;
+            config.request = valid ? previous : await ChatMessage.create({
+              type: "request", flavor: `Character Builder — ${RestAccessService.label(type)} authorization`,
+              speaker: ChatMessage.getSpeaker({ actor }),
+              flags: { "dnd5e-character-builder": { restGrantId: grant.grantId } },
+              system: { handler: "rest", button: { icon: CONFIG.DND5E.restTypes[type].icon ?? "fa-solid fa-bed", label: RestAccessService.label(type) },
+                data: { type, advanceTime: false, advanceBastionTurn: false }, targets: [{ actor: actor.uuid }] }
+            });
+            if (!(config.request instanceof Message)) throw new Error("Could not create the native rest request. No rest was executed.");
+            await RestSessionService.update(actor, { nativeRequestId: config.request.id });
+          }
+          await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id });
+        }
+        if (!managed && session?.id) await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id });
+        const result = await actor.initiateRest(config);
+        if (session?.id) {
+          if (completed) await RestSessionService.markNativeRestCompleted(actor, result);
+          else await RestSessionService.update(actor, { nativeExecutionPending: false });
+        }
+        return { completed, cancelled: !completed, failed: false, provider, result: completed ? result : null, sessionId };
+      } finally { Hooks.off("dnd5e.restCompleted", hook); if (before != null) Hooks.off(`dnd5e.${type}Rest`, before); }
     }
 
     return this.#executeRestRecovery(actor, type, config, { sessionId });
@@ -210,7 +287,7 @@ export class RestExecutionHandoffService {
   static #cloneConfig(config = {}) {
     const copy = {};
     for (const [key, value] of Object.entries(config ?? {})) {
-      if (typeof value === "function") {
+      if (key === "request" || typeof value === "function") {
         copy[key] = value;
         continue;
       }

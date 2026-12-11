@@ -60,6 +60,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       isGM: game.user.isGM,
       tutorialSuppressed: SplashTutorialService.isSuppressed(),
       settings,
+      longRestHours: settings.restManagement.longMinutes / 60,
       rulesModes: Object.values(RULES_MODES).map(mode => ({
         ...mode,
         selected: settings.rulesMode === mode.id
@@ -68,6 +69,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       availableSourceCount: settings.sources.length,
       rulesAssistanceEnabledCount: rulesAssistanceSummary.enabledCount,
       rulesAssistanceRuleCount: rulesAssistanceSummary.totalCount,
+      rulesAssistanceDelegatedCount: rulesAssistanceSummary.delegatedCount,
       playerSheetIntegrityEnabledCount: playerSheetIntegritySummary.enabledCount,
       playerSheetIntegrityRuleCount: playerSheetIntegritySummary.totalCount,
       unpreparedSpellUsageLabel: playerSheetIntegritySummary.unpreparedSpellUsageLabel,
@@ -240,6 +242,17 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       halfLongRestRecoveryOnShortRest: form.querySelector('[name="halfLongRestRecoveryOnShortRest"]')?.checked ?? false,
       shortRestHomebrewCooldownMinutes,
       blindSkillToolChecks: form.querySelector('[name="blindSkillToolChecks"]')?.checked ?? false,
+      restManagement: {
+        shortMinutes: Number(form.querySelector('[name="restManagement.shortMinutes"]')?.value ?? 60),
+        longMinutes: Math.round(Number(form.querySelector('[name="restManagement.longHours"]')?.value ?? 8) * 60),
+        startHour: Number(form.querySelector('[name="restManagement.startHour"]')?.value ?? 6)
+      },
+      requireSeparateSurvivalServings: form.querySelector('[name="requireSeparateSurvivalServings"]')?.checked === true,
+      survivalManagement: Object.fromEntries(["nutrition", "hydration"].map(key => [key, {
+        enabled: form.querySelector(`[name="survivalManagement.${key}.enabled"]`)?.checked === true,
+        grace: Number(form.querySelector(`[name="survivalManagement.${key}.grace"]`)?.value ?? (key === "nutrition" ? 4 : 0)),
+        penalty: Number(form.querySelector(`[name="survivalManagement.${key}.penalty"]`)?.value ?? 1)
+      }])),
       gmManagedRestAccess: form.querySelector('[name="gmManagedRestAccess"]')?.checked ?? false,
       playerSheetIntegrity: form.querySelector('[name="playerSheetIntegrity"]')?.checked ?? false,
       playerSheetIntegrityConfig,
@@ -259,6 +272,12 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       insertValues: true
     });
 
+    for (const rule of Object.values(settings.survivalManagement)) {
+      if (!Number.isInteger(rule.grace) || rule.grace < 0 || rule.grace > 365 || !Number.isInteger(rule.penalty) || rule.penalty < 1 || rule.penalty > 6) return ui.notifications.error("Invalid survival grace period or exhaustion penalty.");
+      if (rule.enabled && !settings.gmManagedRestAccess) return ui.notifications.error("Survival Management requires GM-Managed Rest Availability.");
+    }
+    const { shortMinutes, longMinutes, startHour } = settings.restManagement;
+    if (![shortMinutes, longMinutes].every(v => Number.isInteger(v) && v >= 1 && v <= 10080) || !Number.isInteger(startHour) || startHour < 0 || startHour > 23) return ui.notifications.error("Invalid rest duration or start of day.");
     if (!Object.values(settings.abilityMethods).some(Boolean)) {
       return ui.notifications.error("Enable at least one Ability Score method.");
     }
@@ -358,7 +377,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
   refreshRulesAssistanceSummary(settings = null) {
     const summary = RulesAssistanceSettingsService.summary(settings);
     const element = this.element?.querySelector?.("[data-rules-assistance-summary]");
-    if (element) element.textContent = `${summary.enabledCount} of ${summary.totalCount} assistance rules enabled.`;
+    if (element) element.textContent = RulesAssistanceSettingsService.summaryText(summary);
   }
 
   refreshPlayerSheetIntegritySummary(settings = null) {

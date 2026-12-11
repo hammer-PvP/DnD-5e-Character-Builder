@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 
@@ -200,7 +201,7 @@ export class ContextualRollModifierService {
           console.warn(`${MODULE_ID} | Contextual effect provider ${provider.id} failed.`, error);
           continue;
         }
-        if (!declaration || Number(declaration.schema ?? SCHEMA_VERSION) > SCHEMA_VERSION) continue;
+        if (!declaration || Number(declaration.schema ?? SCHEMA_VERSION) > SCHEMA_VERSION || DASCompatibilityService.contextualDelegated(declaration.source?.adapterId)) continue;
         for (const raw of declaration.modifiers ?? []) {
           const modifier = this.#normalizeModifier(raw);
           if (!modifier || !this.#modifierMatches(modifier, context)) continue;

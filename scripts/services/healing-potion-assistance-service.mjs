@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceFormulaService } from "./rules-assistance-formula-service.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
@@ -67,6 +68,7 @@ export class HealingPotionAssistanceService {
       const eligibility = this.eligibility(item);
       if (!eligibility.eligible) return this.#removeManaged(item, managed);
       const sourceActivity = eligibility.activity;
+      if (DASCompatibilityService.potionDelegated(sourceActivity)) return this.#removeManaged(item, managed);
       const max = RulesAssistanceFormulaService.maximizeNumericDice(sourceActivity.healing?.formula ?? "");
       if (!max.compatible) return this.#removeManaged(item, managed);
 

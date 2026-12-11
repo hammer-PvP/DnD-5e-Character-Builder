@@ -1,6 +1,47 @@
 # Character Builder
 
-**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14.
+> **Version 0.10.3 — Native Consumable Compatibility Fix.** Test build targeting Foundry 14.371 and D&D5e 6.1.2. Live GM/player QA is pending. Back up your world and use a test world first. The manifest retains the previous verified versions.
+
+## Character Keeper 2.0 — GM guide
+
+### Configure the world
+
+1. In **Game Settings → Configure Settings → D&D5e → Calendar Configuration**, enable the native calendar and select a valid calendar. Reload the world when required. Character Builder does not change these settings automatically.
+2. In **Character Builder Settings**, enable **GM-Managed Rest Availability**. Set Short Rest Duration (60 minutes by default), Long Rest Duration (8 hours), and Start of Day (06:00).
+3. Disable Rest Recovery 5e before using managed rests. The optional legacy adapter remains available for unrestricted rest workflows only.
+4. Optionally enable Nutrition Management and/or Hydration Management. Both are off by default. Nutrition defaults to four grace days and one Exhaustion level per subsequent deprivation day; hydration defaults to zero grace days and one level per deprivation day.
+
+### Grant and complete rests
+
+- Open **Character Builder Tool**. Click Grant Short Rest or Grant Long Rest to open its own configuration window. The original progression, XP and Epic Boon layout remains unchanged. Global Rest controls apply to all eligible completed Player Characters, including offline owners and characters without assigned users, independently of the working Group or character selection. An active native calendar is required even for Do Not Advance World Time.
+- Short Rest: advance the configured duration or leave World Time unchanged. Long Rest: advance the configured duration, advance to the next configured start-of-day at or after the minimum rest duration, or leave World Time unchanged. Food Provided and Drinks Provided satisfy the corresponding survival need for the granted event.
+- The active GM grants the rest and World Time advances once. Players or the GM complete the rest from their sheets (NPC rests remain native and unrestricted by CB); the native rest runs without further time advancement. Calendar-controlled daily recovery stays native; when manual daily recovery is enabled, a global event crossing a date boundary requests native daily recovery per Actor.
+- For an individual administrative rest, use **Grant Short Rest** or **Grant Long Rest** in the GM character-sheet header controls. This does not advance time or require supplies; a calendar is not required. Revoke unused grants there. A pending Keeper session must first be resolved. Only one pending authorization/session per Actor is accepted; subsequent global events are blocked until pending grants/sessions are completed or revoked.
+- If the calendar is disabled or changed, pending global grants are preserved until the original calendar is restored. For an incomplete global event, use **Resume Incomplete Global Rest**. An ambiguous clock write is not automatically repeated; inspect the planned endpoint before retrying. Do not rewind the clock to force a retry.
+
+### Food, drinks and Exhaustion
+
+Click the utensil icon in the existing character-sheet button grid (row 1, column 2) to open **Survival Status** at any time. Green means healthy, yellow means at risk, and red means deprivation beyond the grace period. Owners can view status; the active GM can click Adjust Survival Status, correct tracked days and levels independently, and save. Reset Deprivation Counters leaves Exhaustion intact; Reset All Survival Penalties removes only tracked survival levels. The projected total preserves other Exhaustion sources. Adjustments do not advance time or execute a rest. The button is hidden for excluded actors and when both survival systems are disabled.
+
+During a managed global Long Rest, open **Food & Drinks** in the left-hand Available Actions list, then click **Select Food & Drinks**. The independent inventory explorer lists Food consumables, supports search and Food/Drinks/Selected filters, shows available servings and allows selecting multiple servings per item. Confirm Selection returns to a compact summary without consuming anything. Choose additional supplies even after both needs are satisfied. Unclassified Food is visible but satisfies neither need; unavailable or unsupported items show their reason. Native `nutritious` and `hydrating` properties determine satisfaction, with the existing structured ration/fresh-water fallbacks. GM-provided supplies require no inventory item. **Require Separate Food and Drink Servings** is off by default; one dual-purpose serving then satisfies both needs. If enabled, two servings (even from the same stack) may be assigned to the two needs; only enabled needs count.
+
+If an enabled need remains unsatisfied, Continue Long Rest opens an explicit confirmation in the Food & Drinks action. Select **Continue Without Supplies** to proceed or Review Supplies to revise the selection. This is not an authorization gate. The native rest and Keeper changes run first; each confirmed serving is then consumed once. Supported unambiguous self-use Utility and Heal Activities use their native item-use consumption; ordinary effectless one-serving stacks are also supported. Eligibility is based on the native activity's effective Spell Slot requirement and deterministic consumption cost, not serialized `consumption.spellSlot` defaults. For example, Magical Berries from Goodberry can be used without changing that default. The activity must consume exactly one use of its own item without another nonzero resource cost. Ambiguous, linked, or interactive activities remain available for manual use outside the automatic rest flow, with a reason shown in the explorer. Foods created by spells or homebrew are classified by the same native Food properties, regardless of origin. Native healing uses the system's damage/healing roll and actor application; linked native effects use native effect application. Item Creator consumable blueprints are delegated to its active runtime through normal item-use hooks, not copied by CB. Stacking, duration and expiration remain the responsibility of the source runtime. Unsupported activities are not silently consumed. Live QA of Item Creator runtime effects, healing and delayed player completion is required; buffs start at the actual post-rest use time (normally the global event's new time), not a retroactively rewritten clock.
+
+The survival ledger records calendar days, not number of rests. A second rest on the same day does not add another daily penalty. Days skipped between tracked rests are provisionally counted as deprivation; the first recorded event establishes the ledger. Supplying the need resets its consecutive-day counter, not accumulated Exhaustion. For a survival-managed Long Rest, CB disables automatic native recovery and applies at most one eligible existing level of recovery through the native Exhaustion condition before calculating new penalties. Native malnourished/dehydrated effects independently block recovery. CB stores attribution in Actor flags and uses the native Exhaustion condition. It does not automatically add or remove those separate native condition effects. If total Exhaustion is reduced externally, tracked levels are reconciled conservatively (nutrition first, then hydration); the exact cause of an external adjustment is not knowable from the total alone.
+
+Interrupted consumption or native rest with uncertain results is safety-locked rather than retried automatically. The GM must inspect the Actor, items and effects; use a backup/test world for this build. Close Character Keeper safely with Close or X; reopen the same granted rest. The active GM can choose Confirm Native Rest Completed after inspecting the Actor (then Apply Pending Changes), or Resolve Without Replay to consume the grant and close the session without applying further operations. The latter requires manual reconciliation of any partial choices, effects or supplies. Never acknowledge a native rest that did not complete. Cross-client crash/race validation remains pending.
+
+### Optional DAS interoperability
+
+DAS is not a dependency. Character Builder delegates its assigned rules when the DAS automation engine is operational, according to the selected automation tier and relevant settings. The installed version is displayed for diagnosis only: versions 0.302.0 and 0.303.0 were source-reviewed, and other versions show a non-blocking warning. Live interoperability QA remains pending. **Rules Automation Assistance** shows delegated CB checkboxes disabled and unchecked, marked Managed by DAS, without changing the stored CB preferences. When DAS is absent, inactive or its automation is paused, CB uses its saved preferences. Updating DAS does not by itself restore CB automation. Full automation delegates Mage Armor, Hunter’s Mark, Wild Shape restoration and summon lifecycle. Conditional exceptions remain for potion activities and non-Wild Shape transformation cleanup. The generic contextual framework remains available; the verified Blade Ward adapter is delegated. Test your content, automation tier and settings before campaign use.
+
+CB manages Weapon Mastery selection, while DAS Full handles combat execution for delegated rules. Disable DAS **Combat → Weapons → Weapon Mastery: number and changes** if prompted. CB projects committed known Wild Shape form UUIDs to DAS's Actor flag, and delegates Wild Shape restoration. With DAS Full, CB does not manage summon actors, folders, ownership or cleanup. Summon Profile Level Guard and fresh-only HP reconciliation remain available. Beacon of Light retains only healing propagation. Existing summons are not deliberately healed. CB remains independent when DAS is absent. The Character Migrator and standalone Character Validator are not part of this version.
+
+
+
+**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14. The v0.9.942 baseline focused on the Builder/Level Up core: safer Warcraft feature replacement with Active Effects, cross-level Always Prepared spell consolidation, and removal of the standalone GM Character Validator. The Warcraft class-variant interface and Free Level Up remain available. Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
+
+> **Post-migration status:** the `v0.9.x1–x4` series was the D&D5e 6.x migration branch. v0.9.921 preserves the stabilized D&D5e 6.x runtime baseline on the normal `v0.9.9xx` line and continues the evidence-driven compatibility-fix policy.
 
 It uses the official D&D5e documents and native Advancement system as its rules spine. Character Builder guides the choices, prepares them in drafts, validates the result, and commits the completed transaction to the live Actor.
 
@@ -45,7 +86,7 @@ Complete user documentation: [Character Builder Manual](docs/Character-Builder-M
 1. Create or open a Player Character Actor.
 2. Use the gold **Character Builder** button on an empty character sheet to begin guided creation.
 3. Grant Level Ups individually from Actor controls or in groups through **Character Builder Tool**. When the world uses native D&D5e Group Actors, set a persistent **Default Group** and use the independent **Working Group** selector for temporary batch work without changing that default.
-4. Optionally enable **GM-Managed Rest Availability** and grant or revoke Short or Long Rest access for selected characters from the same tool.
+4. Optionally enable **GM-Managed Rest Availability** and configure the native calendar. Grant global rests from the tool or individual rests from the GM sheet controls.
 5. Configure content sources and campaign rules in **Character Builder Settings**.
 6. Allow players to complete Level Ups and class maintenance from their own character sheets. Character Builder delegates protected Draft and safety-backup creation/cleanup to an active GM, so players do not need Foundry's global Create Actor or Delete Actor permissions for these workflows.
 
@@ -119,13 +160,13 @@ Character creation includes:
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
-GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 12, 10, 8); applying it fills the existing editable slots, and saving is explicit.
-
 Confirmed creation steps remain reviewable. Returning to Ability Scores & Background, Species, Class, Spell Selection, or Starting Equipment does not discard anything and does not show a warning. A protected confirmation appears only when the player actually changes a confirmed option, including Shop purchases. After confirmation, the affected stage is unlocked, dependent choices are invalidated only when required, and the stage must be confirmed again before Character Creation can finish.
 
 Character Creation Drafts are recovered by their source Actor after a reload. Character Builder also prevents multiple Builder windows for the same Actor and preserves duplicate Drafts for GM inspection instead of deleting potentially recoverable work.
 
 At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choice rollback residue. A Tool mapping newly materialized by a temporary TraitAdvancement choice and later reversed is removed only when the final Draft no longer references it, it did not exist before the transaction, and it contains only the default proficiency-0 structure. Pre-existing or customized Tool entries are restored/preserved rather than guessed from `value` alone.
+
+GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 12, 10, 8); applying it fills the existing editable slots, and saving is explicit.
 
 The Starting Equipment Shop supports mundane level-1 equipment, exact quantities, containers, returns, source equipment, captured starting budgets, and configurable GM Bonus Gold. The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop. Custom Background Gold Amount defaults to 50 GP and may be set to any non-negative whole number (0 disables the grant). It applies when a Custom Background is selected, without rewriting an existing embedded background or its equipment snapshot.
 
@@ -158,10 +199,6 @@ It supports:
 - feature and spell replacements;
 - class-owned and feature-owned spells;
 - final review and protected commit.
-
-### Warcraft class variants
-
-Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
 ### Subclass review before continuing
 
@@ -247,13 +284,11 @@ For Short Rests, Character Keeper also surfaces optional decisions that are easy
 
 **Character Builder Tool** uses D&D5e's native **Group** Actors rather than maintaining a second Character Builder Party roster. When one or more Groups exist, the Tool shows a **Party / Group** selector with **All Characters** plus one entry for every native Group. Selecting a Group restricts Character Builder batch operations to character-type members of that Group; NPCs and vehicles in the Group are ignored.
 
-The same filter applies to batch Level Up grants, XP distribution, Epic Boon grants, and GM-managed Short/Long Rest availability. **Open Group** opens D&D5e's native Group sheet so the GM can add or remove members using the system's normal workflow. Character Builder does not require or change D&D5e's **Primary Party** setting. If the world has no Group Actors, the Tool simply keeps its previous behavior and lists all non-draft character Actors.
+The same filter applies to batch Level Up grants, XP distribution and Epic Boon grants; global rest grants ignore this filter. **Open Group** opens D&D5e's native Group sheet so the GM can add or remove members using the system's normal workflow. Character Builder does not require or change D&D5e's **Primary Party** setting. If the world has no Group Actors, the Tool simply keeps its previous behavior and lists all non-draft character Actors.
 
 ### Optional GM-Managed Rest Availability
 
-The GM may enable **GM-Managed Rest Availability** when the campaign needs explicit control over who can rest—for example, when different groups are adventuring in different locations. With the setting enabled, native Short Rest and Long Rest buttons stay visible but locked until the GM grants the corresponding rest to selected characters from **Character Builder Tool**. The Tool automatically switches each rest control between Grant and Revoke: mixed selections are normalized to Granted first, while a selection in which every Actor already has that rest available can be revoked as a group. Short and Long Rest are independent permissions, and an available button is highlighted on the character sheet.
-
-The player still starts the rest from their own native D&D5e button. Character Builder only gates availability; it does not implement a second rest engine. The grant is consumed after the native rest and Character Keeper finish successfully. Disabling the setting returns rests to normal unrestricted D&D5e behavior.
+See **Character Keeper 2.0 — GM guide** above for global and individual rest grants, calendar prerequisites and survival management.
 
 ### Optional Player Character Sheet Integrity
 
@@ -276,7 +311,7 @@ With protections enabled, players can still **Use / Cast** legal Items and Activ
 
 ### Optional Rest Recovery 5e compatibility
 
-When **Rest Recovery 5e** is active, Character Builder detects it automatically. Character Keeper still stages and validates its own rule-authorized maintenance choices first, then hands the actual Short/Long Rest back to D&D5e. Arcane Recovery and Natural Recovery selections are prepared immediately before that handoff so their native use tracker is already spent and an external rest provider cannot apply the same feature a second time. If Rest Recovery opens its workflow, Character Builder waits for the authoritative `dnd5e.restCompleted` event before applying remaining Keeper post-rest changes and consuming any GM rest grant. Cancelling the Rest Recovery window restores the exact pre-rest spell-slot values and native recovery tracker, keeps the Keeper choices staged, and returns control to the pending session. No compatibility setting is required, and Character Builder does not import or reproduce Rest Recovery's HP, Hit Dice, food/water, exhaustion, or variant-rest rules.
+The legacy adapter is supported only when GM-Managed Rest Availability is disabled. Disable Rest Recovery before using managed rests; the native D&D5e rest handles recovery.
 
 ### Optional Half Long-Rest Recovery on Short Rest
 
@@ -355,9 +390,9 @@ Character Builder also exposes a versioned **Resource Consumption Event** after 
 **Managed Summons** runs after native D&D5e Summon Activities and materializes finalized summons as linked managed Actors without changing native summon count, placement, profiles, attacks, AC, PB, damage, or concentration rules. Managed Actors inherit ownership from the summoning Actor, may be organized in per-character `<FirstName> - Companions` folders, and are tracked by summoner, source, Activity, and summon instance. Every fresh managed summon is reconciled with `Current HP = final derived Max HP` after D&D5e finishes profile, ActorDelta, spell-slot scaling, and Effect calculations; Character Builder never re-calculates the bonus itself. Concentration-bound summons still follow D&D5e concentration and are cleaned only after that concentration is confirmed ended. Known source policies such as Primal Companion, Find Steed, Find Familiar, and Mage Hand remain automatic. For a generic non-concentration summon, recasting the same Item + Summon Activity while an earlier instance exists creates a GM-only **Replace Previous / Keep Both** decision instead of guessing the rule. Managed summons that reach 0 HP similarly create a GM-only **Remove / Keep** decision; Primal Companion additionally offers **Spend Slot & Revive** against the existing managed companion.
 
 
-**Temporary Transformation Actor Cleanup** completes the native D&D5e revert lifecycle when a player, rather than a GM, cancels a transformation. After D&D5e has restored the original character/token state, the active GM removes only temporary Actor documents whose native transformation flags prove they belong to that original Actor's transformation chain. The cleanup is generic to native transformations and never identifies Actors by creature name, type, folder, or ownership. Original character Actors and source-form Actors are never deleted by this rule.
+**Temporary Transformation Actor Cleanup** (except Wild Shape with DAS Full) completes the native D&D5e revert lifecycle when a player, rather than a GM, cancels a transformation. After D&D5e has restored the original character/token state, the active GM removes only temporary Actor documents whose native transformation flags prove they belong to that original Actor's transformation chain. The cleanup is generic to native transformations and never identifies Actors by creature name, type, folder, or ownership. Original character Actors and source-form Actors are never deleted by this rule.
 
-**Druid — Wild Shape Restore Lifecycle** keeps D&D5e authoritative for the transformation itself. When the native Wild Shape preset is restored, Character Builder clears the form's remaining Temporary HP before D&D5e copies preserved state back to the original Actor. After native damage reduces the transformed Druid's real HP to 0, Character Builder invokes D&D5e's own `Restore Transformation` lifecycle. Losing only the Wild Shape Temporary HP does not end the transformation, and other transformation presets such as Polymorph are untouched.
+**Druid — Wild Shape Restore Lifecycle** (delegated with DAS Full) keeps D&D5e authoritative for the transformation itself. When the native Wild Shape preset is restored, Character Builder clears the form's remaining Temporary HP before D&D5e copies preserved state back to the original Actor. After native damage reduces the transformed Druid's real HP to 0, Character Builder invokes D&D5e's own `Restore Transformation` lifecycle. Losing only the Wild Shape Temporary HP does not end the transformation, and other transformation presets such as Polymorph are untouched.
 
 **Save-Gated Effect Application** reuses D&D5e's native Effects tray instead of auto-applying a debuff from a hidden save result. For supported compatibility adapters, Character Builder ensures the source Activity exposes a non-transfer effect profile in the usage card. The tray is visible to the GM, who applies the effect only to targets that actually failed. D&D5e then creates the target Active Effect and, for a concentrated source, automatically binds it to the concentration through `flags.dnd5e.dependentOn`. Bane 2024 is the first regression adapter. If the official Item already contains a mechanical Bane effect, Character Builder links that native effect rather than adding a duplicate modifier; only a missing/empty effect profile receives the generic contextual fallback.
 
@@ -404,7 +439,7 @@ The GM can also configure:
 - Level Up mode;
 - multiclass rules;
 - Feat, ASI +2, and Epic Boon permissions;
-- Starting Equipment Shop bonus gold and Custom Background Gold Amount;
+- Starting Equipment Shop bonus gold;
 - Hit Point advancement methods;
 - Wizard scribing rules;
 - optional GM-managed Short/Long Rest availability;

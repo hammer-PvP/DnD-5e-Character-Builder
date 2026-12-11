@@ -1,3 +1,8 @@
+import { SurvivalStatusApp } from "./apps/survival-status-app.mjs";
+import { SurvivalManagementService } from "./services/survival-management-service.mjs";
+import { GlobalRestService } from "./services/global-rest-service.mjs";
+import { DASCompatibilityService } from "./services/das-compatibility-service.mjs";
+import { DASKnownFormsSyncService } from "./services/das-known-forms-sync-service.mjs";
 import { MODULE_BUILD, MODULE_ID, MODULE_VERSION, defaultSettings } from "./constants.mjs";
 import { CharacterBuilderSettingsApp } from "./apps/settings-app.mjs";
 import { SupportCreatorApp } from "./apps/support-creator-app.mjs";
@@ -60,6 +65,8 @@ Hooks.once("init", async () => {
       }
     }
   });
+
+  game.settings.register(MODULE_ID, GlobalRestService.KEY, { scope: "world", config: false, type: Object, default: {} });
 
   game.settings.register(MODULE_ID, "progressionBatchLedger", {
     scope: "world",
@@ -224,6 +231,8 @@ Hooks.once("ready", async () => {
   }
 
   await RulesAssistanceService.ready();
+  await DASKnownFormsSyncService.ready();
+  void DASCompatibilityService.warnMasteryConflict().catch(error => console.warn(`${MODULE_ID} | DAS mastery warning failed.`, error));
   await PlayerSheetIntegrityService.ready();
   await SplashTutorialService.initializeForCurrentUser();
 });
@@ -240,13 +249,30 @@ Hooks.on("dnd5e.preAdvancementManagerComplete", (manager, updates, toCreate, toU
 
 Hooks.on("dnd5e.preShortRest", (actor, config) => interceptRest(actor, "short", config));
 Hooks.on("dnd5e.preLongRest", (actor, config) => interceptRest(actor, "long", config));
+for (const type of ["short", "long"]) Hooks.on(`dnd5e.${type}Rest`, (actor, config) => {
+  if (!config?.characterBuilderRestBypass || !RestAccessService.enabled() || !RestAccessService.eligibleActor(actor)) return;
+  const grant = RestAccessService.entry(actor, type);
+  const session = actor.getFlag(MODULE_ID, "restManagementSession");
+  if (!grant?.available || session?.grantId !== grant.grantId || session?.nativeRestCompleted) return false;
+  config.advanceTime = false; config.advanceBastionTurn = false;
+  // The handoff service restores the authoritative calendar and daily recovery options after the native dialog.
+});
 
 Hooks.on("preUpdateActor", (actor, changes, options) => {
   LevelUpReadySoundService.captureTransition(actor, changes, options ?? {});
 });
 Hooks.on("updateActor", (actor, changes, options, userId) => {
+  if (actor.sheet?.rendered && actor.sheet.element) injectSurvivalStatusButton(actor, actor.sheet.element);
+  SurvivalStatusApp.refresh(actor);
   if (userId !== game.user.id) return;
   LevelUpReadySoundService.completeTransition(actor, changes, options ?? {});
+});
+
+for (const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(hook, effect => {
+  const actor = effect.parent;
+  if (actor?.documentName !== "Actor" || actor.type !== "character") return;
+  if (actor.sheet?.rendered && actor.sheet.element) injectSurvivalStatusButton(actor, actor.sheet.element);
+  SurvivalStatusApp.refresh(actor);
 });
 
 Hooks.on("createActor", async (actor, _options, userId) => {
@@ -327,6 +353,22 @@ Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
         }
       }
     });
+  }
+
+  if (RestAccessService.enabled() && RestAccessService.eligibleActor(actor)) {
+    for (const type of ["short", "long"]) {
+      const granted = Boolean(RestAccessService.entry(actor, type)?.available);
+      moduleControls.push({ action: `cbToggle${type}Rest`, label: `${granted ? "Revoke" : "Grant"} ${RestAccessService.label(type)}`,
+        icon: type === "short" ? "fa-solid fa-mug-hot" : "fa-solid fa-bed", visible: true,
+        disabled: Boolean(actor.getFlag(MODULE_ID, "restManagementSession")),
+        onClick: async () => {
+          try {
+            if (granted) await RestAccessService.revoke(actor, type);
+            else await RestAccessService.grant(actor, type);
+            await app.render({ force: true });
+          } catch (error) { ui.notifications.error(error.message); }
+        } });
+    }
   }
 
   if (hasPending) {
@@ -438,6 +480,7 @@ function renderCharacterActorSheetControls(app, element) {
   replaceNativeClassEntryControls(actor, root);
   injectScribeSpellButton(actor, root);
   configureManagedRestButtons(actor, root);
+  injectSurvivalStatusButton(actor, root);
   PlayerSheetIntegrityService.protectSheet(actor, root, app);
   injectCantripAugmentAnnotations(actor, root);
   injectInvocationTargetAnnotations(actor, root);
@@ -446,7 +489,7 @@ function renderCharacterActorSheetControls(app, element) {
 
 function interceptRest(actor, restType, config = {}) {
   if (config?.characterBuilderRestBypass) return true;
-  if (!actor || actor.type !== "character") return true;
+  if (!RestAccessService.eligibleActor(actor)) return true;
   if (actor.getFlag(MODULE_ID, "isDraft") || actor.getFlag(MODULE_ID, "isLevelUpDraft")) return true;
   if (!actor.isOwner) return true;
   if (RestAccessService.enabled() && !RestAccessService.available(actor, restType)) {
@@ -466,10 +509,37 @@ function interceptRest(actor, restType, config = {}) {
 
 function configureManagedRestButtons(actor, root) {
   const settings = LevelUpService.settings();
-  const managed = settings.gmManagedRestAccess === true;
+  const managed = settings.gmManagedRestAccess === true && RestAccessService.eligibleActor(actor);
   for (const type of ["short", "long"]) {
-    const button = root.querySelector(`[data-action="rest"][data-type="${type}"]`);
+    let button = root.querySelector(`[data-action="rest"][data-type="${type}"]`);
+    const restricted = !game.user.isGM && !game.settings.get("dnd5e", "allowRests");
+    if (!managed && button?.dataset.cbGrantedRestFallback === "true") { button.remove(); continue; }
+    if (!button && managed && actor.isOwner && restricted) {
+      const container = sheetProgressionContainer(root);
+      if (!container) continue;
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = `${type}-rest gold-button`;
+      button.dataset.action = "rest";
+      button.dataset.type = type;
+      button.dataset.cbGrantedRestFallback = "true";
+      const icon = document.createElement("i");
+      icon.className = CONFIG.DND5E.restTypes[type].icon ?? "fa-solid fa-bed";
+      icon.setAttribute("inert", ""); button.append(icon); container.append(button);
+    }
     if (!button) continue;
+    // D&D5e checks allowRests before its pre-rest hook. A managed player
+    // uses the existing grant-aware Keeper entry point in that case.
+    if (managed && restricted && !button.dataset.cbGrantedRestListener) {
+      button.dataset.cbGrantedRestListener = "true";
+      button.addEventListener("click", event => {
+        if (!RestAccessService.enabled() || game.user.isGM || game.settings.get("dnd5e", "allowRests")) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (!actor.isOwner || !RestAccessService.eligibleActor(actor) || !RestAccessService.available(actor,type)) return;
+        if (actor.getFlag(MODULE_ID,"runtimeManagementSafetyLock")) return ui.notifications.error("A GM must inspect the previous failed transaction first.");
+        void RestManagementApp.launch(actor,type,{}).catch(error=>ui.notifications.error(error.message));
+      }, { capture:true });
+    }
     const wasManagedByCharacterBuilder = button.dataset.cbRestManaged === "true";
     // Preserve the native/third-party disabled state captured before Character
     // Builder first took ownership of the button. Repeated sheet decoration
@@ -498,6 +568,29 @@ function configureManagedRestButtons(actor, root) {
       : `${RestAccessService.label(type)} locked — the GM must grant it from Character Builder Tool`;
     button.setAttribute("aria-label", button.dataset.tooltip);
   }
+}
+
+function injectSurvivalStatusButton(actor, root) {
+  const container = root?.querySelector?.(".sheet-header-buttons.cb-sheet-control-grid");
+  if (!container) return;
+  let button = container.querySelector(".cb-survival-sheet-button");
+  if (!actor.isOwner || !RestAccessService.eligibleActor(actor) || !Object.values(SurvivalManagementService.settings()).some(rule => rule.enabled)) {
+    button?.remove(); return;
+  }
+  if (!button) {
+    button = document.createElement("button"); button.type = "button";
+    button.className = "cb-survival-sheet-button gold-button";
+    button.innerHTML = '<i class="fa-solid fa-utensils" inert></i>';
+    button.addEventListener("click", event => {
+      event.preventDefault(); event.stopPropagation();
+      void SurvivalStatusApp.open(actor).catch(error => ui.notifications.error(error.message));
+    });
+    container.append(button);
+  }
+  const status = SurvivalManagementService.status(actor);
+  button.dataset.survivalSeverity = status.severity;
+  button.dataset.tooltip = `Survival Status — ${status.label}`;
+  button.setAttribute("aria-label", button.dataset.tooltip);
 }
 
 function injectScribeSpellButton(actor, root) {
