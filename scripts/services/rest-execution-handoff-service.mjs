@@ -30,29 +30,31 @@ export class RestExecutionHandoffService {
     return this.restRecoveryActive() ? REST_RECOVERY_MODULE_ID : "dnd5e";
   }
 
-  static async execute(actor, restType, restConfig = {}, { sessionId = null } = {}) {
+  static async execute(actor, restType, restConfig = {}, { sessionId = null, preparedByKeeper = false } = {}) {
     if (!actor || actor.type !== "character") throw new Error("A Player Character Actor is required to start a rest.");
     const key = actor.uuid ?? actor.id;
     if (this.#executing.has(key)) throw new Error("A native rest is already executing for this character.");
     this.#executing.add(key);
-    try { return await this.#execute(actor, restType, restConfig, sessionId); }
+    try { return await this.#execute(actor, restType, restConfig, sessionId, preparedByKeeper); }
     finally { this.#executing.delete(key); }
   }
 
-  static async #execute(actor, restType, restConfig, sessionId) {
+  static async #execute(actor, restType, restConfig, sessionId, preparedByKeeper) {
     const type = restType === "short" ? "short" : "long";
     const managed = RestAccessService.enabled();
     const grant = managed ? RestAccessService.entry(actor, type) : null;
     const session = RestSessionService.get(actor);
     if (managed && (!grant?.available || !session?.id || session.id !== sessionId || session.grantId !== grant.grantId || session.nativeRestCompleted)) throw new Error("The rest authorization is missing, stale, or already used.");
-    if (session?.nativeExecutionPending && !session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review it.");
+    if (session?.nativeExecutionPending && !session.nativeRestCompleted && !(preparedByKeeper && session.id === sessionId && session.nativeExecutionStage === "preparing")) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review it.");
+    if (managed && !session?.nativeExecutionPending) RestAccessService.assertMayStart(actor, type, grant.grantId);
     if (grant?.scope === "global") CalendarIntegrationService.requireActive(grant.calendarId);
     if (managed && this.restRecoveryActive()) throw new Error("Disable Rest Recovery before using GM-managed rests. Character Builder now manages rest timing directly.");
     const provider = this.provider();
     const config = {
       ...this.#cloneConfig(restConfig),
       type,
-      characterBuilderRestBypass: true
+      characterBuilderRestBypass: true,
+      characterBuilderRestSessionId: sessionId
     };
 
     // The native request field is a foreign ChatMessage document, not a bypass boolean.
@@ -107,15 +109,17 @@ export class RestExecutionHandoffService {
                 data: { type, advanceTime: false, advanceBastionTurn: false }, targets: [{ actor: actor.uuid }] }
             });
             if (!(config.request instanceof Message)) throw new Error("Could not create the native rest request. No rest was executed.");
-            await RestSessionService.update(actor, { nativeRequestId: config.request.id });
+            await RestSessionService.update(actor, { nativeRequestId: config.request.id }, sessionId);
           }
-          await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id });
+          await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStage: "executing", nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id }, sessionId);
         }
-        if (!managed && session?.id) await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id });
+        if (!managed && session?.id) await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStage: "executing", nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id }, sessionId);
+        if (sessionId) RestSessionService.assertCurrent(actor, sessionId);
+        if (managed && RestAccessService.entry(actor, type)?.grantId !== grant.grantId) throw new Error("The rest authorization expired before native execution.");
         const result = await actor.initiateRest(config);
         if (session?.id) {
-          if (completed) await RestSessionService.markNativeRestCompleted(actor, result);
-          else await RestSessionService.update(actor, { nativeExecutionPending: false });
+          if (completed) await RestSessionService.markNativeRestCompleted(actor, result, sessionId);
+          else await RestSessionService.update(actor, { nativeExecutionPending: managed && preparedByKeeper, nativeExecutionStage: managed && preparedByKeeper ? "preparing" : null }, sessionId);
         }
         return { completed, cancelled: !completed, failed: false, provider, result: completed ? result : null, sessionId };
       } finally { Hooks.off("dnd5e.restCompleted", hook); if (before != null) Hooks.off(`dnd5e.${type}Rest`, before); }

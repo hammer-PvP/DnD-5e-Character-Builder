@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
 import { SurvivalManagementService } from "./survival-management-service.mjs";
@@ -183,7 +184,7 @@ export class RestSuppliesService {
   static async prepare(actor,session) {
     const {supplied,rows}=this.validate(actor,session);
     for(const row of rows) if(row.activityId) { const item=actor.items.get(row.id); await this.effects(item,item.system.activities.get(row.activityId)); }
-    session=await RestSessionService.update(actor,{supplyPlan:rows});
+    session=await RestSessionService.update(actor,{supplyPlan:rows},session.id);
     return SurvivalManagementService.prepare(actor,session,supplied);
   }
   static async apply(actor,session) {
@@ -205,12 +206,15 @@ export class RestSuppliesService {
       }
       // Preserve native postUseActivity hooks (including Item Creator). DAS's
       // supported native-only flag prevents duplicate healing/effect application.
-      const used=await activity.use({subsequentActions:false,scaling:0,"dnd5e-combat":{vanilla:true}},{configure:false},
-        {data:{system:{targets:[]},flags:{"dnd5e-combat":{vanilla:true}}}});
+      const nativeOnly = DASCompatibilityService.nativeOnlyUseOptions();
+      const useMessage = {system:{targets:[]}};
+      if (Object.keys(nativeOnly).length) useMessage.flags = nativeOnly;
+      const used=await activity.use({subsequentActions:false,scaling:0,...nativeOnly},{configure:false}, {data:useMessage});
       const after=this.capacity(actor.items.get(row.id));
       if(!used || after!==before-1) throw new Error("Food use was not confirmed exactly once. Session safety-locked for GM review.");
       const rollActivity=used.message?.getAssociatedActivity?.({scaled:true})??activity;
-      const rollMessage={data:{system:{targets:[],origin:used.message?.id},flags:{"dnd5e-combat":{vanilla:true}}}};
+      const rollMessage={data:{system:{targets:[],origin:used.message?.id}}};
+      if (Object.keys(nativeOnly).length) rollMessage.data.flags = nativeOnly;
       if(activity.type==="heal") {
         const rolls=await rollActivity.rollDamage({}, {configure:false},rollMessage);
         if(!rolls?.length) throw new Error("Native food healing roll was not confirmed.");

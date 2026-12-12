@@ -1,3 +1,12 @@
+## 0.10.4 — Global Rest & Standalone Compatibility Fix
+
+- Global Short and Long Rest replace unused authorizations of either type and discard unexecuted Keeper sessions in a single Actor flag update. Fresh grants use a new authorization ID; stale Keeper windows and expired native request messages cannot reuse the previous grant. No rollback of completed recovery or applied choices.
+- Keep execution journals, interrupted/native-completed sessions and transaction locks intact. Skip protected Actors with a GM warning rather than blocking all other characters. Preserve the global event journal and one-time calendar advance; individual grants retain existing behavior.
+- Guard staged selection/confirmation and native execution against stale sessions. Protect the pre-native resource preparation stage from replacement. Live multi-client race/crash testing remains required.
+- Remove the inactive DAS flag-scope access from rest eligibility. Read persisted transformation markers without calling another package's flag API; only send DAS-native-only Activity flags when the automation engine is operational. DAS state tolerates unavailable APIs. Remove runtime source-reviewed version list; versions are informational only, and delegation policies remain tier-based.
+- README is a user guide, not release notes. Document global rest replacement, protected sessions, setup, survival and DAS interoperability including the remaining external Weapon Mastery/Wild Shape editing limitations. Keep the full cumulative CHANGELOG and supplemental manual.
+- Target environment: Foundry 14.371 / D&D5e 6.1.2. Live QA pending for this patch; previous verified manifest versions retained. No changes to Wild Shape selection, progression, survival rules or external modules.
+
 ## 0.10.3 — Native Consumable Compatibility Fix
 
 - Use D&D5e's derived `requiresSpellSlot` and native effective consumption cost rather than the serialized Spell Slot default. This permits normal Heal consumables such as Goodberry's Magical Berries without an item-specific exception.

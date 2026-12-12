@@ -222,6 +222,7 @@ export class RestDecisionAssistanceService {
       trackerSnapshot
     };
 
+    RestSessionService.assertCurrent(actor, session.id);
     try {
       if (Object.keys(actorUpdates).length) {
         await actor.update(actorUpdates, {
@@ -236,7 +237,7 @@ export class RestDecisionAssistanceService {
           characterBuilderRestDecisionPreparation: true
         });
       }
-      return RestSessionService.update(actor, { restDecisionPreparation: preparation });
+      return RestSessionService.update(actor, { restDecisionPreparation: preparation }, session.id);
     } catch (error) {
       try {
         await this.#restoreSnapshot(actor, preparation);
@@ -249,7 +250,8 @@ export class RestDecisionAssistanceService {
   }
 
   static async rollbackPreparation(actor, session = null) {
-    const current = RestSessionService.get(actor) ?? session;
+    const current = RestSessionService.get(actor);
+    if (session?.id && current?.id !== session.id) throw new Error("The rest session expired before preparation rollback.");
     const preparation = current?.restDecisionPreparation;
     if (!preparation?.prepared || current?.nativeRestCompleted) return current;
     try {
@@ -258,7 +260,7 @@ export class RestDecisionAssistanceService {
       await this.#safetyLock(actor, preparation, new Error("The authoritative rest was cancelled or failed."), rollbackError);
       throw new Error("Character Keeper could not verify restoration of the pre-rest spell-slot/use state and safety-locked this Actor for GM inspection.");
     }
-    return RestSessionService.update(actor, { restDecisionPreparation: null });
+    return RestSessionService.update(actor, { restDecisionPreparation: null }, current.id);
   }
 
   static isPrepared(session, actionId) {

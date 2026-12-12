@@ -39,7 +39,6 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
       rules: summary.rows,
       dasStatus: summary.das.label,
       dasVersionNotice: summary.das.versionNotice,
-      dasVersionUnreviewed: summary.das.enabled && !summary.das.sourceReviewed,
       delegatedCount: summary.delegatedCount,
       foldersDelegated: summary.rows.some(rule => rule.ruleId === "managed-summons" && rule.delegated),
       organizeManagedSummonFolders: RulesAssistanceSettingsService.managedSummonFoldersEnabled(settings)

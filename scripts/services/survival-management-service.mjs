@@ -113,7 +113,7 @@ export class SurvivalManagementService {
     const settings = this.settings();
     const projection = this.project(state, settings, day, supplied, this.total(actor));
     const allSatisfied = Object.keys(settings).every(k=>!settings[k].enabled || supplied[k] || (state[k].day===day && state[k].satisfied));
-    return RestSessionService.update(actor, { survivalPlan: { day, calendarId: clock.id, settings, supplied, allSatisfied, recoverOne: (globalThis.CONFIG?.DND5E?.restTypes?.long?.exhaustionDelta ?? 0) < 0, projectedGain:projection.gain } });
+    return RestSessionService.update(actor, { survivalPlan: { day, calendarId: clock.id, settings, supplied, allSatisfied, recoverOne: (globalThis.CONFIG?.DND5E?.restTypes?.long?.exhaustionDelta ?? 0) < 0, projectedGain:projection.gain } }, session.id);
   }
   static async setTotal(actor, target) {
     const delta = target - this.total(actor);

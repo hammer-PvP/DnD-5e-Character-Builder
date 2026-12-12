@@ -780,12 +780,12 @@
     </main>
   </div>
 
-  {{#if interrupted}}<p class="cb-keeper-interrupted" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> Native rest execution is uncertain. Close this window safely or ask the GM to review the Actor. Do not run another rest.</p>{{/if}}
+  {{#if interrupted}}<p class="cb-keeper-interrupted" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> {{#if preparationInterrupted}}Rest preparation was interrupted.{{else}}Native rest execution is uncertain.{{/if}} Close this window safely or ask the GM to review the Actor. Do not run another rest.</p>{{/if}}
   <footer class="cb-keeper-footer">
     {{#if recoveryAvailable}}
     <button type="button" data-action="cancel-rest-management" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-xmark"></i> Close</button>
     {{#if canRecover}}
-      {{#if interrupted}}<button type="button" data-action="acknowledge-native-rest" {{#if busy}}disabled{{/if}}>Confirm Native Rest Completed</button>{{/if}}
+      {{#if interrupted}}{{#unless preparationInterrupted}}<button type="button" data-action="acknowledge-native-rest" {{#if busy}}disabled{{/if}}>Confirm Native Rest Completed</button>{{/unless}}{{/if}}
       <button type="button" data-action="resolve-interrupted-rest" {{#if busy}}disabled{{/if}}>Resolve Without Replay</button>
     {{/if}}
     {{else}}

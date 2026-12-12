@@ -1,9 +1,8 @@
 /** Runtime interoperability based on the DAS automation tier and ownership policy.
- * Source-reviewed versions are diagnostic only, never a delegation gate.
+ * The installed version is informational only, never a delegation gate.
  * Do not change DAS settings or the GM's persisted CB preferences.
  */
 const DAS_ID = "dnd5e-combat";
-const SOURCE_REVIEWED_VERSIONS = ["0.302.0", "0.303.0"];
 const LEVELS = ["essentials", "assisted", "full"];
 const FULL_RULES = new Set([
   "great-weapon-fighting", "thrown-weapon-fighting", "cleric-potent-spellcasting",
@@ -18,22 +17,23 @@ export class DASCompatibilityService {
     const module = globalThis.game?.modules?.get?.(DAS_ID);
     const installed = Boolean(module);
     const enabled = module?.active === true;
-    const api = enabled ? module.api : null;
-    let level = null, theater = false;
-    try { level = api?.level?.() ?? null; theater = api?.theater?.active?.() === true; } catch { level = null; }
-    const operational = api?.active === true && !api.reason && !theater && LEVELS.includes(level);
+    let level = null, theater = false, operational = false;
+    if (enabled) try {
+      const api = module.api;
+      level = api?.level?.() ?? null;
+      theater = api?.theater?.active?.() === true;
+      operational = api?.active === true && !api.reason && !theater && LEVELS.includes(level);
+    } catch { level = null; operational = false; }
     const version = module?.version ?? "unknown";
-    const sourceReviewed = SOURCE_REVIEWED_VERSIONS.includes(version);
     const prefix = `DAS ${version}`;
     const label = !installed ? "DAS not installed" : !enabled ? `${prefix} — inactive`
       : theater ? `${prefix} — Theatre of the Mind (automation paused)` : !operational ? `${prefix} — engine inactive`
         : `${prefix} — ${level[0].toUpperCase()}${level.slice(1)} Automation`;
-    const versionNotice = enabled && !sourceReviewed
-      ? `DAS version not yet reviewed (reference: ${SOURCE_REVIEWED_VERSIONS.join(", ")}). Integration follows the active automation settings; unexpected behavior may occur.`
-      : enabled ? "DAS source reviewed; live interoperability QA is pending." : "";
-    return { installed, enabled, operational, version, sourceReviewed, level, label, versionNotice };
+    const versionNotice = enabled ? "Integration follows the active automation settings, not the DAS version." : "";
+    return { installed, enabled, operational, version, level, label, versionNotice };
   }
   static setting(key) {
+    if (!globalThis.game?.modules?.get?.(DAS_ID)?.active) return undefined;
     try { return globalThis.game?.settings?.get?.(DAS_ID, key); } catch { return undefined; }
   }
   static atLeast(level) {
@@ -56,10 +56,18 @@ export class DASCompatibilityService {
       && activity?.type === "heal" && activity.item?.type === "consumable"
       && activity.item.system?.type?.value === "potion" && activity.activation?.type === "bonus";
   }
+  // Reading raw persisted flags also identifies an existing temporary DAS Actor
+  // after DAS is disabled, without invoking Foundry's inactive-package flag API.
+  static isWildShapeActor(actor) {
+    return Boolean(actor?.flags?.[DAS_ID]?.wildShape ?? actor?._source?.flags?.[DAS_ID]?.wildShape);
+  }
+  static nativeOnlyUseOptions() {
+    return this.state().operational ? { [DAS_ID]: { vanilla: true } } : {};
+  }
   static wildShapeDelegated(actor) {
     if (!this.atLeast("full")) return false;
     const options = actor?.getFlag?.("dnd5e", "transformOptions");
-    return Boolean(actor?.getFlag?.(DAS_ID, "wildShape")) || String(options?.preset ?? "").toLowerCase() === "wildshape";
+    return this.isWildShapeActor(actor) || String(options?.preset ?? "").toLowerCase() === "wildshape";
   }
   static masteryConflict() {
     return this.atLeast("assisted") && this.setting("masteryRules") === true;

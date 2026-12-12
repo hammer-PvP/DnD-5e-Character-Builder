@@ -115,11 +115,11 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     RestManagementApp.#instances.delete(key);
     if (this.externalMode) return;
     const session = RestSessionService.get(this.actor);
-    const pristine = session?.id && !session.nativeRestCompleted && !session.nativeExecutionPending && !session.supplySelection?.ids?.length && !session.supplySelection?.confirmed
+    const pristine = session?.id && session.id === this.session?.id && !session.nativeRestCompleted && !session.nativeExecutionPending && !session.supplySelection?.ids?.length && !session.supplySelection?.confirmed
       && !Object.keys(session.operations ?? {}).length
       && !Object.keys(session.rollLocks ?? {}).length;
     if (pristine) {
-      try { await RestSessionService.clear(this.actor); }
+      try { await RestSessionService.clear(this.actor, session.id); }
       catch (error) { console.warn(`${MODULE_ID} | Could not clear pristine Character Keeper session.`, error); }
     }
   }
@@ -134,8 +134,11 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     const key = `${actor.id}:${type}`;
     const existing = this.#instances.get(key);
     if (existing && !existing._stateIsClosing) {
-      existing.bringToFront?.();
-      return existing;
+      if (RestSessionService.get(actor)?.id === existing.session?.id) {
+        existing.bringToFront?.();
+        return existing;
+      }
+      await existing.close();
     }
 
     const grant = RestAccessService.enabled() ? RestAccessService.entry(actor, type) : null;
@@ -144,6 +147,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     await registry.load();
     let session = await RestSessionService.getOrCreate(actor, type);
     const actions = await RuntimeFeatureService.actions(actor, type, registry, session);
+    RestSessionService.assertCurrent(actor, session.id);
     if (!actions.length && !SurvivalManagementService.applies(session) && !session.nativeExecutionPending && !Object.keys(session.operations ?? {}).length) {
       if (session.nativeRestCompleted) {
         session = await this.#applyPostNativeRestEffectLifecycle(actor, type, session);
@@ -153,13 +157,13 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           : null;
         if (type === "long") await DASKnownFormsSyncService.safelySync(actor);
         await RestAccessService.consume(actor, type, { restSessionId: session.id, grantId: session.grantId });
-        await RestSessionService.clear(actor);
+        await RestSessionService.clear(actor, session.id);
         notifyRestCompletion(type === "short" ? "Short Rest" : "Long Rest", homebrewResult);
         return homebrewResult;
       }
       const hadPendingState = Object.keys(session.operations ?? {}).length || Object.keys(session.rollLocks ?? {}).length;
       if (hadPendingState) {
-        await RestSessionService.clear(actor);
+        await RestSessionService.clear(actor, session.id);
         session = await RestSessionService.getOrCreate(actor, type);
         ui.notifications.warn("A stale Character Keeper choice was discarded because its source feature is no longer present or eligible.");
       }
@@ -178,14 +182,14 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         sessionId: session.id
       });
       if (execution.failed) {
-        await RestSessionService.clear(actor);
+        await RestSessionService.clear(actor, session.id);
         throw new Error(execution.reason || `${execution.provider} could not complete the ${type === "short" ? "Short" : "Long"} Rest.`);
       }
       if (!execution.completed) {
-        await RestSessionService.clear(actor);
+        await RestSessionService.clear(actor, session.id);
         return false;
       }
-      session = await RestSessionService.markNativeRestCompleted(actor, execution.result);
+      session = await RestSessionService.markNativeRestCompleted(actor, execution.result, session.id);
       session = await this.#applyPostNativeRestEffectLifecycle(actor, type, session);
       session = await this.#applyAutomaticRestLifecycle(actor, type, session);
       const homebrewResult = type === "short"
@@ -193,7 +197,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         : null;
       if (type === "long") await DASKnownFormsSyncService.safelySync(actor);
       await RestAccessService.consume(actor, type, { restSessionId: session.id, grantId: session.grantId });
-      await RestSessionService.clear(actor);
+      await RestSessionService.clear(actor, session.id);
       notifyRestCompletion(type === "short" ? "Short Rest" : "Long Rest", homebrewResult);
       return execution.result;
     }
@@ -276,7 +280,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     if (!this.actor?.isOwner) throw new Error("You no longer have permission to manage this character.");
     await this.registry.load();
     if (!this.externalMode) {
-      this.session = RestSessionService.get(this.actor) ?? await RestSessionService.getOrCreate(this.actor, this.restType);
+      this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
       this.actions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);
     }
 
@@ -332,6 +336,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       foodActionSelected: selectedId === SUPPLIES_ACTION,
       suppliesConfirmed: Boolean(this.session?.supplySelection?.confirmed),
       interrupted,
+      preparationInterrupted: interrupted && this.session?.nativeExecutionStage === "preparing",
       recoveryAvailable,
       canRecover: recoveryAvailable && game.user.isGM && (!game.users?.activeGM || game.users.activeGM.id === game.user.id),
       supplySelectionLocked: Boolean(this.session?.nativeRestCompleted || this.session?.nativeExecutionPending),
@@ -409,15 +414,19 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     const action = target.dataset.action;
     if ((this.busy || this.supplyExplorerOpen) && !["open-document"].includes(action)) return;
     try {
-      const saved = this.externalMode ? null : RestSessionService.get(this.actor);
+      if (!this.externalMode && RestSessionService.get(this.actor)?.id !== this.session?.id) {
+        ui.notifications.warn("This rest was replaced by a new GM grant. Reopen Character Keeper.");
+        await this.close(); return;
+      }
+      const saved = this.externalMode ? null : RestSessionService.assertCurrent(this.actor, this.session?.id);
       const locked = saved?.nativeExecutionPending && !saved?.nativeRestCompleted;
       if (locked && !["cancel-rest-management", "select-rest-action", "open-document", "acknowledge-native-rest", "resolve-interrupted-rest"].includes(action)) return;
       switch (action) {
         case "confirm-rest-supplies": {
-          this.session = RestSessionService.get(this.actor);
+          this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
           if (this.session?.nativeRestCompleted || this.session?.nativeExecutionPending || !SurvivalManagementService.applies(this.session)) break;
           RestSuppliesService.validate(this.actor, this.session);
-          this.session = await RestSessionService.update(this.actor, { supplySelection: { confirmed: true } });
+          this.session = await RestSessionService.update(this.actor, { supplySelection: { confirmed: true } }, this.session.id);
           await this.render({ force: true });
           break;
         }
@@ -441,7 +450,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           break;
         case "open-rest-supplies": {
           if (this.#hasUnconfirmedChanges() || this.supplyExplorerOpen) break;
-          this.session = RestSessionService.get(this.actor);
+          this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
           if (!this.session || this.session.nativeRestCompleted || this.session.nativeExecutionPending || !SurvivalManagementService.applies(this.session)) break;
           const sessionId=this.session.id;
           this.supplyExplorerOpen=true;
@@ -452,7 +461,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
             if(current?.id!==sessionId || current.nativeExecutionPending || current.nativeRestCompleted) throw new Error("Rest session changed while selecting supplies.");
             RestSuppliesService.validate(this.actor,{...current,supplySelection:{ids}});
             this.missingSuppliesConfirmation=null;
-            this.session=await RestSessionService.update(this.actor,{supplySelection:{ids,confirmed:true}});
+            this.session=await RestSessionService.update(this.actor,{supplySelection:{ids,confirmed:true}},sessionId);
             await this.render({force:true});
           } finally {this.supplyExplorerOpen=false;}
           break;
@@ -498,7 +507,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       console.error(`${MODULE_ID} | Character Keeper action failed.`, error);
       ui.notifications.error(error.message, { permanent: Boolean(error.message?.includes("safety-locked")) });
       this.#setBusy(false);
-      await this.render({ force: true });
+      if (!this.externalMode && RestSessionService.get(this.actor)?.id !== this.session?.id) await this.close();
+      else await this.render({ force: true });
     }
   }
 
@@ -510,7 +520,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       ui.notifications.warn(`Confirm or discard the unconfirmed ${current?.label ?? "Character Keeper"} changes before opening another action.`);
       return;
     }
-    if (!this.externalMode) this.session = await RestSessionService.selectAction(this.actor, actionId);
+    if (!this.externalMode) this.session = await RestSessionService.selectAction(this.actor, actionId, this.session.id);
     await this.render({ force: true });
   }
 
@@ -549,7 +559,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         return;
       }
       await RuntimeFeatureService.validateOperation(this.actor, this.registry, action.id, payload, this.session);
-      this.session = await RestSessionService.setOperation(this.actor, action.id, payload);
+      this.session = await RestSessionService.setOperation(this.actor, action.id, payload, this.session.id);
       ui.notifications.info(`${action.label} is ready to apply when the ${this.restLabel} completes.`);
     } finally {
       if (this.operationToken === token) this.operationToken = null;
@@ -566,8 +576,8 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.#setBusy(true, "Rolling publicly…");
     try {
       const result = await RuntimeFeatureService.performPublicRoll(this.actor, actionId, this.session);
-      this.session = await RestSessionService.setRollLock(this.actor, actionId, result);
-      this.session = await RestSessionService.setOperation(this.actor, actionId, result);
+      this.session = await RestSessionService.setRollLock(this.actor, actionId, result, this.session.id);
+      this.session = await RestSessionService.setOperation(this.actor, actionId, result, this.session.id);
       ui.notifications.info(`${action.label} result recorded for this rest.`);
     } finally {
       this.#setBusy(false);
@@ -583,7 +593,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     try {
       const result = await RuntimeFeatureService.invokeNativeFeature(this.actor, action.id);
       if (result !== false && result !== null && !action.immediateNative) {
-        this.session = await RestSessionService.setOperation(this.actor, action.id, { native: true });
+        this.session = await RestSessionService.setOperation(this.actor, action.id, { native: true }, this.session.id);
       }
     } finally {
       this.#setBusy(false);
@@ -607,7 +617,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.#setBusy(true, this.session?.nativeRestCompleted ? "Applying Character Keeper changes…" : `Starting ${this.restLabel}…`);
     let homebrewResult = null;
     try {
-      this.session = RestSessionService.get(this.actor) ?? this.session;
+      this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
       const grant = RestAccessService.enabled() ? RestAccessService.entry(this.actor, this.restType) : null;
       if (grant?.scope === "global" && !this.session?.nativeRestCompleted) CalendarIntegrationService.requireActive(grant.calendarId);
       if (this.session?.nativeExecutionPending && !this.session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review the session before another rest.");
@@ -637,13 +647,14 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
             // Explicit two-step confirmation inside Keeper. Do not rely on a
             // DialogV2 boolean or disable a native submit button before submit.
             this.missingSuppliesConfirmation={fingerprint,gain:plan.projectedGain};
-            this.session=await RestSessionService.selectAction(this.actor,SUPPLIES_ACTION);
+            this.session=await RestSessionService.selectAction(this.actor,SUPPLIES_ACTION,this.session.id);
             this.#setBusy(false);
             await this.render({force:true});
             return;
           }
           this.missingSuppliesConfirmation=null;
         }
+        if (RestAccessService.enabled()) this.session = await RestSessionService.update(this.actor, { nativeExecutionPending: true, nativeExecutionStage: "preparing" }, this.session.id);
         this.session = await RestDecisionAssistanceService.prepareBeforeRest(this.actor, this.session);
         if (RestExecutionHandoffService.restRecoveryActive()) {
           this.session = await RestSessionService.update(this.actor, {
@@ -660,12 +671,12 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           this.actor,
           this.restType,
           cloneRestConfig(this.restConfig),
-          { sessionId: this.session?.id ?? null }
+          { sessionId: this.session?.id ?? null, preparedByKeeper: true }
         );
         if (execution.failed) {
           this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, this.session) ?? this.session;
           this.session = await RestSessionService.update(this.actor, {
-            status: "pending",
+            status: "pending", nativeExecutionPending: false, nativeExecutionStage: null,
             externalRestHandoff: null
           });
           throw new Error(execution.reason || `${execution.provider} could not complete the ${this.restLabel}.`);
@@ -674,7 +685,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           ui.notifications.warn(execution.reason || "Native rest did not complete. Review the native rest dialog or other module restrictions.");
           this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, this.session) ?? this.session;
           this.session = await RestSessionService.update(this.actor, {
-            status: "pending",
+            status: "pending", nativeExecutionPending: false, nativeExecutionStage: null,
             externalRestHandoff: null
           });
           this.#setBusy(false);
@@ -682,7 +693,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
           await this.render({ force: true });
           return;
         }
-        this.session = await RestSessionService.markNativeRestCompleted(this.actor, execution.result);
+        this.session = await RestSessionService.markNativeRestCompleted(this.actor, execution.result, this.session.id);
       }
 
       this.session = await RestManagementApp.#applyPostNativeRestEffectLifecycle(this.actor, this.restType, this.session);
@@ -737,14 +748,17 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
       if (this.restType === "long") await DASKnownFormsSyncService.safelySync(this.actor);
       await RestAccessService.consume(this.actor, this.restType, { restSessionId: this.session?.id ?? null, grantId: this.session?.grantId });
-      await RestSessionService.clear(this.actor);
+      await RestSessionService.clear(this.actor, this.session?.id);
       notifyRestCompletion(this.restLabel, homebrewResult);
       await this.close();
     } catch (error) {
-      this.session = RestSessionService.get(this.actor) ?? this.session;
-      if (!this.session?.nativeRestCompleted && !this.session?.nativeExecutionPending && this.session?.restDecisionPreparation?.prepared) {
-        this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, this.session) ?? this.session;
-        this.session = await RestSessionService.update(this.actor, { status: "pending", externalRestHandoff: null });
+      const current = RestSessionService.get(this.actor);
+      if (current?.id === this.session?.id) {
+        this.session = current;
+        if (!current.nativeRestCompleted && (!current.nativeExecutionPending || current.nativeExecutionStage === "preparing")) {
+          if (current.restDecisionPreparation?.prepared) this.session = await RestDecisionAssistanceService.rollbackPreparation(this.actor, current) ?? current;
+          this.session = await RestSessionService.update(this.actor, { status: "pending", nativeExecutionPending: false, nativeExecutionStage: null, externalRestHandoff: null }, current.id);
+        }
       }
       throw error;
     } finally {
@@ -755,7 +769,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
   async #discardRestChanges() {
     if (this.busy || this.externalMode || this.session?.nativeRestCompleted) return;
-    this.session = RestSessionService.get(this.actor) ?? this.session;
+    this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
     const hasConfirmed = Boolean(Object.keys(this.session?.operations ?? {}).length || this.session?.supplySelection?.ids?.length || this.session?.supplySelection?.confirmed);
     const hasUnconfirmed = this.#hasUnconfirmedChanges();
     if (!hasConfirmed && !hasUnconfirmed) return;
@@ -782,7 +796,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
     this.#setBusy(true, "Discarding rest changes…");
     try {
-      this.session = await RestSessionService.discardChanges(this.actor, { preserveRollLocks: true });
+      this.session = await RestSessionService.discardChanges(this.actor, { preserveRollLocks: true, expectedId: this.session.id });
       if (Object.keys(this.session?.operations ?? {}).length || (this.session?.completedActionIds ?? []).length) {
         throw new Error("Character Keeper could not fully discard the pending rest changes.");
       }
@@ -798,7 +812,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
   async #cancelManagement() {
     if (this.busy) return;
     if (this.externalMode) return this.close();
-    this.session = RestSessionService.get(this.actor) ?? this.session;
+    this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
     if (this.session?.nativeRestCompleted || this.session?.nativeExecutionPending) {
       // Closing is always safe; cancelling or discarding the durable session is not.
       await this.close();
@@ -809,7 +823,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       await this.close();
       return;
     }
-    await RestSessionService.cancel(this.actor);
+    await RestSessionService.cancel(this.actor, this.session.id);
     await this.close();
   }
 
@@ -837,7 +851,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
   async #recoverManagement() {
     if (this.busy || this.externalMode) return;
-    this.session = RestSessionService.get(this.actor) ?? this.session;
+    this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
     if (!this.session?.nativeRestCompleted) return this.#cancelManagement();
     if (this.session.survivalPlan && (!this.session.suppliesApplied || !this.session.survivalApplied)) throw new Error("Mandatory survival operations remain pending. Resolve them before discarding optional Keeper changes.");
     const title = "Discard Pending Character Keeper Changes";

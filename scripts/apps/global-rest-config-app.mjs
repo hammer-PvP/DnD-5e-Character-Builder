@@ -24,7 +24,7 @@ export class GlobalRestConfigApp extends HandlebarsApplicationMixin(ApplicationV
   async _prepareContext() {
     const clock = CalendarIntegrationService.status(), actors = GlobalRestService.actors(), settings = GlobalRestService.settings();
     const event = GlobalRestService.current(), pending = Boolean(event?.id && event.phase !== "complete");
-    const blocked = actors.filter(a => ["short", "long"].some(t => RestAccessService.entry(a,t)?.available) || a.getFlag(MODULE_ID,"restManagementSession"));
+    const protectedActors = actors.filter(a => RestAccessService.globalReplacementBlocked(a));
     const reasons = [];
     if (!clock.active) reasons.push(clock.reason);
     if (!actors.length) reasons.push("No eligible Player Characters.");
@@ -33,9 +33,9 @@ export class GlobalRestConfigApp extends HandlebarsApplicationMixin(ApplicationV
     if (game.modules?.get?.("rest-recovery")?.active) reasons.push("Disable Rest Recovery before granting a global rest.");
     const canResume = pending && !this.busy && reasons.length === 0;
     if (pending) reasons.push("An incomplete global rest must be resumed before creating another event.");
-    if (blocked.length) reasons.push(`Resolve pending grants or Keeper sessions: ${blocked.map(a=>a.name).join(", ")}.`);
+    const protectedNotice = protectedActors.length ? `Protected rest sessions will be kept and skipped: ${protectedActors.map(a=>a.name).join(", ")}.` : "";
     const duration = formatRestDuration(this.type === "long" ? settings.longMinutes : settings.shortMinutes);
-    return { long: this.type === "long", label: RestAccessService.label(this.type), duration, clock, count: actors.length, reasons, pending, canResume, busy: this.busy, disabled: this.busy || reasons.length > 0, foodProvided: this.foodProvided, drinksProvided: this.drinksProvided, durationMode: this.mode === "duration", noneMode: this.mode === "none", newDayMode: this.mode === "newDay" };
+    return { long: this.type === "long", label: RestAccessService.label(this.type), duration, clock, count: actors.length, reasons, protectedNotice, pending, canResume, busy: this.busy, disabled: this.busy || reasons.length > 0, foodProvided: this.foodProvided, drinksProvided: this.drinksProvided, durationMode: this.mode === "duration", noneMode: this.mode === "none", newDayMode: this.mode === "newDay" };
   }
   _onRender() {
     const root = this.element;
@@ -47,6 +47,7 @@ export class GlobalRestConfigApp extends HandlebarsApplicationMixin(ApplicationV
       try {
         const result = resume ? await GlobalRestService.resume() : await GlobalRestService.grant(this.type, this.mode, { foodProvided: this.foodProvided, drinksProvided: this.drinksProvided });
         ui.notifications.info(`Granted ${RestAccessService.label(result.type)} to ${result.granted.length} Player Characters.`);
+        if (result.skipped?.length) ui.notifications.warn(`Kept protected rest sessions for: ${result.skipped.map(id=>game.actors.get(id)?.name ?? id).join(", ")}. Review these characters separately.`, { permanent: true });
         this.busy = false; await this.close();
       } catch (error) { this.busy = false; ui.notifications.error(error.message, { permanent: true }); await this.render({ force: true }); }
     };

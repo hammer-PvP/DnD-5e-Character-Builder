@@ -9,6 +9,8 @@
     <label><input type="radio" name="mode" value="none" {{checked noneMode}}> Do Not Advance World Time</label>
   </fieldset>
   {{#if long}}<fieldset><legend>Supplies Provided by the GM</legend><label><input type="checkbox" name="foodProvided" {{checked foodProvided}}> Food Provided</label><label><input type="checkbox" name="drinksProvided" {{checked drinksProvided}}> Drinks Provided</label></fieldset>{{/if}}
+  <p>Unused rest grants and unexecuted Keeper choices are replaced by this rest.</p>
+  {{#if protectedNotice}}<div class="cb-rest-dialog-warnings" role="status"><p>{{protectedNotice}}</p></div>{{/if}}
   {{#if reasons}}<div class="cb-rest-dialog-warnings" role="status">{{#each reasons}}<p><i class="fa-solid fa-triangle-exclamation"></i> {{this}}</p>{{/each}}</div>{{/if}}
   {{#if pending}}<button type="button" data-action="resume" {{#unless canResume}}disabled{{/unless}}>Resume Incomplete Global Rest</button>{{/if}}
   <footer class="cb-footer"><button type="button" data-action="cancel" {{#if busy}}disabled{{/if}}>Cancel</button><button type="button" class="gold-button" data-action="grant" {{#if disabled}}disabled{{/if}}>Grant {{label}}</button></footer>

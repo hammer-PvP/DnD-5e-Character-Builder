@@ -1,3 +1,4 @@
+import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
 
 /**
@@ -150,13 +151,41 @@ export class RestAccessService {
     return restType === "short" ? "short" : "long";
   }
 
+  /** An unused grant/staged session is disposable; an execution journal is not. */
+  static globalReplacementBlocked(actor) {
+    const s = actor?.getFlag?.(MODULE_ID, "restManagementSession");
+    return Boolean(actor?.getFlag?.(MODULE_ID, "runtimeManagementCommitLock")
+      || actor?.getFlag?.(MODULE_ID, "runtimeManagementSafetyLock")
+      || (s && (s.nativeExecutionPending || s.nativeRestCompleted || s.restDecisionPreparation?.prepared
+        || s.status === "waiting-external-rest" || s.status === "applying" || s.status === "homebrew"
+        || s.keeperChangesApplied || s.restEffectLifecycleApplied || s.suppliesApplied || s.survivalApplied
+        || Object.keys(s.supplyJournal ?? {}).length || s.survivalJournal)));
+  }
+
+  static assertMayStart(actor, type, grantId) {
+    if (!this.enabled()) return;
+    const event = game.settings.get(MODULE_ID, "globalRestEvent");
+    if (event?.id && event.phase !== "complete") throw new Error("A global rest is being granted. Reopen Character Keeper after the grant completes.");
+    const grant = this.entry(actor, type);
+    if (!grant?.available || grant.grantId !== grantId) throw new Error("This rest authorization expired. Close Character Keeper and reopen the current rest.");
+  }
+
   static async #grant(actor, type, metadata = {}) {
     this.#assertGM();
     if (!this.enabled()) throw new Error("GM-managed rests are disabled in Character Builder settings.");
     if (!this.eligibleActor(actor)) throw new Error("Rest access can be granted only to completed Player Characters.");
     const state = this.state(actor);
-    if (state.short?.available || state.long?.available) throw new Error("A rest is already granted. Complete or revoke it first.");
-    if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error("Resolve the pending Character Keeper session first.");
+    const replacing = metadata.scope === "global" && Boolean(metadata.eventId);
+    if (replacing) {
+      if (this.globalReplacementBlocked(actor)) return null;
+      const now = Date.now();
+      for (const t of ["short", "long"]) if (state[t]?.available) {
+        state[t] = { ...state[t], available: false, revokedAt: now, revokedBy: game.user.id };
+      }
+    } else {
+      if (state.short?.available || state.long?.available) throw new Error("A rest is already granted. Complete or revoke it first.");
+      if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error("Resolve the pending Character Keeper session first.");
+    }
     const event = game.settings.get(MODULE_ID, "globalRestEvent");
     if (event?.id && event.phase !== "complete" && metadata.eventId !== event.id) throw new Error("A global rest event is incomplete.");
     state[type] = {
@@ -170,7 +199,16 @@ export class RestAccessService {
       grantedBy: game.user.id,
       grantId: foundry.utils.randomID?.(20) ?? crypto.randomUUID()
     };
-    await actor.setFlag(MODULE_ID, this.FLAG, state);
+    if (replacing) {
+      // One Actor update: replace the grant data and remove the entire staged
+      // session together. No resource, item, effect or survival writes.
+      const operators = foundry.data.operators;
+      const update = { [`flags.${MODULE_ID}.${this.FLAG}`]: operators.ForcedReplacement.create(state) };
+      if (actor.getFlag(MODULE_ID, "restManagementSession")) update[`flags.${MODULE_ID}.restManagementSession`] = new operators.ForcedDeletion();
+      if (this.globalReplacementBlocked(actor)) return null;
+      await actor.update(update);
+      if (this.entry(actor, type)?.grantId !== state[type].grantId || actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error(`Could not verify the new rest authorization for ${actor.name}. Resume the global event.`);
+    } else await actor.setFlag(MODULE_ID, this.FLAG, state);
     return foundry.utils.deepClone(state[type]);
   }
 
@@ -200,7 +238,7 @@ export class RestAccessService {
       && !actor.pack && !actor.isToken && !actor.isPolymorphed
       && !actor.getFlag?.("dnd5e", "isPolymorphed")
       && !actor.getFlag?.("dnd5e", "originalActor")
-      && !actor.getFlag?.("dnd5e-combat", "wildShape")
+      && !DASCompatibilityService.isWildShapeActor(actor)
       && !actor.getFlag?.("dnd5e", "summon")
       && !actor.getFlag?.(MODULE_ID, "managedSummon")
       && !actor.getFlag?.(MODULE_ID, "commitSafetyBackup")

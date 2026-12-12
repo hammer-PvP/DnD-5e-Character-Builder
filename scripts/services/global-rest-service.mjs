@@ -51,13 +51,11 @@ export class GlobalRestService {
       if (previous?.id && previous.phase !== "complete") throw new Error("The previous global rest is incomplete. Resume it before creating another event.");
       const actors = this.actors();
       if (!actors.length) throw new Error("No eligible Player Characters.");
-      const blocked = actors.filter(actor => ["short", "long"].some(t => RestAccessService.entry(actor, t)?.available) || actor.getFlag(MODULE_ID, "restManagementSession"));
-      if (blocked.length) throw new Error(`Resolve the pending rest grants or sessions first: ${blocked.map(a=>a.name).join(", ")}. No World Time was advanced.`);
       const clock = CalendarIntegrationService.requireActive();
       const plan = this.plan(type, mode, clock.worldTime, this.settings(), clock.calendar);
       let event = { id: foundry.utils.randomID(24), type, ...plan, calendarId: clock.id, phase: "prepared", actorIds: actors.map(a=>a.id),
         foodProvided: type === "long" && foodProvided === true, drinksProvided: type === "long" && drinksProvided === true,
-        createdBy: game.user.id, createdAt: Date.now(), granted: [] };
+        createdBy: game.user.id, createdAt: Date.now(), granted: [], skipped: [] };
       await this.#save(event);
       event = { ...event, phase: "advancing" };
       await this.#save(event);
@@ -97,17 +95,25 @@ export class GlobalRestService {
   static async #finish(event) {
     CalendarIntegrationService.requireActive(event.calendarId);
     const done = new Set(event.granted ?? []);
+    const skipped = new Set(event.skipped ?? []);
     for (const id of event.actorIds) {
       CalendarIntegrationService.requireActive(event.calendarId);
-      if (done.has(id)) continue;
+      if (done.has(id) || skipped.has(id)) continue;
       const actor = game.actors.get(id);
       if (!RestAccessService.eligibleActor(actor)) throw new Error(`Player Character ${id} is no longer eligible. Global rest remains incomplete.`);
       const entry = RestAccessService.entry(actor, event.type);
       if (entry?.eventId !== event.id) {
-        if (entry?.available) throw new Error(`${actor.name} has a different pending rest grant.`);
-        await RestAccessService.grant(actor, event.type, { eventId: event.id, scope: "global", duration: event.duration, calendarId: event.calendarId ?? null,
+        const grant = await RestAccessService.grant(actor, event.type, { eventId: event.id, scope: "global", duration: event.duration, calendarId: event.calendarId ?? null,
           worldTimeFrom: event.from, worldTimeTo: event.to, timeMode: event.mode,
           foodProvided: event.foodProvided, drinksProvided: event.drinksProvided });
+        if (!grant) {
+          // A protected Actor keeps its original authorization and journal.
+          // Other characters and the world's time must not be held hostage.
+          skipped.add(id);
+          event = { ...event, skipped: [...skipped] };
+          await this.#save(event);
+          continue;
+        }
       }
       done.add(id);
       event = { ...event, granted: [...done] };

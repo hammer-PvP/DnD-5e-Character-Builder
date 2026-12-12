@@ -1,47 +1,9 @@
 # Character Builder
 
-> **Version 0.10.3 — Native Consumable Compatibility Fix.** Test build targeting Foundry 14.371 and D&D5e 6.1.2. Live GM/player QA is pending. Back up your world and use a test world first. The manifest retains the previous verified versions.
+> **User guide — Character Builder 0.10.4.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
-## Character Keeper 2.0 — GM guide
+**Character Builder** guides D&D 5e character creation, Level Up, multiclassing, Epic Boons and Character Keeper in Foundry Virtual Tabletop 14. Choose a Warcraft class variant to review its source entry and feature changes before confirming. At class level 3, native subclass choices and the Level Up review guide supported identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
-### Configure the world
-
-1. In **Game Settings → Configure Settings → D&D5e → Calendar Configuration**, enable the native calendar and select a valid calendar. Reload the world when required. Character Builder does not change these settings automatically.
-2. In **Character Builder Settings**, enable **GM-Managed Rest Availability**. Set Short Rest Duration (60 minutes by default), Long Rest Duration (8 hours), and Start of Day (06:00).
-3. Disable Rest Recovery 5e before using managed rests. The optional legacy adapter remains available for unrestricted rest workflows only.
-4. Optionally enable Nutrition Management and/or Hydration Management. Both are off by default. Nutrition defaults to four grace days and one Exhaustion level per subsequent deprivation day; hydration defaults to zero grace days and one level per deprivation day.
-
-### Grant and complete rests
-
-- Open **Character Builder Tool**. Click Grant Short Rest or Grant Long Rest to open its own configuration window. The original progression, XP and Epic Boon layout remains unchanged. Global Rest controls apply to all eligible completed Player Characters, including offline owners and characters without assigned users, independently of the working Group or character selection. An active native calendar is required even for Do Not Advance World Time.
-- Short Rest: advance the configured duration or leave World Time unchanged. Long Rest: advance the configured duration, advance to the next configured start-of-day at or after the minimum rest duration, or leave World Time unchanged. Food Provided and Drinks Provided satisfy the corresponding survival need for the granted event.
-- The active GM grants the rest and World Time advances once. Players or the GM complete the rest from their sheets (NPC rests remain native and unrestricted by CB); the native rest runs without further time advancement. Calendar-controlled daily recovery stays native; when manual daily recovery is enabled, a global event crossing a date boundary requests native daily recovery per Actor.
-- For an individual administrative rest, use **Grant Short Rest** or **Grant Long Rest** in the GM character-sheet header controls. This does not advance time or require supplies; a calendar is not required. Revoke unused grants there. A pending Keeper session must first be resolved. Only one pending authorization/session per Actor is accepted; subsequent global events are blocked until pending grants/sessions are completed or revoked.
-- If the calendar is disabled or changed, pending global grants are preserved until the original calendar is restored. For an incomplete global event, use **Resume Incomplete Global Rest**. An ambiguous clock write is not automatically repeated; inspect the planned endpoint before retrying. Do not rewind the clock to force a retry.
-
-### Food, drinks and Exhaustion
-
-Click the utensil icon in the existing character-sheet button grid (row 1, column 2) to open **Survival Status** at any time. Green means healthy, yellow means at risk, and red means deprivation beyond the grace period. Owners can view status; the active GM can click Adjust Survival Status, correct tracked days and levels independently, and save. Reset Deprivation Counters leaves Exhaustion intact; Reset All Survival Penalties removes only tracked survival levels. The projected total preserves other Exhaustion sources. Adjustments do not advance time or execute a rest. The button is hidden for excluded actors and when both survival systems are disabled.
-
-During a managed global Long Rest, open **Food & Drinks** in the left-hand Available Actions list, then click **Select Food & Drinks**. The independent inventory explorer lists Food consumables, supports search and Food/Drinks/Selected filters, shows available servings and allows selecting multiple servings per item. Confirm Selection returns to a compact summary without consuming anything. Choose additional supplies even after both needs are satisfied. Unclassified Food is visible but satisfies neither need; unavailable or unsupported items show their reason. Native `nutritious` and `hydrating` properties determine satisfaction, with the existing structured ration/fresh-water fallbacks. GM-provided supplies require no inventory item. **Require Separate Food and Drink Servings** is off by default; one dual-purpose serving then satisfies both needs. If enabled, two servings (even from the same stack) may be assigned to the two needs; only enabled needs count.
-
-If an enabled need remains unsatisfied, Continue Long Rest opens an explicit confirmation in the Food & Drinks action. Select **Continue Without Supplies** to proceed or Review Supplies to revise the selection. This is not an authorization gate. The native rest and Keeper changes run first; each confirmed serving is then consumed once. Supported unambiguous self-use Utility and Heal Activities use their native item-use consumption; ordinary effectless one-serving stacks are also supported. Eligibility is based on the native activity's effective Spell Slot requirement and deterministic consumption cost, not serialized `consumption.spellSlot` defaults. For example, Magical Berries from Goodberry can be used without changing that default. The activity must consume exactly one use of its own item without another nonzero resource cost. Ambiguous, linked, or interactive activities remain available for manual use outside the automatic rest flow, with a reason shown in the explorer. Foods created by spells or homebrew are classified by the same native Food properties, regardless of origin. Native healing uses the system's damage/healing roll and actor application; linked native effects use native effect application. Item Creator consumable blueprints are delegated to its active runtime through normal item-use hooks, not copied by CB. Stacking, duration and expiration remain the responsibility of the source runtime. Unsupported activities are not silently consumed. Live QA of Item Creator runtime effects, healing and delayed player completion is required; buffs start at the actual post-rest use time (normally the global event's new time), not a retroactively rewritten clock.
-
-The survival ledger records calendar days, not number of rests. A second rest on the same day does not add another daily penalty. Days skipped between tracked rests are provisionally counted as deprivation; the first recorded event establishes the ledger. Supplying the need resets its consecutive-day counter, not accumulated Exhaustion. For a survival-managed Long Rest, CB disables automatic native recovery and applies at most one eligible existing level of recovery through the native Exhaustion condition before calculating new penalties. Native malnourished/dehydrated effects independently block recovery. CB stores attribution in Actor flags and uses the native Exhaustion condition. It does not automatically add or remove those separate native condition effects. If total Exhaustion is reduced externally, tracked levels are reconciled conservatively (nutrition first, then hydration); the exact cause of an external adjustment is not knowable from the total alone.
-
-Interrupted consumption or native rest with uncertain results is safety-locked rather than retried automatically. The GM must inspect the Actor, items and effects; use a backup/test world for this build. Close Character Keeper safely with Close or X; reopen the same granted rest. The active GM can choose Confirm Native Rest Completed after inspecting the Actor (then Apply Pending Changes), or Resolve Without Replay to consume the grant and close the session without applying further operations. The latter requires manual reconciliation of any partial choices, effects or supplies. Never acknowledge a native rest that did not complete. Cross-client crash/race validation remains pending.
-
-### Optional DAS interoperability
-
-DAS is not a dependency. Character Builder delegates its assigned rules when the DAS automation engine is operational, according to the selected automation tier and relevant settings. The installed version is displayed for diagnosis only: versions 0.302.0 and 0.303.0 were source-reviewed, and other versions show a non-blocking warning. Live interoperability QA remains pending. **Rules Automation Assistance** shows delegated CB checkboxes disabled and unchecked, marked Managed by DAS, without changing the stored CB preferences. When DAS is absent, inactive or its automation is paused, CB uses its saved preferences. Updating DAS does not by itself restore CB automation. Full automation delegates Mage Armor, Hunter’s Mark, Wild Shape restoration and summon lifecycle. Conditional exceptions remain for potion activities and non-Wild Shape transformation cleanup. The generic contextual framework remains available; the verified Blade Ward adapter is delegated. Test your content, automation tier and settings before campaign use.
-
-CB manages Weapon Mastery selection, while DAS Full handles combat execution for delegated rules. Disable DAS **Combat → Weapons → Weapon Mastery: number and changes** if prompted. CB projects committed known Wild Shape form UUIDs to DAS's Actor flag, and delegates Wild Shape restoration. With DAS Full, CB does not manage summon actors, folders, ownership or cleanup. Summon Profile Level Guard and fresh-only HP reconciliation remain available. Beacon of Light retains only healing propagation. Existing summons are not deliberately healed. CB remains independent when DAS is absent. The Character Migrator and standalone Character Validator are not part of this version.
-
-
-
-**Character Builder** is a guided D&D 5e character creation, Level Up, multiclass, Epic Boon, and Character Keeper module for Foundry Virtual Tabletop 14. The v0.9.942 baseline focused on the Builder/Level Up core: safer Warcraft feature replacement with Active Effects, cross-level Always Prepared spell consolidation, and removal of the standalone GM Character Validator. The Warcraft class-variant interface and Free Level Up remain available. Choose a variant to read its book entry and feature changes, then confirm the class. At class level 3, native subclass choices and the Level Up review guide identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
-
-> **Post-migration status:** the `v0.9.x1–x4` series was the D&D5e 6.x migration branch. v0.9.921 preserves the stabilized D&D5e 6.x runtime baseline on the normal `v0.9.9xx` line and continues the evidence-driven compatibility-fix policy.
 
 It uses the official D&D5e documents and native Advancement system as its rules spine. Character Builder guides the choices, prepares them in drafts, validates the result, and commits the completed transaction to the live Actor.
 
@@ -52,7 +14,7 @@ It uses the official D&D5e documents and native Advancement system as its rules 
 ## Compatibility
 
 - Foundry VTT 14.367 or newer within v14 (declared verified: 14.370)
-- D&D5e 6.0.0–6.1.999 (declared verified: 6.1.1; live QA pending)
+- D&D5e 6.0.0–6.1.999 (declared verified: 6.1.1)
 - Player's Handbook 2024 content package
 - SRD 5.2 Modern
 - SRD 5.1 Legacy and compatible 2014 compendiums through the Legacy progression mode
@@ -229,11 +191,56 @@ For limited-list casters, a normally selected spell that becomes Always Prepared
 
 The merge is intentionally conservative. It requires the same canonical spell source and mechanically equivalent base Activities/effects. Non-mechanical metadata such as embedded-document timestamps is ignored. A native ItemGrant may contribute a use pool and free-cast forwarding Activities only when those additions are explicitly declared by that same ItemGrant; arbitrary spell modifications are still rejected. Spells from Items, different classes, casting abilities, or casting methods remain separate. Reconciliation runs only inside an active Draft transaction and never performs a background migration of existing Actors. A spell grant acquired at an earlier level may be merged with the new normal acquisition when its persisted feature, source UUID, native ItemGrant ledger and original Actor provenance all agree.
 
-## Advancement safeguards (Validator removed)
+## Advancement safeguards
 
-The standalone GM Character Validator, its revision/repair wizard, context menus and repair API were removed in v0.9.942. It no longer clones or changes finished character sheets. A separately scoped rewrite may be developed in the future.
+Character Builder validates its own creation and Level Up transactions. There is no standalone character repair wizard or automatic repair of finished sheets.
 
 Character Creation and Level Up still enforce source-native prerequisite checks, required Advancement choices, ownership and duplicate-grant protections, spell preparation consistency, rollback and commit integrity. Their read-only completion gate inspects the **active Draft** and compares newly introduced deficits against the unchanged source Actor during Level Up; it never attempts to repair legacy sheets. Existing optional Character Keeper/Rest management is unaffected.
+
+## Character Keeper 2.0 — GM guide
+
+### Configure the world
+
+1. In **Game Settings → Configure Settings → D&D5e → Calendar Configuration**, enable the native calendar and select a valid calendar. Reload the world when required. Character Builder does not change these settings automatically.
+2. In **Character Builder Settings**, enable **GM-Managed Rest Availability**. Set Short Rest Duration (60 minutes by default), Long Rest Duration (8 hours), and Start of Day (06:00).
+3. Disable Rest Recovery 5e before using managed rests. The optional legacy adapter remains available for unrestricted rest workflows only.
+4. Optionally enable Nutrition Management and/or Hydration Management. Both are off by default. Nutrition defaults to four grace days and one Exhaustion level per subsequent deprivation day; hydration defaults to zero grace days and one level per deprivation day.
+
+### Grant and complete rests
+
+- Open **Character Builder Tool**. Click Grant Short Rest or Grant Long Rest to open its own configuration window. Global Rest controls apply to all eligible completed Player Characters, including offline owners and characters without assigned users, independently of the working Group or character selection. An active native calendar is required even for Do Not Advance World Time.
+- Short Rest: advance the configured duration or leave World Time unchanged. Long Rest: advance the configured duration, advance to the next configured start-of-day at or after the minimum rest duration, or leave World Time unchanged. Food Provided and Drinks Provided satisfy the corresponding survival need for the granted event.
+- The active GM grants the rest and World Time advances once. Players or the GM complete the rest from their sheets (NPC rests remain native and unrestricted by CB); the native rest runs without further time advancement. Calendar-controlled daily recovery stays native; when manual daily recovery is enabled, a global event crossing a date boundary requests native daily recovery per Actor.
+- For an individual administrative rest, use **Grant Short Rest** or **Grant Long Rest** in the GM character-sheet header controls. This does not advance time or require supplies; a calendar is not required. Revoke unused grants there. A pending Keeper session must first be resolved before an individual grant can be issued.
+- A new global Short or Long Rest replaces all unused rest grants and unexecuted Keeper choices for each eligible character, including characters with no active player. Only the new rest is available; old grants do not accumulate. For example, if a retired character never claims Monday’s rest, Tuesday’s global rest still advances the world and replaces that character’s unused grant. Players with an expired Keeper window should close it and reopen the newly granted rest. No earlier recovery, inventory consumption or already applied choices are reversed.
+- A character with an in-progress or safety-locked rest or transaction keeps its existing authorization and journal and is skipped for the new global event. The GM receives a warning identifying these characters; the rest of the party is not blocked. Inspect and resolve the protected session before granting that character another rest.
+- If the calendar is disabled or changed, pending global grants are preserved until the original calendar is restored. For an incomplete global event, use **Resume Incomplete Global Rest**. An ambiguous clock write is not automatically repeated; inspect the planned endpoint before retrying. Do not rewind the clock to force a retry.
+
+### Food, drinks and Exhaustion
+
+Click the utensil icon in the existing character-sheet button grid (row 1, column 2) to open **Survival Status** at any time. Green means healthy, yellow means at risk, and red means deprivation beyond the grace period. Owners can view status; the active GM can click Adjust Survival Status, correct tracked days and levels independently, and save. Reset Deprivation Counters leaves Exhaustion intact; Reset All Survival Penalties removes only tracked survival levels. The projected total preserves other Exhaustion sources. Adjustments do not advance time or execute a rest. The button is hidden for excluded actors and when both survival systems are disabled.
+
+During a managed global Long Rest, open **Food & Drinks** in the left-hand Available Actions list, then click **Select Food & Drinks**. The independent inventory explorer lists Food consumables, supports search and Food/Drinks/Selected filters, shows available servings and allows selecting multiple servings per item. Confirm Selection returns to a compact summary without consuming anything. Choose additional supplies even after both needs are satisfied. Unclassified Food is visible but satisfies neither need; unavailable or unsupported items show their reason. Native `nutritious` and `hydrating` properties determine satisfaction, with the existing structured ration/fresh-water fallbacks. GM-provided supplies require no inventory item. **Require Separate Food and Drink Servings** is off by default; one dual-purpose serving then satisfies both needs. If enabled, two servings (even from the same stack) may be assigned to the two needs; only enabled needs count.
+
+If an enabled need remains unsatisfied, Continue Long Rest opens an explicit confirmation in the Food & Drinks action. Select **Continue Without Supplies** to proceed or Review Supplies to revise the selection. This is not an authorization gate. The native rest and Keeper changes run first; each confirmed serving is then consumed once. Supported unambiguous self-use Utility and Heal Activities use their native item-use consumption; ordinary effectless one-serving stacks are also supported. Eligibility is based on the native activity's effective Spell Slot requirement and deterministic consumption cost, not serialized `consumption.spellSlot` defaults. For example, Magical Berries from Goodberry can be used without changing that default. The activity must consume exactly one use of its own item without another nonzero resource cost. Ambiguous, linked, or interactive activities remain available for manual use outside the automatic rest flow, with a reason shown in the explorer. Foods created by spells or homebrew are classified by the same native Food properties, regardless of origin. Native healing uses the system's damage/healing roll and actor application; linked native effects use native effect application. Item Creator consumable blueprints are delegated to its active runtime through normal item-use hooks, not copied by CB. Stacking, duration and expiration remain the responsibility of the source runtime. Unsupported activities are not silently consumed. Buffs start at the actual post-rest use time (normally the global event's new time), not a retroactively rewritten clock.
+
+The survival ledger records calendar days, not number of rests. A second rest on the same day does not add another daily penalty. Days skipped between tracked rests are provisionally counted as deprivation; the first recorded event establishes the ledger. Supplying the need resets its consecutive-day counter, not accumulated Exhaustion. For a survival-managed Long Rest, CB disables automatic native recovery and applies at most one eligible existing level of recovery through the native Exhaustion condition before calculating new penalties. Native malnourished/dehydrated effects independently block recovery. CB stores attribution in Actor flags and uses the native Exhaustion condition. It does not automatically add or remove those separate native condition effects. If total Exhaustion is reduced externally, tracked levels are reconciled conservatively (nutrition first, then hydration); the exact cause of an external adjustment is not knowable from the total alone.
+
+Interrupted consumption or native rest with uncertain results is safety-locked rather than retried automatically. The GM must inspect the Actor, items and effects; inspect the backup if necessary. Close Character Keeper safely with Close or X; reopen the same granted rest. The active GM can choose Confirm Native Rest Completed after inspecting the Actor (then Apply Pending Changes), or Resolve Without Replay to consume the grant and close the session without applying further operations. The latter requires manual reconciliation of any partial choices, effects or supplies. Never acknowledge a native rest that did not complete.
+
+### Optional DAS interoperability
+
+DAS is not a dependency. Character Builder delegates its assigned rules when the DAS automation engine is operational, according to the selected automation tier and relevant settings. The installed DAS version is informational only; no specific DAS version is required by the compatibility layer. **Rules Automation Assistance** shows delegated CB checkboxes disabled and unchecked, marked Managed by DAS, without changing the stored CB preferences. When DAS is absent, inactive or its automation is paused, CB uses its saved preferences. Updating DAS does not by itself restore CB automation. Full automation delegates Mage Armor, Hunter’s Mark, Wild Shape restoration and summon lifecycle. Conditional exceptions remain for potion activities and non-Wild Shape transformation cleanup. The generic contextual framework remains available; the Blade Ward adapter is delegated. Test your content, automation tier and settings before campaign use.
+
+**Set up both modules:** enable DAS if desired, choose its automation tier, and open Character Builder Settings → Rules Automation Assistance → Configure Assistance Rules to review which rules are marked Managed by DAS. There is no requirement to install DAS, and CB does not change its settings. When DAS is unavailable, use the same CB controls with the independent assistance preferences.
+
+**Weapon Mastery:** acquire and replace masteries through CB’s creation, Level Up and Character Keeper flows. DAS Full executes combat mastery effects. Disable DAS **Combat → Weapons → Weapon Mastery: number and changes** when the compatibility warning appears. The DAS sheet tag may still open a mastery editor even with this setting off; do not use that editor to change CB-managed choices. Complete suppression of the competing DAS editor requires support on the DAS side.
+
+**Wild Shape:** choose or replace known forms through CB. CB synchronizes committed form UUIDs to `flags.dnd5e-combat.forms` on the original Actor for DAS Full. Use DAS to transform into a known form and restore the character. Do not use DAS Add Form or other known-form editing controls on CB-managed characters; explicit external-management control on the DAS side is not yet available.
+
+**Summons:** with DAS Full, DAS manages summon creation, ownership, permissions, folders, replacement and cleanup, including supported Primal Companion and Find Steed automation. CB retains its summon profile guard and fresh-only HP reconciliation. Existing summons are not deliberately healed. Beacon of Light retains healing propagation in CB. Polymorph and other non-Wild Shape cleanup are separate from delegated Wild Shape restoration.
+
+**Delegated rules:** Full includes Great Weapon Fighting, Thrown Weapon Fighting, Cleric/Druid Potent Spellcasting, Empowered Evocation, Bardic Inspiration, Cutting Words, Mage Armor, Lay on Hands Remove Poison, Hex, Hunter’s Mark, Weapon Mastery combat assistance, ammunition and the summon/transformation responsibilities above. Concentration and dependent effect handling, compatible maximum-healing potion automation and the Blade Ward adapter follow the relevant coverage and settings. Hex and Hunter’s Mark have independent controls. Agonizing Blast native binding, Glancing Blows, Blind Skill & Tool Checks and optional Half Long-Rest Recovery on Short Rest remain CB responsibilities. For other rules, check the actual Managed by DAS indication in the Rules Assistance window.
 
 ## Character Keeper and Rest Management
 
@@ -288,7 +295,7 @@ The same filter applies to batch Level Up grants, XP distribution and Epic Boon 
 
 ### Optional GM-Managed Rest Availability
 
-See **Character Keeper 2.0 — GM guide** above for global and individual rest grants, calendar prerequisites and survival management.
+See **Character Keeper 2.0 — GM guide** for global and individual rest grants, calendar prerequisites and survival management.
 
 ### Optional Player Character Sheet Integrity
 
@@ -516,9 +523,7 @@ Useful reports include:
 - exported Actor JSON when the problem concerns Actor data;
 - complete active-module list when the stack includes another package or a generated `Bundle.js` file.
 
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
+Release history is available separately in [CHANGELOG.md](CHANGELOG.md).
 
 ## License and Credits
 

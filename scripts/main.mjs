@@ -253,7 +253,8 @@ for (const type of ["short", "long"]) Hooks.on(`dnd5e.${type}Rest`, (actor, conf
   if (!config?.characterBuilderRestBypass || !RestAccessService.enabled() || !RestAccessService.eligibleActor(actor)) return;
   const grant = RestAccessService.entry(actor, type);
   const session = actor.getFlag(MODULE_ID, "restManagementSession");
-  if (!grant?.available || session?.grantId !== grant.grantId || session?.nativeRestCompleted) return false;
+  if (!grant?.available || session?.grantId !== grant.grantId || session?.nativeRestCompleted
+    || (config.characterBuilderRestSessionId && config.characterBuilderRestSessionId !== session.id)) return false;
   config.advanceTime = false; config.advanceBastionTurn = false;
   // The handoff service restores the authoritative calendar and daily recovery options after the native dialog.
 });
@@ -492,6 +493,11 @@ function interceptRest(actor, restType, config = {}) {
   if (!RestAccessService.eligibleActor(actor)) return true;
   if (actor.getFlag(MODULE_ID, "isDraft") || actor.getFlag(MODULE_ID, "isLevelUpDraft")) return true;
   if (!actor.isOwner) return true;
+  const requestGrantId = config?.request?.getFlag?.(MODULE_ID, "restGrantId");
+  if (RestAccessService.enabled() && requestGrantId && requestGrantId !== RestAccessService.entry(actor, restType)?.grantId) {
+    ui.notifications.warn("This rest request expired. Use the current rest from the character sheet.");
+    return false;
+  }
   if (RestAccessService.enabled() && !RestAccessService.available(actor, restType)) {
     ui.notifications.warn(`${RestAccessService.label(restType)} is currently locked for this character. The GM can make it available from Character Builder Tool.`);
     return false;
