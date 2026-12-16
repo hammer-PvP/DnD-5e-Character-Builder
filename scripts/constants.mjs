@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.10.4";
-export const MODULE_BUILD = "quality-of-life-compatibility";
+export const MODULE_VERSION = "0.10.5";
+export const MODULE_BUILD = "source-interpretation-data-integrity";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

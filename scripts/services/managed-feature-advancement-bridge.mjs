@@ -33,7 +33,7 @@ export class ManagedFeatureAdvancementBridge {
     session.hook = Hooks.on("dnd5e.advancementCreateItemData", (advancement, item) => {
       // Never intercept outside this particular Character Builder manager.
       if (advancement?.item?.actor !== manager.clone) return;
-      const { removed } = this.suppress(item, session);
+      const { removed } = this.suppress(item, { ...session, actor: manager.clone, grant: advancement });
       if (Object.keys(removed).length) {
         const prior = session.removed.get(item.id) ?? {};
         session.removed.set(item.id, { ...prior, ...removed });
@@ -60,11 +60,15 @@ export class ManagedFeatureAdvancementBridge {
     if (session.completionGuard !== null) Hooks.off("dnd5e.preAdvancementManagerComplete", session.completionGuard);
   }
 
-  static nativeChoiceConflict(itemData, { classIdentifier = "", workflow = "levelUp" } = {}) {
+  static nativeChoiceConflict(itemData, { classIdentifier = "", workflow = "levelUp", manager = null, removed = new Map() } = {}) {
     for (const data of itemData ?? []) {
-      const owner = { type: data.type, system: data.system ?? {} };
+      const owner = { id: data._id, type: data.type, system: data.system ?? {}, flags: data.flags, _stats: data._stats };
       for (const advancement of Object.values(data.system?.advancement ?? {})) {
-        if (!ManagedAdvancementRegistry.isManaged(advancement, { owner, classIdentifier, workflow })) continue;
+        const descriptor = ManagedAdvancementRegistry.descriptor(advancement, { owner, classIdentifier, workflow, actor: manager?.clone });
+        if (!descriptor) continue;
+        // A contextual native choice that was never suppressed can safely be
+        // credited by the post-native ledger reconciliation instead.
+        if (descriptor.contextual && !removed.get(data._id)?.[advancement._id]) continue;
         const hasNativeSelection = Object.values(advancement.value?.added ?? {})
           .some(row => row && Object.keys(row).length > 0);
         if (hasNativeSelection) return {
@@ -78,7 +82,7 @@ export class ManagedFeatureAdvancementBridge {
     return null;
   }
 
-  static suppress(item, { classIdentifier = "", workflow = "levelUp" } = {}) {
+  static suppress(item, { classIdentifier = "", workflow = "levelUp", actor = item?.actor, grant = null } = {}) {
     const original = item?.toObject?.().system?.advancement
       ?? item?.system?.advancement ?? {};
     const entries = Array.isArray(original)
@@ -88,7 +92,7 @@ export class ManagedFeatureAdvancementBridge {
     const removed = {};
     for (const [id, advancement] of entries) {
       if (!id) continue;
-      if (ManagedAdvancementRegistry.isManaged(advancement, { owner: item, classIdentifier, workflow })) {
+      if (ManagedAdvancementRegistry.isManaged(advancement, { owner: item, classIdentifier, workflow, actor, grant })) {
         removed[id] = foundry.utils.deepClone(advancement);
       } else retained[id] = foundry.utils.deepClone(advancement);
     }

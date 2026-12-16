@@ -26,12 +26,13 @@ export class ManagedItemChoiceLedgerService {
       if (!items?.length) throw new Error(`No selected spells to record for ${owner.name}.`);
       const matches = managed.flatMap(([id, advancement]) => {
         if (advancementId && id !== advancementId) return [];
+        const descriptor = ManagedAdvancementRegistry.descriptor(advancement, { owner, classIdentifier, workflow });
         const restriction = advancement.configuration?.restriction?.level;
         if (restriction !== undefined && restriction !== null && restriction !== "" && restriction !== "available"
           && !items.every(item => Number(item.system?.level) === Number(restriction))) return [];
         return Object.entries(advancement.configuration?.choices ?? {}).flatMap(([key, row]) => {
-          if (Number(key) > throughLevel) return [];
-          if (level != null && Number(key) !== Number(level)) return [];
+          if (Number(descriptor?.contextual ? descriptor.acquisitionLevel : key) > throughLevel) return [];
+          if (level != null && Number(descriptor?.contextual ? descriptor.acquisitionLevel : key) !== Number(level)) return [];
           if (original ? !row.replacement || items.length !== 1 : Number(row.count) !== items.length) return [];
           return [{ id, advancement, key }];
         });
@@ -115,7 +116,7 @@ export class ManagedItemChoiceLedgerService {
         const restriction = advancement.configuration.restriction?.level;
         for (const [key, row] of Object.entries(advancement.configuration.choices ?? {})) {
           const count = Number(row.count ?? 0);
-          if (!count || Number(key) > level || Object.keys(advancement.value?.added?.[key] ?? {}).length) continue;
+          if (!count || Number(descriptor.contextual ? descriptor.acquisitionLevel : key) > level || Object.keys(advancement.value?.added?.[key] ?? {}).length) continue;
           const items = spells.filter(item => {
             const origin = item.getFlag("dnd5e", "advancementOrigin");
             if (origin && origin !== `${owner.id}.${id}`) return false;
@@ -126,18 +127,41 @@ export class ManagedItemChoiceLedgerService {
               item.getFlag(MODULE_ID, "levelUpSpell")
             ];
             return metadata.some(entry => {
-              if (entry?.classItemId !== cls.id || Number(entry.acquiredAtClassLevel) !== Number(key)) return false;
+              if (entry?.classItemId !== cls.id || Number(entry.acquiredAtClassLevel) !== Number(descriptor.contextual ? descriptor.acquisitionLevel : key)) return false;
               if (entry.featureItemId === owner.id) return true;
               if (descriptor.handler !== "subclass-cantrips" || !entry.subclassItemId) return false;
               const root = owner.getFlag("dnd5e", "advancementOrigin") ?? "";
               return root.split(".")[0] === entry.subclassItemId;
             });
           });
-          if (items.length === count) acquisitions.push({ items, level: Number(key), advancementId: id });
+          if (items.length === count) acquisitions.push({ items, level: Number(descriptor.contextual ? descriptor.acquisitionLevel : key), advancementId: id });
         }
       }
       if (acquisitions.length) await this.reconcile(actor, owner, acquisitions, options);
     }
+  }
+
+  /** A one-time feature ItemChoice has no later native replacement bucket.
+   * Move its current member to the CB replacement, retaining the actual
+   * acquisition bucket and native origin. CB's Level Up history tracks the swap. */
+  static async replaceContextualChoice(actor, match, original, replacement) {
+    const { owner, id, descriptor } = match;
+    const origin = `${owner.id}.${id}`;
+    const records = readAdvancementRecords(owner);
+    const ledger = records[id]?.value?.added?.[descriptor.choiceKey];
+    if (!Object.hasOwn(ledger ?? {}, original.id)) {
+      if (original.getFlag?.("dnd5e", "advancementOrigin") === origin) throw new Error("The original subclass cantrip is missing from its native acquisition ledger.");
+      return false;
+    }
+    if (original.getFlag?.("dnd5e", "advancementOrigin") !== origin || !replacement || replacement.type !== "spell"
+      || Number(replacement.system?.level) !== 0 || !actor.items.get(replacement.id) || !this.#sourceUuid(replacement)) throw new Error("Cannot safely reconcile the subclass cantrip replacement.");
+    if (replacement.getFlag?.("dnd5e", "advancementOrigin") && replacement.getFlag("dnd5e", "advancementOrigin") !== origin) throw new Error("The replacement belongs to another acquisition.");
+    delete ledger[original.id];
+    ledger[replacement.id] = this.#sourceUuid(replacement);
+    await actor.updateEmbeddedDocuments("Item", [{ _id: replacement.id, "flags.dnd5e.advancementOrigin": origin,
+      "flags.dnd5e.advancementRoot": owner.getFlag?.("dnd5e", "advancementRoot") ?? origin }], { characterBuilderManagedAdvancementReconcile: true });
+    await writeAdvancementRecords(owner, records, { characterBuilderManagedAdvancementReconcile: true });
+    return true;
   }
 
   static async reconcile(actor, owner, acquisitions, options = {}) {

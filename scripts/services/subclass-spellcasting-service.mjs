@@ -136,6 +136,14 @@ export class SubclassSpellcastingService {
     if (declared.size === 1) return { type: "class", identifier: [...declared][0], source: "granted-spellcasting-feature" };
     if (declared.size > 1) return null; // Never guess between conflicting spell lists.
 
+    const explicitLists = new Set(granted.flatMap(feature => Object.values(feature.toObject?.().system?.advancement ?? feature.system?.advancement ?? {}))
+      .filter(row => row.type === "ItemChoice" && row.configuration?.type === "spell" && String(row.configuration?.restriction?.level) === "0")
+      .flatMap(row => Array.from(row.configuration?.restriction?.list ?? [])));
+    if (explicitLists.size === 1) {
+      const [type, identifier] = [...explicitLists][0].split(":");
+      const configured = caster.subclass?.system?.spellcasting?.spellList ?? caster.subclass?.system?.spellcasting?.list;
+      if ((!configured || `class:${configured}` === `${type}:${identifier}`) && valid(type, identifier)) return { type, identifier, source: "native-feature-choice-list" };
+    }
     if (valid("class", caster.classIdentifier)) {
       return { type: "class", identifier: caster.classIdentifier, source: "native-class-list" };
     }

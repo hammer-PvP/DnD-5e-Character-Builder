@@ -1,3 +1,5 @@
+import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
+import { ContentSourceService } from "./content-source-service.mjs";
 import { runeContext, bloodRuneRest, inscribeWeapon, validateRuneWeapon } from "./warcraft-runeforging-service.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
@@ -12,7 +14,7 @@ import { LongRestSpellPreparationService } from "./long-rest-spell-preparation-s
 import { MemorizeSpellService } from "./memorize-spell-service.mjs";
 import { HighElfCantripService } from "./high-elf-cantrip-service.mjs";
 import { WarBondManagementService } from "./war-bond-management-service.mjs";
-import { wildShapeScales, writeAdvancementRecords, writeAdvancementValue, readAdvancementRecords, weaponMasteryChoices, weaponMasteryBaseItem, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
+import { writeAdvancementRecords, writeAdvancementValue, readAdvancementRecords, weaponMasteryChoices, weaponMasteryBaseItem, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
 
 const LAND_LABELS = Object.freeze({ arid: "Arid", polar: "Polar", temperate: "Temperate", tropical: "Tropical" });
 const LAND_RESISTANCES = Object.freeze({ arid: "fire", polar: "cold", temperate: "lightning", tropical: "poison" });
@@ -713,8 +715,9 @@ export class RuntimeFeatureService {
     const feature = this.#feature(actor, "wild-shape");
     const current = foundry.utils.deepClone(feature?.getFlag(MODULE_ID, "knownWildShapeForms") ?? []);
     const druidLevel = Number(this.#class(actor, "druid")?.system?.levels ?? 0);
-    const { maxCr, flyAllowed } = this.#wildShapeLimits(actor, druidLevel);
-    const beasts = await this.wildShapeBeastOptions({ maxCr, flyAllowed });
+    const limits = this.#wildShapeLimits(actor, druidLevel);
+    const { maxCr, flyAllowed } = limits;
+    const beasts = await this.wildShapeBeastOptions(limits);
     const replacingId = operation?.oldUuid ?? "";
     const otherForms = current.filter(row => row.uuid !== replacingId);
     const existingUuids = new Set(otherForms.map(row => row.uuid).filter(Boolean));
@@ -1438,16 +1441,15 @@ export class RuntimeFeatureService {
     const index = current.findIndex(row => row.uuid === payload?.oldUuid);
     if (index < 0) throw new Error("Choose a known form to replace.");
     const druidLevel = Number(this.#class(actor, "druid")?.system?.levels ?? 0);
-    const { maxCr, flyAllowed } = this.#wildShapeLimits(actor, druidLevel);
-    const eligible = await this.wildShapeBeastOptions({ maxCr, flyAllowed });
+    const limits = this.#wildShapeLimits(actor, druidLevel);
+    const eligible = await this.wildShapeBeastOptions(limits);
     const option = eligible.find(row => row.uuid === payload?.newUuid);
     if (!option) throw new Error("The selected Beast is not an eligible enabled-source form for this Druid level.");
     const source = await fromUuid(option.uuid);
     if (!source || source.type !== "npc") throw new Error("Choose a valid Beast form.");
-    const type = source.system?.details?.type?.value ?? source.system?.details?.type;
     const cr = this.#crNumber(source.system?.details?.cr);
     const fly = Number(source.system?.attributes?.movement?.speeds?.fly ?? source.system?.attributes?.movement?.fly ?? 0) > 0;
-    if (String(type).toLowerCase() !== "beast" || cr === null || cr > maxCr || (fly && !flyAllowed)) {
+    if (!WildShapeEligibilityService.eligible(source, limits)) {
       throw new Error("The selected Beast is not eligible for this Druid level.");
     }
     const selectedKey = this.#wildShapeKey({ name: source.name, cr, uuid: source.uuid });
@@ -2078,24 +2080,19 @@ export class RuntimeFeatureService {
     return Boolean(list?.indexes?.some(index => index.system?.identifier === identifier));
   }
 
-  static async wildShapeBeastOptions({ maxCr, flyAllowed }) {
+  static async wildShapeBeastOptions(limits) {
     const options = [];
     const sources = (await import("./source-registry.mjs")).SourceRegistry.orderedSources();
     for (let rank = 0; rank < sources.length; rank++) {
       const source = sources[rank];
-      if (source.packageId !== "dnd5e" && !game.modules.get(source.packageId)?.active) continue;
-      const packs = [...game.packs].filter(pack => {
-        if (pack.documentName !== "Actor") return false;
-        const packageId = pack.metadata.packageName ?? pack.metadata.package ?? pack.collection.split(".")[0];
-        if (packageId !== source.packageId) return false;
-        if (!source.sourceBook) return true;
-        return foundry.utils.getProperty(pack.metadata, "flags.dnd5e.sourceBook") === source.sourceBook;
-      });
+      if (!ContentSourceService.isActive(source)) continue;
+      const packs = [...game.packs].filter(pack => ContentSourceService.belongsToSource(pack, source, "Actor"));
       for (const pack of packs) {
         let index;
         try {
           index = await pack.getIndex({ fields: [
-            "name", "img", "type", "system.details.type.value", "system.details.cr", "system.attributes.movement.speeds.fly", "system.attributes.movement.fly"
+            "name", "img", "type", "system.details.type.value", "system.details.cr", "system.traits.size", "system.attributes.movement.speeds", "system.attributes.movement.fly",
+            ...[...new Set((limits.profiles ?? []).flatMap(profile => profile.excludedMovement))].map(mode => `system.attributes.movement.${mode}`)
           ] });
         } catch (_error) { continue; }
         for (const entry of index) {
@@ -2103,10 +2100,9 @@ export class RuntimeFeatureService {
             ?? foundry.utils.getProperty(entry, "system.details.type") ?? "";
           if (String(creatureType).toLowerCase() !== "beast") continue;
           const cr = this.#crNumber(foundry.utils.getProperty(entry, "system.details.cr"));
-          if (cr === null || cr > maxCr) continue;
+          if (!WildShapeEligibilityService.eligible({ ...entry, uuid: `Compendium.${pack.collection}.Actor.${entry._id}` }, limits)) continue;
           const fly = Number(foundry.utils.getProperty(entry, "system.attributes.movement.speeds.fly")
             ?? foundry.utils.getProperty(entry, "system.attributes.movement.fly") ?? 0) > 0;
-          if (fly && !flyAllowed) continue;
           options.push({
             uuid: `Compendium.${pack.collection}.Actor.${entry._id}`,
             name: entry.name,
@@ -2135,12 +2131,9 @@ export class RuntimeFeatureService {
   static #wildShapeLimits(actor, druidLevel) {
     const cls = this.#class(actor, "druid");
     if (!cls) throw new Error("Wild Shape Known Forms requires a Druid class Item.");
-    const raw = wildShapeScales(this.#feature(actor, "wild-shape"), cls, druidLevel).cr;
-    const maxCr = this.#crNumber(raw);
-    if (maxCr === null) {
-      throw new Error("Wild Shape Known Forms cannot be offered because the class Wild Shape CR scale is missing or non-numeric.");
-    }
-    return { maxCr, flyAllowed: Number(druidLevel) >= 8 };
+    const limits = WildShapeEligibilityService.resolve(actor, cls, druidLevel);
+    if (limits.maxCr === null) throw new Error("Wild Shape Known Forms cannot be offered: no applicable CR/profile is available from the acquired source features.");
+    return limits;
   }
 
   static #maximumSpellLevel(progression, level) {

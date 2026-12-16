@@ -167,7 +167,7 @@ export class LibWrapperService {
         this.#install(MODULE_ID, `${DND5E_TRANSFORM_ACTIVITY}.queryActor`,
           function (wrapped, ...args) {
             if (!LevelUpFeatureService.isTrackedWildShapeActivity(this)) return wrapped(...args);
-            return LevelUpFeatureService.availableWildShapeForms(this)
+            return LevelUpFeatureService.availableWildShapeForms(this, args[0])
               .then(forms => LevelUpFeatureService.chooseWildShapeForm(forms));
           }, "MIXED");
         this.#install(MODULE_ID, `${DND5E_TRANSFORM_ACTIVITY}.onChatAction`,

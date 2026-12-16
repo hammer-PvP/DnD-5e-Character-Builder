@@ -67,7 +67,7 @@ export class SourceRegistry {
     sources.forEach((source, rank) => this.sourceRanks.set(source.id, rank));
 
     for (const source of sources) {
-      if (source.packageType === "module" && source.packageId && !game.modules.get(source.packageId)?.active) continue;
+      if (!ContentSourceService.isActive(source)) continue;
 
       const packs = [...game.packs].filter(pack => this.#belongsToSource(pack, source));
       const items = [];
@@ -247,12 +247,7 @@ export class SourceRegistry {
   }
 
   #belongsToSource(pack, source) {
-    if (pack.documentName !== "Item") return false;
-    if (source.packCollections?.length) return source.packCollections.includes(pack.collection);
-    const packageId = pack.metadata.packageName ?? pack.metadata.package ?? pack.collection.split(".")[0];
-    if (packageId !== source.packageId) return false;
-    if (!source.sourceBook) return true;
-    return foundry.utils.getProperty(pack.metadata, "flags.dnd5e.sourceBook") === source.sourceBook;
+    return ContentSourceService.belongsToSource(pack, source, "Item");
   }
 
   #matchesEquipmentEntry(item, entry, actor) {

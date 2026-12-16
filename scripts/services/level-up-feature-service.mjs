@@ -5,7 +5,7 @@ import { SourceRegistry } from "./source-registry.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
-import { wildShapeScales } from "../utils/advancement-utils.mjs";
+import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 
@@ -604,17 +604,15 @@ export class LevelUpFeatureService {
   }
 
   static isTrackedWildShapeActivity(activity) {
-    if (activity.item?.system?.identifier !== "wild-shape" || activity.transform?.preset !== "wildshape") return false;
-    const cls = activity.actor?.items.find(item => item.type === "class" && item.system.identifier === "druid");
-    return Boolean(cls && wildShapeScales(activity.item, cls, Number(cls.system.levels)).tracked);
+    return WildShapeEligibilityService.isTrackedActivity(activity);
   }
 
-  static async availableWildShapeForms(activity) {
+  static async availableWildShapeForms(activity, profile = null) {
     const actor = activity.actor;
     const cls = actor.items.find(item => item.type === "class" && item.system.identifier === "druid");
-    const level = Number(cls.system.levels);
-    const feature = actor.items.get(activity.item.id) ?? activity.item;
-    const { forms } = await this.#knownWildShapeForms(feature, wildShapeScales(feature, cls, level).cr, level >= 8);
+    const feature = WildShapeEligibilityService.feature(actor);
+    const limits = WildShapeEligibilityService.resolve(actor, cls, Number(cls.system.levels), { activity, profileId: profile?.id ?? profile?._id ?? null });
+    const { forms } = await this.#knownWildShapeForms(feature, limits);
     return forms;
   }
 
@@ -660,18 +658,18 @@ export class LevelUpFeatureService {
   static async #wildShapeContext(draft, cls, { newClassLevel, selected }) {
     const feature = this.#feature(draft, "wild-shape");
     if (!feature || newClassLevel < 2) return this.#emptyWildShape();
-    const scales = wildShapeScales(feature, cls, newClassLevel);
+    const scales = WildShapeEligibilityService.resolve(draft, cls, newClassLevel);
     if (!scales.tracked) return this.#emptyWildShape();
-    const maxCr = this.#crNumber(scales.cr);
+    const maxCr = scales.maxCr;
     if (maxCr === null) throw new Error("Wild Shape CR is missing or invalid.");
-    const flyAllowed = newClassLevel >= 8;
-    const { forms, invalidForms, identities } = await this.#knownWildShapeForms(feature, maxCr, flyAllowed);
+    const flyAllowed = scales.flyAllowed;
+    const { forms, invalidForms, identities } = await this.#knownWildShapeForms(feature, scales);
     const validExisting = new Set(forms.map(row => row.uuid));
     const count = Math.max(0, scales.count - validExisting.size);
     const repairCount = Math.min(count, invalidForms.length);
     const growthCount = count - repairCount;
     if (!count) return { ...this.#emptyWildShape(), featureItemId: feature.id };
-    const options = (await RuntimeFeatureService.wildShapeBeastOptions({ maxCr, flyAllowed }))
+    const options = (await RuntimeFeatureService.wildShapeBeastOptions(scales))
       .filter(option => !identities.has(`${option.name.toLowerCase()}:${option.cr}`)).map(option => ({ ...option, checked: selected.includes(option.uuid) }));
     const repairText = repairCount
       ? ` Replace ${repairCount} incompatible stored form${repairCount === 1 ? "" : "s"}: ${invalidForms.map(row => row.name).join(", ")}.`
@@ -688,15 +686,14 @@ export class LevelUpFeatureService {
       validUuids: [...validExisting],
       selectedCount: selected.length,
       maxCrLabel: this.#crLabel(maxCr),
-      flyAllowed: newClassLevel >= 8,
+      flyAllowed,
       options,
       groups: this.#groupBySource(options),
-      note: `${repairText}${growthText} Maximum CR ${this.#crLabel(maxCr)}.${newClassLevel >= 8 ? " Flying forms are eligible." : " Flying forms are not eligible yet."}`.trim()
+      note: `${repairText}${growthText} Maximum CR ${this.#crLabel(maxCr)}.${flyAllowed ? " Flying forms are eligible." : " Flying forms are not eligible yet."}${options.length < count ? " Not enough eligible creatures in enabled Content Sources. Enable a Beast Actor compendium or ask the GM to review its data." : ""}`.trim()
     };
   }
 
-  static async #knownWildShapeForms(feature, maximum, flyAllowed) {
-    const maxCr = this.#crNumber(maximum);
+  static async #knownWildShapeForms(feature, limits) {
     const identities = new Set();
     const forms = [];
     const invalidForms = [];
@@ -704,12 +701,10 @@ export class LevelUpFeatureService {
     for (const row of rows) {
       const document = row?.uuid ? await fromUuid(row.uuid) : null;
       const cr = this.#crNumber(document?.system?.details?.cr);
-      const type = document?.system?.details?.type?.value ?? document?.system?.details?.type;
       const movement = document?.system?.attributes?.movement;
       const fly = Number(movement?.speeds?.fly ?? movement?.fly ?? 0) > 0;
       const identity = `${document?.name?.toLowerCase()}:${cr}`;
-      if (maxCr === null || cr === null || cr > maxCr || (fly && !flyAllowed)
-        || type !== "beast" || identities.has(identity)) {
+      if (!WildShapeEligibilityService.eligible(document, limits) || identities.has(identity)) {
         invalidForms.push({
           uuid: row?.uuid ?? "", name: row?.name ?? document?.name ?? "Unknown form",
           reason: document ? "This form is ineligible or already known." : "The source document can no longer be resolved."

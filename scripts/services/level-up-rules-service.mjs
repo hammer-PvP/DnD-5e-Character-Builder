@@ -1,3 +1,4 @@
+import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconciliation-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
@@ -57,7 +58,14 @@ export class LevelUpRulesService {
     let spellPool = baseSpellPool;
     const magicalSecretsActive = identifier === "bard" && LevelUpFeatureService.magicalSecretsActive(draft, newClassLevel);
     if (magicalSecretsActive) spellPool = (await LevelUpFeatureService.magicalSecretsPool(registry)).filter(spell => eligibleWarcraftSpell(draft, spell));
-    const cantripPool = baseSpellPool.filter(option => Number(option.system?.level ?? 0) === 0);
+    const contextualChoices = SubclassCantripReconciliationService.records(draft, subclassCaster);
+    if (contextualChoices.length > 1) throw new Error("Multiple subclass cantrip choices overlap the same progression; review the source definitions.");
+    const contextualChoice = contextualChoices[0];
+    const contextualList = contextualChoice?.descriptor;
+    const cantripSource = contextualList
+      ? (await this.#classSpellPool(contextualList.listIdentifier, registry, contextualList.listType)).filter(spell => eligibleWarcraftSpell(draft, spell))
+      : baseSpellPool;
+    const cantripPool = cantripSource.filter(option => Number(option.system?.level ?? 0) === 0);
     const leveledPool = spellPool.filter(option => {
       const level = Number(option.system?.level ?? 0);
       return level > 0 && level <= maximumSpellLevel;
@@ -121,7 +129,8 @@ export class LevelUpRulesService {
       ? 0
       : this.#scaleValue(cls, newClassLevel, { identifier: "cantrips-known", title: "cantrips known" });
     const cantripCount = subclassCaster
-      ? LevelUpFeatureService.subclassCasterCantripCount(subclassCaster, oldClassLevel, newClassLevel)
+      ? Math.max(0, LevelUpFeatureService.subclassCasterCantripCount(subclassCaster, oldClassLevel, newClassLevel)
+        - SubclassCantripReconciliationService.nativeCoverage(draft, contextualChoice, newClassLevel))
       : Math.max(0, newCantrips - oldCantrips);
     const cantripOptions = cantripPool
       .map(option => this.#decorateSpellOption(option, selectedCantripSet, new Set(), unavailableChoiceInfo));
@@ -1730,6 +1739,22 @@ export class LevelUpRulesService {
     const [owner] = matched;
     const level = Number(state.targetClassLevel);
     const related = createdSpellIds.map(id => draft.items.get(id)).filter(item => item?.system?.level === 0);
+    const contextual = SubclassCantripReconciliationService.records(draft, SubclassSpellcastingService.find(draft, cls.system.identifier));
+    if (contextual.length) {
+      if (contextual.length !== 1 || contextual[0].owner.id !== owner.id) throw new Error("Ambiguous subclass cantrip acquisition ownership.");
+      const match = contextual[0];
+      if (selectedCantrips.length && level === match.descriptor.acquisitionLevel) {
+        await ManagedItemChoiceLedgerService.reconcile(draft, owner, [{ level, advancementId: match.id,
+          items: related.filter(item => selectedCantrips.includes(item.system.identifier)) }], options);
+      }
+      if (original && addCantripIdentifier) {
+        const replacement = related.find(item => item.system.identifier === addCantripIdentifier);
+        await ManagedItemChoiceLedgerService.replaceContextualChoice(draft, match, original, replacement);
+      }
+      // Later growth belongs to the subclass ScaleValue, not the one-time
+      // Feature choice. Never invent a new native advancement bucket.
+      return;
+    }
     const acquisitions = [];
     if (selectedCantrips.length) acquisitions.push({
       level, items: related.filter(item => selectedCantrips.includes(item.system.identifier))

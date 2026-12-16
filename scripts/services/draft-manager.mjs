@@ -181,6 +181,7 @@ export class DraftManager {
 
   static #isDraftForActor(candidate, actor) {
     return Boolean(candidate
+      && candidate.id !== actor.id
       && candidate.type === "character"
       && candidate.getFlag(MODULE_ID, "isDraft")
       && candidate.getFlag(MODULE_ID, "sourceActorId") === actor.id

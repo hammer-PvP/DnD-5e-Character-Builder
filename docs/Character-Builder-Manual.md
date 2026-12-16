@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.10.4.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.10.5.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -41,7 +41,7 @@ DAS is not a dependency. Character Builder delegates its assigned rules when the
 
 **Weapon Mastery:** acquire and replace masteries through CB’s creation, Level Up and Character Keeper flows. DAS Full executes combat mastery effects. Disable DAS **Combat → Weapons → Weapon Mastery: number and changes** when the compatibility warning appears. The DAS sheet tag may still open a mastery editor even with this setting off; do not use that editor to change CB-managed choices. Complete suppression of the competing DAS editor requires support on the DAS side.
 
-**Wild Shape:** choose or replace known forms through CB. CB synchronizes committed form UUIDs to `flags.dnd5e-combat.forms` on the original Actor for DAS Full. Use DAS to transform into a known form and restore the character. Do not use DAS Add Form or other known-form editing controls on CB-managed characters; explicit external-management control on the DAS side is not yet available.
+**Wild Shape:** choose or replace known forms through CB. The base known-form count is read from the source scales. Eligible forms use the acquired Wild Shape transformation profiles and applicable subclass CR scale; linked subclass transformation activities, such as Circle Forms, can expand eligibility without granting more known forms. At Druid level 3 a Circle of the Moon character can learn a higher-CR form through the normal Long Rest replacement but does not receive extra forms solely from the subclass. At level 4 the two new known forms can use the expanded CR limit. Use the applicable native transformation activity (Circle Forms for expanded PHB transformations) to keep its original restrictions and effects. CB synchronizes committed form UUIDs to `flags.dnd5e-combat.forms` on the original Actor for DAS Full. Use DAS to transform into a known form and restore the character. Do not use DAS Add Form or other known-form editing controls on CB-managed characters; explicit external-management control on the DAS side is not yet available.
 
 **Summons:** with DAS Full, DAS manages summon creation, ownership, permissions, folders, replacement and cleanup, including supported Primal Companion and Find Steed automation. CB retains its summon profile guard and fresh-only HP reconciliation. Existing summons are not deliberately healed. Beacon of Light retains healing propagation in CB. Polymorph and other non-Wild Shape cleanup are separate from delegated Wild Shape restoration.
 
@@ -433,9 +433,13 @@ Pending gifts can be revoked before redemption. Applied boons remain on the Acto
 
 Character Builder reads enabled compendia instead of rebuilding or cloning their catalogs.
 
-The dedicated **Select Content Sources** screen scans active module, system, and world Item compendiums. Compatible packages appear automatically when they contain Classes, Subclasses, Features/Feats, Spells, Backgrounds, Species, weapons, equipment, consumables, tools, containers, or loot. The GM can enable sources and arrange their priority without relying on a fixed allowlist.
+The dedicated **Select Content Sources** screen scans active module, system, and world Item and NPC Actor compendiums. Compatible packages appear automatically when they contain Classes, Subclasses, Features/Feats, Spells, Backgrounds, Species, weapons, equipment, consumables, tools, containers, loot, or NPCs. The GM can enable sources and arrange their priority without relying on a fixed allowlist.
 
-Examples include the Player's Handbook, Dungeon Master's Guide, SRD packages, third-party class/subclass modules, and world compendiums.
+Examples include the Player's Handbook, Dungeon Master's Guide, SRD packages, third-party class/subclass modules, and world compendiums. Imported or manually authored documents must use compatible native D&D5e data and valid document references. The source book label is not proof that a document comes from an official module.
+
+For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector follows enabled source priority; it does not require SRD if eligible creatures are available in another enabled compendium. If there are too few forms, check the creature type, CR, movement, size and source settings.
+
+For subclass spellcasting introduced on a noncasting class, CB can reconcile a one-time native level-0 cantrip ItemChoice on a granted Spellcasting feature with its matching subclass cantrip ScaleValue. The link, acquisition level, quantity, spell list and ability must be consistent. Restricted or ambiguous choices are not automatically suppressed. Preserve all genuine independent grants. If the source is incomplete or conflicting, review the original native advancements before changing them. CB does not edit source compendium documents or automatically remove excess cantrips from an existing character.
 
 A complete description of every setting, its default, scope, dependencies, and Actor impact is included in [the complete manual](#settings-reference).
 
@@ -453,6 +457,17 @@ The GM can also configure:
 - optional half Long-Rest recovery on Short Rest and its server-time cooldown;
 - optional deterministic dice assistance;
 - tutorial display controls.
+
+### Character Data Normalizer (GM)
+
+Use **Game Settings → Character Builder → Review Character Metadata** when a restored character is incorrectly treated as a safety backup, a draft reference is missing, or a pending Keeper session refers to an expired authorization.
+
+1. Back up the world and close active Character Builder, Level Up, and Keeper windows. Make sure no player is committing a transaction.
+2. Open **Review Character Metadata** as the active GM. Read the report; check only the repairable rows you want to clear. Review-only rows are disabled.
+3. Select **Review Selected Repairs**, then confirm. Each flag is rechecked against the live world before removal. Changed or protected records are skipped; the result and detailed console log identify the outcome.
+4. Reopen the affected character sheet and test the relevant workflow. A restored character with an erroneous self-linked safety marker can become eligible for ordinary Rest access after that marker is cleared.
+
+The tool only clears specific, verified Character Builder flags: an unprotected self-linked safety marker, a missing/self-referencing draft link, or an empty unexecuted session tied to an expired authorization. It never deletes Actors, Items, feats, spells, progression, inventory, or another module's flags. Missing-source backups, archived recovery records, transaction locks and sessions containing applied or pending execution remain protected or review-only. Use the existing recovery tools for unresolved transactions; the Normalizer is not the Character Validator or Migrator.
 
 ### Restore Current Version Defaults
 

@@ -260,7 +260,7 @@ export class TemporaryActorService {
     if (action === "create-safety-backup") {
       const token = String(request.transactionToken ?? "");
       if (!token) throw new Error("The safety backup request is missing its transaction token.");
-      const existing = game.actors.find(candidate => candidate.getFlag(MODULE_ID, "commitSafetyBackup")
+      const existing = game.actors.find(candidate => candidate.id !== sourceActor.id && candidate.getFlag(MODULE_ID, "commitSafetyBackup")
         && candidate.getFlag(MODULE_ID, "sourceActorId") === sourceActor.id
         && candidate.getFlag(MODULE_ID, "transactionToken") === token);
       if (existing) return { actorId: existing.id, reused: true };
@@ -302,6 +302,7 @@ export class TemporaryActorService {
     if (!temporary) return { deleted: false, alreadyMissing: true };
     const sourceActorId = String(request.sourceActorId ?? temporary.getFlag(MODULE_ID, "sourceActorId") ?? "");
     const { sourceActor } = this.#validateRequester({ ...request, sourceActorId });
+    if (temporary.id === sourceActor.id) throw new Error("Refusing to delete the original source Actor as a temporary Actor.");
     if (temporary.getFlag(MODULE_ID, "sourceActorId") !== sourceActor.id) {
       throw new Error("The temporary Actor is not linked to the requested source Actor.");
     }
@@ -343,7 +344,8 @@ export class TemporaryActorService {
         throw new Error("The safety backup transaction token does not match the cleanup request.");
       }
       const lock = sourceActor.getFlag(MODULE_ID, "commitSafetyLock");
-      if (lock?.safetyBackupActorId === temporary.id) {
+      if (lock?.safetyBackupActorId === temporary.id || game.actors.some(actor => actor.getFlag(MODULE_ID, "commitSafetyLock")?.safetyBackupActorId === temporary.id
+        || actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")?.safetyBackupActorId === temporary.id)) {
         throw new Error("The safety backup is protected by an active rollback safety lock.");
       }
       await temporary.delete({ characterBuilderSafetyBackupCleanup: true, characterBuilderTemporaryActorCleanup: true });
@@ -381,7 +383,7 @@ export class TemporaryActorService {
 
   static #matchingTemporary(sourceActor, kind) {
     const candidates = game.actors.filter(candidate => {
-      if (candidate.type !== "character") return false;
+      if (candidate.type !== "character" || candidate.id === sourceActor.id) return false;
       if (candidate.getFlag(MODULE_ID, "sourceActorId") !== sourceActor.id) return false;
       if (kind === "character-draft") return candidate.getFlag(MODULE_ID, "isDraft") && !candidate.getFlag(MODULE_ID, "isLevelUpDraft");
       if (kind === "level-up-draft") return candidate.getFlag(MODULE_ID, "isLevelUpDraft") && !candidate.getFlag(MODULE_ID, "recoveredTransaction");

@@ -1,3 +1,4 @@
+import { CharacterDataNormalizerApp } from "./apps/character-data-normalizer-app.mjs";
 import { SurvivalStatusApp } from "./apps/survival-status-app.mjs";
 import { SurvivalManagementService } from "./services/survival-management-service.mjs";
 import { GlobalRestService } from "./services/global-rest-service.mjs";
@@ -127,6 +128,15 @@ Hooks.once("init", async () => {
     icon: "fa-solid fa-mug-hot",
     type: SupportCreatorApp,
     restricted: false
+  });
+
+  game.settings.registerMenu(MODULE_ID, "dataNormalizer", {
+    name: "Character Data Normalizer",
+    label: "Review Character Metadata",
+    hint: "GM-only report and selective repair of known residual Character Builder flags.",
+    icon: "fa-solid fa-shield-halved",
+    type: CharacterDataNormalizerApp,
+    restricted: true
   });
 
   game.settings.registerMenu(MODULE_ID, "configuration", {

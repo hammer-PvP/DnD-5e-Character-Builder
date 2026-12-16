@@ -6,7 +6,13 @@ export class LevelUpDraftManager {
   static async getOrCreate(actor) {
     const draftId = actor.getFlag(MODULE_ID, "levelUpDraftId");
     const existing = draftId ? game.actors.get(draftId) : null;
-    if (existing) return existing;
+    if (existing) {
+      if (existing.id === actor.id || existing.type !== "character" || !existing.getFlag(MODULE_ID, "isLevelUpDraft")
+        || existing.getFlag(MODULE_ID, "sourceActorId") !== actor.id || existing.getFlag(MODULE_ID, "recoveredTransaction")) {
+        throw new Error("Invalid Level Up Draft reference. Ask the GM to review Character Data Normalizer before continuing.");
+      }
+      return existing;
+    }
 
     return TemporaryActorService.createLevelUpDraft(actor, {
       levelUpState: this.#initialState(actor)

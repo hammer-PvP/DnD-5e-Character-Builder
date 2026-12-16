@@ -11,7 +11,7 @@ const DISCOVERY_FIELDS = [
 ];
 
 /**
- * Discovers Item compendiums from active systems/modules/world packs and turns
+ * Discovers Item and NPC Actor compendiums from active systems/modules/world packs and turns
  * them into package-level Character Builder sources. Built-in PHB/SRD sources
  * remain logically separated so SRD 5.1 and SRD 5.2 can be controlled independently.
  */
@@ -37,11 +37,11 @@ export class ContentSourceService {
     const dynamic = new Map();
 
     for (const pack of game.packs) {
-      if (pack.documentName !== "Item") continue;
+      if (!["Item", "Actor"].includes(pack.documentName)) continue;
 
       let index;
       try {
-        index = await pack.getIndex({ fields: DISCOVERY_FIELDS });
+        index = await pack.getIndex({ fields: pack.documentName === "Actor" ? ["name", "type"] : DISCOVERY_FIELDS });
       } catch (error) {
         console.warn(`${MODULE_ID} | Unable to inspect content source ${pack.collection}.`, error);
         continue;
@@ -49,7 +49,7 @@ export class ContentSourceService {
 
       const typeCounts = {};
       for (const entry of index) {
-        if (!RELEVANT_ITEM_TYPES.has(entry.type)) continue;
+        if (pack.documentName === "Actor" ? entry.type !== "npc" : !RELEVANT_ITEM_TYPES.has(entry.type)) continue;
         typeCounts[entry.type] = Number(typeCounts[entry.type] ?? 0) + 1;
       }
       const itemCount = Object.values(typeCounts).reduce((sum, count) => sum + Number(count), 0);
@@ -154,7 +154,7 @@ export class ContentSourceService {
       id: source.id,
       label: source.label ?? source.id,
       packageId: source.packageId ?? null,
-      packageType: source.packageType ?? (source.packageId === "dnd5e" ? "system" : "module"),
+      packageType: source.packageType ?? (String(source.id).startsWith("world:") ? "world" : source.packageId === "dnd5e" ? "system" : "module"),
       sourceBook: source.sourceBook ?? null,
       packCollections: Array.from(source.packCollections ?? []),
       builtIn: Boolean(source.builtIn ?? SOURCE_DEFINITIONS[source.id]),
@@ -167,7 +167,7 @@ export class ContentSourceService {
       id: source.id,
       label: source.label ?? source.id,
       packageId: source.packageId ?? null,
-      packageType: source.packageType ?? (source.packageId === "dnd5e" ? "system" : "module"),
+      packageType: source.packageType ?? (String(source.id).startsWith("world:") ? "world" : source.packageId === "dnd5e" ? "system" : "module"),
       sourceBook: source.sourceBook ?? null,
       packCollections: Array.from(source.packCollections ?? stored.packCollections ?? []),
       builtIn: Boolean(source.builtIn ?? SOURCE_DEFINITIONS[source.id]),
@@ -178,6 +178,26 @@ export class ContentSourceService {
       enabled: Boolean(stored.enabled),
       priority: Number.isFinite(Number(stored.priority)) ? Number(stored.priority) : fallbackPriority
     };
+  }
+
+  static isActive(source) {
+    return source.packageType !== "module" || !source.packageId || Boolean(game.modules.get(source.packageId)?.active);
+  }
+
+  static belongsToSource(pack, source, documentName = "Item") {
+    if (pack.documentName !== documentName || !this.isActive(source)) return false;
+    const collections = source.packCollections ?? [];
+    if (collections.includes(pack.collection)) return true;
+    // Prior releases persisted Item-only pack lists. For package-scoped rows
+    // without Actor collections, resolve the matching package's Actor packs.
+    const hasKind = collections.some(id => game.packs.get?.(id)?.documentName === documentName);
+    const packageScoped = source.builtIn || /^(world|module|system):/.test(source.id ?? "");
+    if (collections.length && (documentName !== "Actor" || hasKind || !packageScoped)) return false;
+    const packageId = pack.metadata.packageName ?? pack.metadata.package ?? pack.collection.split(".")[0];
+    if (source.packageType === "world") {
+      if ((pack.metadata.packageType ?? (pack.collection.startsWith("world.") ? "world" : "module")) !== "world") return false;
+    } else if (packageId !== source.packageId) return false;
+    return !source.sourceBook || foundry.utils.getProperty(pack.metadata, "flags.dnd5e.sourceBook") === source.sourceBook;
   }
 
   static #matchingBuiltIn(pack, builtIns) {
@@ -191,7 +211,7 @@ export class ContentSourceService {
   }
 
   static #packageDescriptor(pack) {
-    const packageType = pack.metadata.packageType ?? "module";
+    const packageType = pack.metadata.packageType ?? (pack.collection.startsWith("world.") ? "world" : "module");
     const packageId = pack.metadata.packageName ?? pack.metadata.package ?? pack.collection.split(".")[0];
     if (packageType === "world") {
       return {
@@ -220,7 +240,7 @@ export class ContentSourceService {
 
   static #packSignature() {
     return [...game.packs]
-      .filter(pack => pack.documentName === "Item")
+      .filter(pack => ["Item", "Actor"].includes(pack.documentName))
       .map(pack => `${pack.collection}:${pack.metadata.packageName ?? pack.metadata.package ?? ""}:${pack.metadata.packageType ?? ""}`)
       .sort()
       .join("|");
@@ -236,11 +256,11 @@ export class ContentSourceService {
     const labels = {
       class: "Classes", subclass: "Subclasses", feat: "Features/Feats", spell: "Spells",
       background: "Backgrounds", race: "Species", weapon: "Weapons", equipment: "Equipment",
-      consumable: "Consumables", tool: "Tools", container: "Containers", loot: "Loot"
+      consumable: "Consumables", tool: "Tools", container: "Containers", loot: "Loot", npc: "NPCs"
     };
     const preferredOrder = [
       "class", "subclass", "feat", "spell", "background", "race",
-      "weapon", "equipment", "consumable", "tool", "container", "loot"
+      "weapon", "equipment", "consumable", "tool", "container", "loot", "npc"
     ];
     const parts = preferredOrder
       .filter(type => Number(counts[type] ?? 0) > 0)

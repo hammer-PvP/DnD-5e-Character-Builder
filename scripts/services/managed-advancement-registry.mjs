@@ -1,3 +1,4 @@
+import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconciliation-service.mjs";
 import { normalizedAdvancementName } from "../utils/advancement-utils.mjs";
 
 /**
@@ -25,7 +26,7 @@ export class ManagedAdvancementRegistry {
     { classIdentifier: "warlock", ownerIdentifier: "pact-of-the-tome", type: "ItemChoice", choiceType: "spell", handler: "pact-of-the-tome" }
   ]);
 
-  static descriptor(advancement, { classIdentifier = "", owner = null, workflow = "levelUp" } = {}) {
+  static descriptor(advancement, { classIdentifier = "", owner = null, workflow = "levelUp", actor = owner?.actor, grant = null } = {}) {
     const source = advancement?._source ?? advancement ?? {};
     const type = String(advancement?.constructor?.typeName
       ?? advancement?.constructor?.metadata?.type
@@ -50,7 +51,7 @@ export class ManagedAdvancementRegistry {
       && (!rule.atLevel || Number(source.configuration?.choices?.[rule.atLevel]?.count) === 1 && source.configuration?.pool?.length > 0)
       && (!rule.workflow || rule.workflow === requestedWorkflow)
       && type.includes(String(rule.type).toLowerCase())
-    ) ?? null;
+    ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow });
   }
 
   static isManaged(advancement, context = {}) {
