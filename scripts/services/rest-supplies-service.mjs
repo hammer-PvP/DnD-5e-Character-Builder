@@ -187,6 +187,53 @@ export class RestSuppliesService {
     session=await RestSessionService.update(actor,{supplyPlan:rows},session.id);
     return SurvivalManagementService.prepare(actor,session,supplied);
   }
+  static #raisesMaximum(effect) {
+    const changes = effect.system?.changes ?? effect.changes ?? [];
+    const rows = typeof changes.values === "function" ? Array.from(changes.values()) : Object.values(changes);
+    return rows.some(change =>
+      change.key === "system.attributes.hp.bonuses.overall" && Number(change.value) > 0);
+  }
+
+  static #mealSnapshot(actor, item, activity, session) {
+    if (session.restType !== "long" || activity.type !== "utility") return null;
+    const hp = actor.system.attributes?.hp;
+    const max = Number(hp?.effectiveMax ?? hp?.max);
+    if (!(max > 0) || hp?.value !== max) return null;
+    const managed = Array.from(item.effects ?? []).some(effect =>
+      this.runtimeOwns(item, activity, effect) && this.#raisesMaximum(effect));
+    if (!managed) return null;
+    return { max, uuid: item.uuid, existing: new Set(Array.from(actor.effects, effect => effect.id)) };
+  }
+
+  static async #syncMealHP(actor, snapshot) {
+    if (!snapshot) return;
+    // Item Creator creates its own effect asynchronously in postUseActivity.
+    // Match the actual new effect, even when the last serving is gone. Never
+    // replay the activity or recreate the effect on timeout or recovery.
+    const deadline = Date.now() + 3000;
+    do {
+      const applied = Array.from(actor.effects).some(effect => {
+        const flags = effect.flags?.["dnd5e-item-creator"];
+        return !snapshot.existing.has(effect.id) && !effect.disabled && !effect.isSuppressed
+          && flags?.consumableApplied && flags.consumableSourceItemUuid === snapshot.uuid
+          && this.#raisesMaximum(effect);
+      });
+      if (applied) {
+        const hp = actor.system.attributes.hp;
+        const max = Number(hp.effectiveMax ?? hp.max);
+        // The native rest already filled HP. Only close the new gap if
+        // current HP is unchanged. Respect damage and other HP updates.
+        if (Number.isFinite(max) && max > snapshot.max && hp.value === snapshot.max) {
+          await actor.update({ "system.attributes.hp.value": max }, { characterBuilderRuntimeManagement: true });
+        }
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    console.warn(MODULE_ID, "Could not confirm the meal HP effect. Check current HP.", snapshot.uuid);
+    globalThis.ui?.notifications?.warn("Meal consumed. Check current HP because the maximum HP effect could not be confirmed in time.");
+  }
+
   static async apply(actor,session) {
     if(!session.survivalPlan || session.suppliesApplied) return session;
     for(const row of session.supplyPlan??[]) {
@@ -209,9 +256,11 @@ export class RestSuppliesService {
       const nativeOnly = DASCompatibilityService.nativeOnlyUseOptions();
       const useMessage = {system:{targets:[]}};
       if (Object.keys(nativeOnly).length) useMessage.flags = nativeOnly;
+      const mealHP = this.#mealSnapshot(actor, item, activity, session);
       const used=await activity.use({subsequentActions:false,scaling:0,...nativeOnly},{configure:false}, {data:useMessage});
       const after=this.capacity(actor.items.get(row.id));
       if(!used || after!==before-1) throw new Error("Food use was not confirmed exactly once. Session safety-locked for GM review.");
+      await this.#syncMealHP(actor, mealHP);
       const rollActivity=used.message?.getAssociatedActivity?.({scaled:true})??activity;
       const rollMessage={data:{system:{targets:[],origin:used.message?.id}}};
       if (Object.keys(nativeOnly).length) rollMessage.data.flags = nativeOnly;

@@ -257,6 +257,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       chargeWizardScribingCosts: form.querySelector('[name="chargeWizardScribingCosts"]')?.checked ?? true,
       requireArcanaCheckForSpellScrollScribing: form.querySelector('[name="requireArcanaCheckForSpellScrollScribing"]')?.checked ?? true,
       chargeScribingCostOnFailedCheck: form.querySelector('[name="chargeScribingCostOnFailedCheck"]')?.checked ?? true,
+      managePortentWithKeeper: form.querySelector('[name="managePortentWithKeeper"]')?.checked ?? storedWorldSettings.managePortentWithKeeper ?? true,
       manageSpellPreparationWithKeeper: form.querySelector('[name="manageSpellPreparationWithKeeper"]')?.checked ?? true,
       halfLongRestRecoveryOnShortRest: form.querySelector('[name="halfLongRestRecoveryOnShortRest"]')?.checked ?? false,
       shortRestHomebrewCooldownMinutes,

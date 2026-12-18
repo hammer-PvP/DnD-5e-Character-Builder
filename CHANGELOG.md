@@ -1,3 +1,8 @@
+## 0.11.1 — Character Keeper Long Rest
+
+- Add a world setting for Portent and Greater Portent. Disable it when DAS handles these rolls. The Keeper skips pending Portent rolls during validation and delivery. Existing Keeper results expire normally.
+- Maintain full current HP when an Item Creator meal consumed after a managed Long Rest raises maximum HP. Check the applied effect and actual maximum before updating. Preserve prior damage, temporary HP, serving counts and the existing rest journal.
+
 ## 0.11.0 — Starting Equipment Shop & Level Up Search
 
 - Limit the optional Starting Equipment Shop to 179 mundane equipment entries verified against the 2024 Player’s Handbook 3.0.0 and SRD 5.2 in D&D5e 6.1.2. Resolve each type and identifier from the enabled, visible PHB Equipment pack first, then SRD 5.2. Keep global Source Priority, authored Class and Background packages and mandatory grants unchanged.

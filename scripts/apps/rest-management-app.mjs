@@ -575,6 +575,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.#setBusy(true, "Rolling publicly…");
     try {
       const result = await RuntimeFeatureService.performPublicRoll(this.actor, actionId, this.session);
+      if (!result) return this.render({ force: true });
       this.session = await RestSessionService.setRollLock(this.actor, actionId, result, this.session.id);
       this.session = await RestSessionService.setOperation(this.actor, actionId, result, this.session.id);
       ui.notifications.info(`${action.label} result recorded for this rest.`);
@@ -620,7 +621,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       const grant = RestAccessService.enabled() ? RestAccessService.entry(this.actor, this.restType) : null;
       if (grant?.scope === "global" && !this.session?.nativeRestCompleted) CalendarIntegrationService.requireActive(grant.calendarId);
       if (this.session?.nativeExecutionPending && !this.session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review the session before another rest.");
-      const stagedOperations = Object.values(this.session?.operations ?? {});
+      const stagedOperations = RuntimeFeatureService.restOperations(this.session);
       if (!this.session?.nativeRestCompleted && stagedOperations.length) {
         const preflightActions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);
         const preflightMap = new Map(preflightActions.map(action => [action.id, action]));
@@ -697,7 +698,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
 
       this.session = await RestManagementApp.#applyPostNativeRestEffectLifecycle(this.actor, this.restType, this.session);
 
-      const operations = Object.values(this.session.operations ?? {});
+      const operations = RuntimeFeatureService.restOperations(this.session);
       const lifecycleRequired = RuntimeFeatureService.restLifecycleRequired(this.actor, this.restType);
       if (!this.session.keeperChangesApplied && (operations.length || lifecycleRequired)) {
         const actions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);

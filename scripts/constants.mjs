@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.11.0";
-export const MODULE_BUILD = "starting-equipment-shop-and-level-up-search";
+export const MODULE_VERSION = "0.11.1";
+export const MODULE_BUILD = "keeper-portent-and-meal-hp";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -431,6 +431,7 @@ export function defaultSettings() {
     chargeWizardScribingCosts: true,
     requireArcanaCheckForSpellScrollScribing: true,
     chargeScribingCostOnFailedCheck: true,
+    managePortentWithKeeper: true,
     manageSpellPreparationWithKeeper: true,
     halfLongRestRecoveryOnShortRest: false,
     shortRestHomebrewCooldownMinutes: 5,

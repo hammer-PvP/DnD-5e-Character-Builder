@@ -40,6 +40,16 @@ const LAND_SPELLS = Object.freeze({
  * Hit Dice, or Level Up history.
  */
 export class RuntimeFeatureService {
+  static managesPortent() {
+    return game.settings.get(MODULE_ID, "settings")?.managePortentWithKeeper !== false;
+  }
+
+  // Recheck at preflight and delivery in case the GM changed the setting
+  // while a player had a rest open. Leave the public roll lock intact.
+  static restOperations(session) {
+    return Object.values(session?.operations ?? {}).filter(op => op.actionId !== "portent" || this.managesPortent());
+  }
+
   static async actions(actor, restType, registry, session = null) {
     const type = restType === "short" ? "short" : "long";
     const rows = [];
@@ -143,7 +153,7 @@ export class RuntimeFeatureService {
       "Roll a public omen and record Weal or Woe.", { order: 120 });
 
     const portent = this.#feature(actor, "portent");
-    if (type === "long" && portent) add("portent", "Portent", portent, "roll-portent",
+    if (type === "long" && portent && this.managesPortent()) add("portent", "Portent", portent, "roll-portent",
       "Roll and publicly record the new Portent results.", { order: 130 });
 
     return rows.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, game.i18n.lang));
@@ -194,6 +204,7 @@ export class RuntimeFeatureService {
   }
 
   static async performPublicRoll(actor, actionId, session) {
+    if (actionId === "portent" && !this.managesPortent()) return null;
     if (session?.rollLocks?.[actionId]) return session.rollLocks[actionId];
     if (actionId === "cosmic-omen") {
       const roll = await (new Roll("1d6")).evaluate();
@@ -392,7 +403,9 @@ export class RuntimeFeatureService {
       case "replace-high-elf-cantrip": return HighElfCantripService.apply(actor, registry, payload, transactionId);
       case "spell-mastery": return this.#applySpellMastery(actor, payload, transactionId);
       case "cosmic-omen": return this.#applyRollState(actor, "cosmic-omen", payload, transactionId);
-      case "portent": return this.#applyRollState(actor, "portent", payload, transactionId);
+      case "portent": return this.managesPortent()
+        ? this.#applyRollState(actor, "portent", payload, transactionId)
+        : { changed: false };
       case "scribe-spell": return this.#applyScribeSpell(actor, registry, payload, transactionId);
       default: throw new Error(`Unsupported Character Keeper action: ${actionId}`);
     }

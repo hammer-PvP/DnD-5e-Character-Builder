@@ -222,6 +222,10 @@
 
                   <hr>
                   <div class="cb-settings-toggle">
+                    <label><input type="checkbox" name="managePortentWithKeeper" {{checked settings.managePortentWithKeeper}}> Manage Portent at Long Rest</label>
+                    <p class="hint">Turn this off when DAS rolls Portent automatically. Character Keeper will skip Portent and Greater Portent, including any pending roll for this rest.</p>
+                  </div>
+                  <div class="cb-settings-toggle">
                     <label><input type="checkbox" name="manageSpellPreparationWithKeeper" {{checked settings.manageSpellPreparationWithKeeper}}> Manage Long Rest Spell Preparation with Character Keeper</label>
                     <p class="hint"><strong>Enabled by default.</strong> Cleric, Druid, Paladin, and Wizard prepare their ordinary level 1+ spells through Character Keeper at Long Rest. While enabled, players cannot prepare or unprepare those spells directly from the sheet; the GM and authorized Character Builder transactions remain allowed. Disable this option to return manual sheet preparation to players and remove the Keeper preparation action.</p>
                   </div>

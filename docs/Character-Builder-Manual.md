@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.11.0.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.11.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -199,6 +199,12 @@ The GM chooses one world-level progression model:
 - **D&D 5th Edition (2014 / SRD 5.1):** preserves the levels authored in the selected Class and Subclass documents, including subclasses selected before level 3.
 
 Character Builder changes only the Advancement schedule required by the selected policy. The actual selection and grants continue through the native D&D5e AdvancementManager.
+
+### Long Rest options
+
+In **Character Builder Settings → Character Keeper**, clear **Manage Portent at Long Rest** and save if DAS handles the dice. The default is on for existing worlds. Reopen Character Keeper to refresh the action list. Turning the option off skips pending Portent choices while keeping other rest actions available.
+
+When a managed Long Rest fills your HP and an Item Creator meal then increases your maximum, Character Keeper carries full health over to the new maximum. It leaves existing damage and temporary HP alone.
 
 ## Level Up and Multiclass
 
