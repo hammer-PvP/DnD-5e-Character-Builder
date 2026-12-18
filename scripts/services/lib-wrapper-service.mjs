@@ -1,3 +1,5 @@
+import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
+import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { guardWarcraftItemGrantRender } from "./warcraft-item-grant-compatibility.mjs";
 import { activeWarcraft } from "./warcraft-progression-service.mjs";
 import { registerBeacon } from "./warcraft-beacon-service.mjs";
@@ -109,6 +111,16 @@ export class LibWrapperService {
         },
         "WRAPPER"
       );
+      if (globalThis.dnd5e?.applications?.CompendiumBrowser?.select && globalThis.dnd5e?.applications?.CompendiumBrowser?.fetch) {
+        this.#install(MODULE_ID, "dnd5e.applications.CompendiumBrowser.select",
+          function(wrapped, options={}, renderOptions={}) {
+            return wrapped(NativeSourceSelectionService.scopedOptions(options, renderOptions, NativeAdvancementModalGuard.active), renderOptions);
+          }, "WRAPPER");
+        this.#install(MODULE_ID, "dnd5e.applications.CompendiumBrowser.fetch",
+          function(wrapped, documentClass, options={}) {
+            return NativeSourceSelectionService.fetch(wrapped, documentClass, options);
+          }, "WRAPPER");
+      }
       this.#install(
         MODULE_ID,
         ACTOR_SHEET_ADD_TARGET,

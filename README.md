@@ -1,6 +1,6 @@
 # Character Builder
 
-> **User guide — Character Builder 0.10.5.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.10.6.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing, Epic Boons and Character Keeper in Foundry Virtual Tabletop 14. Choose a Warcraft class variant to review its source entry and feature changes before confirming. At class level 3, native subclass choices and the Level Up review guide supported identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
@@ -433,11 +433,19 @@ Pending gifts can be revoked before redemption. Applied boons remain on the Acto
 
 Character Builder reads enabled compendia instead of rebuilding or cloning their catalogs.
 
-The dedicated **Select Content Sources** screen scans active module, system, and world Item and NPC Actor compendiums. Compatible packages appear automatically when they contain Classes, Subclasses, Features/Feats, Spells, Backgrounds, Species, weapons, equipment, consumables, tools, containers, loot, or NPCs. The GM can enable sources and arrange their priority without relying on a fixed allowlist.
+1. Open **Character Builder Settings → Configure Content Sources** to open the native D&D5e source configuration. Enable the Item and Actor compendiums your campaign uses. These choices also affect the native system's browser outside Character Builder.
+2. Open **Source Priority** and drag enabled compendiums into the desired order (highest priority first). Use Shift + Up/Down for keyboard reordering. Save the order; this window does not enable or disable content.
+3. When two eligible Item documents share the same type and nonempty identifier, the highest-priority source is preferred. Equal display names alone do not establish identity. A closed Advancement pool still defines the allowed documents.
+
+Upgrading from earlier versions keeps the native configuration untouched and expands saved package priorities into individual compendium priorities. Review the native source settings once after upgrading. Temporarily disabled compendiums retain their previous positions; newly enabled compendiums are appended. Changes refresh the next Builder or Level Up context; reopen an already open selection if necessary.
+
+A mandatory ItemGrant can resolve an exact authored dependency even when that dependency's compendium is disabled for browsing. A disabled elective choice is rejected rather than silently exchanged for a different UUID. This preserves native Advancement receipts. Existing committed characters are not rewritten.
 
 Examples include the Player's Handbook, Dungeon Master's Guide, SRD packages, third-party class/subclass modules, and world compendiums. Imported or manually authored documents must use compatible native D&D5e data and valid document references. The source book label is not proof that a document comes from an official module.
 
 For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector follows enabled source priority; it does not require SRD if eligible creatures are available in another enabled compendium. If there are too few forms, check the creature type, CR, movement, size and source settings.
+
+Character Builder checks cantrip identifiers against verified acquisitions, including matching native choice receipts, and prevents duplicate elective selections in the same class progression. Independent class progressions remain distinct. Unconditional grants remain protected; an earlier elective choice is replaceable only through an available rule-authorized replacement. Where source declarations conflict or required references are missing, reopen the choice or correct the source rather than inventing a rule.
 
 For subclass spellcasting introduced on a noncasting class, CB can reconcile a one-time native level-0 cantrip ItemChoice on a granted Spellcasting feature with its matching subclass cantrip ScaleValue. The link, acquisition level, quantity, spell list and ability must be consistent. Restricted or ambiguous choices are not automatically suppressed. Preserve all genuine independent grants. If the source is incomplete or conflicting, review the original native advancements before changing them. CB does not edit source compendium documents or automatically remove excess cantrips from an existing character.
 
@@ -471,7 +479,7 @@ The tool only clears specific, verified Character Builder flags: an unprotected 
 
 ### Restore Current Version Defaults
 
-Character Builder Settings includes the GM-only **Restore Current Version Defaults** maintenance action. It replaces the module's world configuration with the defaults declared by the installed version and refreshes discovered content sources.
+Character Builder Settings includes the GM-only **Restore Current Version Defaults** maintenance action. It replaces the module's world configuration with the defaults declared by the installed version and refreshes source priority without changing the native D&D5e source configuration.
 
 The reset never deletes or modifies Actors, Items, levels, progress records, transactions, Drafts, progression ledgers, Scenes, or campaign data. A protected modal requires the GM to type `RESET`. The optional **Also reset individual user preferences** choice clears per-user tutorial suppression and tutorial revision state; the separate tutorial broadcast action remains independent.
 

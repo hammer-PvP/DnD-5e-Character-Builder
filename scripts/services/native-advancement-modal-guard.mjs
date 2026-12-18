@@ -1,3 +1,4 @@
+import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LibWrapperService } from "./lib-wrapper-service.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
@@ -152,6 +153,10 @@ export class NativeAdvancementModalGuard {
       active.completionHook = completionHook;
 
       renderHook = Hooks.on("renderApplicationV2", app => {
+        if (app !== manager && app?.advancement?.actor === manager.clone && Array.isArray(app.pool)) {
+          try { NativeSourceSelectionService.filterPool(app, manager); }
+          catch (error) { console.error(`${MODULE_ID} | Native choice display filtering failed.`, error); }
+        }
         if (app === manager) {
           // D&D5e 5.3.3 may process every mandatory Advancement step through
           // automaticApplication without ever creating a visible application.

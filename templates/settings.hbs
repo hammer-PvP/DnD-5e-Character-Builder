@@ -39,13 +39,18 @@
               <legend>Content Sources</legend>
               <div class="cb-content-source-summary-layout">
                 <div>
-                  <p><strong>{{enabledSourceCount}}</strong> of <strong>{{availableSourceCount}}</strong> discovered sources are enabled.</p>
-                  <p class="hint">{{#if enabledSourceLabels}}Priority: {{enabledSourceLabels}}{{else}}No installed source is currently enabled.{{/if}}</p>
-                  <p class="hint">Character Builder scans active module, system, and world Item compendiums for Classes, Subclasses, Features, Spells, Backgrounds, Species, and equipment.</p>
+                  <p data-source-summary>{{enabledSourceCount}} enabled compendiums.</p>
+                  <p class="hint" data-source-priority-labels>{{#if enabledSourceLabels}}Priority: {{enabledSourceLabels}}{{else}}No installed source is currently enabled.{{/if}}</p>
+                  <p class="hint">D&D5e controls enabled Item and Actor compendiums for both the system and Character Builder. Source Priority selects preferred equivalent content only.</p>
                 </div>
-                <button type="button" class="gold-button" data-action="configure-sources">
-                  <i class="fa-solid fa-books"></i> Select Content Sources
-                </button>
+                <div>
+                  <button type="button" class="gold-button" data-action="configure-sources">
+                    <i class="fa-solid fa-books"></i> Configure Content Sources
+                  </button>
+                  <button type="button" data-action="configure-source-priority">
+                    <i class="fa-solid fa-sort"></i> Source Priority
+                  </button>
+                </div>
               </div>
             </fieldset>
 

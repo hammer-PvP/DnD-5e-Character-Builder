@@ -1,3 +1,4 @@
+import { ItemChoiceIntegrityService } from "./item-choice-integrity-service.mjs";
 import { SPELL_CHOICE_SCHOOLS } from "../utils/native-advancement-source-rules.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
@@ -54,6 +55,9 @@ export class NativeAdvancementSupportService {
     const added = draft.items.filter(item => !beforeItemIds.has(item.id));
     this.#validateGenericAbilityScoreImprovementItem(added, draft, workflow);
     this.#validateSpellChoices(draft, beforeItemIds);
+    const invalidChoice=ItemChoiceIntegrityService.invalidChoices(draft).find(row=>!beforeItemIds.has(row.item.id));
+    if(invalidChoice)throw new StructuralLevelUpError(`${invalidChoice.item.name} is not an eligible choice for ${invalidChoice.owner.name}. Reopen the Advancement.`,{choiceName:invalidChoice.owner.name});
+
     this.#validateNonRepeatableDuplicates(draft, added, workflow);
     this.#validateProgressionChoicePolicy(draft, added, state, workflow);
     this.#validateEpicBoonEligibility(draft, added, state, workflow);

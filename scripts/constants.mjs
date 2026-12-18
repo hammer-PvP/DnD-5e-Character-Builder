@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.10.5";
-export const MODULE_BUILD = "source-interpretation-data-integrity";
+export const MODULE_VERSION = "0.10.6";
+export const MODULE_BUILD = "unified-content-source-advancement-integrity";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -398,6 +398,7 @@ export function defaultSettings() {
     rulesMode: "modern2024",
     shopBonusGold: 0,
     customBackgroundGold: DEFAULT_CUSTOM_BACKGROUND_GOLD,
+    sourcePackPriority: null,
     sources: Object.values(SOURCE_DEFINITIONS).map(source => ({
       id: source.id,
       enabled: source.defaultEnabled,

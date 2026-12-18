@@ -56,7 +56,7 @@ export class ItemGrantIntegrityService {
         const matchesByReference = new Map();
         for (const [configuredUuid, expectedCount] of expectedCounts) {
           const siblingUuid = this.#samePackReference(configuredUuid, owner, registry);
-          const enabledSibling = siblingUuid && (!registry || registry.isUuidAllowed(siblingUuid)) ? siblingUuid : null;
+          const enabledSibling = siblingUuid;
           const matches = item => this.#sourceMatches(item, configuredUuid)
             || (enabledSibling && this.#sourceMatches(item, enabledSibling));
           matchesByReference.set(configuredUuid, matches);
@@ -85,7 +85,9 @@ export class ItemGrantIntegrityService {
           const reusableIds = tracked.filter(id => !draft.items.get(id));
           for (let occurrence = 0; occurrence < missingCount; occurrence++) {
             const itemId = reusableIds.shift() ?? foundry.utils.randomID();
-            const resolvedUuid = await this.#resolveUuid(siblingUuid ?? configuredUuid, registry);
+            // Preserve the authored reference even when the pack is unavailable; the
+            // existing native-clone recovery may still provide the exact grant.
+            const resolvedUuid = siblingUuid ?? configuredUuid;
             const recovered = this.#nativeCloneItemData({
               recoveryActor,
               itemId,
@@ -452,23 +454,12 @@ export class ItemGrantIntegrityService {
     return sibling && (registry?.sourceForUuid?.(sibling) || this.#canonicalUuidResolvable(sibling)) ? sibling : null;
   }
 
-  static async #resolveUuid(configuredUuid, registry) {
-    if (!registry || registry.isUuidAllowed(configuredUuid)) return configuredUuid;
-    const source = await fromUuid(configuredUuid);
-    const preferred = source?.system?.identifier
-      ? registry.preferredOption(source.type, source.system.identifier)
-      : null;
-    if (!preferred) throw new Error(`The mandatory grant ${source?.name ?? configuredUuid} is unavailable from enabled sources.`);
-    return preferred.uuid;
-  }
-
   static #nativeCloneItemData({ recoveryActor, itemId, origin, configuredUuid, resolvedUuid }) {
     if (!recoveryActor?.items) return null;
     const exact = recoveryActor.items.get(itemId);
-    const candidate = exact ?? recoveryActor.items.find(item =>
-      this.#isGrantInstance(item, origin)
-      && (this.#sourceMatches(item, configuredUuid) || this.#sourceMatches(item, resolvedUuid))
-    );
+    const matches = item => this.#isGrantInstance(item, origin)
+      && (this.#sourceMatches(item, configuredUuid) || this.#sourceMatches(item, resolvedUuid));
+    const candidate = matches(exact) ? exact : recoveryActor.items.find(matches);
     if (!candidate) return null;
     // A native clone from a filtered-out source must not be resurrected when
     // the registry resolved this grant to a different enabled document.

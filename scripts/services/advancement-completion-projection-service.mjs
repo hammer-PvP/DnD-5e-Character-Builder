@@ -1,3 +1,5 @@
+import { ItemChoiceIntegrityService } from "./item-choice-integrity-service.mjs";
+import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { effectiveWarcraftAdvancements } from "./warcraft-progression-service.mjs";
@@ -11,7 +13,7 @@ import { effectiveWarcraftAdvancements } from "./warcraft-progression-service.mj
  */
 export class AdvancementCompletionProjectionService {
   static async scan(actor, registry) {
-    const issues = [];
+    const issues = CantripAcquisitionService.duplicateIssues(actor);
     const owners = actor.items.filter(item => ["class", "subclass", "race", "background", "feat"].includes(item.type));
     for (const owner of owners) {
       const source = await this.#source(owner, registry);
@@ -43,7 +45,9 @@ export class AdvancementCompletionProjectionService {
           if (!expected) continue;
           const type = String(advancement.configuration?.type ?? "");
           if (["weapon", "equipment", "consumable", "tool", "container", "loot"].includes(type)) continue;
-          const selected = this.#selectedItems(actor, owner, local, type);
+          const {valid:selected,invalid} = ItemChoiceIntegrityService.selections(actor,owner,local,advancement);
+          for(const item of invalid) issues.push({kind:"advancement-choice-invalid",title:`${owner.name} — ${item.name} is not an eligible choice`,
+            data:{ownerId:owner.id,sourceAdvancementId:id,token:item.id,expected:1,actual:0}});
           const subtype = String(advancement.configuration?.restriction?.subtype ?? "");
           // Styles can also be provided through a legitimate class feat that
           // the system materializes outside the ItemChoice's original ID.
@@ -120,16 +124,17 @@ export class AdvancementCompletionProjectionService {
     const candidates = [owner.getFlag?.("dnd5e", "sourceId"), owner._stats?.compendiumSource,
       owner.getFlag?.(MODULE_ID, "sourceSnapshot")?.uuid,
       owner.getFlag?.(MODULE_ID, "rulesSourceUuid")].filter(value => String(value ?? "").startsWith("Compendium."));
+    const explicit = new Set(candidates);
     const identifier = String(owner.system?.identifier ?? "");
     for (const row of registry.optionsForKey?.(owner.type, identifier) ?? []) candidates.push(row.uuid);
     for (const uuid of new Set(candidates)) {
-      if (!registry.isUuidAllowed(uuid)) continue;
+      if (!explicit.has(uuid) && !registry.isUuidAllowed(uuid)) continue;
       try {
         const document = await fromUuid(uuid);
         if (document?.type === owner.type) return document;
       } catch { /* Source not currently available; do not infer a missing choice. */ }
     }
-    return null;
+    return owner?.toObject ? owner : null;
   }
 
   static #equivalent(source, locals) {
@@ -138,36 +143,6 @@ export class AdvancementCompletionProjectionService {
     return Object.values(locals).find(local => local.type === source.type
       && Number(local.level ?? 0) === sourceLevel
       && String(advancementName(local, "")).trim().toLowerCase() === sourceName) ?? null;
-  }
-
-  static #selectedItems(actor, owner, local, type) {
-    if (!local) return new Set();
-    const value = local.value ?? {};
-    const added = new Map();
-    for (const [level, row] of Object.entries(value.added ?? {})) {
-      if (typeof row === "string") added.set(level, row);
-      else for (const [id, uuid] of Object.entries(row ?? {})) added.set(id, uuid);
-    }
-    const replaced = new Map();
-    for (const row of Object.values(value.replaced ?? {})) {
-      if (row?.original && row?.replacement) replaced.set(row.original, row.replacement);
-    }
-    const active = new Set();
-    for (const id of added.keys()) {
-      let current = id;
-      const seen = new Set();
-      while (replaced.has(current) && !seen.has(current)) {
-        seen.add(current);
-        current = replaced.get(current);
-      }
-      if (seen.has(current)) continue;
-      const item = actor.items.get(current);
-      if (!item || (type && item.type !== type)) continue;
-      const origin = item.getFlag?.("dnd5e", "advancementOrigin");
-      if (origin && origin !== `${owner.id}.${local._id ?? local.id}`) continue;
-      active.add(item.id);
-    }
-    return active;
   }
 
   static #traitApplies(owner, advancement, actor) {

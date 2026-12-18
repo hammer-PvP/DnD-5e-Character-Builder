@@ -16,10 +16,10 @@
     {{/each}}
   </nav>
 
-  <main class="cb-splash-page">
-    <div class="cb-splash-media">
+  <main class="cb-splash-page {{#unless page.image}}cb-splash-text-only{{/unless}}">
+    {{#if page.image}}<div class="cb-splash-media">
       <img src="{{page.image}}" alt="{{page.alt}}">
-    </div>
+    </div>{{/if}}
     <div class="cb-splash-copy">
       <span class="cb-splash-eyebrow">{{page.eyebrow}}</span>
       <h2>{{page.title}}</h2>

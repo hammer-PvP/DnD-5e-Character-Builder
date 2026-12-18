@@ -1,3 +1,4 @@
+import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { RuntimeFeatureService } from "./runtime-feature-service.mjs";
 import { MODULE_ID, SOURCE_DEFINITIONS } from "../constants.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
@@ -226,9 +227,7 @@ export class LevelUpFeatureService {
     // acquisition instead of reducing the normal class choice count.
     const additionalCantripGrants = AdditionalCantripEntitlementService.grants(draft, cls);
     if (additionalCantripGrants.length) {
-      const existingCantripIdentifiers = new Set(draft.items
-        .filter(item => item.type === "spell" && Number(item.system?.level ?? -1) === 0)
-        .map(item => String(item.system?.identifier ?? "")).filter(Boolean));
+      const existingCantripIdentifiers = CantripAcquisitionService.known(draft,cls);
       const pool = (await this.#classSpellPool(identifier, registry))
         .filter(option => Number(option.system?.level ?? 0) === 0
           && !existingCantripIdentifiers.has(String(option.identifier ?? "")));
@@ -239,7 +238,9 @@ export class LevelUpFeatureService {
           classItemId: cls.id,
           featureItemId: grant.featureItemId
         });
-        const missingCount = Math.max(0, Number(grant.count ?? 0) - ownedCantrips.length);
+        const nativeItems=CantripAcquisitionService.featureItems(draft,cls,grant);
+        const covered=new Set([...ownedCantrips,...nativeItems].map(item=>CantripAcquisitionService.identifier(item)).filter(Boolean));
+        const missingCount = Math.max(0, Number(grant.count ?? 0) - covered.size);
         if (!missingCount) continue;
         const existedBefore = Boolean(sourceActor?.items?.get?.(grant.featureItemId));
         const repair = existedBefore && oldClassLevel >= 1;
@@ -846,6 +847,8 @@ export class LevelUpFeatureService {
       const selection = draft.items.filter(item => item.type === "spell"
         && (item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(row =>
           row.featureItemId === owner.id && row.classItemId === cls.id));
+      const grant=AdditionalCantripEntitlementService.grants(draft,cls).find(row=>row.featureItemId===owner.id);
+      if(grant) for(const item of CantripAcquisitionService.featureItems(draft,cls,grant)) if(!selection.some(row=>row.id===item.id))selection.push(item);
       const classLevel = Number(state.targetClassLevel);
       return ManagedItemChoiceLedgerService.reconcile(draft, owner, [{ items: selection }], {
         ...options, throughLevel: classLevel

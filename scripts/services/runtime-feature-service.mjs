@@ -2110,7 +2110,7 @@ export class RuntimeFeatureService {
             cr,
             crLabel: this.#crLabel(cr),
             fly,
-            sourceId: source.id,
+            sourceId: source.groupId ?? source.id,
             sourceLabel: source.label,
             sourceRank: rank
           });

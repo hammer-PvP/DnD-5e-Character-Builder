@@ -71,12 +71,10 @@ function gmPages() {
       id: "sources",
       eyebrow: "CONTENT AND HELP",
       title: "Choose Sources and Reopen This Guide",
-      image: ASSET("content-sources.png"),
-      alt: "Character Builder settings showing content sources and source priority.",
       text: "Available classes, feats, spells, species, backgrounds, and equipment depend on the enabled content sources.",
       bullets: [
         "Player's Handbook 2024 and SRD 5.2 Modern are the officially supported sources.",
-        "Source priority and other campaign rules are configured in Character Builder Settings.",
+        "Configure Content Sources opens D&D5e’s native source menu. Use Source Priority to drag enabled compendiums into preference order.",
         "This tutorial can be opened again from the module settings at any time."
       ]
     }

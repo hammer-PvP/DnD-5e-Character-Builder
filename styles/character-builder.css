@@ -6859,3 +6859,11 @@
 .character-builder .cb-food-explorer-stepper { display:flex; align-items:center; gap:3px; }
 .character-builder .cb-food-explorer-stepper button { width:25px; min-width:25px; padding:0; }
 .character-builder .cb-food-explorer-stepper input { width:48px; }
+
+/* Source Priority: native eligibility with pack-level drag and drop. */
+.character-builder .cb-source-priority-row { display:grid; grid-template-columns: 3rem minmax(0,1fr); align-items:center; gap:.6rem; cursor:grab; }
+.character-builder .cb-source-priority-row:active { cursor:grabbing; }
+.character-builder .cb-source-priority-rank { display:flex; align-items:center; gap:.55rem; }
+.character-builder .cb-source-priority-row.cb-source-dragging { opacity:.55; }
+
+.character-builder .cb-splash-page.cb-splash-text-only { grid-template-columns: minmax(0,1fr); }

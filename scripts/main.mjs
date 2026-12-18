@@ -224,9 +224,11 @@ Hooks.once("ready", async () => {
     }
   }
   const settings = LevelUpService.settings();
-  if (game.user.isGM && settings.sources?.some(source => source.id === "srd51" && source.enabled)
-    && settings.rulesMode !== "legacy2014") {
-    ui.notifications.info("SRD 5.1 Legacy is enabled under Modern D&D rules. Subclass selection is normalized to Class level 3.");
+  if (game.user.isGM) {
+    try {
+      if (SourceRegistry.orderedSources().some(source => source.groupId === "srd51") && settings.rulesMode !== "legacy2014")
+        ui.notifications.info("SRD 5.1 Legacy is enabled under Modern D&D rules. Subclass selection is normalized to Class level 3.");
+    } catch(error) { console.warn(`${MODULE_ID} | Unable to inspect native source configuration.`,error); }
   }
   if (game.user.isGM) {
     for (const actor of game.actors.filter(candidate => candidate.type === "character"
@@ -1001,3 +1003,10 @@ async function promptCreationMode(actor) {
   });
   if (result === "builder") openBuilder(actor);
 }
+
+// Preserve newly enabled pack positions even when configured outside CB.
+Hooks.on("updateSetting", setting => {
+  if (setting?.key !== "dnd5e.packSourceConfiguration" || !game.ready || !game.user?.isGM) return;
+  if (game.users?.activeGM && game.users.activeGM.id !== game.user.id) return;
+  ContentSourceService.synchronizeWorldSettings().catch(error => console.warn(`${MODULE_ID} | Source priority synchronization failed.`,error));
+});

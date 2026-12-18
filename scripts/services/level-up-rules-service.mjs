@@ -1,3 +1,5 @@
+import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
+import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
 import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconciliation-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
@@ -131,9 +133,13 @@ export class LevelUpRulesService {
     const cantripCount = subclassCaster
       ? Math.max(0, LevelUpFeatureService.subclassCasterCantripCount(subclassCaster, oldClassLevel, newClassLevel)
         - SubclassCantripReconciliationService.nativeCoverage(draft, contextualChoice, newClassLevel))
-      : Math.max(0, newCantrips - oldCantrips);
+      : Math.max(0, newCantrips - oldCantrips - CantripAcquisitionService.baseCoverage(draft,cls,newClassLevel,newCantrips-oldCantrips,AdditionalCantripEntitlementService.grants(draft,cls)));
+    const knownCantrips=CantripAcquisitionService.known(draft,cls,{exclude:item=>Boolean(state.transactionId)&&item.getFlag?.(MODULE_ID,"levelUpSpell")?.transactionId===state.transactionId});
     const cantripOptions = cantripPool
-      .map(option => this.#decorateSpellOption(option, selectedCantripSet, new Set(), unavailableChoiceInfo));
+      .map(option => {
+        const decorated=this.#decorateSpellOption(option,selectedCantripSet,knownCantrips,unavailableChoiceInfo);
+        return knownCantrips.has(option.identifier)?{...decorated,checked:false,disabled:true,disabledReason:"Already known."}:decorated;
+      });
 
     let spellCount = 0;
     let automaticSpells = [];
@@ -221,6 +227,9 @@ export class LevelUpRulesService {
         unavailableChoiceInfo
       })
       : { available: false, existing: [], options: [], removeId: "", addIdentifier: "" };
+    const fixedCantripConflicts=CantripAcquisitionService.fixedConflicts(draft,cls);
+    cantripReplacement.conflictNote=cantripReplacement.available&&fixedCantripConflicts.length
+      ? `A mandatory feature also grants ${fixedCantripConflicts.join(", ")}. If replacing an earlier elective cantrip is allowed, use the replacement below; mandatory grants are protected.` : "";
 
     const pendingInvocationCantrips = [
       ...cantripOptions.map(option => ({ ...option, pendingChannel: "new-cantrip" })),
@@ -389,6 +398,7 @@ export class LevelUpRulesService {
   }
 
   static async apply(sourceActor, draft, registry, formData) {
+    await registry.load?.();
     const context = await this.buildContext(sourceActor, draft, registry);
     const state = LevelUpDraftManager.getState(draft);
     if (context.spellListIssue) throw new Error(context.spellListIssue);
@@ -1400,6 +1410,7 @@ export class LevelUpRulesService {
       .filter(item => item.type === "spell" && Number(item.system?.level ?? 0) === 0)
       .filter(item => this.#spellClassIdentifier(item, draft) === classIdentifier
         && !item.getFlag(MODULE_ID, "featureGrantedSpell")
+        && !CantripAcquisitionService.isMandatoryGrant(draft,item)
         && !excludedIdentifiers.has(String(item.system?.identifier ?? "")));
     const known = new Set(existing.map(item => item.system?.identifier).filter(Boolean));
     const selectedReplacement = stateChoices.cantripReplacement?.addIdentifier ?? "";

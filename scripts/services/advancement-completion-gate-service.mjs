@@ -4,6 +4,8 @@ import { itemPrerequisiteLabel, itemPrerequisites, newMissingItemPrerequisites }
 
 const BLOCKING_KINDS = new Set([
   "advancement-choice-incomplete",
+  "advancement-choice-invalid",
+  "cantrip-duplicate",
   "subclass-entitlement-incomplete",
   "weapon-mastery-incomplete",
   "fighting-style-incomplete",
@@ -27,7 +29,7 @@ export class AdvancementCompletionGateService {
     if (!draft) throw new Error("A Character Builder Draft is required for Advancement completeness validation.");
 
     registry ??= new SourceRegistry();
-    if (!registry.loaded) await registry.load();
+    await registry.load();
 
     const draftIssues = this.#blocking(
       await AdvancementCompletionProjectionService.scan(draft, registry)
@@ -99,6 +101,7 @@ export class AdvancementCompletionGateService {
   }
 
   static #deficit(issue) {
+    if(issue?.kind==="cantrip-duplicate")return Number(issue.data?.duplicateCount??1);
     const expected = Number(issue?.data?.expected);
     const actual = Number(issue?.data?.actual);
     if (Number.isFinite(expected) && Number.isFinite(actual)) return Math.max(0, expected - actual);

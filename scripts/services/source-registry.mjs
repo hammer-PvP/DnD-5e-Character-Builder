@@ -43,16 +43,12 @@ export class SourceRegistry {
   }
 
   static orderedSources() {
-    const rows = this.settings.sources ?? [];
-    return rows
-      .filter(row => row.enabled)
-      .sort((a, b) => Number(a.priority) - Number(b.priority))
-      .map(row => ContentSourceService.sourceFromConfiguredRow(row))
-      .filter(source => source.id && (source.packageId || source.packCollections.length));
+    return ContentSourceService.orderedSources();
   }
 
   async load({ force = false } = {}) {
-    const signature = SourceRegistry.orderedSources()
+    const sources = SourceRegistry.orderedSources();
+    const signature = sources
       .map(source => `${source.id}:${source.packCollections.join(",")}`)
       .join("|");
     if (this.loaded && !force && signature === this.settingsSignature) return this;
@@ -63,13 +59,12 @@ export class SourceRegistry {
     this.sourceRanks.clear();
     const claimed = new Set();
 
-    const sources = SourceRegistry.orderedSources();
     sources.forEach((source, rank) => this.sourceRanks.set(source.id, rank));
 
     for (const source of sources) {
       if (!ContentSourceService.isActive(source)) continue;
 
-      const packs = [...game.packs].filter(pack => this.#belongsToSource(pack, source));
+      const packs = source.packCollections.map(id => game.packs.get(id)).filter(pack => pack && this.#belongsToSource(pack, source));
       const items = [];
 
       for (const pack of packs) {
@@ -82,8 +77,8 @@ export class SourceRegistry {
           continue;
         }
 
-        for (const entry of index) {
-          const identifier = foundry.utils.getProperty(entry, "system.identifier") || this.#slug(entry.name);
+        for (const entry of [...index].sort((a,b)=>String(a._id).localeCompare(String(b._id)))) {
+          const identifier = String(foundry.utils.getProperty(entry, "system.identifier") ?? "").trim() || `Compendium.${pack.collection}.Item.${entry._id}`;
           const dedupeKey = `${entry.type}:${identifier}`;
           const uuid = `Compendium.${pack.collection}.Item.${entry._id}`;
           const option = {
@@ -93,8 +88,8 @@ export class SourceRegistry {
             img: entry.img || "icons/svg/item-bag.svg",
             type: entry.type,
             identifier,
-            sourceId: source.id,
-            sourceLabel: source.label,
+            sourceId: source.groupId ?? source.id,
+            sourceLabel: source.groupLabel ? `${source.groupLabel} — ${source.label}` : source.label,
             sourceRank: this.sourceRanks.get(source.id) ?? 999,
             search: String(entry.name ?? "").toLowerCase(),
             packCollection: pack.collection,
@@ -104,7 +99,7 @@ export class SourceRegistry {
           this.byUuid.set(uuid, option);
           const candidates = this.byKey.get(dedupeKey) ?? [];
           candidates.push(option);
-          candidates.sort((a, b) => a.sourceRank - b.sourceRank || a.name.localeCompare(b.name, game.i18n.lang));
+          candidates.sort((a, b) => a.sourceRank - b.sourceRank || a.uuid.localeCompare(b.uuid));
           this.byKey.set(dedupeKey, candidates);
 
           if (claimed.has(dedupeKey)) continue;
@@ -127,7 +122,8 @@ export class SourceRegistry {
     if (!uuid) return true;
     if (String(uuid).startsWith("CharacterBuilder.")) return true;
     if (!String(uuid).startsWith("Compendium.")) return true;
-    return this.byUuid.has(uuid);
+    const option = this.byUuid.get(uuid);
+    return Boolean(option && ContentSourceService.isPackEnabled(game.packs.get(option.packCollection)));
   }
 
   enabledSourceIds() {
@@ -144,14 +140,14 @@ export class SourceRegistry {
     return this.groups
       .map(group => ({
         id: group.id,
-        label: group.label,
+        label: group.groupLabel ? `${group.groupLabel} — ${group.label}` : group.label,
         items: group.items.filter(item => item.type === type)
       }))
       .filter(group => group.items.length);
   }
 
   optionsForKey(type, identifier) {
-    return [...(this.byKey.get(`${type}:${identifier}`) ?? [])];
+    return [...(this.byKey.get(`${type}:${identifier}`) ?? [])].filter(option=>this.isUuidAllowed(option.uuid));
   }
 
   preferredOption(type, identifier, allowedUuids = null) {
@@ -171,14 +167,15 @@ export class SourceRegistry {
   groupOptions(options) {
     const grouped = new Map();
     for (const option of options) {
-      const row = grouped.get(option.sourceId) ?? {
-        id: option.sourceId,
+      const key = option.packCollection ?? option.sourceId;
+      const row = grouped.get(key) ?? {
+        id: option.packCollection ?? option.sourceId,
         label: option.sourceLabel,
         rank: option.sourceRank,
         items: []
       };
       row.items.push(option);
-      grouped.set(option.sourceId, row);
+      grouped.set(key, row);
     }
     return [...grouped.values()]
       .sort((a, b) => a.rank - b.rank)
@@ -193,7 +190,7 @@ export class SourceRegistry {
     return this.groups
       .map(group => ({
         id: group.id,
-        label: group.label,
+        label: group.groupLabel ? `${group.groupLabel} — ${group.label}` : group.label,
         items: group.items.filter(item => physicalTypes.has(item.type))
       }))
       .filter(group => group.items.length);

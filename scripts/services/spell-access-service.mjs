@@ -1,3 +1,4 @@
+import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
@@ -42,8 +43,13 @@ export class SpellAccessService {
     // ScaleValue is the base class entitlement. Selected features that add to
     // the derived cantrips-known scale are projected separately and never
     // subtracted from the raw class progression.
-    const cantripCount = this.#scaleValue(cls, classLevel, { identifier: "cantrips-known", title: "cantrips known" });
-    const additionalCantripGrants = AdditionalCantripEntitlementService.grants(draft, cls);
+    const baseCount = this.#scaleValue(cls, classLevel, { identifier: "cantrips-known", title: "cantrips known" });
+    const grants = AdditionalCantripEntitlementService.grants(draft, cls);
+    const cantripCount = Math.max(0,baseCount-CantripAcquisitionService.baseCoverage(draft,cls,classLevel,baseCount,grants));
+    const additionalCantripGrants = grants.map(grant=>({...grant,entitlementCount:grant.count,count:Math.max(0,grant.count-
+      new Set(CantripAcquisitionService.featureItems(draft,cls,grant,{nativeOnly:true}).map(item=>CantripAcquisitionService.identifier(item))).size)})).filter(grant=>grant.count);
+    const knownCantrips=CantripAcquisitionService.known(draft,cls,{exclude:item=>Boolean(item.getFlag?.(MODULE_ID,"classSpellAccess"))});
+
     const maxPrepared = this.#scaleValue(cls, classLevel, { identifier: "max-prepared" });
     const initialPreparedCount = model === "fullList" && identifier === "ranger" ? maxPrepared : 0;
     const spellCount = model === "spellbook" ? (classLevel === 1 ? 6 : 2)
@@ -75,16 +81,20 @@ export class SpellAccessService {
       };
     };
 
-    const cantripOptions = cantrips.map(option => decorate(option, selectedCantrips));
+    const cantripOptions = cantrips.map(option => decorate(option, selectedCantrips, {
+      disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
+    }));
     const additionalCantripSections = additionalCantripGrants.map(grant => {
       const legacyMagician = grant.category === "primal-order-magician" ? (saved.magicianCantrip ?? []) : [];
       const selected = new Set(savedAdditionalCantrips[grant.key] ?? legacyMagician);
-      const options = cantrips.map(option => decorate(option, selected));
+      const options = cantrips.map(option => decorate(option, selected, {
+        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
+      }));
       return {
         ...grant,
         title: grant.featureName,
         note: `Choose ${grant.count === 1 ? "one" : grant.count} additional ${cls.name} cantrip${grant.count === 1 ? "" : "s"} granted by ${grant.featureName}. This is stored as a separate feature-owned acquisition.`,
-        selectedCount: selected.size,
+        selectedCount: options.filter(option=>option.selected).length,
         groups: registry.groupOptions(options),
         filterTarget: `#cb-additional-cantrip-options-${grant.key}`
       };
@@ -131,7 +141,7 @@ export class SpellAccessService {
       additionalCantripSections,
       spellCount,
       initialPreparedCount,
-      selectedCantripCount: selectedCantrips.size,
+      selectedCantripCount: cantripOptions.filter(option=>option.selected).length,
       selectedSpellCount: selectedSpells.size,
       selectedPreparedCount: selectedPreparedSpells.size,
       needsCantripChoice: cantripCount > 0,
@@ -169,6 +179,7 @@ export class SpellAccessService {
       return { created: 0 };
     }
 
+    await registry.load?.();
     const context = await this.buildContext(draft, registry);
     const selectedCantrips = [...new Set(formData.getAll("spellAccess.cantrips").map(String))];
     const selectedAdditionalCantrips = this.#additionalCantripSelections(formData, context.additionalCantripSections ?? []);
@@ -185,6 +196,8 @@ export class SpellAccessService {
       const valid = new Map((section.groups ?? []).flatMap(group => group.items).map(option => [option.identifier, option]));
       this.#validateSelections(selectedAdditionalCantrips[section.key] ?? [], section.count, valid, `${section.featureName} cantrip`);
     }
+    const requestedCantrips=[...selectedCantrips,...Object.values(selectedAdditionalCantrips).flat()];
+    if(new Set(requestedCantrips).size!==requestedCantrips.length)throw new Error("Choose a different cantrip for each class and additional feature acquisition.");
     if (context.needsSpellChoice) {
       this.#validateSelections(selectedSpells, context.spellCount, validSpells, "spell");
     }
@@ -289,6 +302,8 @@ export class SpellAccessService {
       for (const section of managedSections) {
         const owner = draft.items.get(section.featureItemId);
         const items = created.filter(item => AdditionalCantripEntitlementService.hasOwner(item, section));
+        for(const native of CantripAcquisitionService.featureItems(draft,cls,{...section,count:section.entitlementCount??section.count},{nativeOnly:true}))
+          if(!items.some(item=>item.id===native.id))items.push(native);
         await ManagedItemChoiceLedgerService.reconcile(draft, owner, [{ items }], options);
       }
     } catch (error) {

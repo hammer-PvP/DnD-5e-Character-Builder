@@ -50,10 +50,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       return Number.isInteger(value) ? Math.min(20, Math.max(1, value)) : [15, 14, 13, 12, 10, 8][index];
     });
     settings.customBackgroundGold = normalizeCustomBackgroundGold(settings.customBackgroundGold);
-    if (game.user.isGM) {
-      settings.sources = await ContentSourceService.synchronizedRows(settings.sources, { force: true });
-    }
-    const enabledSources = settings.sources.filter(row => row.enabled && row.installed !== false);
+    const enabledSources = ContentSourceService.orderedSources(settings);
     const rulesAssistanceSummary = RulesAssistanceSettingsService.summary(settings);
     const playerSheetIntegritySummary = PlayerSheetIntegritySettingsService.summary(settings);
     return {
@@ -66,7 +63,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
         selected: settings.rulesMode === mode.id
       })),
       enabledSourceCount: enabledSources.length,
-      availableSourceCount: settings.sources.length,
+      availableSourceCount: enabledSources.length,
       rulesAssistanceEnabledCount: rulesAssistanceSummary.enabledCount,
       rulesAssistanceRuleCount: rulesAssistanceSummary.totalCount,
       rulesAssistanceDelegatedCount: rulesAssistanceSummary.delegatedCount,
@@ -103,10 +100,32 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     root.querySelector('[data-action="force-tutorial"]')?.addEventListener("click", event => this.#forceTutorial(event));
     root.querySelector('[data-action="configure-sources"]')?.addEventListener("click", event => {
       event.preventDefault();
+      try {
+        const NativeMenu = ContentSourceService.nativeMenu();
+        const app = new NativeMenu();
+        // Native settings are saved immediately by D&D5e. Wrap the close hook
+        // only to refresh the displayed summary, without saving our form.
+        app.addEventListener("close", async () => {
+          let enabled;
+          try { enabled = await ContentSourceService.synchronizeWorldSettings(); }
+          catch (error) { ui.notifications.error(error.message); return; }
+          // Update just the source summary; preserve unsaved Settings inputs.
+          const summary = this.element?.querySelector('[data-source-summary]');
+          const labels = this.element?.querySelector('[data-source-priority-labels]');
+          if (summary) summary.textContent = `${enabled.length} enabled compendiums.`;
+          if (labels) labels.textContent = enabled.length ? `Priority: ${enabled.slice(0, 4).map(row => row.label).join(" → ")}` : "No installed source is currently enabled.";
+        }, { once: true });
+        ModalStackService.renderChild(this, app, { force: true }, { label: "Content Sources" });
+      } catch (error) {
+        ui.notifications.error(error.message);
+      }
+    });
+    root.querySelector('[data-action="configure-source-priority"]')?.addEventListener("click", event => {
+      event.preventDefault();
       const sourcesApp = new ContentSourcesApp(this);
       ModalStackService.renderChild(this, sourcesApp, { force: true }, {
-        label: "Content Sources",
-        message: "Complete or close Content Sources to return to Character Builder Settings."
+        label: "Source Priority",
+        message: "Complete or close Source Priority to return to Character Builder Settings."
       });
     });
     root.querySelector('[data-action="restore-defaults"]')?.addEventListener("click", event => this.#restoreDefaults(event));
@@ -290,9 +309,6 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     }
     if (rollMode === "limited" && (!Number.isInteger(rawRollLimit) || rawRollLimit < 1)) {
       return ui.notifications.error("Limited Rolls requires a positive whole-number set limit.");
-    }
-    if (!settings.sources.some(source => source.enabled && source.installed !== false)) {
-      return ui.notifications.error("Enable at least one installed content source.");
     }
     if (!Object.hasOwn(RULES_MODES, settings.rulesMode)) {
       return ui.notifications.error("Choose a valid rules progression model.");

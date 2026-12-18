@@ -1,3 +1,4 @@
+import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
 /**
@@ -27,114 +28,53 @@ export class SourceResolver {
     for (const advancement of Object.values(advancements)) {
       const configuration = advancement.configuration ?? {};
 
-      if (Array.isArray(configuration.pool)) {
-        configuration.pool = configuration.pool.filter(entry => {
-          const uuid = typeof entry === "string" ? entry : entry?.uuid;
-          return !uuid || registry.isUuidAllowed(uuid);
-        });
-      }
-
+      // Pool membership is part of the source definition, not a setting.
+      // Native flow presentation applies the current enabled/prioritized packs.
       if (Array.isArray(configuration.items)) {
         configuration.items = configuration.items.filter(entry => {
           const uuid = typeof entry === "string" ? entry : entry?.uuid;
-          return !uuid || registry.isUuidAllowed(uuid);
+          return advancement.type === "ItemGrant" && !entry?.optional || !uuid || registry.isUuidAllowed(uuid);
         });
       }
     }
     return data;
   }
 
+  static isMandatoryDependency(actor, item, sourceUuid) {
+    const origin = item.getFlag?.("dnd5e","advancementOrigin") ?? item.flags?.dnd5e?.advancementOrigin;
+    if (!origin) return false;
+    const [ownerId,advancementId] = String(origin).split(".");
+    const owner = actor.items.get(ownerId);
+    const record = owner && readAdvancementRecords(owner)[advancementId];
+    if (record?.type !== "ItemGrant") return false;
+    const linked = record.value?.added?.[item.id];
+    const same = uuid => uuid === sourceUuid || this.samePackItemUuid(uuid,owner) === sourceUuid;
+    if (linked && !same(linked)) return false;
+    return (record.configuration?.items ?? []).some(row => !row?.optional && same(typeof row === "string" ? row : row?.uuid));
+  }
+
   static async enforceAllowedSources(actor, registry, {
-    beforeItemIds = null,
-    includeItemIds = [],
-    context = "current transaction"
+    beforeItemIds = null, includeItemIds = [], context = "current transaction"
   } = {}) {
-    const updates = [];
-    const deletions = [];
-    const blocked = [];
+    await registry.load?.();
     const baselineIds = beforeItemIds == null ? null : new Set(beforeItemIds);
     const explicitIds = new Set(includeItemIds ?? []);
-
+    const blocked = [];
     for (const item of actor.items) {
-      // Level Up must validate only the transaction delta. Existing inventory,
-      // consumables, homebrew, and GM-granted Items are copied unchanged even
-      // when their historical source metadata points at a disabled compendium.
       if (baselineIds?.has(item.id) && !explicitIds.has(item.id)) continue;
-      if (item.getFlag(MODULE_ID, "customBackground")) continue;
-      const currentSource = item.getFlag("dnd5e", "sourceId") ?? item._stats?.compendiumSource;
-      if (!currentSource || !String(currentSource).startsWith("Compendium.")) continue;
-      if (registry.isUuidAllowed(currentSource)) continue;
-
-      const identifier = item.system?.identifier;
-      const preferred = identifier ? registry.preferredOption(item.type, identifier) : null;
-      if (!preferred) {
-        deletions.push(item.id);
-        blocked.push(item.name);
-        continue;
-      }
-
-      const document = await fromUuid(preferred.uuid);
-      if (!document) {
-        deletions.push(item.id);
-        blocked.push(item.name);
-        continue;
-      }
-      updates.push(this.#replacementUpdate(item, document, preferred));
+      if (item.getFlag(MODULE_ID,"customBackground")) continue;
+      const source = item.getFlag("dnd5e","sourceId") ?? item._stats?.compendiumSource;
+      if (!source || !String(source).startsWith("Compendium.")) continue;
+      if (registry.isUuidAllowed(source)) continue;
+      if (this.isMandatoryDependency(actor,item,source)) continue;
+      blocked.push(item.name);
     }
-
-    if (updates.length) await actor.updateEmbeddedDocuments("Item", updates, { diff: false, recursive: false });
-    if (deletions.length) await actor.deleteEmbeddedDocuments("Item", deletions, { deleteContents: true });
-
-    if (blocked.length) {
-      throw new Error(`The ${context} attempted to grant content from disabled sources: ${blocked.join(", ")}. Enable a compatible source or choose another option.`);
-    }
-    return updates.length;
+    if (blocked.length) throw new Error(`The ${context} attempted to select content from disabled sources: ${blocked.join(", ")}. Reopen the choice and use an enabled source.`);
+    return 0;
   }
 
   static async normalizeSpells(actor, registry, options = {}) {
     return this.enforceAllowedSources(actor, registry, options);
   }
 
-  static #replacementUpdate(item, document, option) {
-    const replacement = document.toObject();
-    const current = item.toObject();
-    delete replacement._id;
-
-    replacement.system = foundry.utils.mergeObject(replacement.system ?? {}, {
-      ability: current.system?.ability,
-      method: current.system?.method,
-      prepared: current.system?.prepared,
-      sourceItem: current.system?.sourceItem,
-      uses: current.system?.uses,
-      activities: current.system?.activities,
-      quantity: current.system?.quantity,
-      equipped: current.system?.equipped,
-      container: current.system?.container
-    }, {
-      inplace: false,
-      overwrite: true,
-      insertKeys: true,
-      insertValues: true
-    });
-
-    replacement.flags ??= {};
-    replacement.flags.dnd5e = foundry.utils.mergeObject(replacement.flags.dnd5e ?? {}, current.flags?.dnd5e ?? {}, {
-      inplace: false,
-      overwrite: true
-    });
-    replacement.flags.dnd5e.sourceId = option.uuid;
-    replacement.flags[MODULE_ID] = foundry.utils.mergeObject(replacement.flags[MODULE_ID] ?? {}, current.flags?.[MODULE_ID] ?? {}, {
-      inplace: false,
-      overwrite: true
-    });
-
-    return {
-      _id: item.id,
-      name: replacement.name,
-      img: replacement.img,
-      system: replacement.system,
-      flags: replacement.flags,
-      effects: replacement.effects ?? current.effects
-    };
-  }
 }
