@@ -112,7 +112,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
           // Update just the source summary; preserve unsaved Settings inputs.
           const summary = this.element?.querySelector('[data-source-summary]');
           const labels = this.element?.querySelector('[data-source-priority-labels]');
-          if (summary) summary.textContent = `${enabled.length} enabled compendiums.`;
+          if (summary) summary.textContent = `${enabled.length} enabled content sources.`;
           if (labels) labels.textContent = enabled.length ? `Priority: ${enabled.slice(0, 4).map(row => row.label).join(" → ")}` : "No installed source is currently enabled.";
         }, { once: true });
         ModalStackService.renderChild(this, app, { force: true }, { label: "Content Sources" });

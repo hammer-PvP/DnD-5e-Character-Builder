@@ -48,6 +48,35 @@ export class WildShapeEligibilityService {
       && this.#linked(activity.item, raw, feature, this.#subclass(actor, cls));
   }
 
+  /** Optional native-only UX handoff. The source feature owns the activity,
+   * usage costs, transform settings and profiles; no profile is inflated. */
+  static upgradedActivity(activity, usage = {}) {
+    // Do not compete with DAS at ANY tier, including paused automation.
+    if (globalThis.game?.modules?.get?.("dnd5e-combat")?.active) return null;
+    // Respect explicit automation/configured usage and do not reroute a
+    // re-entry after a caller has chosen an activity-specific profile.
+    if (usage?.transform || usage?.consume != null || usage?.consumption) return null;
+    if (!this.isTrackedActivity(activity) || !activity.item?.isOwner) return null;
+    const actor=activity.actor ?? activity.item.actor, feature=this.feature(actor);
+    if (activity.item.id!==feature?.id || !activity.canUse) return null;
+    const cls=actor.items.find(item=>item.type==="class" && item.system?.identifier==="druid");
+    const subclass=this.#subclass(actor,cls);
+    if (!subclass) return null;
+    const candidates=[];
+    for (const owner of actor.items) {
+      if (owner.type!=="feat" || owner.system?.identifier!=="circle-forms" || !owner.isOwner) continue;
+      for (const raw of this.#activities(owner)) {
+        if (!this.#linked(owner,raw,feature,subclass)) continue;
+        const live=owner.system?.activities?.get?.(raw._id);
+        if (!live?.canUse || typeof live.use!=="function" || !live.availableProfiles?.length) continue;
+        const limits=this.resolve(actor,cls,Number(cls.system.levels),{activity:live});
+        if (limits.profiles?.length && limits.maxCr!==null) candidates.push(live);
+      }
+    }
+    // An ambiguous or incomplete character keeps the authored base activity.
+    return candidates.length===1 ? candidates[0] : null;
+  }
+
   static #scale(subclass, level) {
     const records = subclass?.toObject?.().system?.advancement ?? subclass?.system?.advancement ?? {};
     const row = Object.values(records).find(row => row.type === "ScaleValue" && row.configuration?.identifier === "wild-shape-cr");

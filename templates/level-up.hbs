@@ -69,12 +69,7 @@
       {{/each}}
     </nav>
 
-    <section class="cb-level-up-policy">
-      <h3>Advancement Policy</h3>
-      <p>{{#if (dnd5eCharacterBuilderEq settings.levelUpMode "xp")}}Experience Points{{else if (dnd5eCharacterBuilderEq settings.levelUpMode "free")}}Free Level Up{{else}}Milestone — GM Grant{{/if}}</p>
-      <p>Multiclassing: {{#if settings.allowMulticlassing}}Enabled{{else}}Disabled{{/if}}</p>
-      <p class="hint">Sources: {{sourceOrder}}</p>
-    </section>
+
 
     <button type="button" class="cb-danger-button" data-action="restart-class" {{#if busy}}disabled{{/if}}>
       <i class="fa-solid fa-rotate-left"></i> Restart Class Selection
@@ -776,7 +771,7 @@
             <label class="cb-choice-toggle" title="Select {{name}}">
               <input type="checkbox" name="levelUp.wildShapeForms" value="{{uuid}}" data-managed-selection-control {{checked checked}}>
             </label>
-            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>CR {{crLabel}}{{#if fly}} · Fly{{/if}}</small></span></button>
+            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>CR {{crLabel}}{{#if fly}} · Fly{{/if}} · {{sourceLabel}}</small></span></button>
           </article>
           {{/each}}
         </div>

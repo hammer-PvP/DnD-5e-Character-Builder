@@ -1,4 +1,5 @@
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
+import { ContentIdentityService } from "./content-identity-service.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 
 /** Carry a private filter marker through native browser options. The fetch wrapper
@@ -25,7 +26,7 @@ export class NativeSourceSelectionService {
     const filters = options.filters ?? [];
     if (!filters.some(row=>row.k===this.marker)) return wrapped(documentClass,options);
     const rows = await wrapped(documentClass,{...options,filters:filters.filter(row=>row.k!==this.marker),
-      indexFields:new Set([...(options.indexFields??[]),"system.identifier"])});
+      indexFields:new Set([...(options.indexFields??[]),"system.identifier","system.classIdentifier"])});
     const known=new Set(filters.find(row=>row.k===this.marker)?.v??[]);
     return this.prioritize(rows.filter(row=>!(Number(row.system?.level)===0&&row.type==="spell"&&known.has(row.system?.identifier))));
   }
@@ -34,14 +35,14 @@ export class NativeSourceSelectionService {
   static visiblePoolChoices(candidates, known = new Set()) {
     const eligible=candidates.filter(({document,selected})=>{
       if(selected)return true;
-      const pack=document.pack??/^Compendium\.(.+)\.Item\.[^.]+$/.exec(document.uuid??"")?.[1];
+      const pack=ContentSourceService.packCollection(document);
       if(pack&&!ContentSourceService.isPackEnabled(game.packs.get(pack)))return false;
       if(CantripAcquisitionService.identifier(document)&&known.has(document.system.identifier))return false;
       return true;
     });
-    const selectedKeys=new Set(eligible.filter(row=>row.selected).map(row=>row.document.system?.identifier? `${row.document.type}:${row.document.system.identifier}`:null).filter(Boolean));
+    const selectedKeys=new Set(eligible.filter(row=>row.selected).map(row=>ContentIdentityService.key(row.document)).filter(Boolean));
     const selectedUuids=new Set(eligible.filter(row=>row.selected).map(row=>row.document.uuid));
-    const remaining=eligible.filter(row=>!row.selected&&(!selectedKeys.has(`${row.document.type}:${row.document.system?.identifier}`)
+    const remaining=eligible.filter(row=>!row.selected&&(!selectedKeys.has(ContentIdentityService.key(row.document))
       || selectedUuids.has(row.document.uuid)&&row.document.system?.prerequisites?.repeatable));
     const preferred=new Set(this.prioritize(remaining.map(row=>row.document)));
     return new Set(eligible.filter(row=>row.selected||preferred.has(row.document)).map(row=>row.uuid));
@@ -70,17 +71,9 @@ export class NativeSourceSelectionService {
   }
 
   static prioritize(rows) {
-    const ranks = new Map(ContentSourceService.orderedSources().map((row,index)=>[row.id,index]));
-    const rank = row => ranks.get(row.pack ?? /^Compendium\.(.+)\.(Item|Actor)\.[^.]+$/.exec(row.uuid??"")?.[1]) ?? Infinity;
-    const key = row => {
-      const id = String(row.system?.identifier ?? "").trim();
-      return id && row.type ? `${row.type}:${id}` : null;
-    };
-    const preferred = new Map();
-    for (const row of rows) {
-      const k=key(row); if(!k) continue;
-      if(!preferred.has(k)||rank(row)<rank(preferred.get(k))||(rank(row)===rank(preferred.get(k))&&String(row.uuid).localeCompare(String(preferred.get(k).uuid))<0)) preferred.set(k,row);
-    }
-    return rows.filter(row=>!key(row)||preferred.get(key(row))===row);
+    const ranks = ContentSourceService.rankMap();
+    return ContentIdentityService.prefer(rows, {
+      rank: row => ranks.get(ContentSourceService.packCollection(row)) ?? Infinity
+    });
   }
 }

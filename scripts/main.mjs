@@ -1004,7 +1004,7 @@ async function promptCreationMode(actor) {
   if (result === "builder") openBuilder(actor);
 }
 
-// Preserve newly enabled pack positions even when configured outside CB.
+// Preserve newly enabled source slots even when configured outside CB.
 Hooks.on("updateSetting", setting => {
   if (setting?.key !== "dnd5e.packSourceConfiguration" || !game.ready || !game.user?.isGM) return;
   if (game.users?.activeGM && game.users.activeGM.id !== game.user.id) return;

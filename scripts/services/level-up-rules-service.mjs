@@ -67,11 +67,11 @@ export class LevelUpRulesService {
     const cantripSource = contextualList
       ? (await this.#classSpellPool(contextualList.listIdentifier, registry, contextualList.listType)).filter(spell => eligibleWarcraftSpell(draft, spell))
       : baseSpellPool;
-    const cantripPool = cantripSource.filter(option => Number(option.system?.level ?? 0) === 0);
-    const leveledPool = spellPool.filter(option => {
+    const cantripPool = registry.preferOptions(cantripSource.filter(option => Number(option.system?.level ?? 0) === 0));
+    const leveledPool = registry.preferOptions(spellPool.filter(option => {
       const level = Number(option.system?.level ?? 0);
       return level > 0 && level <= maximumSpellLevel;
-    });
+    }));
     const bardBaseSpellIdentifiers = identifier === "bard"
       ? new Set((await LevelUpFeatureService.bardBasePool(registry)).map(option => option.identifier))
       : new Set();
@@ -204,7 +204,7 @@ export class LevelUpRulesService {
         unavailableChoiceInfo
       ));
 
-    const savant = await this.#wizardSavantContext(draft, cls, spellPool, existingIdentifiers, {
+    const savant = await this.#wizardSavantContext(draft, cls, spellPool, existingIdentifiers, registry, {
       oldClassLevel,
       newClassLevel,
       oldMaximumSpellLevel,
@@ -831,15 +831,7 @@ export class LevelUpRulesService {
     }
     const list = spellLists.forType(type, identifier);
     if (!list) return [];
-    const options = new Map();
-    for (const index of list.indexes) {
-      const spellIdentifier = index.system?.identifier;
-      if (!spellIdentifier) continue;
-      const preferred = registry.preferredOption("spell", spellIdentifier);
-      if (!preferred) continue;
-      options.set(spellIdentifier, preferred);
-    }
-    return [...options.values()].sort((a, b) => {
+    return registry.spellListCandidates(list).sort((a, b) => {
       const levelDifference = Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0);
       return levelDifference || a.name.localeCompare(b.name, game.i18n.lang);
     });
@@ -882,7 +874,7 @@ export class LevelUpRulesService {
     }
   }
 
-  static async #wizardSavantContext(draft, cls, spellPool, existingIdentifiers, options) {
+  static async #wizardSavantContext(draft, cls, spellPool, existingIdentifiers, registry, options) {
     if (cls.system?.identifier !== "wizard") return this.#emptySavantContext();
     const feature = draft.items.find(item => item.type === "feat" && / savant$/i.test(item.name));
     if (!feature) return this.#emptySavantContext();
@@ -908,15 +900,6 @@ export class LevelUpRulesService {
       if (optionSchool !== school) continue;
       candidates.push(this.#decorateSpellOption(option, selected));
     }
-    const registry = { groupOptions: rows => {
-      const grouped = new Map();
-      for (const row of rows) {
-        const group = grouped.get(row.sourceId) ?? { id: row.sourceId, label: row.sourceLabel, rank: row.sourceRank, items: [] };
-        group.items.push(row);
-        grouped.set(row.sourceId, group);
-      }
-      return [...grouped.values()].sort((a, b) => a.rank - b.rank);
-    }};
     return {
       count,
       featureItemId: feature.id,
@@ -971,9 +954,8 @@ export class LevelUpRulesService {
     // from enabled source indexes instead of treating an empty pool as no rules.
     const candidates = poolEntries.length ? poolEntries.map(entry => ({
       uuid: typeof entry === "string" ? entry : entry?.uuid
-    })) : registry.optionsByType("feat").flatMap(group => group.items)
-      .filter(entry => String(entry.system?.type?.value ?? "").toLowerCase() === String(restriction.type ?? "").toLowerCase()
-        && String(entry.system?.type?.subtype ?? "").toLowerCase() === String(restriction.subtype ?? "").toLowerCase())
+    })) : registry.optionsByType("feat", entry => String(entry.system?.type?.value ?? "").toLowerCase() === String(restriction.type ?? "").toLowerCase()
+        && String(entry.system?.type?.subtype ?? "").toLowerCase() === String(restriction.subtype ?? "").toLowerCase()).flatMap(group=>group.items)
       .map(entry => ({ uuid: entry.uuid }));
     const documents = [];
     const unique = new Set();

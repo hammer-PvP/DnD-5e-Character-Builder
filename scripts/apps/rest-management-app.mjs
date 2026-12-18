@@ -349,8 +349,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         : `Continue ${this.restType === "short" ? "Short" : "Long"} Rest`,
       continueHint: this.session?.nativeRestCompleted
         ? "Retry Character Keeper changes; the native rest will not run again"
-        : "Run the native D&D5e rest exactly once",
-      sourceOrder: SourceRegistry.orderedSources().map(source => source.label).join(" → ")
+        : "Run the native D&D5e rest exactly once"
     };
   }
 

@@ -168,8 +168,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isGM: game.user.isGM,
       busy: this.busy,
       commitDialog: this.commitDialog,
-      commitInProgress: this.commitInProgress,
-      sourceOrder: SourceRegistry.orderedSources().map(source => source.label).join(" → ")
+      commitInProgress: this.commitInProgress
     };
   }
 

@@ -1,12 +1,12 @@
 <section class="cb-content-sources">
   <header class="cb-app-header cb-content-sources-header">
-    <i class="fa-solid fa-books"></i><div><h1>Source Priority</h1><p>Drag enabled compendiums from highest to lowest priority.</p></div>
+    <i class="fa-solid fa-books"></i><div><h1>Source Priority</h1><p>Drag enabled content sources from highest to lowest priority. All enabled compendiums in a source inherit its position.</p></div>
   </header>
   <div class="cb-content-source-list">
     {{#each sources}}
     <article class="cb-content-source-row cb-source-priority-row" data-source-id="{{id}}" draggable="true" tabindex="0" title="Drag to reorder, or Shift + Arrow Up/Down">
       <span class="cb-source-priority-rank"><i class="fa-solid fa-grip-vertical"></i> <strong data-rank>{{position}}</strong></span>
-      <span class="cb-content-source-title"><strong>{{label}}</strong><small>{{groupLabel}} · {{documentName}}</small></span>
+      <span class="cb-content-source-title"><strong>{{label}}</strong></span>
     </article>
     {{else}}
     <div class="cb-empty-state">No compendiums are enabled in D&D5e Content Sources.</div>

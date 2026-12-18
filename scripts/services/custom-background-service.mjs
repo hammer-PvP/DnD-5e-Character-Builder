@@ -40,9 +40,7 @@ export class CustomBackgroundService {
   }
 
   static data(registry) {
-    const originFeats = registry.optionsByType("feat")
-      .flatMap(group => group.items)
-      .filter(option => option.system?.type?.subtype === "origin")
+    const originFeats = registry.originFeatOptions()
       .map(option => ({ uuid: option.uuid }));
 
     const fixed = Object.fromEntries(ABILITIES.map(ability => [ability.key, 0]));

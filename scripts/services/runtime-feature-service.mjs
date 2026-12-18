@@ -1,3 +1,4 @@
+import { WildShapePresentationService } from "./wild-shape-presentation-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { runeContext, bloodRuneRest, inscribeWeapon, validateRuneWeapon } from "./warcraft-runeforging-service.mjs";
@@ -471,9 +472,7 @@ export class RuntimeFeatureService {
   }
 
   static #weaponCandidates(registry) {
-    const candidates = registry.optionsByType("weapon").flatMap(group => group.items)
-      .filter(option => ["simpleM", "simpleR", "martialM", "martialR"].includes(option.system?.type?.value))
-      .filter(option => option.system?.type?.baseItem || option.identifier)
+    const candidates = registry.optionsByType("weapon", option => ["simpleM", "simpleR", "martialM", "martialR"].includes(option.system?.type?.value) && (option.system?.type?.baseItem || option.identifier)).flatMap(group => group.items)
       .map(option => {
         const baseItem = option.system?.type?.baseItem || option.identifier;
         const masteryId = String(option.system?.mastery ?? "");
@@ -723,7 +722,7 @@ export class RuntimeFeatureService {
     const existingUuids = new Set(otherForms.map(row => row.uuid).filter(Boolean));
     const existingKeys = new Set(otherForms.map(row => this.#wildShapeKey(row)).filter(Boolean));
     return {
-      current,
+      current: WildShapePresentationService.rows(current),
       replacingId,
       selectedUuid: operation?.newUuid ?? "",
       maxCrLabel: this.#crLabel(maxCr),
@@ -2118,14 +2117,15 @@ export class RuntimeFeatureService {
       }
     }
     const claimed = new Set();
-    return options
-      .sort((a, b) => a.sourceRank - b.sourceRank || a.cr - b.cr || a.name.localeCompare(b.name, game.i18n.lang))
+    const preferred = options
+      .sort((a, b) => a.sourceRank - b.sourceRank || a.uuid.localeCompare(b.uuid))
       .filter(option => {
         const key = `${option.name.toLowerCase()}:${option.cr}`;
         if (claimed.has(key)) return false;
         claimed.add(key);
         return true;
       });
+    return WildShapePresentationService.rows(preferred);
   }
 
   static #wildShapeLimits(actor, druidLevel) {

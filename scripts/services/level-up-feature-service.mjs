@@ -1,3 +1,5 @@
+import { ContentSourceService } from "./content-source-service.mjs";
+import { WildShapePresentationService } from "./wild-shape-presentation-service.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { RuntimeFeatureService } from "./runtime-feature-service.mjs";
 import { MODULE_ID, SOURCE_DEFINITIONS } from "../constants.mjs";
@@ -620,7 +622,7 @@ export class LevelUpFeatureService {
   static async chooseWildShapeForm(forms) {
     if (!forms.length) return null;
     const escape = foundry.utils.escapeHTML;
-    const options = forms.map(row => `<option value="${escape(row.uuid)}">${escape(row.name)} · CR ${escape(this.#crLabel(row.cr))}</option>`).join("");
+    const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}">${escape(row.name)} · CR ${escape(row.crLabel)} · ${escape(row.sourceLabel)}</option>`).join("");
     return foundry.applications.api.DialogV2.wait({
       window: { title: "Wild Shape — Known Forms", modal: true },
       content: `<select name="form" aria-label="Known Wild Shape Form">${options}</select>`,
@@ -689,7 +691,7 @@ export class LevelUpFeatureService {
       maxCrLabel: this.#crLabel(maxCr),
       flyAllowed,
       options,
-      groups: this.#groupBySource(options),
+      groups: WildShapePresentationService.crGroups(options),
       note: `${repairText}${growthText} Maximum CR ${this.#crLabel(maxCr)}.${flyAllowed ? " Flying forms are eligible." : " Flying forms are not eligible yet."}${options.length < count ? " Not enough eligible creatures in enabled Content Sources. Enable a Beast Actor compendium or ask the GM to review its data." : ""}`.trim()
     };
   }
@@ -715,7 +717,7 @@ export class LevelUpFeatureService {
         identities.add(identity);
       }
     }
-    return { forms, invalidForms, identities };
+    return { forms: WildShapePresentationService.rows(forms), invalidForms, identities };
   }
 
   static async #landContext(draft, _cls, registry, { oldClassLevel, newClassLevel, selected }) {
@@ -1127,7 +1129,7 @@ export class LevelUpFeatureService {
       type: document.type,
       identifier: document.system?.identifier ?? this.#slug(document.name),
       sourceId: source?.sourceId ?? "world",
-      sourceLabel: source?.sourceLabel ?? document.pack ?? "World",
+      sourceLabel: source?.sourceLabel ?? ContentSourceService.labelForDocument(document),
       sourceRank: source?.sourceRank ?? 999,
       system: document.system?.toObject ? document.system.toObject() : foundry.utils.deepClone(document.system ?? {})
     };
@@ -1140,16 +1142,6 @@ export class LevelUpFeatureService {
         && owner.classItemId === classItemId
         && owner.featureItemId === featureItemId
       ));
-  }
-
-  static #groupBySource(options) {
-    const groups = new Map();
-    for (const option of options) {
-      const group = groups.get(option.sourceId) ?? { id: option.sourceId, label: option.sourceLabel, rank: option.sourceRank, items: [] };
-      group.items.push(option);
-      groups.set(option.sourceId, group);
-    }
-    return [...groups.values()].sort((a, b) => a.rank - b.rank);
   }
 
   static #groupSpellsByLevel(options, registry) {

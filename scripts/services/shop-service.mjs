@@ -71,7 +71,7 @@ export class ShopService {
     const cached = this.#catalogCache.get(registry);
     if (cached?.signature === signature) return cached.value;
 
-    const options = registry.equipmentGroups().flatMap(group => group.items);
+    const options = registry.equipmentGroups(option => this.#isMundaneBaseItem(option)).flatMap(group => group.items);
     const items = options
       .filter(option => this.#isMundaneBaseItem(option))
       .map(option => this.#catalogItem(option))

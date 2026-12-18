@@ -405,8 +405,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       canFinalize: CreationStepGateService.canCommit(this.draft, state, "review"),
       busy: this.busy,
       commitDialog: this.commitDialog,
-      commitInProgress: this.commitInProgress,
-      sourceOrder: SourceRegistry.orderedSources().map(source => source.label)
+      commitInProgress: this.commitInProgress
     };
   }
 

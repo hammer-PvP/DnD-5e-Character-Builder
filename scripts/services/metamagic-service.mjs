@@ -291,11 +291,10 @@ export class MetamagicService {
   }
 
   static async #loadPool(advancement, registry) {
-    const options = new Map();
+    const options = [];
     const explicitPool = advancement.configuration?.pool ?? [];
     const restriction = advancement.configuration?.restriction ?? {};
-    const entries = explicitPool.length ? explicitPool : registry.optionsByType("feat")
-      .flatMap(group => group.items)
+    const entries = explicitPool.length ? explicitPool : registry.allOptionsByType("feat")
       .filter(option => String(option.system?.type?.value ?? "").toLowerCase() === String(restriction.type ?? "").toLowerCase()
         && String(option.system?.type?.subtype ?? "").toLowerCase() === String(restriction.subtype ?? "").toLowerCase())
       .map(option => ({ uuid: option.uuid }));
@@ -305,14 +304,14 @@ export class MetamagicService {
       const document = await fromUuid(sourceUuid);
       if (!document) continue;
       const identifier = String(document.system?.identifier ?? this.#slug(document.name));
-      const preferred = registry.preferredOption(document.type, identifier) ?? registry.sourceForUuid(sourceUuid);
+      const preferred = registry.sourceForUuid(sourceUuid);
       const uuid = preferred?.uuid ?? sourceUuid;
       if (!registry.isUuidAllowed(uuid)) continue;
       const preferredDocument = uuid === sourceUuid ? document : await fromUuid(uuid);
       if (!preferredDocument) continue;
       const prerequisites = itemPrerequisites(preferredDocument);
       const prerequisiteKeys = itemPrerequisiteKeys(preferredDocument);
-      options.set(identifier, {
+      options.push({
         uuid,
         name: preferredDocument.name,
         img: preferredDocument.img,
@@ -330,7 +329,7 @@ export class MetamagicService {
         description: await this.#enrichDescription(preferredDocument)
       });
     }
-    return [...options.values()].sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
+    return registry.preferOptions(options).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
   }
 
 

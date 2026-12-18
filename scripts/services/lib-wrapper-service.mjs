@@ -1,3 +1,4 @@
+import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { guardWarcraftItemGrantRender } from "./warcraft-item-grant-compatibility.mjs";
@@ -169,6 +170,12 @@ export class LibWrapperService {
       if (globalThis.dnd5e?.documents?.activity?.TransformActivity?.prototype?.queryActor) {
         this.#install(MODULE_ID, `${DND5E_TRANSFORM_ACTIVITY}.use`,
           async function (wrapped, ...args) {
+            // Dispatch before native consumption/configuration. Circle Forms
+            // receives its own normal use and can never redirect back here.
+            let upgraded;
+            try { upgraded = WildShapeEligibilityService.upgradedActivity(this, args[0]); }
+            catch (error) { console.warn(`${MODULE_ID} | Circle Forms handoff unavailable; retaining the authored Wild Shape activity.`, error); }
+            if (upgraded) return upgraded.use(...args);
             if (LevelUpFeatureService.isTrackedWildShapeActivity(this) && this.item.isOwner && this.canUse
               && !(await LevelUpFeatureService.availableWildShapeForms(this)).length) {
               ui.notifications.warn("Choose Known Wild Shape Forms through Level Up before using this activity.");

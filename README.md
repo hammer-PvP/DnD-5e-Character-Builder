@@ -1,6 +1,6 @@
 # Character Builder
 
-> **User guide — Character Builder 0.10.6.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.10.6a.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing, Epic Boons and Character Keeper in Foundry Virtual Tabletop 14. Choose a Warcraft class variant to review its source entry and feature changes before confirming. At class level 3, native subclass choices and the Level Up review guide supported identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
@@ -434,16 +434,16 @@ Pending gifts can be revoked before redemption. Applied boons remain on the Acto
 Character Builder reads enabled compendia instead of rebuilding or cloning their catalogs.
 
 1. Open **Character Builder Settings → Configure Content Sources** to open the native D&D5e source configuration. Enable the Item and Actor compendiums your campaign uses. These choices also affect the native system's browser outside Character Builder.
-2. Open **Source Priority** and drag enabled compendiums into the desired order (highest priority first). Use Shift + Up/Down for keyboard reordering. Save the order; this window does not enable or disable content.
-3. When two eligible Item documents share the same type and nonempty identifier, the highest-priority source is preferred. Equal display names alone do not establish identity. A closed Advancement pool still defines the allowed documents.
+2. Open **Source Priority** and drag enabled content sources (books/packages) into the desired order (highest priority first). Use Shift + Up/Down for keyboard reordering. Save the order; this window does not enable or disable content.
+3. When two eligible Item documents share the same type and nonempty identifier, the highest-priority source is preferred. Equal display names alone do not establish identity. A closed Advancement pool still defines the allowed documents. Verified official Legacy/Modern subclass aliases are compared for browsing only; the selected source document and its identifier remain unchanged.
 
-Upgrading from earlier versions keeps the native configuration untouched and expands saved package priorities into individual compendium priorities. Review the native source settings once after upgrading. Temporarily disabled compendiums retain their previous positions; newly enabled compendiums are appended. Changes refresh the next Builder or Level Up context; reopen an already open selection if necessary.
+Upgrading keeps native source settings untouched. The 0.10.6 per-compendium priority is consolidated at the first saved position of each book/package. All enabled compendiums in a source share one position; a disabled pack stays disabled, even if other packs in the source are enabled. Temporarily disabled sources retain their saved positions and new enabled sources append. The catalog refreshes when the next Builder, Level Up or Keeper context is loaded; reopen an already open selection when changing sources mid-workflow. A world reload is not needed under the normal native source setting contract.
 
 A mandatory ItemGrant can resolve an exact authored dependency even when that dependency's compendium is disabled for browsing. A disabled elective choice is rejected rather than silently exchanged for a different UUID. This preserves native Advancement receipts. Existing committed characters are not rewritten.
 
 Examples include the Player's Handbook, Dungeon Master's Guide, SRD packages, third-party class/subclass modules, and world compendiums. Imported or manually authored documents must use compatible native D&D5e data and valid document references. The source book label is not proof that a document comes from an official module.
 
-For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector follows enabled source priority; it does not require SRD if eligible creatures are available in another enabled compendium. If there are too few forms, check the creature type, CR, movement, size and source settings.
+For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector resolves equivalent eligible forms by source priority, displays the book/package name, then orders by numerical CR and name. Fractional CR is displayed as 1/8, 1/4 and 1/2. It does not require SRD if eligible creatures are available in another enabled compendium. Native Circle Forms uses its own higher-CR activity and shares Wild Shape uses. Without DAS active, ordinary Wild Shape initiation is routed to an unambiguous acquired Circle Forms activity when applicable; explicit configured uses keep the selected activity. With DAS active, use Circle Forms directly; Character Builder does not redirect DAS execution. If there are too few forms, check the creature type, CR, movement, size and source settings.
 
 Character Builder checks cantrip identifiers against verified acquisitions, including matching native choice receipts, and prevents duplicate elective selections in the same class progression. Independent class progressions remain distinct. Unconditional grants remain protected; an earlier elective choice is replaceable only through an available rule-authorized replacement. Where source declarations conflict or required references are missing, reopen the choice or correct the source rather than inventing a rule.
 

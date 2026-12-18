@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
+import { ContentIdentityService } from "./content-identity-service.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
 
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
@@ -57,7 +58,6 @@ export class SourceRegistry {
     this.byUuid.clear();
     this.byKey.clear();
     this.sourceRanks.clear();
-    const claimed = new Set();
 
     sources.forEach((source, rank) => this.sourceRanks.set(source.id, rank));
 
@@ -89,7 +89,8 @@ export class SourceRegistry {
             type: entry.type,
             identifier,
             sourceId: source.groupId ?? source.id,
-            sourceLabel: source.groupLabel ? `${source.groupLabel} — ${source.label}` : source.label,
+            sourceLabel: source.label,
+            packLabel: pack.title ?? pack.metadata?.label ?? pack.collection,
             sourceRank: this.sourceRanks.get(source.id) ?? 999,
             search: String(entry.name ?? "").toLowerCase(),
             packCollection: pack.collection,
@@ -102,8 +103,6 @@ export class SourceRegistry {
           candidates.sort((a, b) => a.sourceRank - b.sourceRank || a.uuid.localeCompare(b.uuid));
           this.byKey.set(dedupeKey, candidates);
 
-          if (claimed.has(dedupeKey)) continue;
-          claimed.add(dedupeKey);
           items.push(option);
         }
       }
@@ -131,23 +130,40 @@ export class SourceRegistry {
   }
 
   originFeatOptions() {
-    return this.optionsByType("feat")
-      .flatMap(group => group.items)
-      .filter(option => option.system?.type?.subtype === "origin");
+    return this.optionsByType("feat", item => item.system?.type?.subtype === "origin")
+      .flatMap(group => group.items);
   }
 
-  optionsByType(type) {
-    return this.groups
-      .map(group => ({
-        id: group.id,
-        label: group.groupLabel ? `${group.groupLabel} — ${group.label}` : group.label,
-        items: group.items.filter(item => item.type === type)
-      }))
-      .filter(group => group.items.length);
+  // All candidates remain indexed. A consumer can constrain the pool before
+  // choosing the highest-ranked equivalent, rather than losing a legal option.
+  optionsByType(type, eligible = () => true) {
+    return this.#eligibleGroups(item => item.type === type && eligible(item));
+  }
+
+  allOptionsByType(type) {
+    return this.groups.flatMap(group => group.items).filter(item => item.type === type && this.isUuidAllowed(item.uuid));
+  }
+
+  preferOptions(options) {
+    return ContentIdentityService.prefer(options, {
+      key: row => ContentIdentityService.key(this.byUuid.get(row.uuid) ?? row),
+      rank: row => row.sourceRank ?? this.sourceRankForUuid(row.uuid)
+    });
+  }
+
+  #eligibleGroups(eligible) {
+    const rows = this.preferOptions(this.groups.flatMap(group => group.items)
+      .filter(item => this.isUuidAllowed(item.uuid) && eligible(item)));
+    return this.groupOptions(rows);
   }
 
   optionsForKey(type, identifier) {
     return [...(this.byKey.get(`${type}:${identifier}`) ?? [])].filter(option=>this.isUuidAllowed(option.uuid));
+  }
+
+  spellListCandidates(list) {
+    const identifiers=new Set(Array.from(list?.indexes ?? [],index=>index.system?.identifier).filter(Boolean));
+    return [...identifiers].flatMap(identifier=>this.optionsForKey("spell",identifier));
   }
 
   preferredOption(type, identifier, allowedUuids = null) {
@@ -166,12 +182,12 @@ export class SourceRegistry {
 
   groupOptions(options) {
     const grouped = new Map();
-    for (const option of options) {
-      const key = option.packCollection ?? option.sourceId;
+    for (const option of this.preferOptions(options)) {
+      const key = option.sourceId ?? this.byUuid.get(option.uuid)?.sourceId ?? option.packCollection ?? "world";
       const row = grouped.get(key) ?? {
-        id: option.packCollection ?? option.sourceId,
-        label: option.sourceLabel,
-        rank: option.sourceRank,
+        id: key,
+        label: option.sourceLabel ?? this.byUuid.get(option.uuid)?.sourceLabel ?? "World",
+        rank: option.sourceRank ?? this.sourceRankForUuid(option.uuid),
         items: []
       };
       row.items.push(option);
@@ -185,15 +201,9 @@ export class SourceRegistry {
       }));
   }
 
-  equipmentGroups() {
+  equipmentGroups(eligible = () => true) {
     const physicalTypes = new Set(["weapon", "equipment", "consumable", "tool", "container", "loot"]);
-    return this.groups
-      .map(group => ({
-        id: group.id,
-        label: group.groupLabel ? `${group.groupLabel} — ${group.label}` : group.label,
-        items: group.items.filter(item => physicalTypes.has(item.type))
-      }))
-      .filter(group => group.items.length);
+    return this.#eligibleGroups(item => physicalTypes.has(item.type) && eligible(item));
   }
 
   async document(uuid) {
@@ -225,7 +235,7 @@ export class SourceRegistry {
       img: document.img,
       type: document.type,
       description,
-      sourceLabel: this.findOption(uuid)?.sourceLabel ?? document.pack ?? "World",
+      sourceLabel: this.findOption(uuid)?.sourceLabel ?? ContentSourceService.labelForDocument(document),
       advancements: advancements.map(advancement => ({
         id: advancement.id ?? advancement._id,
         type: advancement.constructor?.typeName ?? advancement.type,
@@ -237,10 +247,7 @@ export class SourceRegistry {
   }
 
   equipmentCandidates(entry, actor) {
-    return this.equipmentGroups().map(group => ({
-      ...group,
-      items: group.items.filter(item => this.#matchesEquipmentEntry(item, entry, actor))
-    })).filter(group => group.items.length);
+    return this.equipmentGroups(item => this.#matchesEquipmentEntry(item, entry, actor));
   }
 
   #belongsToSource(pack, source) {

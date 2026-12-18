@@ -55,11 +55,11 @@ export class SpellAccessService {
     const spellCount = model === "spellbook" ? (classLevel === 1 ? 6 : 2)
       : model === "limited" ? maxPrepared : 0;
 
-    const cantrips = pool.filter(option => Number(option.system?.level ?? -1) === 0);
-    const leveled = pool.filter(option => {
+    const cantrips = registry.preferOptions(pool.filter(option => Number(option.system?.level ?? -1) === 0));
+    const leveled = registry.preferOptions(pool.filter(option => {
       const level = Number(option.system?.level ?? -1);
       return level >= 1 && level <= maximumSpellLevel;
-    });
+    }));
 
     const selectedCantrips = new Set(saved.classIdentifier === identifier ? saved.cantrips ?? [] : []);
     const savedAdditionalCantrips = saved.classIdentifier === identifier ? (saved.additionalCantrips ?? {}) : {};
@@ -514,15 +514,7 @@ export class SpellAccessService {
     const list = spellLists.forType("class", identifier);
     if (!list) throw new Error(`No registered class spell list was found for ${identifier}.`);
 
-    const options = new Map();
-    for (const index of list.indexes) {
-      const spellIdentifier = index.system?.identifier;
-      if (!spellIdentifier) continue;
-      const preferred = registry.preferredOption("spell", spellIdentifier);
-      if (!preferred) continue;
-      options.set(spellIdentifier, preferred);
-    }
-    return [...options.values()].sort((a, b) => {
+    return registry.spellListCandidates(list).sort((a, b) => {
       const levelDifference = Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0);
       return levelDifference || a.name.localeCompare(b.name, game.i18n.lang);
     });
