@@ -1,3 +1,12 @@
+## 0.11.0 — Starting Equipment Shop & Level Up Search
+
+- Limit the optional Starting Equipment Shop to 179 mundane equipment entries verified against the 2024 Player’s Handbook 3.0.0 and SRD 5.2 in D&D5e 6.1.2. Resolve each type and identifier from the enabled, visible PHB Equipment pack first, then SRD 5.2. Keep global Source Priority, authored Class and Background packages and mandatory grants unchanged.
+- Filter out embedded pack contents, magic gear, blueprints and noncommercial entries. Separate backpacks from adventuring packs and categorize tools, ammunition and spellcasting foci by identifier. Show the active category path and explain how to continue with an empty shop.
+- Use the selected item’s price for foci and deliver source quantities for ammunition and iron spikes. Keep the existing copper budget and independent container creation. Retain earlier checkout receipts and flag stale offers for review before a new order. Check the resolved document again before delivery.
+- Add independent name searches to Level Up cantrips, spells, Savant, automatic spell access, feature spells, spell targets and Known Wild Shape Forms. Hide empty groups, show matches inside collapsed spell levels and restore prior expansion when cleared. Hidden choices keep their selections, counts and restrictions.
+- Compact the Rolled Sets panel with CSS. Keep the six dropdowns, Point Buy, roll limits, dice and assignment logic unchanged. Allow longer option names and source labels to wrap in the affected lists.
+- Target Foundry VTT 14.371 and D&D5e 6.1.2. Checked the supplied compendiums, D&D5e item creation routine, simulated transactions, previous regression suite and rendered templates in Chromium. Live GM and player testing is still pending. Manifest verification versions are unchanged.
+
 ## 0.10.6a — Source Priority & Wild Shape Polish
 
 - Keep the native D&D5e Content Sources activation policy. Source Priority now lists one draggable row per enabled book/package (separate SRD 5.1 and 5.2 groups; World Compendiums share a source). Coalesce saved 0.10.6 pack priorities by first occurrence, preserve disabled source positions, append new sources, and never overwrite native activation. Catalog signatures track both enabled packs and group order.

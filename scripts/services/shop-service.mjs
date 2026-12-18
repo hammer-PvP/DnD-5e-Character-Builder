@@ -1,8 +1,6 @@
 import { CURRENCY_CP, MODULE_ID } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
-
-const PHYSICAL_ITEM_TYPES = new Set(["weapon", "equipment", "consumable", "tool", "container", "loot"]);
-const MAGIC_PROPERTIES = new Set(["mgc", "magic", "magical"]);
+import { startingShopOffer, startingShopOptions } from "./starting-shop-catalog.mjs";
 
 const CATEGORY_DEFINITIONS = [
   {
@@ -67,15 +65,15 @@ export class ShopService {
   static #catalogCache = new WeakMap();
 
   static async buildCatalog(registry) {
-    const signature = registry.settingsSignature ?? "";
+    // Recheck native pack activation on resume, cart edits and checkout. The
+    // registry only reloads its index when the enabled source signature changes.
+    await registry.load();
+    const signature = registry.settingsSignature;
     const cached = this.#catalogCache.get(registry);
-    if (cached?.signature === signature) return cached.value;
+    if (cached?.signature === signature && cached?.groups === registry.groups) return cached.value;
 
-    const options = registry.equipmentGroups(option => this.#isMundaneBaseItem(option)).flatMap(group => group.items);
-    const items = options
-      .filter(option => this.#isMundaneBaseItem(option))
+    const items = startingShopOptions(registry)
       .map(option => this.#catalogItem(option))
-      .filter(Boolean)
       .sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
 
     const value = {
@@ -83,7 +81,7 @@ export class ShopService {
       byUuid: new Map(items.map(item => [item.uuid, item])),
       categories: this.#categoryTree(items)
     };
-    this.#catalogCache.set(registry, { signature, value });
+    this.#catalogCache.set(registry, { signature, groups: registry.groups, value });
     return value;
   }
 
@@ -200,15 +198,25 @@ export class ShopService {
     const checkoutRequired = pendingCart.length > 0
       ? pendingDirty
       : Boolean(committedCart.length || checkout?.transactionId) && pendingDirty;
+    const receipts = new Map((checkout?.manifest?.lines ?? []).map(line => [line.uuid, line]));
     const cartItems = cart.map(row => {
       const item = catalog.byUuid.get(row.uuid);
+      const receipt = receipts.get(row.uuid);
+      const previous = receipt && draft.items.get(receipt.rootItemIds?.[0]);
+      const label = row.name ?? receipt?.name ?? previous?.name ?? registry.findOption(row.uuid)?.name ?? row.uuid;
       return {
         ...item,
-        quantity: row.quantity,
-        lineTotalCp: item.priceCp * row.quantity,
-        lineTotalLabel: this.formatCp(item.priceCp * row.quantity)
+        ...row,
+        name: view === "committed" && row.unitsPerPurchase > 1 ? `${label} (${row.unitsPerPurchase})` : label,
+        img: item?.img ?? previous?.img ?? "icons/svg/item-bag.svg",
+        priceLabel: this.formatCp(row.priceCp),
+        lineTotalCp: row.priceCp * row.quantity,
+        lineTotalLabel: this.formatCp(row.priceCp * row.quantity),
+        reviewReason: !item ? "Unavailable in the current shop" :
+          !this.#sameOffer(row, item) ? "Price or bundle has changed" : null
       };
-    }).filter(row => row.uuid);
+    });
+    const needsReview = cartItems.some(row => row.reviewReason);
 
     return {
       initialized: Number.isFinite(Number(shop.bonusGold)),
@@ -228,6 +236,8 @@ export class ShopService {
       spentLabel: this.formatCp(spentCp),
       remainingLabel: this.formatCp(Math.max(0, remainingCp)),
       cart: cartItems,
+      needsReview,
+      hasStock: catalog.items.length > 0,
       cartRows: cart,
       cartCount: cart.reduce((sum, row) => sum + row.quantity, 0),
       hasCartItems: cartItems.length > 0,
@@ -235,17 +245,22 @@ export class ShopService {
       items: catalog.items.map(item => ({
         ...item,
         affordable: item.priceCp <= Math.max(0, remainingCp),
+        needsReview: cartItems.some(row => row.uuid === item.uuid && row.reviewReason),
         inCart: cart.find(row => row.uuid === item.uuid)?.quantity ?? 0
       })),
       pendingDirty,
       checkoutRequired,
       checkoutComplete: checkoutBudgetCurrent && this.#cartEquals(pendingCart, committedCart),
       checkoutTransactionId: checkout?.transactionId ?? null,
-      checkoutMessage: checkoutRequired
-        ? "Checkout is required before these purchases are added to the character."
-        : checkoutBudgetCurrent
-          ? "The current Shopping Cart has been checked out."
-          : "No Shop purchase has been checked out yet."
+      checkoutMessage: needsReview
+        ? checkoutRequired
+          ? "Remove flagged items before checkout. Add them again from the catalog if available."
+          : "Previous purchases are safe. To check out a new cart, remove the flagged items first."
+        : checkoutRequired
+          ? "Complete checkout to apply your changes."
+          : checkoutBudgetCurrent
+            ? "Your purchases are saved."
+            : "Choose items or return to equipment to keep your gold."
     };
   }
 
@@ -254,21 +269,24 @@ export class ShopService {
     const shop = state.shop ?? {};
     const catalog = await this.buildCatalog(registry);
     const item = catalog.byUuid.get(uuid);
-    if (!item) throw new Error("That item is no longer available from an enabled source.");
 
     const currentCart = this.#sanitizeCart(cart ?? shop.pendingCart ?? shop.cart ?? [], catalog);
     const current = currentCart.find(row => row.uuid === uuid);
     const currentQuantity = current?.quantity ?? 0;
-    const nextQuantity = Math.max(0, currentQuantity + Number(delta ?? 0));
-    const provisionalSpent = this.#cartSpent(currentCart) - currentQuantity * item.priceCp + nextQuantity * item.priceCp;
-    const totalBudgetCp = Number(shop.totalBudgetCp ?? 0);
-    if (nextQuantity > currentQuantity && provisionalSpent > totalBudgetCp) {
+    const nextQuantity = Math.max(0, currentQuantity + Number(delta));
+    if (!Number.isSafeInteger(nextQuantity)) throw new Error("Invalid purchase quantity.");
+    if (nextQuantity > currentQuantity && (!item || (current && !this.#sameOffer(current, item)))) {
+      throw new Error("That offer has changed. Remove the previous entry before adding it again.");
+    }
+    const nextCart = currentCart.filter(row => row.uuid !== uuid);
+    if (nextQuantity > 0) {
+      const offer = current ?? item;
+      nextCart.push({ uuid, name: offer.name, quantity: nextQuantity, priceCp: offer.priceCp, unitsPerPurchase: offer.unitsPerPurchase });
+    }
+    if (nextQuantity > currentQuantity && this.#cartSpent(nextCart) > Number(shop.totalBudgetCp ?? 0)) {
       throw new Error("There is not enough remaining starting gold for that purchase.");
     }
-
-    const nextCart = currentCart.filter(row => row.uuid !== uuid);
-    if (nextQuantity > 0) nextCart.push({ uuid, quantity: nextQuantity, priceCp: item.priceCp });
-    nextCart.sort((a, b) => catalog.byUuid.get(a.uuid).name.localeCompare(catalog.byUuid.get(b.uuid).name, game.i18n.lang));
+    nextCart.sort((a, b) => (a.name ?? a.uuid).localeCompare(b.name ?? b.uuid, game.i18n.lang));
     await this.savePendingCart(draft, registry, nextCart);
     return nextCart;
   }
@@ -388,11 +406,20 @@ export class ShopService {
       return { cart: [], spentCp: 0, remainingCp: Number(shop.totalBudgetCp ?? 0) };
     }
 
+    if (checkout.spentCp != null && Number(checkout.spentCp) !== this.#cartSpent(committedCart)) {
+      throw new Error("The Shop receipt does not match the committed cart. Review the cart before continuing.");
+    }
     const transactionId = checkout.transactionId;
     const manifest = checkout.manifest;
     if (manifest?.lines?.length) {
       const missing = [];
+      const committed = new Map(committedCart.map(row => [row.uuid, row]));
       for (const line of manifest.lines) {
+        const expected = committed.get(line.uuid);
+        if (!expected || expected.quantity !== line.quantity || expected.unitsPerPurchase !== (line.unitsPerPurchase ?? 1)) {
+          throw new Error("The Shop receipt has changed. Review the cart and check out again.");
+        }
+        committed.delete(line.uuid);
         const roots = Array.from(line.rootItemIds ?? []).map(id => draft.items.get(id)).filter(Boolean);
         if (roots.length !== Array.from(line.rootItemIds ?? []).length) {
           missing.push(`${line.name}${Number(line.quantity ?? 1) > 1 ? ` ×${line.quantity}` : ""}`);
@@ -408,10 +435,11 @@ export class ShopService {
         );
         const representedQuantity = roots.reduce((sum, item) =>
           sum + (item.type === "container" ? 1 : Math.max(1, Number(item.system.quantity ?? 1))), 0);
-        if (!validRoots || representedQuantity !== Number(line.quantity ?? 1)) {
+        if (!validRoots || representedQuantity !== expected.quantity * expected.unitsPerPurchase) {
           missing.push(`${line.name}${Number(line.quantity ?? 1) > 1 ? ` ×${line.quantity}` : ""}`);
         }
       }
+      for (const row of committed.values()) missing.push(row.name ?? row.uuid);
       if (missing.length) {
         throw new Error(`Checked-out Shop purchase is incomplete: ${missing.join(", ")}. Reopen the Shop and complete Checkout again.`);
       }
@@ -481,7 +509,12 @@ export class ShopService {
         throw new Error("The Shopping Cart contains an item from a disabled or unavailable source.");
       }
       const document = await fromUuid(item.uuid);
-      if (!document) throw new Error(`Unable to load purchased item: ${item.name}`);
+      const offer = startingShopOffer(document);
+      if (!offer || offer.type !== item.type || offer.identifier !== item.identifier ||
+          !this.#sameOffer(row, item) || !this.#sameOffer(row, offer)) {
+        throw new Error(`The offer for ${item.name} has changed. Reopen the Shop and review the cart.`);
+      }
+      const deliveredQuantity = document.type === "container" ? 1 : row.quantity * row.unitsPerPurchase;
 
       // Containers and packs can own embedded contents. Create one complete
       // container document per purchased unit so buying two packs also creates
@@ -502,12 +535,12 @@ export class ShopService {
               shopLineId: lineId,
               shopRoot: depth === 0,
               shopSourceUuid: item.uuid,
-              shopPurchasedQuantity: depth === 0 ? (document.type === "container" ? 1 : row.quantity) : 0,
+              shopPurchasedQuantity: depth === 0 ? deliveredQuantity : 0,
               sourceItemName: "Shopping Cart",
               shopPriceCp: item.priceCp
             }, { inplace: false, overwrite: true });
             if (depth === 0) {
-              foundry.utils.setProperty(object, "system.quantity", document.type === "container" ? 1 : row.quantity);
+              foundry.utils.setProperty(object, "system.quantity", deliveredQuantity);
             }
             const armorType = foundry.utils.getProperty(object, "system.type.value");
             if (object.type === "equipment" && ["light", "medium", "heavy", "shield"].includes(armorType)) {
@@ -592,18 +625,19 @@ export class ShopService {
       const lineIds = new Set(roots.map(item => item.getFlag(MODULE_ID, "shopLineId")).filter(Boolean));
       const representedQuantity = roots.reduce((sum, item) =>
         sum + (item.type === "container" ? 1 : Math.max(1, Number(item.system.quantity ?? 1))), 0);
-      if (!roots.length || lineIds.size !== 1 || representedQuantity !== Number(row.quantity ?? 1)) {
+      if (!roots.length || lineIds.size !== 1 || representedQuantity !== row.quantity * row.unitsPerPurchase) {
         throw new Error(`Unable to verify the checked-out Shop item: ${catalogItem?.name ?? row.uuid}.`);
       }
       lines.push({
         lineId: [...lineIds][0],
         uuid: row.uuid,
         name: catalogItem?.name ?? row.uuid,
-        quantity: Number(row.quantity ?? 1),
+        quantity: row.quantity,
+        unitsPerPurchase: row.unitsPerPurchase,
         rootItemIds: roots.map(item => item.id)
       });
     }
-    return { version: 1, lines };
+    return { version: 2, lines };
   }
 
   static #budgetFingerprint(shop) {
@@ -618,27 +652,38 @@ export class ShopService {
 
   static #cartEquals(left, right) {
     const normalize = cart => [...Array.from(cart ?? [])]
-      .map(row => `${row.uuid}:${Number(row.quantity ?? 0)}:${Number(row.priceCp ?? 0)}`)
+      .map(row => `${row.uuid}:${row.quantity}:${row.priceCp}:${row.unitsPerPurchase}`)
       .sort();
     const a = normalize(left);
     const b = normalize(right);
     return a.length === b.length && a.every((value, index) => value === b[index]);
   }
 
+  static #sameOffer(row, item) {
+    return row.priceCp === item.priceCp && row.unitsPerPurchase === item.unitsPerPurchase;
+  }
+
+  // Never reprice a receipt or discard rows because their source is now
+  // disabled. Earlier carts bought one unit per click. New purchases explicitly
+  // capture the compendium bundle size, so both formats can be validated.
   static #sanitizeCart(cart, catalog) {
     const consolidated = new Map();
-    for (const row of Array.from(cart ?? [])) {
+    for (const row of cart ?? []) {
       const item = catalog.byUuid.get(row.uuid);
-      if (!item) continue;
-      const quantity = Math.max(0, Math.trunc(Number(row.quantity ?? 0)));
-      if (!quantity) continue;
-      consolidated.set(row.uuid, (consolidated.get(row.uuid) ?? 0) + quantity);
+      const quantity = Number(row.quantity ?? 0);
+      if (quantity === 0) continue;
+      const priceCp = Number(row.priceCp ?? item?.priceCp);
+      const unitsPerPurchase = Number(row.unitsPerPurchase ?? 1);
+      const previous = consolidated.get(row.uuid);
+      const count = (previous?.quantity ?? 0) + quantity;
+      if (!row.uuid || ![quantity, priceCp, unitsPerPurchase].every(n => Number.isSafeInteger(n) && n > 0) ||
+          !Number.isSafeInteger(count * priceCp) || !Number.isSafeInteger(count * unitsPerPurchase) ||
+          (previous && !this.#sameOffer(previous, { priceCp, unitsPerPurchase }))) {
+        throw new Error("Invalid Shopping Cart entry. Review the saved purchase before continuing.");
+      }
+      consolidated.set(row.uuid, { uuid: row.uuid, name: row.name ?? item?.name, quantity: count, priceCp, unitsPerPurchase });
     }
-    return [...consolidated.entries()].map(([uuid, quantity]) => ({
-      uuid,
-      quantity,
-      priceCp: catalog.byUuid.get(uuid).priceCp
-    }));
+    return [...consolidated.values()];
   }
 
   static #cartSpent(cart) {
@@ -646,42 +691,8 @@ export class ShopService {
       total + Math.max(0, Number(row.quantity ?? 0)) * Math.max(0, Number(row.priceCp ?? 0)), 0);
   }
 
-  static #isMundaneBaseItem(option) {
-    if (!option || !PHYSICAL_ITEM_TYPES.has(option.type)) return false;
-    const system = option.system ?? {};
-    const rarities = this.#properties(system.rarities).map(value => String(value).trim().toLowerCase());
-    if (rarities.some(rarity => rarity && !["none", "mundane"].includes(rarity))) return false;
-
-    const magicalBonus = Number(system.magicalBonus ?? system.armor?.magicalBonus ?? 0);
-    if (magicalBonus) return false;
-
-    const properties = this.#properties(system.properties);
-    if (properties.some(property => MAGIC_PROPERTIES.has(String(property).toLowerCase()))) return false;
-
-    const attunement = system.attunement;
-    if (attunement && ![0, "0", "none", ""].includes(attunement)) return false;
-
-    const typeValue = String(system.type?.value ?? "").toLowerCase();
-    const subtype = String(system.type?.subtype ?? "").toLowerCase();
-    const name = String(option.name ?? "").toLowerCase();
-    if (["vehicle", "mount", "service"].includes(typeValue) || ["vehicle", "mount", "service"].includes(subtype)) return false;
-    if (/\b(service|hireling|spellcasting service|mount|warhorse|sailing ship|airship)\b/i.test(name)) return false;
-
-    if (this.#isFocus(option)) return true;
-    const price = Number(system.price?.value ?? 0);
-    const denomination = String(system.price?.denomination ?? "gp").toLowerCase();
-    return Number.isFinite(price) && price > 0 && Boolean(CURRENCY_CP[denomination]);
-  }
-
   static #catalogItem(option) {
-    const focus = this.#isFocus(option);
-    const priceCp = focus
-      ? CURRENCY_CP.gp
-      : this.denominationToCp(option.system?.price?.value, option.system?.price?.denomination);
-    if (!Number.isFinite(priceCp) || priceCp <= 0) return null;
-
-    const categoryIds = this.#categoryIds(option, focus);
-    if (!categoryIds.length) return null;
+    const { priceCp, unitsPerPurchase, categoryIds } = option;
     return {
       id: option.id,
       uuid: option.uuid,
@@ -697,99 +708,8 @@ export class ShopService {
       categoriesText: categoryIds.join(" "),
       priceCp,
       priceLabel: this.formatCp(priceCp),
-      focusPriceOverride: focus
+      unitsPerPurchase
     };
-  }
-
-  static #categoryIds(option, focus) {
-    const system = option.system ?? {};
-    const typeValue = String(system.type?.value ?? "");
-    const subtype = String(system.type?.subtype ?? "").toLowerCase();
-    const name = String(option.name ?? "").toLowerCase();
-    const identifier = String(option.identifier ?? "").toLowerCase();
-    const properties = this.#properties(system.properties).map(value => String(value).toLowerCase());
-
-    if (option.type === "weapon") {
-      let categories;
-      if (typeValue === "simpleM") categories = ["weapons", "weapons-simple", "weapons-simple-melee"];
-      else if (typeValue === "simpleR") categories = ["weapons", "weapons-simple", "weapons-simple-ranged"];
-      else if (typeValue === "martialM") categories = ["weapons", "weapons-martial", "weapons-martial-melee"];
-      else if (typeValue === "martialR") categories = ["weapons", "weapons-martial", "weapons-martial-ranged"];
-      else categories = ["weapons"];
-      if (focus) {
-        const focusType = this.#focusType(option);
-        categories.push("adventuring-gear", "spellcasting-foci", `spellcasting-foci-${focusType}`);
-      }
-      return categories;
-    }
-
-    if (option.type === "equipment" && ["light", "medium", "heavy", "shield"].includes(typeValue)) {
-      const suffix = typeValue === "shield" ? "shields" : typeValue;
-      return ["armor", `armor-${suffix}`];
-    }
-
-    if (focus) {
-      const focusType = this.#focusType(option);
-      return ["adventuring-gear", "spellcasting-foci", `spellcasting-foci-${focusType}`];
-    }
-
-    const ammunition = properties.includes("amm") || ["ammo", "ammunition"].includes(subtype) ||
-      /\b(arrows?|bolts?|sling bullets?|needles?)\b/i.test(name);
-    if (ammunition) return ["ammunition"];
-
-    if (option.type === "container") {
-      if (/pack$/i.test(identifier) || /\bpack\b/i.test(name)) return ["packs"];
-      return ["containers"];
-    }
-
-    if (option.type === "tool") {
-      const combined = `${name} ${identifier} ${typeValue.toLowerCase()} ${subtype}`;
-      if (/dice|cards|chess|dragonchess|gaming/.test(combined)) return ["tools", "tools-gaming"];
-      if (/lute|lyre|flute|horn|drum|viol|bagpipe|dulcimer|shawm|instrument/.test(combined)) {
-        return ["tools", "tools-instrument"];
-      }
-      if (/supplies|tools|kit|utensils/.test(combined)) return ["tools", "tools-artisan"];
-      return ["tools", "tools-other"];
-    }
-
-    if (option.type === "consumable") return ["adventuring-gear", "adventuring-consumable"];
-    if (["equipment", "loot"].includes(option.type)) return ["adventuring-gear", "adventuring-general"];
-    return [];
-  }
-
-  static #isFocus(option) {
-    const system = option.system ?? {};
-    const properties = this.#properties(system.properties).map(value => String(value).toLowerCase());
-    const typeValue = String(system.type?.value ?? "").toLowerCase();
-    const subtype = String(system.type?.subtype ?? "").toLowerCase();
-    const identifier = String(option.identifier ?? "").toLowerCase();
-    const name = String(option.name ?? "").toLowerCase();
-    const explicitlyFocus = properties.includes("foc") || typeValue === "focus" || subtype.includes("focus");
-    if (explicitlyFocus) return true;
-
-    // Name-based fallback is only for non-weapon mundane focus objects. This
-    // prevents a Quarterstaff or another ordinary weapon from receiving the
-    // symbolic 1 GP focus price merely because its name contains “staff”.
-    if (option.type === "weapon") return false;
-    return /\b(arcane focus|druidic focus|holy symbol|amulet|emblem|reliquary|orb|crystal|rod|wand|staff|totem|mistletoe|charm)\b/i
-      .test(`${name} ${identifier}`);
-  }
-
-  static #focusType(option) {
-    const text = `${option.name} ${option.identifier} ${option.system?.type?.subtype ?? ""}`.toLowerCase();
-    if (/amulet|emblem|reliquary|holy symbol/.test(text)) return "holy";
-    if (/druid|mistletoe|totem|wooden staff|yew wand/.test(text)) return "druidic";
-    return "arcane";
-  }
-
-  static #properties(value) {
-    if (value?.has && value?.values) return [...value.values()];
-    if (value instanceof Set) return [...value];
-    if (Array.isArray(value)) return value;
-    if (value && typeof value === "object" && !value[Symbol.iterator]) {
-      return Object.entries(value).filter(([, enabled]) => Boolean(enabled)).map(([key]) => key);
-    }
-    return Array.from(value ?? []);
   }
 
   static #categoryTree(items) {

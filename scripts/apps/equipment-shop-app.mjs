@@ -18,6 +18,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.cartScroll = 0;
     this.localCart = null;
     this.checkoutBusy = false;
+    this.cartBusy = false;
   }
 
   static DEFAULT_OPTIONS = {
@@ -37,14 +38,16 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
   }
 
   async _prepareContext() {
-    const initial = await ShopService.context(this.draft, this.registry);
-    this.localCart ??= foundry.utils.deepClone(initial.cartRows ?? []);
     const shop = await ShopService.context(this.draft, this.registry, { cartOverride: this.localCart });
+    this.localCart = foundry.utils.deepClone(shop.cartRows);
+    this.categories = shop.categories;
+    const categoryPath = this.#categoryPath(this.categories, this.selectedCategory);
+    if (categoryPath === "All Items") this.selectedCategory = "all";
     return {
       shop,
       checkoutBusy: this.checkoutBusy,
       selectedCategory: this.selectedCategory,
-      selectedCategoryPath: this.#categoryPath(shop.categories, this.selectedCategory),
+      selectedCategoryPath: categoryPath,
       searchQuery: this.searchQuery
     };
   }
@@ -59,7 +62,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     const root = this.element;
     root.querySelector('[name="shopSearch"]')?.addEventListener("input", event => {
       this.searchQuery = event.currentTarget.value;
-      this.#applyFilters();
+      this.#applyFilters({ resetScroll: true });
     });
 
     root.querySelectorAll('[data-action="shop-category"]').forEach(button => {
@@ -67,14 +70,15 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
         event.preventDefault();
         event.stopPropagation();
         this.selectedCategory = event.currentTarget.dataset.category || "all";
+        root.querySelector("[data-category-path]").textContent = this.#categoryPath(this.categories, this.selectedCategory);
         root.querySelectorAll('[data-action="shop-category"]').forEach(row => {
           row.classList.toggle("active", row.dataset.category === this.selectedCategory);
         });
-        this.#applyFilters();
+        this.#applyFilters({ resetScroll: true });
       });
     });
 
-    root.querySelectorAll('[data-action="shop-add"], [data-action="shop-increase"], [data-action="shop-decrease"]').forEach(button => {
+    root.querySelectorAll('[data-action="shop-add"], [data-action="shop-increase"], [data-action="shop-decrease"], [data-action="shop-remove"]').forEach(button => {
       button.addEventListener("click", event => this.#changeQuantity(event));
     });
 
@@ -119,30 +123,32 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
   async #changeQuantity(event) {
     event.preventDefault();
-    const allowed = await this.parentApp?.requestCreationStageEdit?.("equipment", {
-      choiceLabel: "Shop purchases"
-    });
-    if (allowed === false) return;
-    this.#rememberScroll();
-    const action = event.currentTarget.dataset.action;
-    const delta = action === "shop-decrease" ? -1 : 1;
+    if (this.checkoutBusy || this.cartBusy) return;
+    // The event target is only valid during synchronous event dispatch.
+    const { action, uuid } = event.currentTarget.dataset;
+    this.cartBusy = true;
     try {
-      this.localCart = await ShopService.changePendingQuantity(
-        this.draft,
-        this.registry,
-        this.localCart,
-        event.currentTarget.dataset.uuid,
-        delta
-      );
-      this.render({ force: true });
+      const allowed = await this.parentApp?.requestCreationStageEdit?.("equipment", {
+        choiceLabel: "Shop purchases"
+      });
+      if (allowed === false) return;
+      this.#rememberScroll();
+      const delta = action === "shop-remove"
+        ? -(this.localCart.find(row => row.uuid === uuid)?.quantity ?? 0)
+        : action === "shop-decrease" ? -1 : 1;
+      this.localCart = await ShopService.changePendingQuantity(this.draft, this.registry, this.localCart, uuid, delta);
+      await this.render({ force: true });
     } catch (error) {
       ui.notifications.warn(error.message);
+      this.render({ force: true });
+    } finally {
+      this.cartBusy = false;
     }
   }
 
   async #checkout(event) {
     event.preventDefault();
-    if (this.checkoutBusy) return;
+    if (this.checkoutBusy || this.cartBusy) return;
     this.checkoutBusy = true;
     this.#rememberScroll();
     try {
@@ -187,8 +193,9 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     return visit(categories) ?? "All Items";
   }
 
-  #applyFilters() {
+  #applyFilters({ resetScroll = false } = {}) {
     const root = this.element;
+    if (resetScroll) root.querySelector(".cb-shop-items").scrollTop = 0;
     const query = String(this.searchQuery ?? "").trim().toLowerCase();
     const category = this.selectedCategory ?? "all";
     let visible = 0;

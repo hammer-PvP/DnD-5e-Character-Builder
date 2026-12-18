@@ -1,4 +1,10 @@
 <div class="cb-level-up-shell {{#if commitDialog.open}}cb-commit-modal-open{{/if}}">
+  {{#*inline "cbLevelSearch"}}
+    <div class="cb-choice-search">
+      <input type="search" data-choice-search aria-label="{{placeholder}}" placeholder="{{placeholder}}" autocomplete="off">
+      <small role="status" aria-live="polite"></small>
+    </div>
+  {{/inline}}
   {{#if commitDialog.open}}
   <div class="cb-commit-transaction-backdrop" aria-hidden="false">
     <section class="cb-commit-transaction-dialog {{commitDialog.mode}}" role="dialog" aria-modal="true" aria-labelledby="cb-commit-title" tabindex="-1">
@@ -396,8 +402,10 @@
       {{/if}}
 
       {{#if rules.cantripCount}}
-      <section class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.cantripCount}}">
-        <header class="cb-choice-section-header"><div><h3>Choose {{rules.cantripCount}} Cantrip{{#unless (dnd5eCharacterBuilderEq rules.cantripCount 1)}}s{{/unless}}</h3><p>Cantrips are Spell Level 0.</p></div><strong data-selection-count>{{rules.selectedCantripCount}} / {{rules.cantripCount}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.cantripCount}}">
+        <header class="cb-choice-section-header"><div><h3>Choose {{rules.cantripCount}} Cantrip{{#unless (dnd5eCharacterBuilderEq rules.cantripCount 1)}}s{{/unless}}</h3><p>Cantrips are Spell Level 0.</p></div>
+          {{> cbLevelSearch placeholder="Search cantrips"}}
+          <strong data-selection-count>{{rules.selectedCantripCount}} / {{rules.cantripCount}}</strong></header>
         {{#each rules.cantripLevelGroups}}
         <div class="cb-spell-level-group" data-spell-level-group>
           <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
@@ -408,7 +416,7 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
+              <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.cantrips" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="cantrip" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
@@ -424,8 +432,10 @@
       {{/if}}
 
       {{#if rules.spellCount}}
-      <section class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}">
-        <header class="cb-choice-section-header"><div><h3>{{#if rules.isRangerPreparationIncrease}}Prepare {{rules.spellCount}} Additional {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{else}}Choose {{rules.spellCount}} {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{/if}}</h3><p>{{#if rules.isRangerPreparationIncrease}}The full Ranger list remains on the Actor. Choose only the new preparation slot{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}} unlocked by this level; already prepared spells are not eligible.{{else}}Each spell can fill only one choice channel during this Level Up.{{/if}}</p>{{#if rules.releasedPreparedSpellCount}}<p><strong>{{rules.releasedPreparedSpellCount}} additional choice{{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}s{{/unless}}</strong> {{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}were{{else}}was{{/unless}} released because a feature now grants an existing spell as Always Prepared.</p>{{/if}}</div><strong data-selection-count>{{rules.selectedSpellCount}} / {{rules.spellCount}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}">
+        <header class="cb-choice-section-header"><div><h3>{{#if rules.isRangerPreparationIncrease}}Prepare {{rules.spellCount}} Additional {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{else}}Choose {{rules.spellCount}} {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{/if}}</h3><p>{{#if rules.isRangerPreparationIncrease}}The full Ranger list remains on the Actor. Choose only the new preparation slot{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}} unlocked by this level; already prepared spells are not eligible.{{else}}Each spell can fill only one choice channel during this Level Up.{{/if}}</p>{{#if rules.releasedPreparedSpellCount}}<p><strong>{{rules.releasedPreparedSpellCount}} additional choice{{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}s{{/unless}}</strong> {{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}were{{else}}was{{/unless}} released because a feature now grants an existing spell as Always Prepared.</p>{{/if}}</div>
+          {{> cbLevelSearch placeholder="Search spells"}}
+          <strong data-selection-count>{{rules.selectedSpellCount}} / {{rules.spellCount}}</strong></header>
         {{#each rules.spellLevelGroups}}
         <div class="cb-spell-level-group" data-spell-level-group>
           <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
@@ -436,7 +446,7 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
+              <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.spells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="class-spell" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
@@ -455,13 +465,14 @@
       <section class="cb-choice-section">
         <h3>Automatic Class-List Access</h3>
         <p>{{rules.automaticCount}} newly accessible leveled spell{{#unless (dnd5eCharacterBuilderEq rules.automaticCount 1)}}s{{/unless}} will be added without consuming a learned/prepared-spell choice.</p>
-        <details>
+        <details data-choice-list>
           <summary>Show automatic spells</summary>
+          {{> cbLevelSearch placeholder="Search automatic spells"}}
           {{#each rules.automaticGroups}}
           <h4 class="cb-source-heading">{{label}}</h4>
           <div class="cb-spell-grid cb-readonly-spell-grid">
             {{#each items}}
-            <article class="cb-spell-option readonly">
+            <article data-choice-name="{{name}}" class="cb-spell-option readonly">
               <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
                 <img src="{{img}}" alt="">
                 <span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
@@ -475,8 +486,10 @@
       {{/if}}
 
       {{#if rules.savant.count}}
-      <section class="cb-choice-section cb-savant-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.savant.count}}">
-        <header class="cb-choice-section-header"><div><h3>{{rules.savant.schoolName}} Savant</h3><p>{{rules.savant.note}}</p></div><strong data-selection-count>{{rules.savant.selectedCount}} / {{rules.savant.count}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-savant-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.savant.count}}">
+        <header class="cb-choice-section-header"><div><h3>{{rules.savant.schoolName}} Savant</h3><p>{{rules.savant.note}}</p></div>
+          {{> cbLevelSearch placeholder="Search Savant spells"}}
+          <strong data-selection-count>{{rules.savant.selectedCount}} / {{rules.savant.count}}</strong></header>
         {{#each rules.savant.levelGroups}}
         <div class="cb-spell-level-group" data-spell-level-group>
           <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
@@ -487,7 +500,7 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
+              <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.savantSpells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="savant" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
@@ -684,8 +697,10 @@
       {{/if}}
 
       {{#each rules.features.spellSections}}
-      <section class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
-        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div><strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
+        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+          {{> cbLevelSearch placeholder="Search spells"}}
+          <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
         {{#each levelGroups}}
         <div class="cb-spell-level-group" data-spell-level-group>
           <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true"><span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i></button>
@@ -694,7 +709,7 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article class="cb-choice-card cb-spell-choice-card" data-spell-option>
+              <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.featureSpell.{{../../../id}}" value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" {{checked checked}}>
                 </label>
@@ -710,11 +725,13 @@
       {{/each}}
 
       {{#each rules.features.targetSpellSections}}
-      <section class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
-        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div><strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
+        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+          {{> cbLevelSearch placeholder="Search target spells"}}
+          <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
         <div class="cb-choice-grid">
           {{#each items}}
-          <article class="cb-choice-card cb-spell-choice-card" data-spell-option>
+          <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
             <label class="cb-choice-toggle" title="Select {{name}}">
               <input type="checkbox" name="levelUp.featureTarget.{{../id}}" value="{{id}}" data-managed-selection-control data-feature-target="{{../id}}" data-managed-target-identifier="{{identifier}}" data-pending="{{pending}}" {{checked checked}}>
             </label>
@@ -761,13 +778,15 @@
       {{/each}}
 
       {{#if rules.features.wildShape.count}}
-      <section class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{rules.features.wildShape.count}}">
-        <header class="cb-choice-section-header"><div><h3>Known Wild Shape Forms</h3><p>{{rules.features.wildShape.note}}</p></div><strong data-managed-selection-count>{{rules.features.wildShape.selectedCount}} / {{rules.features.wildShape.count}}</strong></header>
+      <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{rules.features.wildShape.count}}">
+        <header class="cb-choice-section-header"><div><h3>Known Wild Shape Forms</h3><p>{{rules.features.wildShape.note}}</p></div>
+          {{> cbLevelSearch placeholder="Search Beast forms"}}
+          <strong data-managed-selection-count>{{rules.features.wildShape.selectedCount}} / {{rules.features.wildShape.count}}</strong></header>
         {{#each rules.features.wildShape.groups}}
         <h5 class="cb-source-heading">{{label}}</h5>
         <div class="cb-choice-grid">
           {{#each items}}
-          <article class="cb-choice-card cb-spell-choice-card">
+          <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card">
             <label class="cb-choice-toggle" title="Select {{name}}">
               <input type="checkbox" name="levelUp.wildShapeForms" value="{{uuid}}" data-managed-selection-control {{checked checked}}>
             </label>

@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.10.6a.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.11.0.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -169,13 +169,26 @@ Character creation includes:
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
+With **Roll** selected, each button in **Rolled Sets** shows its label and all six results in one row. If the GM allows more sets than fit, scroll horizontally through that row. Select a set and use the usual six Ability dropdowns.
+
 Confirmed creation steps remain reviewable. Returning to Ability Scores & Background, Species, Class, Spell Selection, or Starting Equipment does not discard anything and does not show a warning. A protected confirmation appears only when the player actually changes a confirmed option, including Shop purchases. After confirmation, the affected stage is unlocked, dependent choices are invalidated only when required, and the stage must be confirmed again before Character Creation can finish.
 
 Character Creation Drafts are recovered by their source Actor after a reload. Character Builder also prevents multiple Builder windows for the same Actor and preserves duplicate Drafts for GM inspection instead of deleting potentially recoverable work.
 
 At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choice rollback residue. A Tool mapping newly materialized by a temporary TraitAdvancement choice and later reversed is removed only when the final Draft no longer references it, it did not exist before the transaction, and it contains only the default proficiency-0 structure. Pre-existing or customized Tool entries are restored/preserved rather than guessed from `value` alone.
 
-The Starting Equipment Shop supports mundane level-1 equipment, exact quantities, containers, returns, source equipment, captured starting budgets, and configurable GM Bonus Gold. The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop.
+### Buying additional starting equipment
+
+1. Choose Class and Background equipment, then open **Starting Equipment → Open Shop**. Shopping is optional. Class and Background packages keep their own source documents.
+2. Use a category and the search field together. Click an item to inspect the document you will receive. The shop lists mundane gear, including tents, rope, rations, waterskins, tools, ammunition, spellcasting foci and seven adventuring packs.
+3. Use **Add to Cart** and the quantity buttons to change the pending order. The number in parentheses after a name is the bundle size. For example, two purchases of **Arrows (20)** deliver 40 arrows. Two Explorer’s Packs produce separate containers with their own contents.
+4. Choose **Checkout** to apply the order to the Draft. **Return to Equipment** keeps pending edits for review. If you change your order, check out again before confirming equipment. To return an item, reduce its quantity and check out the revised cart.
+
+The shop looks for each eligible item in the enabled **Player’s Handbook (2024) → Equipment** compendium first. It falls back to **SRD 5.2 Modern → Equipment** for that item. If the PHB is unavailable, the SRD works on its own. The selected document supplies the icon, details, price and contents. Other compendiums, blueprints, magic items, healing potions and individual copies stored inside packs stay outside the shop. The shop keeps this order even if you move the SRD above the PHB in **Source Priority**.
+
+If the shop is empty, ask the GM to check the two Equipment compendiums under **Configure Content Sources** and player access. You can still confirm your starting packages and keep the unspent gold. If an old cart contains a discontinued item or its price or bundle size changed, the shop flags the line. A completed purchase retains its original receipt. To submit a revised order, remove the flagged line and add the current offer if desired.
+
+The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop.
 
 
 ## Rules Progression Model
@@ -188,6 +201,10 @@ The GM chooses one world-level progression model:
 Character Builder changes only the Advancement schedule required by the selected policy. The actual selection and grants continue through the native D&D5e AdvancementManager.
 
 ## Level Up and Multiclass
+
+In **Spells & Features**, type part of a name in the search field beside a choice count. Each cantrip, spell, Savant, feature, target and **Known Wild Shape Forms** list has its own search. Expand **Show automatic spells** to search those entries. Searches ignore capitalization and accents. Clear the field to see the full list and restore collapsed spell levels.
+
+For example, search for **Wolf**, check it, then search for **Cat**. Wolf still counts toward your selection even when hidden. Clearing the search shows both choices. Wild Shape keeps its CR groups and source labels, and previously known spells stay unavailable where the rules require it.
 
 The Level Up flow loads the Actor's current classes, features, spells, feats, equipment, proficiencies, historical choices, and managed ownership data.
 
@@ -437,13 +454,15 @@ Character Builder reads enabled compendia instead of rebuilding or cloning their
 2. Open **Source Priority** and drag enabled content sources (books/packages) into the desired order (highest priority first). Use Shift + Up/Down for keyboard reordering. Save the order; this window does not enable or disable content.
 3. When two eligible Item documents share the same type and nonempty identifier, the highest-priority source is preferred. Equal display names alone do not establish identity. A closed Advancement pool still defines the allowed documents. Verified official Legacy/Modern subclass aliases are compared for browsing only; the selected source document and its identifier remain unchanged.
 
+The optional **Starting Equipment Shop** uses a fixed book preference for its curated inventory. Native activation and player access still apply. See **Buying additional starting equipment** above.
+
 Upgrading keeps native source settings untouched. The 0.10.6 per-compendium priority is consolidated at the first saved position of each book/package. All enabled compendiums in a source share one position; a disabled pack stays disabled, even if other packs in the source are enabled. Temporarily disabled sources retain their saved positions and new enabled sources append. The catalog refreshes when the next Builder, Level Up or Keeper context is loaded; reopen an already open selection when changing sources mid-workflow. A world reload is not needed under the normal native source setting contract.
 
 A mandatory ItemGrant can resolve an exact authored dependency even when that dependency's compendium is disabled for browsing. A disabled elective choice is rejected rather than silently exchanged for a different UUID. This preserves native Advancement receipts. Existing committed characters are not rewritten.
 
 Examples include the Player's Handbook, Dungeon Master's Guide, SRD packages, third-party class/subclass modules, and world compendiums. Imported or manually authored documents must use compatible native D&D5e data and valid document references. The source book label is not proof that a document comes from an official module.
 
-For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector resolves equivalent eligible forms by source priority, displays the book/package name, then orders by numerical CR and name. Fractional CR is displayed as 1/8, 1/4 and 1/2. It does not require SRD if eligible creatures are available in another enabled compendium. Native Circle Forms uses its own higher-CR activity and shares Wild Shape uses. Without DAS active, ordinary Wild Shape initiation is routed to an unambiguous acquired Circle Forms activity when applicable; explicit configured uses keep the selected activity. With DAS active, use Circle Forms directly; Character Builder does not redirect DAS execution. If there are too few forms, check the creature type, CR, movement, size and source settings.
+For Wild Shape, enable a source containing eligible Beast NPC Actor documents, not just the class and its features. An Actor-only package can be enabled independently. The selector resolves equivalent eligible forms by source priority, displays the book/package name, then orders by numerical CR and name. Fractional CR is displayed as 1/8, 1/4 and 1/2. It does not require SRD if eligible creatures are available in another enabled compendium. Native Circle Forms uses its own higher-CR activity and shares Wild Shape uses. If ordinary Wild Shape only offers the base CR limit, use the Circle Forms activity directly. The automatic redirect without DAS may depend on the activation path. With DAS active, use Circle Forms directly; Character Builder does not redirect DAS execution. If there are too few forms, check the creature type, CR, movement, size and source settings.
 
 Character Builder checks cantrip identifiers against verified acquisitions, including matching native choice receipts, and prevents duplicate elective selections in the same class progression. Independent class progressions remain distinct. Unconditional grants remain protected; an earlier elective choice is replaceable only through an available rule-authorized replacement. Where source declarations conflict or required references are missing, reopen the choice or correct the source rather than inventing a rule.
 
@@ -591,7 +610,7 @@ This reference describes Character Builder settings. Unless stated otherwise, se
 ### Source Priority (Character Builder)
 
 - **Scope:** World, GM-only.
-- **Effect:** Drag enabled content sources (books/packages) into preference order. Equivalent eligible Items use type and identifier. Priority never enables a disabled compendium or changes a native closed pool.
+- **Effect:** Drag enabled content sources (books/packages) into preference order. Equivalent eligible Items use type and identifier. Priority never enables a disabled compendium or changes a native closed pool. The optional starting shop always checks eligible PHB equipment before SRD 5.2 equipment.
 - **Migration:** Previously stored package order is expanded; disabled packs retain their place; new enabled packs append. Native source settings are not overwritten.
 - **Actor impact:** None until a new acquisition is committed.
 

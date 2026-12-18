@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.10.6a";
-export const MODULE_BUILD = "source-group-priority-wild-shape-polish";
+export const MODULE_VERSION = "0.11.0";
+export const MODULE_BUILD = "starting-equipment-shop-and-level-up-search";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

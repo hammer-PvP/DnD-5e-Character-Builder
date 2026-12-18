@@ -2,7 +2,7 @@
   <header class="cb-shop-header">
     <div>
       <h1>Starting Equipment Shop</h1>
-      <p>Purchase mundane level-1 equipment from enabled content sources.</p>
+      <p>Mundane starting gear from the 2024 Player’s Handbook, with SRD 5.2 as a fallback.</p>
     </div>
     <button type="button" class="cb-primary-continue cb-shop-return" data-action="return-equipment">
       <i class="fa-solid fa-arrow-left"></i><span>Return to Equipment</span>
@@ -59,7 +59,7 @@
 
     <main class="cb-shop-catalog">
       <header class="cb-shop-catalog-header">
-        <div><h2>Items</h2><small>{{selectedCategoryPath}}</small></div>
+        <div><h2>Items</h2><small data-category-path>{{selectedCategoryPath}}</small></div>
         <span><strong data-visible-count>{{shop.items.length}}</strong> available</span>
       </header>
       <div class="cb-shop-items">
@@ -68,13 +68,15 @@
           <button type="button" class="cb-shop-item-details" data-action="shop-details" data-uuid="{{uuid}}" title="Open {{name}} details">
             <img src="{{img}}" alt="">
             <span>
-              <strong>{{name}}</strong>
-              <small>{{sourceLabel}}{{#if focusPriceOverride}} · Focus price override{{/if}}</small>
+              <strong>{{name}}{{#if (dnd5eCharacterBuilderGt unitsPerPurchase 1)}} ({{unitsPerPurchase}}){{/if}}</strong>
+              <small>{{sourceLabel}}</small>
             </span>
           </button>
           <div class="cb-shop-item-buy">
             <strong>{{priceLabel}}</strong>
-            {{#if affordable}}
+            {{#if needsReview}}
+            <button type="button" disabled>Review Cart</button>
+            {{else if affordable}}
             <button type="button" data-action="shop-add" data-uuid="{{uuid}}">
               <i class="fa-solid fa-cart-plus"></i> Add to Cart
             </button>
@@ -84,7 +86,11 @@
           </div>
         </article>
         {{/each}}
-        <p class="cb-shop-empty-results" hidden>No mundane items match the current filters.</p>
+        {{#if shop.hasStock}}
+        <p class="cb-shop-empty-results" hidden>No items match your search and category.</p>
+        {{else}}
+        <p class="cb-shop-empty-results">No starting gear is available. Ask the GM to enable the Equipment compendium for the 2024 Player’s Handbook or SRD 5.2 in D&amp;D5e Content Sources. You can continue with your Class and Background equipment.</p>
+        {{/if}}
       </div>
     </main>
 
@@ -98,13 +104,20 @@
         {{#each shop.cart}}
         <article class="cb-shop-cart-item">
           <img src="{{img}}" alt="">
-          <span class="cb-shop-cart-title"><strong>{{name}}</strong><small>{{priceLabel}} each</small></span>
+          <span class="cb-shop-cart-title">
+            <strong>{{name}}</strong>
+            <small>{{priceLabel}}{{#if (dnd5eCharacterBuilderGt unitsPerPurchase 1)}} per {{unitsPerPurchase}}{{else}} each{{/if}}</small>
+          </span>
+          {{#if reviewReason}}
+          <button type="button" data-action="shop-remove" data-uuid="{{uuid}}" aria-label="Remove all {{name}}">Remove ×{{quantity}}</button>
+          {{else}}
           <div class="cb-shop-quantity">
             <button type="button" data-action="shop-decrease" data-uuid="{{uuid}}" aria-label="Remove one {{name}}">−</button>
             <output>{{quantity}}</output>
             <button type="button" data-action="shop-increase" data-uuid="{{uuid}}" aria-label="Add one {{name}}">+</button>
           </div>
-          <strong class="cb-shop-line-total">{{lineTotalLabel}}</strong>
+          {{/if}}
+          <strong class="cb-shop-line-total">{{lineTotalLabel}}{{#if reviewReason}} · {{reviewReason}}{{/if}}</strong>
         </article>
         {{else}}
         <p class="cb-shop-empty-cart">No pending purchases.</p>
@@ -127,7 +140,7 @@
           <span>Remaining</span><strong>{{shop.remainingLabel}}</strong>
         </p>
         <button type="button" class="cb-shop-checkout" data-action="shop-checkout"
-                {{#if shop.overspent}}disabled{{/if}} {{#if checkoutBusy}}disabled{{/if}}>
+                {{#if shop.needsReview}}disabled{{/if}} {{#if shop.overspent}}disabled{{/if}} {{#if checkoutBusy}}disabled{{/if}}>
           <i class="fa-solid fa-cash-register"></i>
           <span><strong>Checkout</strong><small>Commit items and remaining currency</small></span>
         </button>

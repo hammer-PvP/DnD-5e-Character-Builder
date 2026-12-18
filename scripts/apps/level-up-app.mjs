@@ -1,4 +1,5 @@
 import { classVariants, levelThreeIdentity, warcraftClassPreview } from "../services/warcraft-class-preview.mjs";
+import { bindLevelUpSearch, setSpellLevelCollapsed } from "../utils/level-up-search.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { SourceResolver } from "../services/source-resolver.mjs";
 import { SourceRegistry } from "../services/source-registry.mjs";
@@ -200,6 +201,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.#refreshSpellSelectionState();
       });
     });
+    bindLevelUpSearch(root);
     this.#bindSpellCardDetails(root);
     this.#refreshSpellSelectionState();
   }
@@ -322,11 +324,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         case "toggle-spell-level": {
           const group = target.closest("[data-spell-level-group]");
           if (!group) break;
-          const collapsed = group.classList.toggle("collapsed");
-          target.setAttribute("aria-expanded", String(!collapsed));
-          const icon = target.querySelector("[data-collapse-icon]");
-          icon?.classList.toggle("fa-chevron-down", collapsed);
-          icon?.classList.toggle("fa-chevron-up", !collapsed);
+          setSpellLevelCollapsed(group, !group.classList.contains("collapsed"));
           break;
         }
       }
