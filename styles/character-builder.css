@@ -7601,3 +7601,14 @@
 .application.cb-native-advancement-skin .step .cb-feat-filters :is(button,summary):focus-visible {
   outline: 2px solid var(--cb-native-gold); outline-offset: 1px;
 }
+
+.application.cb-native-advancement-skin .cb-mastery-tools {
+  display:flex; align-items:center; gap:5px; flex:1 0 100%; flex-wrap:wrap;
+  padding:4px; margin-bottom:6px;
+}
+.application.cb-native-advancement-skin .cb-mastery-tools input {flex:1 1 145px; min-width:110px;}
+.application.cb-native-advancement-skin .cb-mastery-tools button {width:auto;flex:0 0 auto; padding:3px 9px; font-size:13px;}
+.application.cb-native-advancement-skin .cb-mastery-tools [aria-pressed="true"],
+.application.cb-native-advancement-skin .step .cb-mastery-selected {color:#ffe7a2; border-color:#d4b36a; background:#594427;}
+.application.cb-native-advancement-skin .cb-mastery-grid > :is(h4,[hidden]) {display:none!important;}
+.dnd5e-character-builder .cb-summary-card .cb-slot-change strong {color:#a9eac1;}

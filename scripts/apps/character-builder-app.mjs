@@ -391,7 +391,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         index,
         label: `Set ${index + 1}`,
         valuesText: values.join(", "),
-        selected: Number(state.selectedRollSet) === index
+        selected: state.selectedRollSet != null && Number(state.selectedRollSet) === index
       })),
       selectedRollSet: state.selectedRollSet,
       rollLimit: this.#rollConfiguration(settings).limit,
@@ -682,7 +682,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #selectRollSet(index) {
     const state = DraftManager.getBuildState(this.draft);
-    if (Number(state.selectedRollSet) === Number(index)) return;
+    if (state.selectedRollSet != null && Number(state.selectedRollSet) === Number(index)) return;
 
     const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
       choiceLabel: "rolled Ability Score set"
@@ -794,9 +794,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return this.#authorizeConfirmedStageChange(stage, options);
   }
 
-  async #authorizeConfirmedStageChange(stage, { choiceLabel = "choice" } = {}) {
+  async #authorizeConfirmedStageChange(stage, { choiceLabel = "choice", committing = false } = {}) {
     if (!this.#allowStageCommit(stage)) return false;
-    if (this.abilityBackgroundBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy) {
+    if ((!committing && (this.abilityBackgroundBusy || this.primarySelectionBusy)) || this.spellAccessBusy || this.equipmentBusy || this.rollBusy) {
       NativeAdvancementModalGuard.focusActive();
       return false;
     }
@@ -805,7 +805,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       return false;
     }
     const state = DraftManager.getBuildState(this.draft);
-    if (CreationEditService.isEditing(state, stage)) return true;
+    const restart = ["abilitiesBackground","species","class"].includes(stage);
+    if (!restart && CreationEditService.isEditing(state, stage)) return true;
     if (!this.#stageConfirmed(stage, state)) return true;
 
     if (this.editConfirmationBusy) return false;
@@ -820,7 +821,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       }[stage] ?? "Character Creation";
       const escapedStage = foundry.utils.escapeHTML(stageLabel);
       const escapedChoice = foundry.utils.escapeHTML(choiceLabel);
-      const content = `
+      const content = restart ? `<p>Changing ${escapedChoice} starts character creation over in a fresh draft.</p>
+        <p>Only your rolled sets and used attempts carry over. All assignments, choices and purchases in this draft will be discarded.</p>` : `
         <section class="cb-stage-edit-confirmation">
           <p><strong>${escapedStage}</strong> has already been confirmed.</p>
           <p>Do you really want to discard the confirmed ${escapedChoice} choice and edit this stage?</p>
@@ -838,7 +840,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           ],
           window: { title: "Change Confirmed Choice", modal: true },
           content,
-          yes: { label: "Discard and Edit", icon: "fa-solid fa-rotate-left" },
+          yes: { label: restart ? "Restart Creation" : "Discard and Edit", icon: "fa-solid fa-rotate-left" },
           no: { label: "Keep Confirmed Choice", icon: "fa-solid fa-xmark" }
         },
         fallback: () => Dialog.confirm({
@@ -848,6 +850,16 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         })
       });
       if (!confirmed) return false;
+      if (restart) {
+        this.draft = await DraftManager.restart(this.actor, this.draft);
+        this.pendingPrimaryUuid = {species:null,class:null};
+        this.pendingClassIdentity = "standard";
+        this.classSearch = "";
+        this.primaryListScroll = {species:0,class:0};
+        this.previewUuid = this.previewKind = this.pendingCharacterName = this.pendingStepScroll = null;
+        await this.render({force:true});
+        return false;
+      }
       await this.#setStageEditing(stage, true);
       await this.#invalidateDependentStageConfirmations(stage);
       return true;
@@ -930,6 +942,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         return;
       }
 
+      if (current && !await this.#authorizeConfirmedStageChange(kind,{choiceLabel:kind==="class"?"Class":"Species", committing:true})) return;
       NativeAdvancementModalGuard.assertAvailable();
       const preparedClass = type === "class"
         ? await selectWarcraftClass(document.toObject(), this.registry, identity) : null;
@@ -1273,6 +1286,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         return;
       }
 
+      if (existing && state.abilitiesSaved && !await this.#authorizeConfirmedStageChange("abilitiesBackground",
+        {choiceLabel:"Ability Scores & Background",committing:true})) return;
       advancementReservation = NativeAdvancementModalGuard.reserve("Replace Character Creation Background");
       nativeRollbackSnapshot = AdvancementService.snapshotDraft(this.draft);
 
@@ -1574,6 +1589,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         context: "Character Creation"
       });
 
+      await EquipmentService.verifySaved(this.draft,this.registry);
       const result = await DraftManager.commit(this.actor, this.draft, {
         transactionToken: this.commitTransactionToken,
         onProgress: payload => this.#updateCommitProgress(payload),

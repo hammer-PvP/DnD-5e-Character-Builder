@@ -8,6 +8,7 @@ export class NativeAdvancementTraitCards {
     const size = kind === "Size";
     const select = step.querySelector(size ? 'select[name="size"]' : 'select[name="added"]');
     let cards = step.querySelector(".cb-native-trait-choices");
+    if (!select && cards?.classList.contains("cb-mastery-grid") && !cards.dataset.cbTraitSignature) return;
     if (!select || select.multiple || select.disabled || !select.closest("fieldset")) {
       this.#restore(select, cards);
       return;

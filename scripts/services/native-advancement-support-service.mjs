@@ -381,7 +381,7 @@ export class NativeAdvancementSupportService {
       if (typeof validator !== "function") continue;
       try {
         await validator.call(item.system, draft, {
-          level: Number(state?.targetCharacterLevel ?? draft.system?.details?.level ?? 0),
+          level: prerequisiteLevel(draft, item, state),
           showMessage: false,
           throwError: true
         });
@@ -509,4 +509,23 @@ export class NativeAdvancementSupportService {
       .trim();
   }
 
+}
+
+export function prerequisiteLevel(draft, item, state) {
+  const level = Number(state?.targetCharacterLevel ?? draft.system?.details?.level ?? 0);
+  if (level !== 13 || Number(state?.targetClassLevel) !== 13 || state?.selectedClassIdentifier !== "ranger"
+    || Number(item.system?.prerequisites?.level) !== 14 || item.system?.identifier !== "relentless-hunter") return level;
+  const [owner,id] = String(item.flags?.dnd5e?.advancementOrigin ?? "").split(".");
+  const cls = draft.items.get(owner);
+  const source = cls?.flags?.[MODULE_ID]?.rulesSourceUuid || cls?.flags?.dnd5e?.sourceId || cls?._stats?.compendiumSource;
+  if (cls?.type !== "class" || cls.system.identifier !== "ranger" ||
+    !["Compendium.dnd5e.classes24.Item.phbrgrRanger0000","Compendium.dnd-players-handbook.classes.Item.phbrgrRanger0000"].includes(source)) return level;
+  const uuid = source.replace("phbrgrRanger0000","phbrgrRelentless");
+  const step = readAdvancementRecords(cls)[id];
+  const granted = step?.value?.added?.[item.id];
+  if (item.flags?.dnd5e?.sourceId && item.flags.dnd5e.sourceId !== uuid) return level;
+  // PHB 2024 / SRD 5.2 ship a mandatory level-13 grant with a level-14 prerequisite.
+  // Scope the level override to this validator call. All other prerequisites still run.
+  return granted === uuid && step?.type === "ItemGrant" && Number(step.level)===13 &&
+    !step.configuration?.optional && Object.values(step.configuration?.items ?? {}).some(r=>r.uuid===uuid && !r.optional) ? 14 : level;
 }

@@ -4,7 +4,7 @@ import { RestSessionService } from "./rest-session-service.mjs";
 const RECOVERY_ACTIONS = new Set(["arcane-recovery", "natural-recovery"]);
 const NATIVE_ACTIVITY_NAMES = Object.freeze({
   "sorcerous-restoration": "Restore Sorcery Points",
-  "magical-cunning": "Regain Pact Spell Slots"
+
 });
 
 /**
@@ -21,7 +21,7 @@ export class RestDecisionAssistanceService {
 
   static isManagedAction(actionId) {
     const id = String(actionId ?? "");
-    return RECOVERY_ACTIONS.has(id) || id === "sorcerous-restoration" || id === "magical-cunning";
+    return RECOVERY_ACTIONS.has(id) || id === "sorcerous-restoration";
   }
 
   static async actions(actor, restType, session = null) {
@@ -82,22 +82,7 @@ export class RestDecisionAssistanceService {
       );
     }
 
-    const cunning = this.#feature(actor, "magical-cunning");
-    if (cunning && this.#magicalCunningEligible(actor, cunning)) {
-      add(
-        "magical-cunning",
-        cunning,
-        "native-feature",
-        "Use the source-native Regain Pact Spell Slots Activity when you perform Magical Cunning.",
-        {
-          native: true,
-          nativeActivityName: NATIVE_ACTIVITY_NAMES["magical-cunning"],
-          immediateNative: true,
-          order: 15
-        }
-      );
-    }
-
+    // Magical Cunning is an independent action initiated from the sheet.
     return rows;
   }
 
@@ -109,7 +94,7 @@ export class RestDecisionAssistanceService {
         spellRecovery: this.#recoveryContext(actor, action.id, session)
       };
     }
-    if (action?.kind === "native-rest-feature" || action?.id === "magical-cunning") {
+    if (action?.kind === "native-rest-feature") {
       return {
         ...action,
         feature: this.#itemSummary(actor.items.get(action.featureItemId))
@@ -294,14 +279,6 @@ export class RestDecisionAssistanceService {
     return { changed: result !== false && result !== null, actionId, native: true, transactionId };
   }
 
-  static async invokeImmediateNative(actor, actionId) {
-    if (actionId !== "magical-cunning") throw new Error(`Unsupported immediate native decision: ${actionId}`);
-    const feature = this.#feature(actor, actionId);
-    if (!feature) throw new Error("Magical Cunning is no longer present on this Actor.");
-    if (!this.#magicalCunningEligible(actor, feature)) throw new Error("Magical Cunning is not currently available to use.");
-    return this.#invokeActivity(feature, NATIVE_ACTIVITY_NAMES[actionId]);
-  }
-
   static #recoveryEligible(actor, actionId, feature, session) {
     const tracker = this.#recoveryTracker(feature, actionId);
     if (!tracker || !this.#trackerAvailable(tracker)) return false;
@@ -446,12 +423,6 @@ export class RestDecisionAssistanceService {
 
   static #sorcerousRestorationEligible(actor, feature) {
     return this.#itemUseAvailable(feature) && this.#fontOfMagicMissing(actor);
-  }
-
-  static #magicalCunningEligible(actor, feature) {
-    if (!this.#itemUseAvailable(feature)) return false;
-    const pact = actor.system?.spells?.pact ?? {};
-    return Number(pact.max ?? 0) > Number(pact.value ?? 0);
   }
 
   static #fontOfMagicMissing(actor) {

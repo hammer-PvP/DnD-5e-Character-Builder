@@ -30,6 +30,10 @@ export class EquipmentService {
       { inplace: false }
     );
     const plan = await this.#buildSelectionPlan(draft, registry, {}, { requireChoices: false });
+    if (plan.invalid && DraftManager.getBuildState(draft).equipmentSaved) {
+      await DraftManager.setBuildState(draft,{equipmentSaved:false,step:"equipment"});
+      ui.notifications.warn("A starting item is no longer eligible. Select a replacement and confirm equipment.");
+    }
     const shop = await ShopService.initializeDraft(draft, registry, plan.budgetBreakdown, resolvedSettings, {
       equipmentFingerprint: this.selectionFingerprint(plan.equipmentState),
       markEquipmentDirty: false
@@ -125,6 +129,11 @@ export class EquipmentService {
     return plan;
   }
 
+  static async verifySaved(draft, registry) {
+    await registry.load();
+    await this.#buildSelectionPlan(draft,registry,{}, {requireChoices:true});
+  }
+
   static async apply(draft, registry, formData) {
     const plan = await this.#buildSelectionPlan(draft, registry, formData, { requireChoices: true });
     const settings = foundry.utils.mergeObject(defaultSettings(), game.settings.get(MODULE_ID, "settings") ?? {}, {
@@ -194,6 +203,7 @@ export class EquipmentService {
     const baseCurrency = draft.getFlag(MODULE_ID, "baseCurrency") ?? state.baseCurrency ?? {};
     const equipmentState = {};
     const sourceDocuments = [];
+    let invalid = false;
     const budgetBreakdown = {
       existingCurrencyCp: ShopService.currencyToCp(baseCurrency),
       classGoldCp: 0,
@@ -241,6 +251,10 @@ export class EquipmentService {
         ...(Number.isFinite(wealthAmount) ? { wealthAmount } : {})
       });
       const selectedPackage = panel?.packages?.[packageIndex];
+      if (!selectedPackage && panel?.hasPackages) {
+        invalid = true;
+        if (requireChoices) throw new Error("Choose a valid starting equipment package.");
+      }
       if (selectedPackage) {
         for (const context of selectedPackage.entries) {
           const entry = context.raw;
@@ -251,10 +265,19 @@ export class EquipmentService {
 
           const uuid = entry.type === "linked" ? entry.key : savedSelections[entry._id];
           if (!uuid) {
+            invalid = true;
             if (requireChoices) throw new Error(`A starting equipment choice is missing for ${sourceItem.name}.`);
             continue;
           }
-          const document = await SourceResolver.linkedDocument(uuid);
+          const open = entry.type !== "linked";
+          const listed = !open || context.groups.some(group=>group.items.some(i=>i.uuid===uuid));
+          const document = listed ? await SourceResolver.linkedDocument(uuid) : null;
+          if (open && (!document || document.uuid !== uuid || !registry.isUuidAllowed(uuid)
+            || !registry.matchesEquipmentEntry(document,entry,draft))) {
+            invalid = true;
+            if (requireChoices) throw new Error("Select an eligible replacement for "+sourceItem.name+" · "+context.label+".");
+            continue;
+          }
           if (!document) {
             if (requireChoices) throw new Error(`Unable to resolve starting equipment document: ${uuid}`);
             continue;
@@ -271,7 +294,7 @@ export class EquipmentService {
       };
     }
 
-    return { equipmentState, sourceDocuments, budgetBreakdown };
+    return { equipmentState, sourceDocuments, budgetBreakdown, invalid };
   }
 
   static #entryContext(entry, registry, actor, savedSelections) {
@@ -296,7 +319,7 @@ export class EquipmentService {
         fixed: true,
         name: `${count} ${String(entry.key ?? "gp").toUpperCase()}`,
         img: "icons/commodities/currency/coin-embossed-crown-gold.webp",
-        count
+        count: 1
       };
     }
 

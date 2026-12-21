@@ -316,6 +316,9 @@
         <div><span>Character</span><strong>Level {{state.sourceCharacterLevel}} → {{state.targetCharacterLevel}}</strong></div>
         <div><span>Hit Points</span><strong>{{hpSummary}}</strong></div>
         <div><span>Entry Type</span><strong>{{#if state.multiclass}}New Multiclass{{else}}Existing Class{{/if}}</strong></div>
+        {{#each spellPreview}}
+        <div class="{{#if changed}}cb-slot-change{{/if}}"><span>{{label}}</span><strong>{{from}}{{#if changed}} → {{to}}{{/if}}</strong></div>
+        {{/each}}
       </div>
 
       <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged. Closing a native Advancement window cancels only that attempt; the locked HP result remains.</p>
@@ -903,10 +906,10 @@
             </label>
             <label data-invocation-target-row hidden>Target Cantrip
               <select name="levelUp.invocation.{{index}}.target" data-invocation-target-select>
-                <option value="">Choose a known damaging Warlock cantrip</option>
+                <option value="">Choose an eligible Warlock cantrip</option>
                 {{#each ../rules.invocations.targetCantrips}}
                 <option value="{{identifier}}"
-                  data-cantrip-identifier="{{identifier}}"
+                  data-cantrip-identifier="{{identifier}}" data-target-rules="{{rules}}"
                   data-pending="{{pending}}"
                   data-pending-selectable="{{pendingSelectable}}"
                   data-pending-selected="{{pendingSelected}}"
@@ -936,7 +939,7 @@
           <label>Replace
             <select name="levelUp.replaceInvocation.remove">
               <option value="">No replacement</option>
-              {{#each rules.invocations.replacement.existing}}<option value="{{id}}" data-identifier="{{identifier}}" data-excluded-item-ids="{{excludedItemIds}}" {{#if blocked}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq @root.rules.invocations.replacement.selectedRemoveId id)}}selected{{/if}}>{{name}}{{#if blocked}} — {{disabledReason}}{{/if}}</option>{{/each}}
+              {{#each rules.invocations.replacement.existing}}<option value="{{id}}" data-identifier="{{identifier}}" data-existing-target="{{targetIdentifier}}" data-excluded-item-ids="{{excludedItemIds}}" {{#if blocked}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq @root.rules.invocations.replacement.selectedRemoveId id)}}selected{{/if}}>{{name}}{{#if blocked}} — {{disabledReason}}{{/if}}</option>{{/each}}
             </select>
           </label>
           <i class="fa-solid fa-arrow-right"></i>
@@ -968,10 +971,10 @@
           </label>
           <label data-invocation-target-row hidden>Target Cantrip
             <select name="levelUp.replaceInvocation.target" data-invocation-target-select>
-              <option value="">Choose a known damaging Warlock cantrip</option>
+              <option value="">Choose an eligible Warlock cantrip</option>
               {{#each rules.invocations.targetCantrips}}
               <option value="{{identifier}}"
-                data-cantrip-identifier="{{identifier}}"
+                data-cantrip-identifier="{{identifier}}" data-target-rules="{{rules}}"
                 data-pending="{{pending}}"
                 data-pending-selectable="{{pendingSelectable}}"
                 data-pending-selected="{{pendingSelected}}"

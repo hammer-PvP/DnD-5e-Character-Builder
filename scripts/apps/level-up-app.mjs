@@ -1,3 +1,4 @@
+import { spellPreview } from "../services/spell-progression-preview.mjs";
 import { classVariants, levelThreeIdentity, warcraftClassPreview } from "../services/warcraft-class-preview.mjs";
 import { bindLevelUpSearch, setSpellLevelCollapsed } from "../utils/level-up-search.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -162,6 +163,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: state.hpMethod === method.id
       })),
       retainedHitPointRoll: HitPointAdvancementService.lockedRoll(this.actor),
+      spellPreview: spellPreview(this.draft, cls ?? (state.step==="advancements" && state.multiclass && state.selectedClassSourceUuid
+        ? await fromUuid(state.selectedClassSourceUuid).catch(()=>null) : null),state),
       hpSummary: HitPointAdvancementService.summary(state.hpResult),
       rules,
       warcraft,
@@ -643,8 +646,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           : "The Level Up failed and the original Actor was restored. Restart and redo this Level Up.",
         error: error.message
       };
-      this.render({ force: true });
       ui.notifications.error(error.message, { permanent: true });
+      if (critical || this.actor.getFlag(MODULE_ID,"commitSafetyLock")) {
+        await this.close();
+        return;
+      }
+      await this.render({ force: true });
     }
   }
 
@@ -1214,6 +1221,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     for (const select of root.querySelectorAll("[data-invocation-target-select]")) {
       const current = select.value;
+      const invocation = select.closest("[data-invocation-slot],.cb-replacement-row")?.querySelector('[data-invocation-select],[name="levelUp.replaceInvocation.add"]')?.selectedOptions[0]?.dataset.identifier;
+      const used = new Set([...root.querySelectorAll("[data-existing-target]")].filter(o=>o.value!==removeInvocationId && o.dataset.identifier===invocation).map(o=>o.dataset.existingTarget));
       for (const option of [...select.options].slice(1)) {
         const identifier = option.dataset.cantripIdentifier ?? option.value;
         const pendingSelectable = option.dataset.pendingSelectable === "true";
@@ -1224,8 +1233,10 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           removeInvocationId,
           removeCantripId
         });
-        const visible = existingSurvives || pendingSelectable;
-        const eligible = existingSurvives || (pendingSelectable && pendingSelected);
+        const allowed = !["agonizing-blast","repelling-blast","eldritch-spear"].includes(invocation)
+          || (option.dataset.targetRules ?? "").split("|").includes(invocation);
+        const visible = allowed && !used.has(identifier) && (existingSurvives || pendingSelectable);
+        const eligible = visible && (existingSurvives || (pendingSelectable && pendingSelected));
         const baseLabel = option.dataset.baseLabel ?? option.textContent;
         option.hidden = !visible;
         option.style.display = visible ? "" : "none";

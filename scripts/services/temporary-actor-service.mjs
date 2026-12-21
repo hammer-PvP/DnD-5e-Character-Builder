@@ -42,9 +42,9 @@ export class TemporaryActorService {
     });
   }
 
-  static async createCharacterDraft(sourceActor, { buildState, creationSessionId = null } = {}) {
+  static async createCharacterDraft(sourceActor, { buildState, creationSessionId = null, replaceId = null } = {}) {
     return this.#create("create-character-draft", sourceActor, {
-      buildState: foundry.utils.deepClone(buildState ?? {}),
+      replaceId, buildState: foundry.utils.deepClone(buildState ?? {}),
       creationSessionId: creationSessionId ?? foundry.utils.randomID?.() ?? `${sourceActor.id}-${Date.now()}`
     });
   }
@@ -187,7 +187,13 @@ export class TemporaryActorService {
 
     if (action === "create-character-draft") {
       const existing = this.#matchingTemporary(sourceActor, "character-draft");
-      if (existing) {
+      if (request.replaceId && (!existing || existing.id !== request.replaceId ||
+          sourceActor.getFlag(MODULE_ID,"draftActorId") !== existing.id || existing.id === sourceActor.id ||
+          !existing.getFlag(MODULE_ID,"isDraft") || existing.getFlag(MODULE_ID,"isLevelUpDraft") ||
+          existing.getFlag(MODULE_ID,"sourceActorId") !== sourceActor.id)) {
+        throw new Error("The creation draft changed. Reopen Character Builder.");
+      }
+      if (existing && !request.replaceId) {
         await this.#linkSource(sourceActor, "draftActorId", existing.id);
         return { actorId: existing.id, reused: true };
       }
@@ -207,13 +213,29 @@ export class TemporaryActorService {
         baseCurrency: foundry.utils.deepClone(sourceActor.system?.currency ?? {}),
         buildState: foundry.utils.deepClone(request.buildState ?? {})
       };
+      if (request.replaceId) data.flags[MODULE_ID].buildState.rollSets =
+        foundry.utils.deepClone(existing.getFlag(MODULE_ID,"buildState")?.rollSets ?? []);
       const draft = await Actor.create(data, {
         renderSheet: false,
         characterBuilderTemporaryActor: true,
         characterBuilderTemporaryKind: "character-draft"
       });
       if (!draft) throw new Error("Character Builder could not create the Character Creation Draft.");
-      await this.#linkSource(sourceActor, "draftActorId", draft.id);
+      // Keep the previous draft (and its rolls) until the replacement exists.
+      try {
+        if (existing && sourceActor.getFlag(MODULE_ID,"draftActorId") !== existing.id) throw new Error("Draft changed during restart.");
+        await this.#linkSource(sourceActor, "draftActorId", draft.id);
+        if (existing) {
+          await existing.delete({characterBuilderTemporaryActorCleanup:true});
+          if (game.actors.get(existing.id)) throw new Error("Could not discard the previous draft.");
+        }
+      } catch (error) {
+        if (existing && game.actors.get(existing.id)) {
+          if (sourceActor.getFlag(MODULE_ID,"draftActorId")===draft.id) await this.#linkSource(sourceActor,"draftActorId",existing.id);
+          await draft.delete({characterBuilderTemporaryActorCleanup:true});
+        }
+        throw error;
+      }
       return { actorId: draft.id };
     }
 

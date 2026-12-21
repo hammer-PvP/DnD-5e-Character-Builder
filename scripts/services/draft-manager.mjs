@@ -50,7 +50,28 @@ export class DraftManager {
       if (recoveredAfterWait.length) return this.#relinkRecoveredDraft(actor, recoveredAfterWait);
 
       const creationSessionId = foundry.utils.randomID?.() ?? `${actor.id}-${Date.now()}`;
-      const buildState = {
+      const buildState = this.#initialState(actor);
+      const draft = await TemporaryActorService.createCharacterDraft(actor, {
+        buildState,
+        creationSessionId
+      });
+      // Re-scan before linking. If a concurrent client created a Draft in the
+      // same interval, converge on one deterministic candidate rather than
+      // blindly creating yet another session on the next reload.
+      const candidates = this.#recoverableDrafts(actor);
+      const selected = this.#selectDraftCandidate(candidates, draft.id);
+      await actor.setFlag(MODULE_ID, "draftActorId", selected.id);
+      this.#reportDuplicateDrafts(actor, candidates, selected);
+      return selected;
+    } finally {
+      if (actor.getFlag(MODULE_ID, "draftCreationLock")?.token === lockToken) {
+        try { await actor.unsetFlag(MODULE_ID, "draftCreationLock"); } catch (_error) { /* best effort */ }
+      }
+    }
+  }
+
+  static #initialState(actor) {
+    return {
         step: "abilitiesBackground",
         characterName: actor.name,
         abilityMethod: "pointBuy",
@@ -81,23 +102,16 @@ export class DraftManager {
         shop: { cart: [], totalBudgetCp: 0, spentCp: 0, remainingCp: 0 }
       };
 
-      const draft = await TemporaryActorService.createCharacterDraft(actor, {
-        buildState,
-        creationSessionId
-      });
-      // Re-scan before linking. If a concurrent client created a Draft in the
-      // same interval, converge on one deterministic candidate rather than
-      // blindly creating yet another session on the next reload.
-      const candidates = this.#recoverableDrafts(actor);
-      const selected = this.#selectDraftCandidate(candidates, draft.id);
-      await actor.setFlag(MODULE_ID, "draftActorId", selected.id);
-      this.#reportDuplicateDrafts(actor, candidates, selected);
-      return selected;
-    } finally {
-      if (actor.getFlag(MODULE_ID, "draftCreationLock")?.token === lockToken) {
-        try { await actor.unsetFlag(MODULE_ID, "draftCreationLock"); } catch (_error) { /* best effort */ }
-      }
-    }
+  }
+
+  static async restart(actor, draft) {
+    if (!draft || this.#linkedDraft(actor)?.id !== draft.id || this.#recoverableDrafts(actor).length !== 1)
+      throw new Error("Verify the linked creation draft before restarting.");
+    const next = await TemporaryActorService.createCharacterDraft(actor, {
+      replaceId:draft.id, buildState:this.#initialState(actor)
+    });
+    if (!next || next.id === draft.id) throw new Error("Draft restart was not completed. Reopen the Builder.");
+    return next;
   }
 
   static async discard(actor) {

@@ -1,3 +1,4 @@
+import { mundaneStock } from "./starting-shop-catalog.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { ContentIdentityService } from "./content-identity-service.mjs";
@@ -250,23 +251,18 @@ export class SourceRegistry {
   }
 
   equipmentCandidates(entry, actor) {
-    return this.equipmentGroups(item => this.#matchesEquipmentEntry(item, entry, actor));
+    return this.equipmentGroups(item => this.matchesEquipmentEntry(item, entry, actor));
   }
 
   #belongsToSource(pack, source) {
     return ContentSourceService.belongsToSource(pack, source, "Item");
   }
 
-  #matchesEquipmentEntry(item, entry, actor) {
+  matchesEquipmentEntry(item, entry, actor) {
+    const stock = mundaneStock(item);
+    if (!stock) return false;
     const typeValue = foundry.utils.getProperty(item, "system.type.value") ?? "";
     const subtype = foundry.utils.getProperty(item, "system.type.subtype") ?? "";
-    const rawRarities = foundry.utils.getProperty(item, "system.rarities") ?? [];
-    const rarities = rawRarities instanceof Set ? [...rawRarities] : Array.from(rawRarities ?? []);
-    const bonus = Number(foundry.utils.getProperty(item, "system.magicalBonus") ??
-      foundry.utils.getProperty(item, "system.armor.magicalBonus") ?? 0);
-
-    if (bonus || rarities.some(rarity => !["", "none", "common"].includes(String(rarity).toLowerCase()))) return false;
-
     if (entry.requiresProficiency && actor) {
       if (entry.type === "weapon") {
         const category = String(typeValue).startsWith("simple") ? "sim" :
@@ -286,23 +282,19 @@ export class SourceRegistry {
         if (!entry.key) return true;
         if (entry.key === "sim") return String(typeValue).startsWith("simple");
         if (entry.key === "mar") return String(typeValue).startsWith("martial");
-        return typeValue === entry.key || item.identifier === entry.key ||
+        return typeValue === entry.key || stock.identifier === entry.key ||
           foundry.utils.getProperty(item, "system.type.baseItem") === entry.key;
       }
       case "armor": {
         if (item.type !== "equipment") return false;
         const map = { lgt: "light", med: "medium", hvy: "heavy", shl: "shield" };
         const expected = map[entry.key] ?? entry.key;
-        return !expected || typeValue === expected;
+        return ["light","medium","heavy","shield"].includes(typeValue) && (!expected || typeValue === expected);
       }
       case "tool":
         return item.type === "tool" && (!entry.key || typeValue === entry.key || subtype === entry.key);
       case "focus": {
-        const properties = foundry.utils.getProperty(item, "system.properties");
-        const propertyList = properties?.has ? [...properties] : Array.from(properties ?? []);
-        return ["equipment", "tool"].includes(item.type) &&
-          (propertyList.includes("foc") || typeValue === "focus" || subtype === entry.key ||
-            item.identifier?.includes(entry.key ?? "focus"));
+        return stock.categoryIds.includes(entry.key ? "spellcasting-foci-"+entry.key : "spellcasting-foci");
       }
       default:
         return false;

@@ -1,3 +1,13 @@
+## 0.12.1 — Level Up, creation and native choices
+
+- Accept native start metadata on newly applied enchantments with an unset start. Preserve explicit timing and validate mechanical fields. Handle empty trailing Darsh class bar cells during rollback and identify unresolved differences.
+- Respect the mandatory level 13 Ranger grant for Relentless Hunter in the affected PHB and SRD data. Keep optional prerequisites and other progressions protected.
+- Restart confirmed structural creation choices with a fresh draft, preserving rolls and used attempts. Revalidate open equipment choices by category and source on resume, confirmation and completion. Display package currency once.
+- Bind Agonizing Blast, Repelling Blast and Eldritch Spear to eligible Warlock cantrips using native enchantments. Remove Magical Cunning from Short Rest. Respect manual bindings.
+- Support the SRD and PHB Draconic Sorcery references for Warcraft Evoker. Keep Warcraft familiar riders Fiend-only and use the Pact action cost.
+- Expand GM fixes for summons and invocation bindings, flag missing invocations for review and protect undo.
+- Preserve advancement scroll positions, add Weapon Mastery search and filters, and preview class spell levels, shared slots and Pact Magic.
+
 ## 0.12.0 — Native advancements and Warcraft compatibility
 
 ### Character creation and Level Up

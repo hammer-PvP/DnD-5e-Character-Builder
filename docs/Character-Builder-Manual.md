@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.0.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -45,7 +45,7 @@ DAS is not a dependency. Character Builder delegates its assigned rules when the
 
 **Summons:** with DAS Full, DAS manages summon creation, ownership, permissions, folders, replacement and cleanup, including supported Primal Companion and Find Steed automation. CB retains its summon profile guard and fresh-only HP reconciliation. Existing summons are not deliberately healed. Beacon of Light retains healing propagation in CB. Polymorph and other non-Wild Shape cleanup are separate from delegated Wild Shape restoration.
 
-**Delegated rules:** Full includes Great Weapon Fighting, Thrown Weapon Fighting, Cleric/Druid Potent Spellcasting, Empowered Evocation, Bardic Inspiration, Cutting Words, Mage Armor, Lay on Hands Remove Poison, Hex, Hunter’s Mark, Weapon Mastery combat assistance, ammunition and the summon/transformation responsibilities above. Concentration and dependent effect handling, compatible maximum-healing potion automation and the Blade Ward adapter follow the relevant coverage and settings. Hex and Hunter’s Mark have independent controls. Agonizing Blast native binding, Glancing Blows, Blind Skill & Tool Checks and optional Half Long-Rest Recovery on Short Rest remain CB responsibilities. For other rules, check the actual Managed by DAS indication in the Rules Assistance window.
+**Delegated rules:** Full includes Great Weapon Fighting, Thrown Weapon Fighting, Cleric/Druid Potent Spellcasting, Empowered Evocation, Bardic Inspiration, Cutting Words, Mage Armor, Lay on Hands Remove Poison, Hex, Hunter’s Mark, Weapon Mastery combat assistance, ammunition and the summon/transformation responsibilities above. Concentration and dependent effect handling, compatible maximum-healing potion automation and the Blade Ward adapter follow the relevant coverage and settings. Hex and Hunter’s Mark have independent controls. Warlock cantrip native binding, Glancing Blows, Blind Skill & Tool Checks and optional Half Long-Rest Recovery on Short Rest remain CB responsibilities. For other rules, check the actual Managed by DAS indication in the Rules Assistance window.
 
 
 This reference accompanies the root README user guide.
@@ -177,7 +177,9 @@ Supported Ability Score methods include Point Buy, Standard Array, GM-defined Cu
 
 With **Roll** selected, each button in **Rolled Sets** shows its label and all six results in one row. If the GM allows more sets than fit, scroll horizontally through that row. Select a set and use the usual six Ability dropdowns.
 
-Confirmed creation steps remain reviewable. Returning to Ability Scores & Background, Species, Class, Spell Selection, or Starting Equipment does not discard anything and does not show a warning. A protected confirmation appears only when the player actually changes a confirmed option, including Shop purchases. After confirmation, the affected stage is unlocked, dependent choices are invalidated only when required, and the stage must be confirmed again before Character Creation can finish.
+You can review any confirmed stage and close the window to resume later. Changing confirmed ability scores, background, species, class or class identity prompts **Restart Creation**. Keeping the current choice leaves the draft intact. Restarting creates a fresh draft and discards assignments, purchases and all previous selections. Only rolled sets and the number of used attempts carry over. Select a set again to assign its six values. Changes to spell and equipment choices can be made in their own stages.
+
+For starting packages, choose mundane equipment of the requested kind. A Holy Symbol offers Amulet, Emblem or Reliquary when available. If a saved choice becomes unavailable, reopen Starting Equipment, replace the affected choice and confirm. Fixed grants and Shop purchases are separate.
 
 Character Creation Drafts are recovered by their source Actor after a reload. Character Builder also prevents multiple Builder windows for the same Actor and preserves duplicate Drafts for GM inspection instead of deleting potentially recoverable work.
 
@@ -207,6 +209,10 @@ The GM chooses one world-level progression model:
 Character Builder changes only the Advancement schedule required by the selected policy. The actual selection and grants continue through the native D&D5e AdvancementManager.
 
 ## Level Up and Multiclass
+
+In **Class Progression**, check the highest spell level for the class and any change in spell slots. Shared multiclass slots can exceed the level of spells you can learn in that class. Pact Magic has separate slots.
+
+For **Weapon Mastery**, search by name and combine Melee or Ranged with Simple or Martial. Select a weapon again to remove it. Clear resets the filters and keeps your choices.
 
 In **Spells & Features**, type part of a name in the search field beside a choice count. Each cantrip, spell, Savant, feature, target and **Known Wild Shape Forms** list has its own search. Expand **Show automatic spells** to search those entries. Searches ignore capitalization and accents. Clear the field to see the full list and restore collapsed spell levels.
 
@@ -332,7 +338,7 @@ For Short Rests, Character Keeper also surfaces optional decisions that are easy
 
 - **Arcane Recovery** and Circle of the Land **Natural Recovery** share one spell-slot selection interface. It reads the Actor's actual derived level 1–5 spell-slot maximums, enforces the feature's combined-level budget, and consumes the native Item/Activity use tracker rather than creating a Character Builder resource.
 - **Sorcerous Restoration** stages the player's intent and, only after the authoritative Short Rest succeeds, invokes the native **Restore Sorcery Points** Activity. D&D5e remains responsible for the formula and Font of Magic consumption.
-- **Magical Cunning** is a direct shortcut to the native **Regain Pact Spell Slots** Activity. Because the rite is an independent feature use rather than a Keeper rest transaction, using it is not undone if the later Short Rest is cancelled.
+- Use **Magical Cunning** directly from the Warlock sheet when you want to perform the rite. The normal Short Rest restores Pact Magic through D&D5e.
 
 ### GM Party / Group filtering
 
@@ -394,7 +400,7 @@ The current rule list includes:
 - Wizard — Empowered Evocation;
 - Bard — Bardic Inspiration hidden-outcome-safe post-roll choice and consumption;
 - Mage Armor Effect Application, including Armor of Shadows;
-- Agonizing Blast Native Binding;
+- Warlock Cantrip Native Binding;
 - Paladin — Lay on Hands: Remove Poison;
 - Contextual Roll Modifiers;
 - Source-to-Target Damage Riders (Hunter's Mark / Hex);
@@ -417,7 +423,9 @@ Post-roll providers can coordinate through `game.modules.get("dnd5e-character-bu
 
 Mage Armor is applied automatically to one eligible target after a successful use. The target cannot be wearing equipped light, medium, or heavy body armor; clothing and shields do not block the effect. A repeated cast refreshes the existing native effect instead of stacking another copy, and equipping body armor ends Mage Armor. Armor of Shadows always resolves to the Warlock using the Invocation.
 
-Agonizing Blast uses Character Builder's managed Invocation target to apply and maintain the official PHB enchantment on the selected cantrip. The native enchantment supplies the visible `, Agonizing` suffix and the dynamic `@abilities.cha.mod` damage bonus. Its reconciliation is event-driven rather than a polling loop and can be disabled independently from the other assistance rules.
+Enable **Warlock Cantrip Native Binding** to maintain Agonizing Blast, Repelling Blast and Eldritch Spear on eligible Warlock cantrips. Choose a damaging cantrip for Agonizing Blast, an attack cantrip for Repelling Blast, or a damaging cantrip with at least 10 feet of range for Eldritch Spear. Different invocations can share one cantrip. Repeating one invocation requires a different cantrip. Combat movement depends on your automation setup.
+
+With Pact of the Legion, open Find Familiar and use Summon Fel Imp or, with Call of the Void, Summon Voidwalker. These Warcraft summons use a Magic action without a spell slot and use the Fiend creature type. The ordinary summon keeps its own choices.
 
 **Weapon Mastery Chat Assistance** enriches the native D&D5e attack Activity card rather than creating a replacement card. Eligibility comes from the originating Actor's native `WeaponData.masteryOptions`; when D&D5e offers multiple mastery options, the assistance follows the mastery recorded on the actual attack roll instead of assuming the weapon's printed default. Every supported mastery is represented by a compact native content link to the D&D5e mastery reference. Graze adds a contextual damage button only after a provable miss, Cleave adds a specialized weapon-damage button alongside the native Attack/Damage controls, and Topple may display only its final calculated DC. Vex, Sap, Nick, Push, and Slow remain link-only. The service creates no persistent target, turn, distance, or Action Economy state.
 
@@ -515,7 +523,7 @@ The GM can also configure:
 
 ### Fixes & Migrations (active GM)
 
-Use this tool for an existing character whose enchantment points to an old draft, whose Warlock invocation has an incorrect acquisition level, or whose Warcraft Faithful Steed is missing its Undead option.
+Use this tool to review local effect origins, Warlock invocation levels, cantrip bindings and Warcraft summons, including the Death Knight’s Undead Steed. A missing invocation is marked for review. Inspect its acquisition history before deciding how to restore it. The scan never recreates an uncertain choice.
 
 1. Back up your world and close active character workflows. Open **Game Settings → Configure Settings → Character Builder → Fixes & Migrations** as the active GM.
 2. Click **Scan Characters**. This reads sheets without changing them. Drafts, backups and protected transactions are excluded. Entries with uncertain origins are shown for review only.
@@ -929,7 +937,7 @@ Each rule is enabled by default inside the saved rule set, but does nothing whil
   - When used, the public result reports totals only. A separate GM-only resolution may include the hidden target and Success/Failure result.
   - Uses the shared per-roll `character` phase before any `items`-phase provider. It returns its updated total without finalizing the queue early; finalization occurs only after all ordered providers/lifecycle finalizers complete. Structured `target` / `succeeded` data are internal coordination data and must not be used by providers as a player-facing prompt visibility condition.
 - **Mage Armor Effect Application:** Applies and maintains the native Mage Armor effect on eligible targets.
-- **Agonizing Blast Native Binding:** Maintains the native enchantment on the cantrip selected by the Invocation.
+- **Warlock Cantrip Native Binding:** Maintains the native enchantment on the cantrip selected by the Invocation.
 - **Paladin — Lay on Hands: Remove Poison:** After the native activity successfully spends its Lay on Hands cost, removes the native `Poisoned` status from the single recorded target using the D&D5e status API.
 - **Contextual Roll Modifiers:** Reads declarative modifiers from active effects on the roller or the single current target and applies them only to the current native roll. Blade Ward 2024 is the first official adapter (`Incoming Attack Roll -1d4`). The runtime never writes the penalty onto the attacker or weapon.
 - **Source-to-Target Damage Riders:** Appends a source document's native Damage Activity to the current Attack damage process only when that source Actor controls the matching effect on the single selected target. Hunter's Mark and Hex are the initial adapters; Foe Slayer supplies Hunter's Mark's improved native damage Activity when present. Hex also records the controller/source binding when D&D5e creates the GM-selected native `Hexed <Ability>` target effect, repairing its concentration dependency if an intermediary native usage card lost that anchor.

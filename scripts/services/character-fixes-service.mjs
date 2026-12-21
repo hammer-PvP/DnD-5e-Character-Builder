@@ -5,6 +5,9 @@ import { documentFingerprint, reconcileEmbeddedDocuments } from "../utils/embedd
 import { invocationLevels } from "./invocation-acquisition.mjs";
 import { steedIssue, projectSteed } from "./warcraft-steed-compatibility.mjs";
 
+import { AgonizingBlastBindingService as Invocations } from "./agonizing-blast-binding-service.mjs";
+import { familiarRepairs } from "./warcraft-familiars.mjs";
+
 const KEY = "characterFixBackup";
 const used = new Set();
 const raw = item => item.toObject();
@@ -44,6 +47,21 @@ export class CharacterFixesService {
           [ref.itemId],{ref,review:ref.review});
       }
       for (const item of actor.items) {
+        if (item.system?.identifier==="find-familiar") {
+          for (const repair of familiarRepairs(actor,item.toObject())) add(item.id+"."+repair.id,"familiar",
+            "Find Familiar · Restore Warcraft summon settings · "+actor.items.get(repair.owner).name,[item.id,repair.owner],{repair});
+        }
+        if (item.system?.identifier==="eldritch-invocations") {
+          for (const step of Object.values(item.toObject().system.advancement ?? {})) {
+            const replaced = JSON.stringify(step.value?.replaced ?? {});
+            for (const level of Object.values(step.value?.added ?? {})) for (const [id,source] of Object.entries(level ?? {})) {
+              if (typeof source!=="string" || !source.startsWith("Compendium.") || actor.items.has(id) || replaced.includes(id)) continue;
+              add(item.id+".missing."+id,"orphan",item.name+" · Missing item "+id+" · "+source+" · Review only",[item.id],{review:true});
+            }
+          }
+        }
+        const missing = Invocations.missingBinding(actor,item);
+        if (missing) add(item.id+".binding","binding",item.name+" · Apply to "+missing.name,[item.id,missing.id]);
         const instance = item.flags?.[MODULE_ID]?.invocationInstance;
         if (!instance) continue;
         const levels = invocationLevels(actor,item);
@@ -92,6 +110,7 @@ export class CharacterFixesService {
           for (const row of projected) records.set(row._id,row);
         }
         for (const r of valid) {
+          if (r.kind==="familiar") Object.assign(records.get(r.ids[0]).system.activities[r.repair.id],r.repair.patch);
           if (r.kind==="reference") {
             const fx = records.get(r.ref.itemId).effects.find(e=>e._id===r.ref.effectId);
             if (foundry.utils.getProperty(fx,r.ref.path)!==r.ref.before) throw new Error("Origin changed.");
@@ -113,8 +132,14 @@ export class CharacterFixesService {
           if (!same(stamp(before),stamp(snap(actor,ids)))) throw new Error("Items changed. Scan again.");
           started = true;
           await this.#write(actor,[...records.values()],before);
+          const only=new Set(valid.filter(r=>r.kind==="binding").map(r=>r.ids[0]));
+          if (only.size) {
+            const result=await Invocations.reconcileActor(actor,{only,reason:"fix",render:false});
+            if (result.applied!==only.size) throw new Error("Invocation binding could not be verified.");
+          }
           const remaining = this.inspect([actor]);
-          if (remaining.some(r=>valid.some(v=>r.id===v.id))) throw new Error("Verification failed.");
+          const failed = remaining.find(r=>valid.some(v=>r.id===v.id));
+          if (failed) throw new Error("Verification failed for "+failed.label);
           backup.after = stamp(snap(actor,ids));
           await actor.setFlag(MODULE_ID,KEY,JSON.stringify(backup));
           entry.ok=true;

@@ -17,6 +17,7 @@ const modifier = data => Object.values(data.system.advancement ?? {}).find(a => 
 export function steedIssue(actor) {
   if (!hasHeroProgression(actor,"death-knight") || !warcraftPackEnabled("dnd-world-warcraft.classes")
     || !warcraftPackEnabled("dnd-world-warcraft.actors")) return null;
+  if (!actor.items.some(i=>i.type==="class" && i.system?.identifier==="paladin" && Number(i.system?.levels)>=5)) return null;
   const owners = actor.items.filter(i => from(i) === FAITHFUL);
   const mounts = actor.items.filter(i => i.type === "spell" && i.system.identifier === "find-steed");
   if (owners.length !== 1 || mounts.length !== 1) return null;

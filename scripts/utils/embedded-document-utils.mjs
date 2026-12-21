@@ -97,7 +97,7 @@ export function fieldChanges(before, after) {
   return patch;
 }
 
-export async function reconcileEmbeddedDocuments(parent, type, desired, options, originalIds = null) {
+export async function reconcileEmbeddedDocuments(parent, type, desired, options, originalIds = null, generatedStarts = null) {
   const collection = parent.getEmbeddedCollection(type);
   const targets = new Map(desired.map(row => [row._id, row]));
   if (targets.size !== desired.length || desired.some(row => !row._id)) throw new Error(`Invalid ${type} transaction IDs.`);
@@ -117,7 +117,17 @@ export async function reconcileEmbeddedDocuments(parent, type, desired, options,
     for (const row of create) {
       const current = collection.get(row._id);
       if (!current) throw new Error(`Could not create required ${type} ${row.name ?? row._id}.`);
-      const missing = missingField(documentFields(current.toObject(), type), documentFields(row, type));
+      const actual = documentFields(current.toObject(), type);
+      const expected = documentFields(row, type);
+      // D&D5e EnchantmentData._preCreate supplies getEffectStart on applied profiles.
+      const origin = expected.system?.origin;
+      if (type === "ActiveEffect" && expected.type === "enchantment" && expected.transfer === true && expected.start == null
+        && (origin?.item || origin?.activity || expected.origin) && record(actual.start)
+        && Number.isFinite(actual.start.time)) {
+        expected.start = actual.start;
+        generatedStarts?.set(row, actual.start);
+      }
+      const missing = missingField(actual, expected);
       if (missing) throw new Error(`Created ${type} ${row.name ?? row._id} does not match the draft at ${missing}.`);
     }
   }
@@ -137,7 +147,7 @@ export async function reconcileEmbeddedDocuments(parent, type, desired, options,
       const item = collection.get(row._id);
       const effects = row.effects ?? [];
       if (!sameValue(documentList(item.toObject().effects, "ActiveEffect"), documentList(effects, "ActiveEffect"))) {
-        await reconcileEmbeddedDocuments(item, "ActiveEffect", effects, options);
+        await reconcileEmbeddedDocuments(item, "ActiveEffect", effects, options, null, generatedStarts);
       }
     }
   }

@@ -1,3 +1,4 @@
+import { rememberView,restoreView,masteryTools } from "./advancement-view.mjs";
 import { showChoiceInstruction } from "./native-choice-instructions.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { NativeAdvancementTraitCards } from "./native-advancement-trait-cards.mjs";
@@ -28,6 +29,7 @@ export class NativeAdvancementSkinService {
       // Capture only our own controls. Native flows submit on change, so even
       // an unnamed search box must never bubble a change or submit on Enter.
       const onClick = event => {
+        rememberView(state,event);
         if (this.isBusy(manager) && event.target.closest?.(".step, nav.flexrow")) {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -76,6 +78,7 @@ export class NativeAdvancementSkinService {
     const flow = current?.flow;
     if (flow !== state.flow || current !== state.step) {
       NativeAdvancementChoiceGridService.reset(state);
+      state.view = state.mastery = null;
       state.step = current;
       state.flow = flow;
       state.tab = flow?.advancement?.value?.type === "feat" ? "feats" : "asi";
@@ -90,6 +93,7 @@ export class NativeAdvancementSkinService {
     if (form && flow.advancement.allowFeat && !flow.advancement.isEpicBoon) this.#installASI(form, state);
     showChoiceInstruction(step, flow, state.tab);
     NativeAdvancementTraitCards.sync(step, flow);
+    masteryTools(step,flow,state);
     const lists = [...step.querySelectorAll(".items-section .item-list")];
     const itemChoices = lists.flatMap(list => [...list.querySelectorAll(":scope > li.item[data-uuid]")]);
     if (itemChoices.length) {
@@ -99,6 +103,7 @@ export class NativeAdvancementSkinService {
     NativeAdvancementChoiceGridService.sync(manager, step, state);
     this.#installSkip(root, step, manager);
     this.#labelNavigation(root);
+    if (!state.candidates || state.candidates.eligible) restoreView(state);
   }
 
   static #installHeader(root, manager, step) {
@@ -328,7 +333,7 @@ export class NativeAdvancementSkinService {
       return;
     }
     const trait = target.closest('[data-cb-trait-select]');
-    if (trait) {
+    if (trait && !trait.classList.contains("cb-mastery-selected")) {
       event.preventDefault();
       event.stopPropagation();
       NativeAdvancementTraitCards.choose(trait);

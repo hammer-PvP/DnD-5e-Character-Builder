@@ -1,3 +1,4 @@
+import { targetRules, bindings } from "./invocation-targets.mjs";
 import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
 import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { invocationLevels } from "./invocation-acquisition.mjs";
@@ -508,7 +509,7 @@ export class LevelUpRulesService {
     }
     const allInvocationSelections = invocationReplacementSelection
       ? [...invocationSelections, invocationReplacementSelection] : invocationSelections;
-    this.#validateInvocations(context.invocations, allInvocationSelections);
+    this.#validateInvocations(context.invocations, allInvocationSelections,replaceInvocationId);
     this.#validatePendingInvocationTargets(context.invocations, allInvocationSelections, pendingInvocationCantrips);
     this.#validateInvocationTargetSurvival(
       context.invocations,
@@ -1172,7 +1173,7 @@ export class LevelUpRulesService {
     const candidates = new Map();
     for (const item of draft.items.filter(item => item.type === "spell" && Number(item.system?.level ?? 0) === 0)) {
       const classIdentifier = this.#spellClassIdentifier(item, draft);
-      if (classIdentifier !== "warlock" || !this.#spellDealsDamage(item)) continue;
+      if (classIdentifier !== "warlock" || !targetRules(item).length) continue;
       const identifier = String(item.system?.identifier ?? "");
       if (!identifier) continue;
       const candidate = candidates.get(identifier) ?? {
@@ -1185,6 +1186,7 @@ export class LevelUpRulesService {
         eligible: true,
         acquisitions: []
       };
+      candidate.rules = targetRules(item).join("|");
       candidate.acquisitions.push({
         itemId: item.id,
         providerItemIds: this.#spellProviderItemIds(item)
@@ -1198,7 +1200,7 @@ export class LevelUpRulesService {
     for (const option of pendingCantripOptions) {
       if (!option?.identifier) continue;
       const document = await fromUuid(option.uuid);
-      if (!document || !this.#spellDealsDamage(document)) continue;
+      if (!document || !targetRules(document).length) continue;
       const candidate = candidates.get(option.identifier) ?? {
         identifier: option.identifier,
         name: option.name,
@@ -1210,6 +1212,7 @@ export class LevelUpRulesService {
         eligible: false,
         acquisitions: []
       };
+      candidate.rules ??= targetRules(document).join("|");
       candidate.uuid ??= option.uuid;
       candidate.pendingSelectable = true;
       candidate.pendingSelected = selectedPending.has(option.identifier);
@@ -1657,10 +1660,11 @@ export class LevelUpRulesService {
     if (invalid) throw new Error(`A selected ${label} is not available from the enabled prioritized source list.`);
   }
 
-  static #validateInvocations(context, selections) {
+  static #validateInvocations(context, selections,removed) {
     const byUuid = new Map(context.options.map(option => [option.uuid, option]));
     const seen = new Map();
-    const targets = new Set();
+    const targets = new Set((context.replacement?.existing ?? []).filter(r=>r.id!==removed && r.targetIdentifier)
+      .map(r=>r.identifier+":"+r.targetIdentifier));
     for (const selection of selections) {
       const option = byUuid.get(selection.uuid);
       if (!option) throw new Error("A selected Eldritch Invocation is not available from the enabled sources.");
@@ -1673,10 +1677,10 @@ export class LevelUpRulesService {
       if (count > 1 && !option.repeatable) throw new Error(`${option.name} cannot be selected more than once.`);
       if (option.targetCantrip) {
         if (!selection.targetIdentifier) throw new Error(`Choose the cantrip augmented by ${option.name}.`);
-        if (!context.targetCantrips.some(cantrip => cantrip.identifier === selection.targetIdentifier)) {
+        if (!context.targetCantrips.some(cantrip => cantrip.identifier === selection.targetIdentifier && (!bindings.has(option.identifier) || cantrip.rules?.split("|").includes(option.identifier)))) {
           throw new Error(`The selected cantrip is not eligible for ${option.name}.`);
         }
-        const key = `${option.uuid}:${selection.targetIdentifier}`;
+        const key = `${option.identifier}:${selection.targetIdentifier}`;
         if (targets.has(key)) throw new Error(`${option.name} must target a different cantrip each time it is selected.`);
         targets.add(key);
       }
@@ -2068,18 +2072,8 @@ export class LevelUpRulesService {
 
   static #invocationTargetsCantrip(document) {
     const identifier = String(document.system?.identifier ?? this.#slug(document.name));
-    return ["agonizing-blast", "repelling-blast"].includes(identifier)
+    return bindings.has(identifier)
       || /choose one of your known warlock cantrips/i.test(document.system?.description?.value ?? "");
-  }
-
-  static #spellDealsDamage(document) {
-    const activities = document.system?.activities;
-    const rows = activities?.values ? [...activities.values()] : Object.values(activities ?? {});
-    if (rows.some(activity => {
-      const parts = activity.damage?.parts;
-      return (parts?.size ?? parts?.length ?? 0) > 0 || activity.damage?.includeBase;
-    })) return true;
-    return /\bdamage\b/i.test(document.system?.description?.value ?? "");
   }
 
   static #cantripScalingThreshold(level) {

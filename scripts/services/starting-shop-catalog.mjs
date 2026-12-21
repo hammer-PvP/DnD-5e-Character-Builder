@@ -60,7 +60,7 @@ function values(value) {
 }
 
 // Run the same checks on the index and on the resolved document at checkout.
-export function startingShopOffer(item) {
+export function mundaneStock(item) {
   const system = item?.system;
   if (!system || system.container) return null;
   const entry = stock.get(item.type + ":" + String(system.identifier ?? "").trim());
@@ -71,6 +71,13 @@ export function startingShopOffer(item) {
   if (Number(system.magicalBonus) || Number(system.armor?.magicalBonus)) return null;
   if (system.attunement && !["none", "0"].includes(String(system.attunement))) return null;
 
+  return entry;
+}
+
+export function startingShopOffer(item) {
+  const entry = mundaneStock(item);
+  if (!entry) return null;
+  const system = item.system;
   const rate = CURRENCY_CP[String(system.price?.denomination ?? "").toLowerCase()];
   const price = Number(system.price?.value) * rate;
   const priceCp = Math.round(price);

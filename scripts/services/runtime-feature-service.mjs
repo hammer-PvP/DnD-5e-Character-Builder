@@ -236,9 +236,7 @@ export class RuntimeFeatureService {
   }
 
   static async invokeNativeFeature(actor, actionId) {
-    if (actionId === "magical-cunning") {
-      return RestDecisionAssistanceService.invokeImmediateNative(actor, actionId);
-    }
+
     const feature = this.#feature(actor, actionId);
     if (!feature) throw new Error("The source-native feature could not be found on this Actor.");
     const activityNames = {

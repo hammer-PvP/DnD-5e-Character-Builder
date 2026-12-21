@@ -1,5 +1,5 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.0";
+export const MODULE_VERSION = "0.12.1";
 export const MODULE_BUILD = "native-advancement-release";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
@@ -126,8 +126,8 @@ export const RULES_ASSISTANCE_DEFINITIONS = Object.freeze([
   Object.freeze({
     key: "agonizingBlastNativeBinding",
     ruleId: "agonizing-blast-native-binding",
-    label: "Agonizing Blast Native Binding",
-    description: "Maintains the native enchantment on the cantrip selected by the Invocation.",
+    label: "Warlock Cantrip Native Binding",
+    description: "Maintains Agonizing Blast, Repelling Blast and Eldritch Spear on their selected cantrips.",
     tag: "Native Binding"
   }),
   Object.freeze({

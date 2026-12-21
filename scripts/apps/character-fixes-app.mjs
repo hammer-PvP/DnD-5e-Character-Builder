@@ -16,7 +16,7 @@ export class CharacterFixesApp extends ApplicationV2 {
     let report = null;
     while (true) {
       const backups = Fixes.backups();
-      const intro = "<p>Scan character sheets for incorrect effect origins, invocation levels and missing Undead Steed grants. Scanning is read-only. Drafts, backups and active transactions are excluded.</p>";
+      const intro = "<p>Scan character sheets for incorrect effect origins, invocation levels, missing cantrip enchantments and Warcraft summons. Missing invocation records require manual review. Scanning is read-only. Drafts, backups and active transactions are excluded.</p>";
       const findings = report === null ? "" : report.length ?
         '<div class="cb-fix-rows">'+report.map((row,i)=>
           '<label><input type="checkbox" name="fix" value="'+i+'" '+(row.review?"disabled":"")+'><span><strong>'+esc(row.name)+'</strong><br>'+esc(row.label)+'</span></label>'

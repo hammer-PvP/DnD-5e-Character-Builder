@@ -1,3 +1,4 @@
+import { restoreView } from "./advancement-view.mjs";
 import { mountFeatFilters } from "./native-feat-filters.mjs";
 import { NativeAdvancementCandidates as Candidates } from "./native-advancement-candidates.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
@@ -101,6 +102,7 @@ export class NativeAdvancementChoiceGridService {
       this.#render(view);
       // The native flow sets its height before the async index resolves.
       manager.setPosition?.();
+      restoreView(state);
       if (skipped && !request.warned) {
         request.warned = true;
         console.warn(`dnd5e-character-builder | Skipped ${skipped} items with unreadable prerequisites in ${flow.advancement.name}.`);

@@ -1,3 +1,4 @@
+import { prepareFamiliars } from "./warcraft-familiars.mjs";
 import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { activeWarcraft } from "./warcraft-progression-service.mjs";
 import { documentFingerprint, fieldChanges, reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
@@ -97,6 +98,7 @@ export class LevelUpCommitService {
       const managedIds = new Set(managed.map(item => item.id));
       const itemData = draft.items.filter(item => !isManagedInspiration(item) && !managedIds.has(item.id))
         .concat(managed).map(item => item.toObject());
+      prepareFamiliars(draft,itemData);
       InternalActorReferenceRebindingService.prepare(actor, draft, draftData, itemData);
       const revisions = state.sourceItemRevisions;
       const originalIds = revisions ? new Set(Object.keys(revisions)) : null;
@@ -293,10 +295,19 @@ export class LevelUpCommitService {
 
       await progress(96, "Rolling Back", `A failure occurred during ${stage}. Restoring the original Actor.`);
       try {
-        await this.#restore(actor, snapshot, token, attemptedItemIds);
+        const generatedStarts = await this.#restore(actor, snapshot, token, attemptedItemIds);
+        // Only timestamps observed during this specific recreation are allowed.
+        // Verify against a temporary copy. The safety snapshot stays immutable.
+        if (generatedStarts.size) {
+          const expected = {...snapshot,items:snapshot.items.map(item=>({...item,
+            effects:item.effects.map(e=>generatedStarts.has(e) ? {...e,start:generatedStarts.get(e)} : e)
+          }))};
+          snapshotFingerprint = this.#fingerprint(expected);
+        }
         const restoredFingerprint = this.#fingerprint(this.#actorSnapshot(actor));
         if (restoredFingerprint !== snapshotFingerprint) {
-          throw new Error("The post-rollback Actor does not match the pre-commit safety snapshot.");
+          const path = firstDifference(JSON.parse(snapshotFingerprint), JSON.parse(restoredFingerprint));
+          throw new Error("Rollback mismatch after " + stage + " at " + path);
         }
         // A verified rollback may have recreated an Item with a new database
         // timestamp. Rebase only revisions the original draft actually tracked.
@@ -336,7 +347,7 @@ export class LevelUpCommitService {
         }
         await progress(100, "Critical Rollback Failure", "The Actor could not be verified after rollback. GM intervention is required.");
         const backupReference = safetyBackup ? ` Safety backup Actor: ${safetyBackup.name}.` : "";
-        const critical = new Error(`Critical Level Up rollback failure. Character Builder changes are locked for this Actor. The GM must restore the Actor from the preserved safety backup before continuing.${backupReference}`);
+        const critical = new Error(`Critical Level Up rollback failure. Character Builder changes are locked for this Actor. GM review required. Use Recover Failed Level Up or inspect the backup. ${rollbackError.message}${backupReference}`);
         critical.cause = rollbackError;
         critical.criticalRollback = true;
         critical.commitStage = stage;
@@ -586,11 +597,31 @@ export class LevelUpCommitService {
     });
     const update = fieldChanges(actorFields(this.#documentSource(actor)), actorFields(snapshot));
     if (Object.keys(update).length) await actor.update(update, options);
-    await reconcileEmbeddedDocuments(actor, "Item", itemData, options, attemptedItemIds);
+    const generatedStarts = new Map();
+    await reconcileEmbeddedDocuments(actor, "Item", itemData, options, attemptedItemIds, generatedStarts);
     await reconcileEmbeddedDocuments(actor, "ActiveEffect", effectData, options, new Set());
+    return generatedStarts;
   }
 
   static #fingerprint(snapshot) {
-    return documentFingerprint(snapshot, "Actor");
+    return rollbackFingerprint(snapshot);
   }
+}
+
+export function rollbackFingerprint(snapshot) {
+  // Compare plain snapshots only. Never write normalized layout data to the Actor.
+  const layout = snapshot.flags?.["darsh-dnd-ui"]?.layout?.cells?.tab_class;
+  if (!Array.isArray(layout)) return documentFingerprint(snapshot, "Actor");
+  const data = JSON.parse(documentFingerprint(snapshot, "Actor"));
+  const cells = data.flags["darsh-dnd-ui"].layout.cells.tab_class;
+  while (cells.length && cells.at(-1) === null) cells.pop();
+  return JSON.stringify(data);
+}
+function firstDifference(a,b,path="Actor") {
+  if (a && b && typeof a==="object" && typeof b==="object") {
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (JSON.stringify(a[key])!==JSON.stringify(b[key])) return firstDifference(a[key],b[key],path+"."+(a[key]?._id ?? key));
+    }
+  }
+  return path;
 }

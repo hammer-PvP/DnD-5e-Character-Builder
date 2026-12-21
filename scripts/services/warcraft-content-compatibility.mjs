@@ -26,12 +26,18 @@ for (const [identity, spells] of Object.entries({
   evoker: "AzureStrik AzureSweep BlisteScal BreathEons DreamBreat DreamFligh EbonMight0 Emberstorm EmeralBlos Eruption00 LayWaste00 LivingFlam Rescue0000 ShatteStar TimeDilati Upheaval00"
 })) for (const id of spells.split(" ")) exclusive.set("wowspl"+id,identity);
 
+export function heroSubclass(variant, uuid) {
+  return Boolean(uuid && (uuid===variant?.subclass ||
+    (variant?.identifier==="evoker" && variant.subclass===heroes.evoker[1] &&
+     uuid==="Compendium.dnd5e.classes24.Item.phbscrDraconicSo")));
+}
+
 export function hasHeroProgression(actor, key) {
   const [identifier, subclass] = heroes[key];
   const items = Array.from(actor?.items ?? []);
   const cls = items.find(i => i.type === "class" && i.system?.identifier === identifier);
   if (!cls || (key === "evoker" && cls.flags?.[WOW]?.heroClass !== key)) return false;
-  return items.some(i => i.type === "subclass" && i.system?.classIdentifier === identifier && source(i) === subclass);
+  return items.some(i => i.type === "subclass" && i.system?.classIdentifier === identifier && heroSubclass({identifier:key,subclass},source(i)));
 }
 
 export function eligibleWarcraftSpell(actor, spell) {

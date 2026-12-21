@@ -1,4 +1,4 @@
-import { eligibleWarcraftSpell } from "./warcraft-content-compatibility.mjs";
+import { eligibleWarcraftSpell, heroSubclass } from "./warcraft-content-compatibility.mjs";
 export { eligibleWarcraftSpell };
 import { heroDialog } from "./warcraft-hero-dialog.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
@@ -101,7 +101,7 @@ export async function effectiveWarcraftAdvancements(actor, owner, sourceDocument
   const selection = cls?.flags?.[WOW]?.heroClass;
   const variant = optionsFor(identifier, registry).find(row => row.identifier === selection);
   const replacements = owner.type === "class" ? variant?.replacedClassFeatures
-    : (sourceOf(owner) === variant?.subclass ? variant?.replacedSubclassFeatures : null);
+    : (heroSubclass(variant,sourceOf(owner)) ? variant?.replacedSubclassFeatures : null);
   if (replacements) {
     await replaceGrants(data, replacements);
     changed = true;
@@ -280,7 +280,7 @@ export function nativeHeroChoice(manager, cls, level, registry) {
   function renderSharedChoice(application, element) {
     if (application !== flow) return;
     const { uuid, document: subclass } = flow.advancement.value;
-    const variant = variants.find(row => row.subclass === uuid && row.replacedSubclassFeatures);
+    const variant = variants.find(row => heroSubclass(row,uuid) && row.replacedSubclassFeatures);
     const previous = element.querySelector("[data-cb-shared-subclass]");
     previous?.remove();
     if (!variant || !subclass) {
@@ -341,12 +341,15 @@ export function nativeHeroChoice(manager, cls, level, registry) {
           }
         }
       }
+      if (apply && variant.identifier==="evoker" && !edits.length && !Object.values(records).some(r=>
+        r.configuration?.items?.some?.(i=>Object.values(variant.replacedSubclassFeatures?.[r.level] ?? {}).includes(i.uuid))))
+        throw new Error("Unable to identify the Evoker grants. Check Warcraft and Draconic Sorcery sources.");
       if (!manager.rendered || manager.step !== step || flow.advancement.value.document?.id !== subclass.id) return false;
       originalEntries.set(subclass.id, edits);
       subclass.updateSource({ "system.advancement": records });
       flow.retainedData = null;
     }
-    accepted = { id: subclass.id, uuid: variant.subclass, variant: apply ? variant : null };
+    accepted = { id: subclass.id, uuid: flow.advancement.value.uuid, variant: apply ? variant : null };
     return true;
   }
 
@@ -356,13 +359,13 @@ export function nativeHeroChoice(manager, cls, level, registry) {
       if (manager.step !== step) return null;
       accepted = null;
       const { document: subclass, uuid } = flow.advancement.value;
-      const variant = variants.find(row => row.subclass === uuid);
+      const variant = variants.find(row => heroSubclass(row,uuid));
       return variant && subclass ? review(variant, subclass) : null;
     },
     async finish(actor) {
       const owner = actor.items.get(cls.id);
       const receipt = readAdvancementRecords(owner)[flow.advancement.id]?.value;
-      if (!variants.some(row => row.subclass === receipt?.uuid)) return;
+      if (!variants.some(row => heroSubclass(row,receipt?.uuid))) return;
       if (receipt.document !== accepted?.id || receipt.uuid !== accepted?.uuid) {
         throw new Error("The native subclass changed during progression. Restart class selection to review it.");
       }

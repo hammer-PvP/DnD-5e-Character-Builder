@@ -1,3 +1,4 @@
+import { prepareFamiliars } from "./warcraft-familiars.mjs";
 import { stampInitialInvocations } from "./invocation-acquisition.mjs";
 import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
@@ -94,6 +95,7 @@ export class ActorCommitService {
         return source;
       });
       stampInitialInvocations(itemData, transactionId);
+      prepareFamiliars(draft,itemData);
       InternalActorReferenceRebindingService.prepare(actor, draft, {...draftData, prototypeToken}, itemData);
       const baseUpdate = this.#flattenForUpdate({
         system: draftData.system,
