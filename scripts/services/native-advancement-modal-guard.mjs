@@ -3,6 +3,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { LibWrapperService } from "./lib-wrapper-service.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { ModalStackService } from "./modal-stack-service.mjs";
+import { NativeAdvancementSkinService } from "./native-advancement-skin-service.mjs";
 
 const ADVANCEMENT_NAV_ACTIONS = new Set(["previous", "restart", "next", "complete"]);
 const ADVANCEMENT_LOADING_WARNING_MS = 10000;
@@ -153,6 +154,7 @@ export class NativeAdvancementModalGuard {
       active.completionHook = completionHook;
 
       renderHook = Hooks.on("renderApplicationV2", app => {
+        NativeSourceSelectionService.styleBrowser(app);
         if (app !== manager && app?.advancement?.actor === manager.clone && Array.isArray(app.pool)) {
           try { NativeSourceSelectionService.filterPool(app, manager); }
           catch (error) { console.error(`${MODULE_ID} | Native choice display filtering failed.`, error); }
@@ -312,6 +314,7 @@ export class NativeAdvancementModalGuard {
   static #release(active) {
     if (!active || active.released) return;
     active.released = true;
+    NativeAdvancementSkinService.release(active.manager);
 
     if (active.completionHook !== null) Hooks.off("dnd5e.advancementManagerComplete", active.completionHook);
     if (active.renderHook !== null) Hooks.off("renderApplicationV2", active.renderHook);
@@ -376,6 +379,11 @@ export class NativeAdvancementModalGuard {
 
       const managerElement = active.manager?.element;
       if (!(managerElement instanceof HTMLElement) || !managerElement.isConnected || !managerElement.contains(target)) return;
+      if (NativeAdvancementSkinService.isBusy(active.manager)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       const ready = this.#isCurrentStepReady(active);
       const complete = ready && this.#isCurrentStepComplete(active);
       const forward = action === "next" || action === "complete";
@@ -461,6 +469,9 @@ export class NativeAdvancementModalGuard {
     if (!(managerElement instanceof HTMLElement) || !managerElement.isConnected) return;
 
     this.#ensureReadinessObserver(active, managerElement);
+    // Child Advancement flows can render after the manager shell. Skin them
+    // when their actual DOM arrives, never by modifying native templates.
+    NativeAdvancementSkinService.sync(active.manager);
     const stepKey = this.#readinessStepKey(active.manager?.step);
     if (stepKey !== active.readinessStepKey) {
       active.readinessStepKey = stepKey;
@@ -598,6 +609,14 @@ export class NativeAdvancementModalGuard {
       return Boolean(value.document);
     }
 
+    // A tab alone is not a choice. Use the flow's own remaining points,
+    // excluding locked and fixed grants, and its actual embedded Feat.
+    if (flow.element?.querySelector?.(".cb-native-asi-tabs") && advancement.allowFeat && !advancement.isEpicBoon) {
+      if (value.type === "feat") return Boolean(flow.feat?.item);
+      if (value.type === "asi") return flow.points?.available === 0;
+      return false;
+    }
+
     // Unknown Advancement types remain under native authority and the final
     // Character Builder completeness gate. Never invent a requirement here.
     return true;
@@ -678,7 +697,8 @@ export class NativeAdvancementModalGuard {
 
   static #renderReadinessStatus(managerElement, mode = "loading") {
     if (!(managerElement instanceof HTMLElement) || !managerElement.isConnected) return;
-    const nav = managerElement.querySelector("nav");
+    const nav = [...managerElement.querySelectorAll("nav")].find(candidate =>
+      candidate.querySelector('[data-action="next"], [data-action="complete"]'));
     if (!nav) return;
 
     let status = managerElement.querySelector("[data-cb-advancement-loading-status]");
@@ -738,6 +758,7 @@ export class NativeAdvancementModalGuard {
     if (!(managerElement instanceof HTMLElement) || !managerElement.isConnected) return;
 
     this.#activateModal(active);
+    NativeAdvancementSkinService.sync(active.manager);
     this.#syncStepReadiness(active);
 
     // A Compendium Browser, picker, or dialog opened by the Advancement is a

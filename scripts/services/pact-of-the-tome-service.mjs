@@ -1,3 +1,4 @@
+import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
@@ -54,7 +55,7 @@ export class PactOfTheTomeService {
       unavailable.set(identifier, "Already selected or prepared through another Warlock spell choice.");
     }
 
-    const preferred = await this.#allClassSpellPool(registry);
+    const preferred = await this.#allClassSpellPool(registry, actor);
     const cantrips = [];
     const rituals = [];
     for (const option of preferred) {
@@ -568,7 +569,7 @@ export class PactOfTheTomeService {
   }
 
 
-  static async #allClassSpellPool(registry) {
+  static async #allClassSpellPool(registry, actor) {
     const classIdentifiers = [
       "bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"
     ];
@@ -582,11 +583,8 @@ export class PactOfTheTomeService {
     for (const classIdentifier of classIdentifiers) {
       const list = spellLists.forType("class", classIdentifier);
       if (!list) continue;
-      for (const index of list.indexes ?? []) {
-        const identifier = String(index.system?.identifier ?? "");
-        if (!identifier || byIdentifier.has(identifier)) continue;
-        const option = registry.preferredOption("spell", identifier);
-        if (option) byIdentifier.set(identifier, option);
+      for (const option of preferredClassSpells(list,registry,classIdentifier,actor)) {
+        if (!byIdentifier.has(option.identifier)) byIdentifier.set(option.identifier,option);
       }
     }
     return [...byIdentifier.values()].sort((a, b) => {

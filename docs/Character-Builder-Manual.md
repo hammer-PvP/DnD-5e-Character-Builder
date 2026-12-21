@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.11.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.0.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -64,7 +64,7 @@ It uses the official D&D5e documents and native Advancement system as its rules 
 
 ## Compatibility
 
-- Foundry VTT 14.367 or newer within v14 (manifest verified: 14.370)
+- Foundry VTT 14.367 or newer within v14 (verified for Foundry 14)
 - D&D5e 6.0.0–6.1.999 (manifest verified: 6.1.1)
 - Player's Handbook 2024 content package
 - SRD 5.2 Modern
@@ -73,15 +73,21 @@ It uses the official D&D5e documents and native Advancement system as its rules 
 
 ## Installation
 
-Install the module through Foundry's package browser, or use the manifest URL published on the module page.
+1. Back up the world. In Foundry Setup, open **Add-on Modules → Install Module**.
+2. Paste the following manifest URL into **Manifest URL** and click **Install**.
 
-### Required dependency: libWrapper
+   `https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/latest/download/module.json`
+
+3. Install libWrapper if Foundry prompts you. Open your world and enable both **libWrapper** and **Character Builder (DnD 5e)** under **Manage Modules**.
+4. Check the version in Manage Modules, then configure content sources and the rules for your campaign.
+
+For a manual installation, stop Foundry and extract `dnd5e-character-builder.zip` into `Data/modules/dnd5e-character-builder/`. Check that the folder contains `module.json`, `scripts/`, `templates/` and `styles/` directly. Keep the previous installation outside the modules folder. To roll back, restore that folder and the matching world backup.
+
+### Required dependency on libWrapper
 
 Character Builder requires **libWrapper 1.13.5.1 or newer**. The dependency is declared in `module.json` with its official manifest URL, allowing Foundry to resolve and install it with Character Builder. A world cannot enable Character Builder while the required dependency is missing or inactive.
 
-Official libWrapper project:
-
-`https://github.com/ruipin/fvtt-lib-wrapper`
+See the [official libWrapper project](https://github.com/ruipin/fvtt-lib-wrapper) for installation help.
 
 libWrapper coordinates the module's required D&D5e method wrapper with other packages and provides conflict diagnostics to the Game Master. Character Builder does not directly replace Foundry or D&D5e prototype methods.
 
@@ -200,12 +206,6 @@ The GM chooses one world-level progression model:
 
 Character Builder changes only the Advancement schedule required by the selected policy. The actual selection and grants continue through the native D&D5e AdvancementManager.
 
-### Long Rest options
-
-In **Character Builder Settings → Character Keeper**, clear **Manage Portent at Long Rest** and save if DAS handles the dice. The default is on for existing worlds. Reopen Character Keeper to refresh the action list. Turning the option off skips pending Portent choices while keeping other rest actions available.
-
-When a managed Long Rest fills your HP and an Item Creator meal then increases your maximum, Character Keeper carries full health over to the new maximum. It leaves existing damage and temporary HP alone.
-
 ## Level Up and Multiclass
 
 In **Spells & Features**, type part of a name in the search field beside a choice count. Each cantrip, spell, Savant, feature, target and **Known Wild Shape Forms** list has its own search. Expand **Show automatic spells** to search those entries. Searches ignore capitalization and accents. Clear the field to see the full list and restore collapsed spell levels.
@@ -228,6 +228,28 @@ It supports:
 - class-owned and feature-owned spells;
 - final review and protected commit.
 
+### Compare classes before committing
+
+In **Level Up → Class → Add Multiclass**, select **View** next to an eligible class. Scroll through the class list and the preview independently. If Warcraft identities are available, use the buttons under the preview to compare them with the base class. Choose **Confirm** for the class shown when you are ready. A locked Hit Die roll stays locked when you restart class selection.
+
+### Warcraft identities and spells
+
+Enable the Warcraft module and the relevant packs in **D&D5e Content Sources**. A Wizard can learn an eligible Mage spell without changing identity. The same principle applies to Cleric and Priest, Ranger and Hunter, Fighter and Warrior, and Barbarian and Shaman. The character still needs the appropriate spellcasting feature, spell level and acquisition method. A class name alone grants no subclass features.
+
+| Exclusive spell list | Required progression |
+| --- | --- |
+| Death Knight | Paladin with Oath of the Ebon Blade |
+| Demon Hunter | Ranger with the Demon Hunter subclass |
+| Evoker | Sorcerer with Draconic Sorcery and the Warcraft Evoker identity |
+
+A Wizard specializing in Evocation does not qualify for Warcraft Evoker spells. Species and feature grants follow their own sources. For example, a Paladin without the Death Knight progression cannot select Death Grip as an ordinary class spell.
+
+With the Warcraft spell source active, check the Wizard list for Create Food and Water, Flame Strike and Heroes’ Feast. Check the Cleric list for Mind Sliver, Blur, Levitate, Haste, Summon Undead, Dominate Person and Dominate Monster. The spell document must be available in an enabled pack. Each spell appears once, subject to the usual rules for learning or preparing it.
+
+### Summoning a Death Knight's steed
+
+At Paladin level 5, open the **Find Steed** spell granted by Warcraft **Faithful Steed**. Choose **Summon Undead Steed** to spend a spell slot, or **Summon Undead Steed (free casting)** to use the feature's free casting. The regular and Undead versions draw on the same free use. The original steed choices remain available. If an existing Death Knight lacks the Undead choice, ask the active GM to scan the sheet under **Fixes & Migrations**.
+
 ### Subclass review before continuing
 
 When native D&D5e Advancement creates a new Subclass Item during Level Up, Character Builder deliberately remains on **Class Progression**. The selected subclass's own document supplies a richer review panel with its description, the features granted at the current Class level, and the source-authored Advancement progression at later Class levels. The player explicitly chooses **Continue Level Up** after reviewing the package; normal levels with no new subclass continue through the existing flow unchanged.
@@ -242,7 +264,7 @@ The module distinguishes:
 - **ASI +2:** only the generic Ability Score Improvement option that grants two points;
 - **Epic Boon:** its own configured and level-gated category.
 
-The native Advancement browser is not filtered or modified. Character Builder validates the completed choice on the draft and asks the player to choose again when the GM configuration does not authorize it.
+Character Builder checks the completed choice on the draft against the GM’s feat settings. Its source priority applies to supported advancement pickers. Independently opened Compendium Browsers keep their normal behavior.
 
 
 ### Always Prepared spell ownership
@@ -462,7 +484,7 @@ Character Builder reads enabled compendia instead of rebuilding or cloning their
 
 The optional **Starting Equipment Shop** uses a fixed book preference for its curated inventory. Native activation and player access still apply. See **Buying additional starting equipment** above.
 
-Upgrading keeps native source settings untouched. The 0.10.6 per-compendium priority is consolidated at the first saved position of each book/package. All enabled compendiums in a source share one position; a disabled pack stays disabled, even if other packs in the source are enabled. Temporarily disabled sources retain their saved positions and new enabled sources append. The catalog refreshes when the next Builder, Level Up or Keeper context is loaded; reopen an already open selection when changing sources mid-workflow. A world reload is not needed under the normal native source setting contract.
+All enabled compendiums in a source share one position. A disabled pack stays disabled even if other packs in that source are enabled. Use **Feat filters** to narrow a single choice to an individual compendium. Temporarily disabled sources retain their saved positions and new enabled sources append. The catalog refreshes when the next Builder, Level Up or Keeper context is loaded; reopen an already open selection when changing sources mid-workflow. A world reload is not needed under the normal native source setting contract.
 
 A mandatory ItemGrant can resolve an exact authored dependency even when that dependency's compendium is disabled for browsing. A disabled elective choice is rejected rather than silently exchanged for a different UUID. This preserves native Advancement receipts. Existing committed characters are not rewritten.
 
@@ -490,6 +512,18 @@ The GM can also configure:
 - optional half Long-Rest recovery on Short Rest and its server-time cooldown;
 - optional deterministic dice assistance;
 - tutorial display controls.
+
+### Fixes & Migrations (active GM)
+
+Use this tool for an existing character whose enchantment points to an old draft, whose Warlock invocation has an incorrect acquisition level, or whose Warcraft Faithful Steed is missing its Undead option.
+
+1. Back up your world and close active character workflows. Open **Game Settings → Configure Settings → Character Builder → Fixes & Migrations** as the active GM.
+2. Click **Scan Characters**. This reads sheets without changing them. Drafts, backups and protected transactions are excluded. Entries with uncertain origins are shown for review only.
+3. Check the fixes you want. Use **Select All** or **Clear Selection** as needed. Click **Run Selected Fixes**, review the count and confirm. The module rechecks the data and reports the outcome for each character.
+4. Inspect the result on the character sheet. For a Warlock, check the chosen cantrip and the companion effect on Find Familiar. For a Death Knight, open Find Steed and inspect the casting options.
+5. To revert, select the character under **Last fix per character** and click **Undo Last Fix**. Each run replaces the previous recovery point for that character. Undo restores only the affected items and is blocked if they have changed since the fix. Keep the world backup for older changes.
+
+Repairs run only when the GM confirms them. This tool leaves source compendiums untouched. Use **Review Character Metadata** for leftover draft or safety markers.
 
 ### Character Data Normalizer (GM)
 
@@ -1041,3 +1075,34 @@ When a noncasting parent Class gains spellcasting through its selected Subclass,
 If no usable list can be resolved, the Spells & Features step displays an explicit diagnostic and cannot be confirmed. Generic parsing of arbitrary prose is deliberately not attempted: only a uniquely named class spell list verified in D&D5e's native registry qualifies. Native ScaleValues remain authoritative over contradictory descriptive prose.
 
 Existing official third-caster subclass compatibility and fixed Feature grants remain intact; Character Builder does not modify the source module's Items or replace native D&D5e Advancement.
+
+
+## Native advancement choices
+
+When you create a character or level up through Character Builder, the D&D5e advancement dialog uses the same visual style as the builder. The game's advancement still applies the choices to the draft.
+
+- **Human Versatile, Eldritch Invocations and subclasses.** Select a square to choose an item. Click the icon or name to inspect the item. The book appears below the name. Use search to narrow the list. Clear it to see the remaining options. Your selections stay in the current step.
+- **Sources.** D&D5e Content Sources controls which packs are available. Source Priority determines which eligible copy appears when more than one source supplies the same identifier. Subclasses also match the parent class. If a source recommends an item such as Skilled, look for its existing card above the additional choices.
+- **Change a choice.** Use the original checkbox or remove button on a selected item. After you reach the limit, remove a choice to see available alternatives again.
+- **Ability Scores and Feats.** For a class advancement offering both choices, select Ability Score Improvement and allocate the points, or open Feats and choose a feat. Changing tabs clears the previous alternative on the draft, including points assigned in that step. A feat's own ability increase is a separate advancement.
+- **Skills, tools, languages and size.** Click anywhere on a card. Languages follow the groups defined in the native list. Fixed grants remain on the character. When a choice cannot use cards, the native control remains available.
+- **Compendium Browser.** The native browse action remains available on supported open selections. Use it for additional filters or if the inline list cannot load. Browsers opened independently of Character Builder keep their usual appearance.
+- **Skip optional grants.** This action appears only when all grants are optional and none are selected. Required choices must be completed.
+
+### Reading an advancement
+
+Read the gold number first. **Choose 2 skills** means you need to select two skills. A counter of **1 / 2 selected** means one choice remains. **You gain** describes a grant. A fixed proficiency already supplied by your background does not use one of the two class choices. For Expertise, choose from your eligible proficiencies.
+
+### Finding a feat
+
+1. Open **Feats** when offered, or go to a feat choice such as **Versatile** or the **Origin Feat** step of a Custom Background. Expand **Feat filters**.
+2. Under **Compendiums**, click **Clear** and check the pack you want to browse. Use **All** to include every available pack. If two books contain equivalent feats, the highest-priority copy among the checked packs appears.
+3. Choose a category from those available for the step. For example, an Origin Feat choice stays limited to Origin feats.
+4. Check **Any ASI** to find feats with an ability increase. Each ability button cycles through neutral, include (+) and exclude (−). With **+ STR** and **+ DEX**, a feat that can increase either ability matches. Adding **− CON** hides every feat that can raise Constitution, even if it also raises Strength. The filter reads fixed bonuses and unlocked point allocations on the feat.
+5. Search by name and use the square to select a feat. Click its name or icon to read the details. A selected feat stays removable. Use **Reset filters** to clear the panel and clear the search field separately.
+
+These filters affect the current choice only. They preserve GM settings, prerequisites and the source's allowed options. If a pack is missing, check the source configuration, your access to the pack and whether it supplies an eligible feat.
+
+## Portent and Greater Portent
+
+Open **Character Builder Settings → Configure Assistance Rules**. When DAS manages Portent, Character Keeper defers to it. Otherwise, use the rule preference to control the Long Rest prompt.

@@ -40,7 +40,9 @@ export class CustomBackgroundService {
   }
 
   static data(registry) {
-    const originFeats = registry.originFeatOptions()
+    // Preserve equivalent origins until the player's compendium filter is known.
+    const originFeats = (registry.allOptionsByType?.("feat")?.filter(item => item.system?.type?.subtype === "origin")
+      ?? registry.originFeatOptions())
       .map(option => ({ uuid: option.uuid }));
 
     const fixed = Object.fromEntries(ABILITIES.map(ability => [ability.key, 0]));

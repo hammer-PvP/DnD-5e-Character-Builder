@@ -124,39 +124,41 @@
             {{#unless multiclassRequirementsEnforced}}<p class="cb-notice"><i class="fa-solid fa-unlock"></i> Official Multiclass ability-score requirements are disabled by the GM.</p>{{/unless}}
           </div>
         </div>
-        {{#if preview}}<div class="cb-multiclass-browser"><div>{{/if}}
+        <div class="cb-multiclass-browser"><div class="cb-multiclass-list" aria-label="Available multiclasses">
         {{#each multiclassGroups}}
         <h3 class="cb-source-heading">{{label}}</h3>
         <div class="cb-multiclass-grid">
           {{#each items}}
-          <article class="cb-multiclass-card {{#unless qualified}}unqualified{{/unless}}">
+          <article data-class-row="{{uuid}}" class="cb-multiclass-card {{#if expanded}}is-previewed{{/if}} {{#unless qualified}}unqualified{{/unless}}">
             <img src="{{img}}" alt="{{name}}">
             <div>
               <h4>{{name}}</h4>
               <p>{{prerequisiteMessage}}</p>
             </div>
-            {{#if variants.length}}
-            <button type="button" data-action="preview-multiclass" data-uuid="{{uuid}}" aria-expanded="{{expanded}}" aria-pressed="{{baseSelected}}" {{#unless qualified}}disabled{{/unless}}>Choose {{name}}</button>
-            {{#if expanded}}
-            <div class="cb-multiclass-variants">
-              {{#each variants}}
-              <button type="button" data-action="preview-multiclass" data-uuid="{{../uuid}}" data-identity="{{id}}" aria-pressed="{{this.checked}}">
-                <i class="fa-regular {{#if checked}}fa-square-check{{else}}fa-square{{/if}}" aria-hidden="true"></i> {{name}}
-              </button>
-              {{/each}}
-              <button type="button" data-action="select-multiclass" data-uuid="{{uuid}}">Confirm Class</button>
-            </div>
-            {{/if}}
-            {{else}}
-            <button type="button" data-action="select-multiclass" data-uuid="{{uuid}}" {{#unless qualified}}disabled{{/unless}}>
-              Add Class <i class="fa-solid fa-plus"></i>
-            </button>
-            {{/if}}
+            <button type="button" data-action="preview-multiclass" data-uuid="{{uuid}}" aria-pressed="{{expanded}}" aria-label="View {{name}}" {{#unless qualified}}disabled{{/unless}}>View</button>
           </article>
           {{/each}}
         </div>
         {{/each}}
-        {{#if preview}}</div>{{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}</div>{{/if}}
+        </div>
+        <div class="cb-multiclass-detail">
+          {{#if preview}}
+            {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
+            {{#if previewClass.variants.length}}
+            <div class="cb-multiclass-variants" aria-label="Class Identity">
+              <button type="button" data-action="preview-multiclass" data-uuid="{{previewClass.uuid}}" aria-pressed="{{previewClass.baseSelected}}">{{previewClass.name}}</button>
+              {{#each previewClass.variants}}
+              <button type="button" data-action="preview-multiclass" data-uuid="{{../previewClass.uuid}}" data-identity="{{id}}" aria-pressed="{{checked}}">
+                <i class="fa-regular {{#if checked}}fa-square-check{{else}}fa-square{{/if}}" aria-hidden="true"></i> {{name}}
+              </button>
+              {{/each}}
+            </div>
+            {{/if}}
+            <button type="button" class="cb-primary-confirm" data-action="select-multiclass" data-uuid="{{previewClass.uuid}}">Confirm {{preview.name}}</button>
+          {{else}}
+            <p class="cb-multiclass-placeholder">Select a class to preview its features and multiclass requirements.</p>
+          {{/if}}
+        </div></div>
       </section>
       {{else}}
         {{#unless settings.allowMulticlassing}}

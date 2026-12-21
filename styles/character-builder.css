@@ -7010,3 +7010,594 @@
 .character-builder .cb-source-priority-row.cb-source-dragging { opacity:.55; }
 
 .character-builder .cb-splash-page.cb-splash-text-only { grid-template-columns: minmax(0,1fr); }
+
+/* v0.12.0-rc.1 — locally scoped native Advancement presentation skin.
+   Applied ONLY to AdvancementManagers owned by Character Builder.
+   D&D5e continues to own all choices, form events and completion. */
+.application.cb-native-advancement-skin {
+  --cb-native-gold: #cba769;
+  --cb-native-red: #bd555a;
+  --cb-native-bg: #17161b;
+  --cb-native-line: rgba(203,167,105,.31);
+  min-width: min(780px, 94vw);
+  max-width: min(1090px, 97vw);
+}
+.application.cb-native-advancement-skin .window-content {
+  color: #f0e5d8;
+  background: linear-gradient(165deg, #201b22 0%, #17171d 100%);
+  min-width: 0;
+}
+.application.cb-native-advancement-skin .step {
+  min-height: 0;
+  max-height: min(69vh, 690px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 10px 8px;
+}
+.application.cb-native-advancement-skin .step h3,
+.application.cb-native-advancement-skin .step h4,
+.application.cb-native-advancement-skin fieldset legend {
+  color: var(--cb-native-gold);
+}
+.application.cb-native-advancement-skin .window-content > .flexcol > nav.flexrow,
+.application.cb-native-advancement-skin .window-content nav.flexrow:has(> [data-action="next"], > [data-action="complete"]) {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+  border-top: 1px solid var(--cb-native-line);
+  margin-top: 8px;
+  padding-top: 12px;
+  flex-wrap: wrap;
+}
+.application.cb-native-advancement-skin nav.flexrow > button {
+  width: auto;
+  min-width: 100px;
+  flex: 0 1 auto;
+  border: 1px solid var(--cb-native-line);
+  border-radius: 5px;
+}
+.application.cb-native-advancement-skin nav.flexrow > button[data-action="next"],
+.application.cb-native-advancement-skin nav.flexrow > button[data-action="complete"] {
+  background: #68563d;
+  color: #fbf1e1;
+  font-weight: 700;
+}
+.application.cb-native-advancement-skin nav.flexrow > button[data-action="restart"] {
+  opacity: .82;
+}
+.application.cb-native-advancement-skin nav.flexrow > button.cb-native-skip {
+  background: transparent;
+  color: #dfcbaa;
+  border-style: dashed;
+}
+/* Native ItemChoice and optional ItemGrant selections use the existing
+   two-target CB spell card geometry, not one large combined button. */
+.application.cb-native-advancement-skin .cb-native-grid-step .items-section .item-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 7px;
+  margin: 7px 0;
+}
+.application.cb-native-advancement-skin .cb-native-grid-step .items-section .item-list > li.item[data-uuid] {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+  min-height: 57px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 5px;
+  background: rgba(255,255,255,.025);
+  overflow: hidden;
+}
+.application.cb-native-advancement-skin .cb-native-grid-step .items-section .item-list > li.item[data-uuid]:hover {
+  border-color: var(--cb-native-gold);
+  background: rgba(203,167,105,.065);
+}
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-controls {
+  box-sizing: border-box;
+  grid-column: 1;
+  grid-row: 1;
+  order: -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  min-width: 43px;
+  height: 100%;
+  padding: 3px;
+  border-right: 1px solid rgba(255,255,255,.13);
+  background: rgba(0,0,0,.17);
+  cursor: pointer;
+}
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-controls:hover { background: rgba(203,167,105,.13); }
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-controls dnd5e-checkbox { margin: 0; }
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-controls input[type="radio"] { width: 16px; height: 16px; margin: 0; }
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-name {
+  grid-column: 2;
+  grid-row: 1;
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] > .item-name:hover { background: rgba(255,255,255,.055); }
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] .gold-icon { width: 31px; height: 31px; object-fit: cover; flex: 0 0 31px; }
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] .name-stacked,
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid] .title { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+/* Required grants have no native checkbox. They show as non-interactive grants. */
+.application.cb-native-advancement-skin .cb-native-grid-step li.item[data-uuid]:not(:has(> .item-controls))::before {
+  content: "✓";
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  color: #9cca9e;
+  border-right: 1px solid rgba(255,255,255,.13);
+}
+.application.cb-native-advancement-skin .cb-native-grid-step .items-section .item-list > li.item.cb-native-search-hidden { display: none !important; }
+.application.cb-native-advancement-skin .cb-native-grid-step .items-section.cb-native-search-empty { display: none !important; }
+.application.cb-native-advancement-skin .cb-native-choice-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  color: var(--cb-native-gold);
+  font-weight: 600;
+}
+.application.cb-native-advancement-skin .cb-native-choice-search input { flex: 1; min-width: 0; }
+/* ASI: two tabs inside ONE unchanged native Advancement flow. */
+.application.cb-native-advancement-skin .cb-native-asi-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.application.cb-native-advancement-skin .cb-native-asi-tabs .cb-native-asi-tab {
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--cb-native-line);
+  border-radius: 5px;
+  background: rgba(255,255,255,.03);
+  color: #e7ded1;
+  font-weight: 650;
+}
+.application.cb-native-advancement-skin .cb-native-asi-tabs .cb-native-asi-tab.active {
+  border-color: var(--cb-native-gold);
+  box-shadow: inset 0 0 0 1px var(--cb-native-gold);
+  color: #fae8bf;
+}
+.application.cb-native-advancement-skin .cb-native-asi-panel[hidden] { display: none !important; }
+.application.cb-native-advancement-skin .cb-native-asi-panel { min-width: 0; padding: 5px; }
+.application.cb-native-advancement-skin .cb-native-asi-panel .ability-scores { margin: 8px 0; }
+.application.cb-native-advancement-skin .cb-native-asi-panel .pill-lg {
+  min-height: 52px;
+  border: 1px solid var(--cb-native-line);
+  border-radius: 5px;
+  margin-bottom: 8px;
+}
+.application.cb-native-advancement-skin .cb-native-asi-hint,
+.application.cb-native-advancement-skin .cb-native-feat-source-hint { opacity: .8; font-size: 12px; margin: 8px 0 14px; }
+.application.cb-native-advancement-skin .step fieldset { border-color: var(--cb-native-line); }
+@media (max-width: 640px) {
+  .application.cb-native-advancement-skin .cb-native-grid-step .items-section .item-list { grid-template-columns: repeat(auto-fill,minmax(165px,1fr)); }
+  .application.cb-native-advancement-skin .cb-native-choice-search { align-items: stretch; flex-direction: column; }
+}
+
+.application.cb-native-advancement-skin .cb-native-advancement-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 9px 12px;
+  border-bottom: 1px solid var(--cb-native-line);
+}
+.application.cb-native-advancement-skin .cb-native-advancement-heading { display: flex; flex-direction: column; min-width: 0; }
+.application.cb-native-advancement-skin .cb-native-advancement-heading small { font-size: 10px; letter-spacing: .09em; color: var(--cb-native-gold); font-weight: 700; }
+.application.cb-native-advancement-skin .cb-native-advancement-heading strong { font-size: 17px; color: #f5ebdd; overflow-wrap: anywhere; }
+.application.cb-native-advancement-skin .cb-native-advancement-step-counter {
+  flex: 0 0 auto; border-radius: 20px; padding: 4px 9px;
+  background: rgba(255,255,255,.07); color: #eee4d5; font-size: 11px;
+}
+.application.cb-native-advancement-skin .step .pill-lg[data-action="browse"],
+.application.cb-native-advancement-skin .step .pill-lg[data-uuid] {
+  border-color: var(--cb-native-line);
+  border-radius: 5px;
+  background: rgba(255,255,255,.035);
+  min-height: 52px;
+}
+.application.cb-native-advancement-skin .step .pill-lg.empty[data-action="browse"]:not(.disabled) {
+  opacity: 1;
+  min-height: 38px;
+  height: auto;
+  color: #dcc49e;
+  border: 1px dashed var(--cb-native-line);
+  font-size: 12px;
+}
+.application.cb-native-advancement-skin .step .pill-lg[data-action="browse"]:hover,
+.application.cb-native-advancement-skin .step .pill-lg[data-uuid]:hover { border-color: var(--cb-native-gold); }
+.application.cb-native-advancement-skin .step select,
+.application.cb-native-advancement-skin .step input[type="number"] {
+  background: rgba(0,0,0,.18);
+  border-color: rgba(203,167,105,.31);
+  color: #f4e9da;
+}
+
+/* v0.12.0-rc.2 — inline eligible native Advancement candidates.  Geometry
+   intentionally mirrors the existing CB Spell/Cantrip Aim Assist cards. */
+.application.cb-native-advancement-skin .cb-native-candidates {
+  min-width: 0;
+  margin: 10px 0 12px;
+  padding: 9px;
+  border: 1px solid rgba(203,167,105,.24);
+  border-radius: 5px;
+  background: rgba(0,0,0,.11);
+}
+.application.cb-native-advancement-skin .cb-native-candidates-heading {
+  color: var(--cb-native-gold);
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.application.cb-native-advancement-skin .cb-native-candidates input[type="search"] {
+  width: 100%;
+  margin-bottom: 9px;
+  background: rgba(0,0,0,.21);
+}
+.application.cb-native-advancement-skin .cb-native-candidates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(210px,1fr));
+  gap: 7px;
+  max-height: 325px;
+  overflow-y: auto;
+  padding: 2px 4px 2px 0;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-card {
+  display: grid;
+  grid-template-columns: 43px minmax(0,1fr);
+  min-height: 54px;
+  min-width: 0;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(255,255,255,.025);
+}
+.application.cb-native-advancement-skin .cb-native-candidate-card.cb-native-candidate-selected {
+  border-color: var(--cb-native-gold);
+  background: rgba(203,167,105,.10);
+}
+.application.cb-native-advancement-skin .cb-native-candidate-select {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid rgba(255,255,255,.13);
+  border-radius: 0;
+  background: rgba(0,0,0,.17);
+  cursor: pointer;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-select:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-select:not(:disabled):hover {
+  background: rgba(203,167,105,.13);
+}
+.application.cb-native-advancement-skin .cb-native-square {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c9b493;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1b1a18;
+}
+.application.cb-native-advancement-skin .cb-native-square.checked {
+  background: #c8af7f;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-details {
+  display: grid;
+  grid-template-columns: 32px minmax(0,1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  color: #e7ddcf;
+  background: transparent;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-details:hover { background: rgba(255,255,255,.055); }
+.application.cb-native-advancement-skin .cb-native-candidate-details img { width: 31px; height: 31px; object-fit: cover; }
+.application.cb-native-advancement-skin .cb-native-candidate-details strong { overflow-wrap: anywhere; white-space: normal; font-size: 12px; }
+.application.cb-native-advancement-skin .cb-native-candidates-status { display: block; opacity: .73; margin-top: 8px; font-size: 11px; }
+.application.cb-native-advancement-skin .cb-native-asi-panel[hidden] { display: none !important; }
+@media (max-width: 690px) {
+  .application.cb-native-advancement-skin .cb-native-candidates-grid { grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); }
+}
+
+/* The select still submits with the native form. It is hidden only when
+   corresponding buttons have been mounted successfully. */
+.application.cb-native-advancement-skin .step :is(select.cb-native-card-input,
+  .form-group:has(select.cb-native-card-input:only-child):not(:has(input, textarea, button, .hint)),
+  li.cb-native-mirror, li.cb-native-repeat-placeholder, .cb-native-repeated-heading, .cb-native-candidates input[hidden]) {
+  display: none !important;
+}
+.application.cb-native-advancement-skin .step .cb-native-candidates-grid,
+.application.cb-native-advancement-skin .step .cb-native-trait-choices {
+  grid-template-columns: repeat(auto-fill, minmax(min(205px,100%),1fr));
+  grid-auto-rows: max-content;
+  scrollbar-gutter: stable;
+  align-content: start;
+}
+.application.cb-native-advancement-skin .step .cb-native-candidates :is(.cb-native-candidate-select,.cb-native-candidate-details),
+.application.cb-native-advancement-skin .step button.cb-native-trait-choice {
+  height: auto !important;
+  min-height: 52px;
+  align-self: stretch;
+  line-height: 1.25;
+  text-transform: none;
+  white-space: normal;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-details > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  text-align: left;
+}
+.application.cb-native-advancement-skin .cb-native-candidate-details small {
+  color: #cbbca8;
+  font-size: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.application.cb-native-advancement-skin .cb-native-candidates-grid:empty { display: none; }
+.application.cb-native-advancement-skin .step .cb-native-trait-choices {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 100%;
+  gap: 7px;
+  max-height: min(40vh, 350px);
+  overflow-y: auto;
+  padding: 3px 4px 3px 2px;
+}
+.application.cb-native-advancement-skin .cb-native-trait-choices h4 {
+  grid-column: 1 / -1;
+  margin: 6px 0 2px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--cb-native-line);
+  font-weight: bold;
+}
+.application.cb-native-advancement-skin .step .cb-native-trait-choice {
+  display: grid;
+  grid-template-columns: 43px 29px minmax(0,1fr);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  padding: 0 8px 0 0;
+  background: linear-gradient(to right,rgba(0,0,0,.17) 42px,var(--cb-native-line) 42px 43px,rgba(255,255,255,.025) 43px);
+  color: #f1e6d9;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.application.cb-native-advancement-skin .cb-native-trait-choice > .cb-native-square { margin: auto; }
+.application.cb-native-advancement-skin .cb-native-trait-icon {
+  --icon-size: 27px;
+  --icon-fill: var(--cb-native-gold);
+  height: 27px;
+  width: 27px;
+  padding: 0;
+  margin: 0;
+  color: var(--cb-native-gold);
+  font-size: 20px;
+  line-height: 27px;
+  text-align: center;
+  object-fit: cover;
+}
+.application.cb-native-advancement-skin .cb-native-trait-choice:is(:hover, [aria-pressed="true"]),
+.application.cb-native-advancement-skin .cb-native-candidate-card:focus-within {
+  border-color: var(--cb-native-gold);
+  background-color: rgba(203,167,105,.11);
+}
+.application.cb-native-advancement-skin .step li.item[data-key] {
+  border-left: 3px solid var(--cb-native-gold);
+  background-color: rgba(203,167,105,.08);
+}
+.application.cb-native-advancement-skin .cb-native-asi-tab:disabled { opacity: .5; cursor: not-allowed; }
+
+/* A browser reached from the active native advancement, never the standalone app. */
+.application.compendium-browser.cb-native-choice-browser .window-content {
+  --color-text-primary: #f1e7db;
+  --color-text-secondary: #dfd1bd;
+  --color-text-tertiary: #bea98e;
+  --cb-native-line: rgba(203,167,105,.32);
+  color: var(--color-text-primary);
+  background: linear-gradient(155deg, #211c22, #151519);
+}
+.application.compendium-browser.cb-native-choice-browser .window-content .sidebar {
+  color: #e2d9cd;
+  background: rgba(0,0,0,.18);
+  border-inline-end: 1px solid var(--cb-native-line);
+}
+.application.compendium-browser.cb-native-choice-browser .sidebar :is(.filter-header, input) {
+  color: #eedcc4;
+  border-color: var(--cb-native-line);
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .items-section {
+  background: transparent;
+  border: 1px solid var(--cb-native-line);
+  border-radius: 5px;
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .items-header {
+  background: #422329;
+  color: #f1e4d0;
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .item {
+  background: rgba(255,255,255,.025);
+  color: #f0e5d8;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .item:is(:hover, .selected) {
+  background: rgba(203,167,105,.12);
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .item-controls {
+  order: -1;
+  flex: 0 0 43px;
+  border-inline-end: 1px solid var(--cb-native-line);
+  justify-content: center;
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results .item-row .item-controls:has(dnd5e-checkbox:not([disabled])) {
+  cursor: pointer;
+}
+.application.compendium-browser.cb-native-choice-browser .browser-results :is(.subtitle,.item-source) { color: #cbbca8; }
+.application.compendium-browser.cb-native-choice-browser .footer button[type="submit"]:enabled {
+  background: #68563d;
+  color: #fbf1e1;
+  border-color: var(--cb-native-line);
+}
+
+/* Keep the class list at a stable width as the player compares identities. */
+.cb-multiclass-section .cb-multiclass-browser {
+  grid-template-columns: minmax(255px, 2fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(345px, 51vh, 550px);
+  align-items: stretch;
+}
+.cb-multiclass-list, .cb-multiclass-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline-end: 5px;
+}
+.cb-multiclass-list .cb-multiclass-card.is-previewed { border-color: #d7b675; background: #ad864b1e; }
+.cb-multiclass-list .cb-multiclass-card { grid-template-columns: 40px minmax(0,1fr) auto; }
+.cb-multiclass-list .cb-multiclass-card button { width: auto; }
+.cb-multiclass-detail { display: flex; flex-direction: column; gap: 9px; }
+.cb-multiclass-browser .cb-multiclass-detail .cb-source-preview {
+  position: static; align-self: stretch; flex: 1 1 0; min-height: 140px; max-height: none; overflow-y: auto;
+}
+.cb-multiclass-detail .cb-multiclass-variants { display: flex; flex-wrap: wrap; margin: 0; }
+.cb-multiclass-detail .cb-multiclass-variants button { flex: 1 1 auto; width: auto; }
+.cb-multiclass-detail > button { flex: 0 0 auto; }
+.cb-multiclass-placeholder { padding: 24px; border: 1px dashed #caa76670; border-radius: 6px; line-height: 1.5; }
+@media (max-width: 810px) {
+  .cb-multiclass-section .cb-multiclass-browser {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 2fr) minmax(270px, 3fr);
+    height: max(460px, 66vh);
+  }
+}
+
+.cb-fix-panel { display: grid; min-width: 0; gap: 10px; }
+.cb-fix-panel .cb-fix-rows { max-height: 42vh; overflow-y: auto; }
+.cb-fix-panel .cb-fix-rows label { display: flex; align-items: center; padding: 7px; gap: 12px; border-bottom: 1px solid #91806155; }
+.cb-fix-panel .cb-fix-rows input { flex: 0 0 auto; }
+.cb-fix-panel .cb-fix-rows span { overflow-wrap: anywhere; }
+.cb-fix-panel .cb-fix-rows label:has(:disabled) { opacity: .75; }
+.cb-fix-panel select { max-width: 100%; width: 100%; }
+
+/* Native flow surface. Keep the original hint, actions and application subtitle. */
+.application.cb-native-advancement-skin .cb-native-advancement-step-counter[hidden] { display: none !important; }
+.application.cb-native-advancement-skin .cb-native-advancement-header { padding: 5px 8px 9px; }
+.application.cb-native-advancement-skin .step .cb-native-instruction {
+  display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 5px 12px; font-size: 16px; font-weight: 650; color: #fff5df;
+  margin: 3px 0 9px; padding: 7px 12px;
+  background: #c0964f19; border-inline-start: 3px solid #dab778; border-radius: 3px;
+}
+.application.cb-native-advancement-skin .cb-native-instruction strong {
+  color: #ffda8f; font-size: 20px; padding: 0 2px; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.application.cb-native-advancement-skin .cb-native-instruction span { color: #ffe1a5; font-size: 14px; }
+.application.cb-native-advancement-skin .step [data-application-part="header"],
+.application.cb-native-advancement-skin .step [data-application-part="header"] :is(p,.hint) {
+  color: #e6dfd6; font-size: 14px; line-height: 1.45; opacity: 1;
+}
+.application.cb-native-advancement-skin .step [data-application-part="header"] { margin-bottom: 7px; }
+.application.cb-native-advancement-skin .step .cb-native-candidate-details strong { font-size: 14px; line-height: 1.22; }
+.application.cb-native-advancement-skin .step .cb-native-candidate-details small,
+.application.cb-native-advancement-skin .step .cb-native-candidates-status {
+  font-size: 12px; color: #d7cec4; opacity: 1; line-height: 1.25;
+}
+.application.cb-native-advancement-skin .step .cb-native-trait-choice { font-size: 14px; }
+.application.cb-native-advancement-skin .step :is(.cb-native-candidates,.cb-native-choice-search) input[type="search"] {
+  font-size: 14px; min-height: 34px; padding-inline: 10px; color: #fff6e9;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters {
+  margin: 1px 0 10px; background-color: #ffffff06; border: 1px solid #c9a66c52;
+  border-radius: 5px; color: #fff2de; width: 100%; text-align: left;
+}
+.application.cb-native-advancement-skin .cb-feat-filters summary {
+  cursor: pointer; font-size: 14px; color: #eac888; font-weight: bold; padding: 8px 10px;
+}
+.application.cb-native-advancement-skin .cb-filter-body { padding: 0 10px 9px; }
+.application.cb-native-advancement-skin .cb-filter-group {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 5px;
+}
+.application.cb-native-advancement-skin .cb-filter-group strong { font-size: 13px; margin-right: 5px; }
+.application.cb-native-advancement-skin .cb-filter-group:last-child { justify-content: space-between; }
+.application.cb-native-advancement-skin .cb-filter-group:last-child strong { font-size: 12px; font-weight: 400; }
+.application.cb-native-advancement-skin .cb-filter-packs {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 5px; max-height: 125px; overflow-y: auto;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters button {
+  border: 1px solid #c7bba844; background: #ffffff07; border-radius: 4px;
+  flex: none; height: auto; min-height: 28px; width: auto; white-space: normal;
+  font: 500 13px/1.25 var(--font-primary,sans-serif); text-transform: none;
+  padding: 5px 7px; color: #f5ebdd; text-align: left; overflow-wrap: anywhere;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters button[role="checkbox"] {
+  display: flex; align-items: center; justify-content: flex-start; gap: 6px;
+}
+.application.cb-native-advancement-skin .cb-feat-filters button[role="checkbox"]::before {
+  content: ""; width: 14px; height: 14px; flex-shrink: 0;
+  border-radius: 2px; border: 1px solid #dbbf8d; color: #201c1a; text-align: center;
+}
+.application.cb-native-advancement-skin .cb-feat-filters button[aria-checked="true"]::before {
+  content: "✓"; font: bold 13px/13px sans-serif; background: #e8c88d;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters button[data-mode="1"] { color: #9ae9b3; border-color: #76c78d; }
+.application.cb-native-advancement-skin .step .cb-feat-filters button[data-mode="-1"] { color: #ffaca6; border-color: #e3716a; }
+.application.cb-native-advancement-skin .step .cb-feat-filters button:is(:hover,:focus-visible) {
+  border-color: #e5c081; background-color: #e5c08114;
+}
+
+.character-builder [data-selection-count] {
+  font-size: 15px; font-weight: 700; color: var(--cb-gold, #e6bf81); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters .cb-filter-packs button {
+  height: auto !important; max-height: none; min-height: 34px;
+  line-height: 1.25; padding-block: 6px;
+}
+.application.cb-native-advancement-skin .step .cb-feat-filters :is(button,summary):focus-visible {
+  outline: 2px solid var(--cb-native-gold); outline-offset: 1px;
+}

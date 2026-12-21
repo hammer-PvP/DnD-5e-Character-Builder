@@ -1,3 +1,4 @@
+import { missingFeatLevel } from "./warcraft-content-compatibility.mjs";
 import { ItemChoiceIntegrityService } from "./item-choice-integrity-service.mjs";
 import { SPELL_CHOICE_SCHOOLS } from "../utils/native-advancement-source-rules.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -372,6 +373,10 @@ export class NativeAdvancementSupportService {
 
   static async #validateNativePrerequisites(draft, added, state, workflow) {
     for (const item of added) {
+      const minimum = missingFeatLevel(item);
+      if (minimum && Number(state?.targetCharacterLevel ?? draft.system?.details?.level ?? 0) < minimum) {
+        throw new StructuralLevelUpError(item.name + " requires character level " + minimum + ".", { choiceName:item.name });
+      }
       const validator = item.system?.assertPrerequisites;
       if (typeof validator !== "function") continue;
       try {

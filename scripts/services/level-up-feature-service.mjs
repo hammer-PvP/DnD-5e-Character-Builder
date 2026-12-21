@@ -1,3 +1,4 @@
+import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { WildShapePresentationService } from "./wild-shape-presentation-service.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
@@ -88,7 +89,7 @@ export class LevelUpFeatureService {
     if (identifier === "bard") {
       const discoveries = this.#feature(draft, "magical-discoveries");
       if (discoveries && oldClassLevel < 6 && newClassLevel >= 6) {
-        const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry);
+        const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         spellSections.push(this.#spellSection({
           id: "magical-discoveries",
           title: "Magical Discoveries",
@@ -102,7 +103,7 @@ export class LevelUpFeatureService {
           sourceItem: "subclass:lore"
         }, registry));
       } else if (discoveries && oldClassLevel >= 6) {
-        const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry);
+        const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         replacementSections.push(this.#featureSpellReplacement({
           id: "magical-discoveries",
           title: "Optional Magical Discoveries Replacement",
@@ -122,7 +123,7 @@ export class LevelUpFeatureService {
         : { feature: "druidic-warrior", list: "druid", title: "Optional Druidic Warrior Cantrip Replacement", ability: "wis" };
       const feature = this.#feature(draft, config.feature);
       if (feature) {
-        const pool = (await this.#classSpellPool(config.list, registry))
+        const pool = (await this.#classSpellPool(config.list, registry, draft))
           .filter(option => Number(option.system?.level ?? 0) === 0);
         replacementSections.push(this.#featureSpellReplacement({
           id: config.feature,
@@ -145,7 +146,7 @@ export class LevelUpFeatureService {
       const arcanumLevel = this.#mysticArcanumLevel(newClassLevel, oldClassLevel);
       const arcanumFeature = this.#feature(draft, "mystic-arcanum");
       const pool = arcanumFeature && (arcanumLevel || oldClassLevel >= 11)
-        ? await this.#classSpellPool("warlock", registry) : [];
+        ? await this.#classSpellPool("warlock", registry, draft) : [];
       if (arcanumLevel && arcanumFeature) {
         spellSections.push(this.#spellSection({
           id: `mystic-arcanum-${arcanumLevel}`,
@@ -230,7 +231,7 @@ export class LevelUpFeatureService {
     const additionalCantripGrants = AdditionalCantripEntitlementService.grants(draft, cls);
     if (additionalCantripGrants.length) {
       const existingCantripIdentifiers = CantripAcquisitionService.known(draft,cls);
-      const pool = (await this.#classSpellPool(identifier, registry))
+      const pool = (await this.#classSpellPool(identifier, registry, draft))
         .filter(option => Number(option.system?.level ?? 0) === 0
           && !existingCantripIdentifiers.has(String(option.identifier ?? "")));
       const sourceActor = game.actors?.get?.(state.sourceActorId ?? draft.getFlag?.(MODULE_ID, "sourceActorId")) ?? null;
@@ -529,12 +530,12 @@ export class LevelUpFeatureService {
     return Boolean(this.primalOrderMagicianFeature(draft));
   }
 
-  static async magicalSecretsPool(registry) {
-    return this.#spellListUnion(["bard", "cleric", "druid", "wizard"], registry);
+  static async magicalSecretsPool(registry,draft) {
+    return this.#spellListUnion(["bard", "cleric", "druid", "wizard"], registry, draft);
   }
 
-  static async bardBasePool(registry) {
-    return this.#classSpellPool("bard", registry);
+  static async bardBasePool(registry,draft) {
+    return this.#classSpellPool("bard", registry, draft);
   }
 
   // Kept as delegation points for existing Level Up feature/owner consumers.
@@ -1089,25 +1090,18 @@ export class LevelUpFeatureService {
       .map(activity => ({ id: activity.id ?? activity._id, name: activity.name }));
   }
 
-  static async #classSpellPool(identifier, registry) {
+  static async #classSpellPool(identifier, registry, draft) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
     if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
     const list = spellLists.forType("class", identifier);
     if (!list) return [];
-    const options = new Map();
-    for (const index of list.indexes) {
-      const spellIdentifier = index.system?.identifier;
-      if (!spellIdentifier) continue;
-      const preferred = registry.preferredOption("spell", spellIdentifier);
-      if (preferred) options.set(spellIdentifier, preferred);
-    }
-    return [...options.values()].sort((a, b) => Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0)
+    return preferredClassSpells(list,registry,identifier,draft).sort((a, b) => Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0)
       || a.name.localeCompare(b.name, game.i18n.lang));
   }
 
-  static async #spellListUnion(identifiers, registry) {
-    const rows = await Promise.all(identifiers.map(identifier => this.#classSpellPool(identifier, registry)));
+  static async #spellListUnion(identifiers, registry, draft) {
+    const rows = await Promise.all(identifiers.map(identifier => this.#classSpellPool(identifier, registry, draft)));
     const byIdentifier = new Map();
     for (const option of rows.flat()) {
       const current = byIdentifier.get(option.identifier);

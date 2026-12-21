@@ -1,7 +1,56 @@
-## 0.11.1 — Character Keeper Long Rest
+## 0.12.0 — Native advancements and Warcraft compatibility
 
-- Add a world setting for Portent and Greater Portent. Disable it when DAS handles these rolls. The Keeper skips pending Portent rolls during validation and delivery. Existing Keeper results expire normally.
-- Maintain full current HP when an Item Creator meal consumed after a managed Long Rest raises maximum HP. Check the applied effect and actual maximum before updating. Preserve prior damage, temporary HP, serving counts and the existing rest journal.
+### Character creation and Level Up
+
+- Display required counts and progress for native options. Fixed grants stay separate from elective proficiencies. Keep the native hint and the manager's step indicator.
+- Offer searchable source-aware choices, skill and size cards, and reversible Ability Scores and Feats tabs. Keep native selection, removal, prerequisite checks and the Compendium Browser fallback.
+- Filter feats by individual compendium, category and ability increase before selecting the preferred copy. Preserve named choices and closed pools, including the Custom Background Origin Feat.
+- Keep the multiclass list and preview in separate scrolling panes. Preserve list position when switching Warcraft identities and retain the Hit Die lock.
+
+### Warcraft sources
+
+- Share ordinary spell lists across base classes and Warcraft identities. Restrict the three Hero Class lists to their qualifying progressions and preserve species and feature grants.
+- Resolve three missing Wizard entries and seven missing Cleric entries from enabled sources. Respect native entries and spell limits. Enforce the missing level 4 minimum for Hot Streak and Fingers of Frost.
+- Apply the source's Undead Steed option to the Death Knight's granted Find Steed. Share the existing free use with the regular casting option. Leave other Paladins and source documents unchanged.
+
+### Character data
+
+- Rebind draft references in structured effect origins during creation and Level Up. Verify the resulting documents and preserve external origins and historical snapshots.
+- Record the original character and Warlock levels for invocations. Use the source choice and transaction history when identifying older records.
+- Add the active GM's Fixes & Migrations menu with a read-only scan, selective repair, verification and one guarded undo point per affected character.
+
+## 0.12.0-rc.3 — Native advancement choices (local test build)
+
+- Query non-overlapping compendium index fields for Human Versatile, Eldritch Invocations and class feats. Resolve matching documents in batches, recheck prerequisites and keep the native Browser available if a query fails.
+- Apply Source Priority to eligible identifiers before building the cards. Subclasses also use the parent class. Show the source on each additional card and retain native selection and removal controls.
+- Keep inline search separate from form submission. Ignore late results after navigation and avoid repeated queries during layout updates.
+- Reverse the previous ASI or Feat choice before changing modes. Require a completed choice on the interactive two-tab step and respect the GM's options.
+- Display native skill, tool, language and size choices as cards. Keep language groups and icons, fixed grants and native removal actions. Retain the original picker if cards cannot be built.
+- Apply the matching Browser style only when a Character Builder advancement opens it. Preserve native filters and selection limits.
+- Align the manifest and runtime version. Declare Foundry 14 as verified and retain the previous minimum version. Install manually in a test world. Live Foundry validation is pending.
+
+## 0.12.0-rc.2 — Native Advancement Candidate Grid & RC1 Corrections (LOCAL TEST RC)
+
+- RC2 built directly on 0.12.0-rc.1 for local Foundry QA only; production v0.11.0 is unchanged and no GitHub publication or Latest promotion is performed.
+- Open native ItemChoice selections such as Eldritch Invocations and Human Versatile, Subclass selection and eligible Feats now have an inline searchable candidate grid using the CB two-target Aim Assist card geometry. Left square selection uses the original Advancement's apply/reverse methods; right area opens Item details. Results are loaded through the native D&D5e CompendiumBrowser.fetch API, use enabled Content Sources, class/type/subtype/level restrictions, native prerequisites and existing CB checks. The normal Browser remains accessible as the safe fallback for unsupported or unusual sources.
+- The Ability Score Improvement / Feats tabs now switch the underlying native Advancement mode, not merely CSS visibility. Native Feat options exclude the generic ASI document, which the CB already rejects. The currently selected tab is retained through the flow's render.
+- Trait selections whose native input is a simple select gain optional compact controls using the native option list and change event. Other TraitFlow controls and all automatic or already managed CB advancements remain unchanged.
+- Skip is offered only for a completely optional native ItemGrant containing no active selected grants and no mandatory spell ability; incomplete ItemChoice, ASI and Subclass stages do not receive Skip. Native validation remains authoritative.
+- Relabel native navigation idempotently to remove repeated Continue/Confirm Choice, and match the visible (non-automatic) native step count.
+- Avoid competing Agonizing Blast hook timers on temporary Creation/Level Up drafts; the explicitly awaited reconciliations continue at transaction checkpoints. Check that a target enchantment Effect exists in its live embedded collection before a server update; detached in-memory drafts use updateSource rather than a stale server ID. The native enchantment mechanics, Eldritch Blast and Invocation effects are unchanged.
+- Test scope: syntax validation of all JavaScript files, package integrity and browser-based mocked native choice, subclass and ASI/Feat interaction tests. This RC has NOT yet been validated in a real Foundry world. Test with Foundry V14 and D&D5e 6.1.2 before any stable promotion.
+
+## 0.12.0-rc.1 — Native Advancement Skin (LOCAL TEST RC)
+
+- Release Candidate built from approved 0.11.0; not a production release. No GitHub publication, release tag, or Latest promotion is part of this package.
+- Character Builder-owned D&D5e AdvancementManager windows receive a presentation-only scoped skin. Native flow and form handlers, class/subclass/Feat/Item choice models, completion validation and transaction safeguards remain authoritative.
+- Interactive ItemChoice and optional ItemGrant rows display as responsive two-target cards: the left 43px checkbox/radio area selects; the right name/icon area opens native document details. Only eligible native interactions are shown; no new windows are created for automatic advancements.
+- A name search appears for longer native ItemChoice lists. Hidden selections keep their native values and selected state.
+- Ability Score Improvement offers a single window with Ability Scores and Feats tabs when native ASI/Feat alternatives exist; it reuses the native ASI checkbox, native score controls and native Feat browser filtered by D&D5e Content Sources, followed by CB source/eligibility verification.
+- Native Next/Complete are visually relabeled Continue/Confirm Choice without replacing their event handlers. A Skip control is exposed only for a provably all-optional, entirely unchecked ItemGrant; it clicks the original native navigation button and cannot override the existing readiness gate.
+- Remove the redundant rolled-score reassignment help line; score rules, rolls and slot assignment are unchanged.
+- Move Portent and Greater Portent to Configure Assistance Rules. When DAS is active, its existing Long Rest automation takes ownership automatically; otherwise the GM's per-rule preference controls the Character Keeper fallback. Prior GM preferences for other rules remain untouched. Do not create a global Keeper checkbox. Ignore staged Keeper Portent operations while delegated, without overriding DAS results.
+- Targeted source inspection and syntax/browser smoke checks performed; actual Foundry V14 / D&D5e 6.1.x GM-player integration QA is required. No changes to nutrition, rest food consumption, Shop, spell acquisition, Wild Shape mechanics, or owned items.
 
 ## 0.11.0 — Starting Equipment Shop & Level Up Search
 

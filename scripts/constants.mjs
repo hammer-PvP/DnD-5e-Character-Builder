@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.11.1";
-export const MODULE_BUILD = "keeper-portent-and-meal-hp";
+export const MODULE_VERSION = "0.12.0";
+export const MODULE_BUILD = "native-advancement-release";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -66,6 +66,14 @@ export const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 
 
 
 export const RULES_ASSISTANCE_DEFINITIONS = Object.freeze([
+  Object.freeze({
+    key: "portentLongRest",
+    ruleId: "portent-long-rest",
+    label: "Wizard — Portent / Greater Portent",
+    description: "Character Keeper rolls Portent dice at Long Rest only when DAS does not own this automation. Does not duplicate DAS rolls.",
+    tag: "Long Rest",
+    independentOfMaster: true
+  }),
   Object.freeze({
     key: "greatWeaponFighting",
     ruleId: "great-weapon-fighting",
@@ -431,7 +439,6 @@ export function defaultSettings() {
     chargeWizardScribingCosts: true,
     requireArcanaCheckForSpellScrollScribing: true,
     chargeScribingCostOnFailedCheck: true,
-    managePortentWithKeeper: true,
     manageSpellPreparationWithKeeper: true,
     halfLongRestRecoveryOnShortRest: false,
     shortRestHomebrewCooldownMinutes: 5,

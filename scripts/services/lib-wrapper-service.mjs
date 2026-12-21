@@ -115,7 +115,7 @@ export class LibWrapperService {
       if (globalThis.dnd5e?.applications?.CompendiumBrowser?.select && globalThis.dnd5e?.applications?.CompendiumBrowser?.fetch) {
         this.#install(MODULE_ID, "dnd5e.applications.CompendiumBrowser.select",
           function(wrapped, options={}, renderOptions={}) {
-            return wrapped(NativeSourceSelectionService.scopedOptions(options, renderOptions, NativeAdvancementModalGuard.active), renderOptions);
+            return NativeSourceSelectionService.select(wrapped, options, renderOptions, NativeAdvancementModalGuard.active);
           }, "WRAPPER");
         this.#install(MODULE_ID, "dnd5e.applications.CompendiumBrowser.fetch",
           function(wrapped, documentClass, options={}) {

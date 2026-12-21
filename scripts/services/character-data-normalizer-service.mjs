@@ -26,6 +26,15 @@ export class CharacterDataNormalizerService {
       && actor.items?.some(item => item.type === "class");
   }
 
+  static canFix(actor, actors = [...game.actors]) {
+    this.#assertGM();
+    if (!actor || !this.#ordinary(actor) || this.#protected(actor,actors)) return false;
+    const f = this.#flags(actor);
+    return !(f.commitSafetyBackup || f.runtimeManagementSafetyBackup || f.levelUpDraftId || f.draftActorId
+      || f.restManagementSession || f.levelUpTransaction || f.isBackup || f.isTemporary || f.sourceActorId
+      || actor.isToken || actor.pack || actor.temporary || actor.isTemporary);
+  }
+
   static inspect(actors = [...game.actors]) {
     this.#assertGM();
     const rows = [];

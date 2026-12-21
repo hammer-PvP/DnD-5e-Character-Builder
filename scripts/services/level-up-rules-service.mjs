@@ -1,3 +1,6 @@
+import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
+import { classListOptions } from "./warcraft-content-compatibility.mjs";
+import { invocationLevels } from "./invocation-acquisition.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
 import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconciliation-service.mjs";
@@ -53,19 +56,19 @@ export class LevelUpRulesService {
       ? await SubclassSpellcastingService.spellList(subclassCaster, draft, newClassLevel)
       : { type: "class", identifier };
     const baseSpellPool = progression === "none" || !spellList ? []
-      : (await this.#classSpellPool(spellList.identifier, registry, spellList.type)).filter(spell => eligibleWarcraftSpell(draft, spell));
+      : (await this.#classSpellPool(spellList.identifier, registry, spellList.type, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const spellListIssue = subclassCaster && !baseSpellPool.length
       ? `Unable to resolve an eligible spell list for ${subclassCaster.subclass.name}. Register a D&D5e subclass spell list, provide an explicit spell-list source in its granted Spellcasting feature, or configure a class spell list. Character Builder will not guess which spells are legal.`
       : "";
     let spellPool = baseSpellPool;
     const magicalSecretsActive = identifier === "bard" && LevelUpFeatureService.magicalSecretsActive(draft, newClassLevel);
-    if (magicalSecretsActive) spellPool = (await LevelUpFeatureService.magicalSecretsPool(registry)).filter(spell => eligibleWarcraftSpell(draft, spell));
+    if (magicalSecretsActive) spellPool = (await LevelUpFeatureService.magicalSecretsPool(registry,draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const contextualChoices = SubclassCantripReconciliationService.records(draft, subclassCaster);
     if (contextualChoices.length > 1) throw new Error("Multiple subclass cantrip choices overlap the same progression; review the source definitions.");
     const contextualChoice = contextualChoices[0];
     const contextualList = contextualChoice?.descriptor;
     const cantripSource = contextualList
-      ? (await this.#classSpellPool(contextualList.listIdentifier, registry, contextualList.listType)).filter(spell => eligibleWarcraftSpell(draft, spell))
+      ? (await this.#classSpellPool(contextualList.listIdentifier, registry, contextualList.listType, draft)).filter(spell => eligibleWarcraftSpell(draft, spell))
       : baseSpellPool;
     const cantripPool = registry.preferOptions(cantripSource.filter(option => Number(option.system?.level ?? 0) === 0));
     const leveledPool = registry.preferOptions(spellPool.filter(option => {
@@ -73,7 +76,7 @@ export class LevelUpRulesService {
       return level > 0 && level <= maximumSpellLevel;
     }));
     const bardBaseSpellIdentifiers = identifier === "bard"
-      ? new Set((await LevelUpFeatureService.bardBasePool(registry)).map(option => option.identifier))
+      ? new Set((await LevelUpFeatureService.bardBasePool(registry,draft)).map(option => option.identifier))
       : new Set();
     if (magicalSecretsActive) {
       for (const option of leveledPool) {
@@ -723,6 +726,7 @@ export class LevelUpRulesService {
       classItem: cls
     });
     integrityResult = preparedReconciliation.integrityResult ?? integrityResult;
+    if (cls.system?.identifier === "paladin" && Number(state.targetClassLevel) === 5) await ensureSteed(draft);
     AlwaysPreparedSpellReconciliationService.validate(draft, {
       context: "levelUp",
       state,
@@ -823,7 +827,7 @@ export class LevelUpRulesService {
     return cls.system?.spellcasting?.progression === "none" ? "none" : "limited";
   }
 
-  static async #classSpellPool(identifier, registry, type = "class") {
+  static async #classSpellPool(identifier, registry, type = "class", actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
     if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) {
@@ -831,7 +835,7 @@ export class LevelUpRulesService {
     }
     const list = spellLists.forType(type, identifier);
     if (!list) return [];
-    return registry.spellListCandidates(list).sort((a, b) => {
+    return classListOptions(list,registry,identifier,type,actor).sort((a, b) => {
       const levelDifference = Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0);
       return levelDifference || a.name.localeCompare(b.name, game.i18n.lang);
     });
@@ -931,10 +935,12 @@ export class LevelUpRulesService {
     const existing = draft.items.filter(item => this.#isInvocation(item));
     for (const item of existing) {
       if (item.getFlag(MODULE_ID, "invocationInstance")) continue;
+      const provenance = invocationLevels(game.actors?.get?.(draft.getFlag(MODULE_ID,"sourceActorId")) ?? draft,item);
+      if (!provenance?.characterLevel) continue;
       await PactOfTheTomeService.ensureInvocationMetadata(draft, item, {
-        transactionId: item.getFlag(MODULE_ID, "creationTransactionId") ?? `creation:${draft.id}`,
-        characterLevel: Number(draft.system?.details?.level ?? state.targetCharacterLevel ?? 1),
-        classLevel: this.#findAdvancementItemLevel(owner, advancement._id, item.id),
+        transactionId: provenance.transactionId,
+        characterLevel: provenance.characterLevel,
+        classLevel: provenance.classLevel,
         classItem: cls
       });
     }

@@ -1,3 +1,4 @@
+import { CharacterFixesApp } from "./apps/character-fixes-app.mjs";
 import { CharacterDataNormalizerApp } from "./apps/character-data-normalizer-app.mjs";
 import { SurvivalStatusApp } from "./apps/survival-status-app.mjs";
 import { SurvivalManagementService } from "./services/survival-management-service.mjs";
@@ -136,6 +137,15 @@ Hooks.once("init", async () => {
     hint: "GM-only report and selective repair of known residual Character Builder flags.",
     icon: "fa-solid fa-shield-halved",
     type: CharacterDataNormalizerApp,
+    restricted: true
+  });
+
+  game.settings.registerMenu(MODULE_ID, "characterFixes", {
+    name: "Character Data Normalizer · Fixes & Migrations",
+    label: "Fixes & Migrations",
+    hint: "Scan existing characters, run selected fixes or undo the last repair. Active GM only.",
+    icon: "fa-solid fa-screwdriver-wrench",
+    type: CharacterFixesApp,
     restricted: true
   });
 

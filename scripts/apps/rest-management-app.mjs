@@ -575,7 +575,6 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     this.#setBusy(true, "Rolling publicly…");
     try {
       const result = await RuntimeFeatureService.performPublicRoll(this.actor, actionId, this.session);
-      if (!result) return this.render({ force: true });
       this.session = await RestSessionService.setRollLock(this.actor, actionId, result, this.session.id);
       this.session = await RestSessionService.setOperation(this.actor, actionId, result, this.session.id);
       ui.notifications.info(`${action.label} result recorded for this rest.`);

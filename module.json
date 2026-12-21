@@ -2,7 +2,7 @@
   "id": "dnd5e-character-builder",
   "title": "Character Builder (DnD 5e)",
   "description": "Guided D&D5e character creation, Level Up, Character Keeper, calendar-managed rests, optional survival management and DAS interoperability.",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "authors": [
     {
       "name": "Raphael Andrade"
@@ -16,7 +16,7 @@
   ],
   "compatibility": {
     "minimum": "14.367",
-    "verified": "14.370"
+    "verified": "14"
   },
   "relationships": {
     "systems": [
@@ -25,7 +25,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "6.0.0",
-          "verified": "6.1.1",
+          "verified": "6.1.2",
           "maximum": "6.1.999"
         }
       }
@@ -58,9 +58,9 @@
   "license": "LICENSE",
   "readme": "README.md",
   "url": "https://github.com/hammer-PvP/DnD-5e-Character-Builder",
-  "manifest": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/latest/download/module.json",
-  "download": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/download/v0.11.1/dnd5e-character-builder.zip",
   "bugs": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/issues",
-  "changelog": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/tag/v0.11.1",
-  "socket": true
+  "socket": true,
+  "manifest": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/latest/download/module.json",
+  "download": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/download/v0.12.0/dnd5e-character-builder.zip",
+  "changelog": "https://github.com/hammer-PvP/DnD-5e-Character-Builder/releases/tag/v0.12.0"
 }

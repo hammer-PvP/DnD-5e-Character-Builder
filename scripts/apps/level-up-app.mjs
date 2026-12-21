@@ -101,10 +101,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       : [];
 
     let preview = null;
+    let previewClass = null;
     if (state.step === "class" && this.multiclassPreview) {
       const { uuid, identity } = this.multiclassPreview;
       const row = multiclassGroups.flatMap(group => group.items).find(item => item.uuid === uuid);
       if (row && row.qualified) {
+        previewClass = row;
         row.baseSelected = identity === "standard";
         row.variants = row.variants.map(child => ({ ...child, checked: child.id === identity }));
         preview = await warcraftClassPreview(await this.registry.enrichDocument(uuid), identity, this.registry, { multiclass: true });
@@ -151,7 +153,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       state,
       settings,
       classes,
-      preview, multiclassGroups,
+      preview, previewClass, multiclassGroups,
       multiclassAvailable: settings.allowMulticlassing && multiclassGroups.some(group => group.items.length),
       multiclassRequirementsEnforced: settings.enforceMulticlassRequirements,
       hpRollLocked,
@@ -175,6 +177,39 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _onRender() {
     const root = this.element;
+    const list = root.querySelector(".cb-multiclass-list");
+    if (list) {
+      const main = root.querySelector(".cb-level-up-main");
+      const saved = this.multiclassScroll;
+      const details = root.querySelector(".cb-multiclass-detail .cb-source-preview");
+      const key = JSON.stringify(this.multiclassPreview);
+      const restore = () => {
+        if (!list.isConnected || !saved) return;
+        if (main) main.scrollTop = saved.main;
+        list.scrollTop = saved.list;
+        if (details) details.scrollTop = saved.key === key ? saved.details : 0;
+        const anchor = Array.from(list.querySelectorAll("[data-class-row]")).find(el=>el.dataset.classRow === saved.anchor);
+        if (anchor) list.scrollTop += anchor.getBoundingClientRect().top - list.getBoundingClientRect().top - saved.offset;
+        if (saved.focus) {
+          const control = Array.from(list.querySelectorAll("button[data-uuid]")).find(el=>
+            el.dataset.uuid === saved.focus && el.dataset.identity === saved.identity);
+          control?.focus({preventScroll:true});
+        }
+      };
+      restore();
+      const remember = () => {
+        if (!list.isConnected) return;
+        const top = list.getBoundingClientRect().top;
+        const anchor = Array.from(list.querySelectorAll("[data-class-row]")).find(el=>el.getBoundingClientRect().bottom > top);
+        const focused = list.querySelector("button:focus");
+        this.multiclassScroll = {list:list.scrollTop,main:main?.scrollTop ?? 0,details:details?.scrollTop ?? 0,key,
+          anchor:anchor?.dataset.classRow,offset:anchor ? anchor.getBoundingClientRect().top-top : 0,
+          focus:focused?.dataset.uuid,identity:focused?.dataset.identity};
+      };
+      for (const el of [list, main, details]) el?.addEventListener("scroll",remember,{passive:true});
+      list.addEventListener("click",remember,true);
+      remember();
+    } else this.multiclassScroll = null;
     root.querySelectorAll('[name="warcraftIdentity"]').forEach(input => input.addEventListener("change", () => {
       const state = LevelUpDraftManager.getState(this.draft);
       this.warcraftPicks.set(state.selectedClassId ?? state.selectedClassSourceUuid, input.value);

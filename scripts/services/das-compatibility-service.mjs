@@ -41,6 +41,8 @@ export class DASCompatibilityService {
     return s.operational && LEVELS.includes(level) && LEVELS.indexOf(s.level) >= LEVELS.indexOf(level);
   }
   static delegated(ruleId) {
+    // Portent is an automatic DAS Long Rest feature, independent of the combat automation tier.
+    if (ruleId === "portent-long-rest") return this.state().enabled;
     if (FULL_RULES.has(ruleId)) return this.atLeast("full");
     if (ruleId === "concentration-effect-lifecycle") return this.atLeast("assisted");
     // DAS accepts native bonus-action potion activities only. Custom/legacy

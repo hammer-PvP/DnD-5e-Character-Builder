@@ -1,3 +1,4 @@
+import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { writeAdvancementValue, repairAdvancementRecords, hasSerializedAdvancementReplacement, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
@@ -107,7 +108,7 @@ export class HighElfCantripService {
       };
     }
 
-    const pool = (await this.#wizardCantripPool(registry))
+    const pool = (await this.#wizardCantripPool(registry, actor))
       .filter(option => String(option.system?.identifier ?? "") !== String(current.system?.identifier ?? ""));
 
     return {
@@ -148,7 +149,7 @@ export class HighElfCantripService {
     if (String(source.system?.identifier ?? "") === String(current.system?.identifier ?? "")) {
       throw new Error("Choose a different Wizard cantrip for the High Elf lineage.");
     }
-    const pool = await this.#wizardCantripPool(registry);
+    const pool = await this.#wizardCantripPool(registry, actor);
     if (!pool.some(option => option.uuid === source.uuid)) {
       throw new Error("The replacement must be a Wizard cantrip from an enabled source.");
     }
@@ -371,7 +372,7 @@ export class HighElfCantripService {
     return null;
   }
 
-  static async #wizardCantripPool(registry) {
+  static async #wizardCantripPool(registry, actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
     if (!spellLists || !registry) return [];
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) {
@@ -379,14 +380,7 @@ export class HighElfCantripService {
     }
     const list = spellLists.forType?.("class", "wizard");
     if (!list) return [];
-    const options = new Map();
-    for (const index of list.indexes ?? []) {
-      if (Number(index.system?.level ?? -1) !== 0) continue;
-      const identifier = String(index.system?.identifier ?? "");
-      const preferred = identifier ? registry.preferredOption?.("spell", identifier) : null;
-      if (preferred) options.set(identifier, preferred);
-    }
-    return [...options.values()].sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? ""), game.i18n.lang));
+    return preferredClassSpells(list,registry,"wizard",actor).filter(o => Number(o.system?.level) === 0).sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? ""), game.i18n.lang));
   }
 
   static async #sourceSpell(registry, uuid) {

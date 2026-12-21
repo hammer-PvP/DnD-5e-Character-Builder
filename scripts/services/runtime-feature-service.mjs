@@ -1,3 +1,4 @@
+import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { WildShapePresentationService } from "./wild-shape-presentation-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
@@ -11,6 +12,7 @@ import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
 import { RuntimeBadgeReconciliationService } from "./runtime-badge-reconciliation-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { RestDecisionAssistanceService } from "./rest-decision-assistance-service.mjs";
+import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { LongRestSpellPreparationService } from "./long-rest-spell-preparation-service.mjs";
 import { MemorizeSpellService } from "./memorize-spell-service.mjs";
 import { HighElfCantripService } from "./high-elf-cantrip-service.mjs";
@@ -41,13 +43,12 @@ const LAND_SPELLS = Object.freeze({
  */
 export class RuntimeFeatureService {
   static managesPortent() {
-    return game.settings.get(MODULE_ID, "settings")?.managePortentWithKeeper !== false;
+    return RulesAssistanceSettingsService.ruleEnabled("portent-long-rest");
   }
 
-  // Recheck at preflight and delivery in case the GM changed the setting
-  // while a player had a rest open. Leave the public roll lock intact.
   static restOperations(session) {
-    return Object.values(session?.operations ?? {}).filter(op => op.actionId !== "portent" || this.managesPortent());
+    return Object.values(session?.operations ?? {}).filter(operation =>
+      operation.actionId !== "portent" || this.managesPortent());
   }
 
   static async actions(actor, restType, registry, session = null) {
@@ -311,6 +312,7 @@ export class RuntimeFeatureService {
   }
 
   static async validateOperation(actor, registry, actionId, payload = {}, session = null) {
+    if (actionId === "portent" && !this.managesPortent()) throw new Error("Portent is delegated to DAS or disabled in Character Builder automations.");
     if (actionId === "runeforging") return validateRuneWeapon(actor, payload);
     if (RestDecisionAssistanceService.isManagedAction(actionId)) {
       return RestDecisionAssistanceService.validateOperation(actor, actionId, payload, session);
@@ -367,6 +369,7 @@ export class RuntimeFeatureService {
   }
 
   static async applyOperation(actor, registry, actionId, payload, transactionId, session = null) {
+    if (actionId === "portent" && !this.managesPortent()) throw new Error("Portent is delegated to DAS or disabled in Character Builder automations.");
     if (RestDecisionAssistanceService.isRecoveryAction(actionId)) {
       return RestDecisionAssistanceService.applyPreparedRecovery(actor, actionId, payload, transactionId, session);
     }
@@ -403,9 +406,7 @@ export class RuntimeFeatureService {
       case "replace-high-elf-cantrip": return HighElfCantripService.apply(actor, registry, payload, transactionId);
       case "spell-mastery": return this.#applySpellMastery(actor, payload, transactionId);
       case "cosmic-omen": return this.#applyRollState(actor, "cosmic-omen", payload, transactionId);
-      case "portent": return this.managesPortent()
-        ? this.#applyRollState(actor, "portent", payload, transactionId)
-        : { changed: false };
+      case "portent": return this.#applyRollState(actor, "portent", payload, transactionId);
       case "scribe-spell": return this.#applyScribeSpell(actor, registry, payload, transactionId);
       default: throw new Error(`Unsupported Character Keeper action: ${actionId}`);
     }
@@ -757,7 +758,7 @@ export class RuntimeFeatureService {
         disabled: Boolean(dependent), disabledReason: dependent
       };
     });
-    const pool = (await this.#classSpellPool("wizard", registry)).filter(option => Number(option.system?.level ?? 0) === 0);
+    const pool = (await this.#classSpellPool("wizard", registry, actor)).filter(option => Number(option.system?.level ?? 0) === 0);
     const owned = new Set(actor.items.filter(item => item.type === "spell").map(item => item.system?.identifier));
     const oldId = operation?.oldItemId ?? "";
     const oldIdentifier = current.find(row => row.id === oldId)?.identifier;
@@ -1487,7 +1488,7 @@ export class RuntimeFeatureService {
     const option = registry.findOption(payload?.newUuid) ?? registry.sourceForUuid(payload?.newUuid);
     const source = option ? await fromUuid(option.uuid) : await fromUuid(payload?.newUuid);
     if (!source || source.type !== "spell" || Number(source.system?.level ?? -1) !== 0) throw new Error("Choose a valid Wizard cantrip.");
-    const pool = await this.#classSpellPool("wizard", registry);
+    const pool = await this.#classSpellPool("wizard", registry, actor);
     if (!pool.some(row => row.uuid === source.uuid)) throw new Error("The replacement must be a Wizard cantrip from an enabled source.");
     if (actor.items.some(item => item.type === "spell" && item.id !== oldSpell.id && item.system?.identifier === source.system?.identifier)) throw new Error("This Actor already knows that cantrip.");
     const cls = this.#class(actor, "wizard");
@@ -1591,7 +1592,7 @@ export class RuntimeFeatureService {
     if (Number(source.system?.level ?? -1) !== level) {
       throw new Error("The written spell level no longer matches the selected official spell source.");
     }
-    if (!(await this.#spellOnClassList(candidate.identifier, "wizard"))) {
+    if (!(await this.#spellOnClassList(candidate.identifier, "wizard", registry, actor))) {
       throw new Error("The selected written spell is not on the Wizard spell list.");
     }
     if (this.#normalClassSpells(actor, "wizard").some(item => item.system?.identifier === source.system?.identifier)) {
@@ -1709,7 +1710,7 @@ export class RuntimeFeatureService {
       const candidates = await this.#resolveWrittenScrollSpells(scroll, registry);
       resolvedCount += candidates.length;
       for (const candidate of candidates) {
-        if (!(await this.#spellOnClassList(candidate.identifier, "wizard"))) continue;
+        if (!(await this.#spellOnClassList(candidate.identifier, "wizard", registry, actor))) continue;
         wizardCount += 1;
         if (known.has(candidate.identifier)) knownCount += 1;
         else if (Number(candidate.level ?? 0) > maxLevel) aboveLevelCount += 1;
@@ -1741,7 +1742,7 @@ export class RuntimeFeatureService {
         const level = Number(written.level ?? 0);
         const identifier = String(written.identifier ?? "");
         if (!identifier || level < 1 || level > maxLevel || known.has(identifier)) continue;
-        if (!(await this.#spellOnClassList(identifier, "wizard"))) continue;
+        if (!(await this.#spellOnClassList(identifier, "wizard", registry, actor))) continue;
 
         // The written Item identifies the spell, while the spell added to the
         // Actor comes from the highest-priority enabled Builder source.
@@ -2069,27 +2070,17 @@ export class RuntimeFeatureService {
     await item.setFlag(MODULE_ID, "advancementChoiceBadges", filtered);
   }
 
-  static async #classSpellPool(identifier, registry) {
+  static async #classSpellPool(identifier, registry, actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
     if (!spellLists) return [];
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
     const list = spellLists.forType("class", identifier);
     if (!list) return [];
-    const options = new Map();
-    for (const index of list.indexes) {
-      const id = index.system?.identifier;
-      const preferred = id ? registry.preferredOption("spell", id) : null;
-      if (preferred) options.set(id, preferred);
-    }
-    return [...options.values()].sort((a, b) => Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0) || a.name.localeCompare(b.name, game.i18n.lang));
+    return preferredClassSpells(list,registry,identifier,actor).sort((a, b) => Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0) || a.name.localeCompare(b.name, game.i18n.lang));
   }
 
-  static async #spellOnClassList(identifier, classIdentifier) {
-    const spellLists = globalThis.dnd5e?.registry?.spellLists;
-    if (!spellLists) return false;
-    for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
-    const list = spellLists.forType("class", classIdentifier);
-    return Boolean(list?.indexes?.some(index => index.system?.identifier === identifier));
+  static async #spellOnClassList(identifier, classIdentifier, registry, actor) {
+    return (await this.#classSpellPool(classIdentifier, registry, actor)).some(row => row.identifier === identifier);
   }
 
   static async wildShapeBeastOptions(limits) {

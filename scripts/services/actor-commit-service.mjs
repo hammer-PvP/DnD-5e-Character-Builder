@@ -1,3 +1,4 @@
+import { stampInitialInvocations } from "./invocation-acquisition.mjs";
 import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
@@ -92,6 +93,8 @@ export class ActorCommitService {
         };
         return source;
       });
+      stampInitialInvocations(itemData, transactionId);
+      InternalActorReferenceRebindingService.prepare(actor, draft, {...draftData, prototypeToken}, itemData);
       const baseUpdate = this.#flattenForUpdate({
         system: draftData.system,
         prototypeToken,
@@ -138,11 +141,12 @@ export class ActorCommitService {
           characterBuilderIdempotencyToken: transactionToken
         });
       }
-      await InternalActorReferenceRebindingService.rebindActor(actor, {
+      await InternalActorReferenceRebindingService.rebindActor(actor, { draftId: draft.id,
         reason: "character-creation-materialization",
         render: false
       });
       await AgonizingBlastBindingService.reconcileActor(actor, { reason: "character-creation-commit" });
+      InternalActorReferenceRebindingService.verify(actor, draft.id);
       const missing = itemData.filter(item => !actor.items.get(item._id));
       if (missing.length) throw new Error(`${missing.length} embedded Item document(s) were not created on the final Actor.`);
       await this.#recordStage(actor, stage);

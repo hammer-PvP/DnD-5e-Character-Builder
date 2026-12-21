@@ -63,6 +63,10 @@ export class AgonizingBlastBindingService {
 
   static schedule(actor, delay = 80) {
     if (!this.enabled() || !actor?.id) return;
+    // Drafts are explicitly reconciled by their transaction services after
+    // native advancement has settled. Hook timers can run against transient
+    // clones sharing the same actor ID and update a no-longer-live Effect.
+    if (actor.getFlag?.(MODULE_ID, "isDraft") || actor.getFlag?.(MODULE_ID, "isLevelUpDraft")) return;
     const previous = this.#timers.get(actor.id);
     if (previous) clearTimeout(previous);
     const timer = setTimeout(() => {
@@ -142,10 +146,22 @@ export class AgonizingBlastBindingService {
 
       const current = this.#effectBinding(effect);
       if (this.#bindingKey(current) !== this.#bindingKey(binding)) {
-        await effect.update({ [`flags.${MODULE_ID}.${BINDING_FLAG}`]: binding }, {
-          render,
-          characterBuilderRulesAssistance: true
-        });
+        // Enchantment APIs may return a detached intermediate Effect during a
+        // native AdvancementManager transaction. Only send updates to the
+        // server for an Effect confirmed in the live EmbeddedCollection.
+        const live = target.effects?.get?.(effect.id);
+        const persistent = actor.id && game.actors?.get?.(actor.id) === actor;
+        if (!persistent) {
+          const local = live ?? effect;
+          local.updateSource({ [`flags.${MODULE_ID}.${BINDING_FLAG}`]: binding });
+        } else if (live) {
+          await live.update({ [`flags.${MODULE_ID}.${BINDING_FLAG}`]: binding }, {
+            render, characterBuilderRulesAssistance: true
+          });
+        } else {
+          summary.missing += 1;
+          console.warn(`${MODULE_ID} | Agonizing Blast binding was deferred: Effect ${effect.id} is not in the live collection of ${target.name}.`);
+        }
       }
     }
 

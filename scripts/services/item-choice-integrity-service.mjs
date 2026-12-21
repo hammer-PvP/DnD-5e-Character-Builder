@@ -1,3 +1,4 @@
+import { acceptsClassSpell } from "./warcraft-content-compatibility.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
@@ -9,7 +10,7 @@ export class ItemChoiceIntegrityService {
     return item?.getFlag?.("dnd5e","sourceId") ?? item?.flags?.dnd5e?.sourceId ?? item?._stats?.compendiumSource ?? null;
   }
 
-  static eligible(item,owner,configuration,recordedUuid) {
+  static eligible(item,owner,configuration,recordedUuid,actor = item?.actor ?? owner?.actor) {
     if(!item)return false;
     const type=configuration?.type, restriction=configuration?.restriction??{};
     if(type&&item.type!==type)return false;
@@ -23,6 +24,7 @@ export class ItemChoiceIntegrityService {
     }
     // The native restriction applies to the actual document, not its name.
     if(item.type==="spell") {
+      if (actor && !acceptsClassSpell(actor,item,configuration)) return false;
       const level=String(restriction.level??"");
       if(/^\d+$/.test(level)&&Number(item.system?.level)!==Number(level))return false;
       const schools=Array.from(restriction.school??[]);
@@ -65,7 +67,7 @@ export class ItemChoiceIntegrityService {
       if(origin&&origin!==`${owner.id}.${local._id??local.id}`)continue;
       const receipt=current===id?uuid:(added.get(current)??this.sourceUuid(item));
       const identifier=CantripAcquisitionService.identifier(item);
-      if(!this.eligible(item,owner,source.configuration??{},receipt)||identifier&&identities.has(identifier)){
+      if(!this.eligible(item,owner,source.configuration??{},receipt,actor)||identifier&&identities.has(identifier)){
         result.invalid.push(item);continue;
       }
       if(identifier)identities.add(identifier);

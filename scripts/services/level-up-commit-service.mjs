@@ -97,6 +97,7 @@ export class LevelUpCommitService {
       const managedIds = new Set(managed.map(item => item.id));
       const itemData = draft.items.filter(item => !isManagedInspiration(item) && !managedIds.has(item.id))
         .concat(managed).map(item => item.toObject());
+      InternalActorReferenceRebindingService.prepare(actor, draft, draftData, itemData);
       const revisions = state.sourceItemRevisions;
       const originalIds = revisions ? new Set(Object.keys(revisions)) : null;
       if (!originalIds && actor.items.some(item => !draft.items.has(item.id))) {
@@ -151,12 +152,13 @@ export class LevelUpCommitService {
         characterBuilderTransactionToken: token
       }, originalIds);
       if (itemData.length) {
-        await InternalActorReferenceRebindingService.rebindActor(actor, {
+        await InternalActorReferenceRebindingService.rebindActor(actor, { draftId: draft.id,
           reason: "level-up-materialization",
           render: false
         });
         await AgonizingBlastBindingService.reconcileActor(actor, { reason: "level-up-commit", render: false });
         await NativeFeatureCompatibilityService.reconcileActor(actor, { reason: "level-up-commit", render: false });
+        InternalActorReferenceRebindingService.verify(actor, draft.id);
         const missing = itemData.filter(item => !actor.items.get(item._id));
         if (missing.length) throw new Error(`${missing.length} Level Up Item document(s) were not created on the live Actor.`);
       }

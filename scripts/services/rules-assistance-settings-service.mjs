@@ -44,7 +44,8 @@ export class RulesAssistanceSettingsService {
   static ruleEnabled(ruleIdOrKey, candidate = null) {
     const definition = this.definition(ruleIdOrKey);
     if (!definition) return false;
-    return this.masterEnabled(candidate) && this.configuredRuleEnabled(ruleIdOrKey, candidate)
+    return (definition.independentOfMaster === true || this.masterEnabled(candidate))
+      && this.configuredRuleEnabled(ruleIdOrKey, candidate)
       && !DASCompatibilityService.delegated(definition.ruleId);
   }
 

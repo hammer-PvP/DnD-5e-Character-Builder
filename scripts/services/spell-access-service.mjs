@@ -1,3 +1,4 @@
+import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
@@ -37,7 +38,7 @@ export class SpellAccessService {
       };
     }
 
-    const pool = (await this.#classSpellPool(identifier, registry)).filter(spell => eligibleWarcraftSpell(draft, spell));
+    const pool = (await this.#classSpellPool(identifier, registry, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const classLevel = Number(cls.system.levels ?? 1);
     const maximumSpellLevel = this.#maximumSpellLevel(progression, classLevel);
     // ScaleValue is the base class entitlement. Selected features that add to
@@ -502,7 +503,7 @@ export class SpellAccessService {
     return cls.system.spellcasting?.progression === "none" ? "none" : "limited";
   }
 
-  static async #classSpellPool(identifier, registry) {
+  static async #classSpellPool(identifier, registry, actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
     if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
 
@@ -514,7 +515,7 @@ export class SpellAccessService {
     const list = spellLists.forType("class", identifier);
     if (!list) throw new Error(`No registered class spell list was found for ${identifier}.`);
 
-    return registry.spellListCandidates(list).sort((a, b) => {
+    return classListOptions(list,registry,identifier,"class",actor).sort((a, b) => {
       const levelDifference = Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0);
       return levelDifference || a.name.localeCompare(b.name, game.i18n.lang);
     });

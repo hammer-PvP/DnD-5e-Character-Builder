@@ -1,212 +1,137 @@
 import { MODULE_ID } from "../constants.mjs";
 
-const ACTOR_ITEM_UUID_PATTERN = /Actor\.([A-Za-z0-9]{16})\.Item\.([A-Za-z0-9]{16})(?:\.Activity\.([A-Za-z0-9]{16}))?/g;
+const RAW_UUID = /(?<![\w.])Actor\.([a-zA-Z0-9]{16})(?:\.Item\.([a-zA-Z0-9]{16}))?(?:\.(Activity|ActiveEffect)\.([a-zA-Z0-9]{16}))?(?![\w.])/g;
+const PATHS = new Set(["actor", "item", "activity", "effect"]);
+const raw = d => d?.toObject?.() ?? d?._source ?? d;
+const values = data => data?.contents ?? (Array.isArray(data) ? data : Object.values(data ?? {}));
+const sourceId = doc => doc._id ?? doc.id;
+const indexed = docs => new Map(values(docs).map(d => [sourceId(d), d]));
+const isInternal = (items, effects, id, type, child) => {
+  const item = id && items.get(id);
+  if (id && !item) return false;
+  if (type === "Activity") return !!item && !!item.system?.activities?.[child];
+  if (type === "ActiveEffect") return values(item ? item.effects : effects).some(e => sourceId(e) === child);
+  return true;
+};
 
-/**
- * Finds and repairs stale self-references left behind when embedded documents
- * are materialized from a temporary Actor onto the authoritative live Actor.
- *
- * The service is deliberately conservative: it only changes the Actor UUID
- * prefix when the referenced Item ID still exists on the current Actor and, if
- * an Activity ID is present, that Activity also exists on that same Item.
- * Repairs write only the exact string fields proven stale; they never rewrite a
- * whole Item/Actor system object just to change one UUID prefix.
- */
-export class InternalActorReferenceRebindingService {
-  static scan(actor, { excludeValidationFlag = true } = {}) {
-    if (!actor?.id || !actor?.items) return [];
-
-    const documentRows = [];
-    const actorRaw = actor.toObject?.() ?? actor._source ?? {};
-    const actorScope = {
-      system: actorRaw.system ?? {},
-      flags: actorRaw.flags ?? {},
-      prototypeToken: actorRaw.prototypeToken ?? {}
-    };
-    let actorRefs = this.#collect(actor, actorScope);
-    if (excludeValidationFlag) {
-    }
-    if (actorRefs.length) {
-      documentRows.push({ documentType: "Actor", documentId: actor.id, name: actor.name, refs: actorRefs });
-    }
-
-    for (const item of this.#items(actor)) {
-      const raw = item.toObject?.() ?? item._source ?? {};
-      const refs = this.#collect(actor, { system: raw.system ?? {}, flags: raw.flags ?? {} });
-      if (refs.length) {
-        documentRows.push({ documentType: "Item", documentId: item.id, name: item.name, refs });
-      }
-      for (const effect of this.#effects(item)) {
-        const effectRaw = effect.toObject?.() ?? effect._source ?? {};
-        const effectRefs = this.#collect(actor, {
-          origin: effectRaw.origin,
-          description: effectRaw.description,
-          flags: effectRaw.flags ?? {}
-        });
-        if (effectRefs.length) {
-          documentRows.push({
-            documentType: "ItemActiveEffect",
-            documentId: effect.id,
-            parentId: item.id,
-            name: effect.name,
-            refs: effectRefs
-          });
-        }
-      }
-    }
-
-    for (const effect of this.#effects(actor)) {
-      const effectRaw = effect.toObject?.() ?? effect._source ?? {};
-      const refs = this.#collect(actor, {
-        origin: effectRaw.origin,
-        description: effectRaw.description,
-        flags: effectRaw.flags ?? {}
-      });
-      if (refs.length) {
-        documentRows.push({
-          documentType: "ActorActiveEffect",
-          documentId: effect.id,
-          name: effect.name,
-          refs
-        });
-      }
-    }
-
-    return documentRows;
+// Old worlds may have no surviving draft. Require independent ownership evidence.
+// Equal embedded IDs alone are not proof (clones and foreign casters can share IDs).
+function provenLegacy(actor, parent, fx, match, items) {
+  const [, from, id, type, child] = match;
+  if (!parent || !id || fx.type !== "enchantment" || !fx.transfer || game.actors?.get?.(from)) return false;
+  const item = items.get(id);
+  if (type === "Activity") {
+    const binding = fx.flags?.[MODULE_ID]?.nativeEnchantmentBinding;
+    const instance = item.flags?.[MODULE_ID]?.invocationInstance;
+    return binding?.invocationItemId === id && binding.targetItemId === parent._id
+      && binding.activityId === child && binding.profileId === fx.system?.origin?.profile
+      && instance?.targetCantripItemId === parent._id && instance.instanceId === binding.invocationInstanceId
+      && item.system.activities[child]?.effects?.some?.(r => r._id === binding.profileId);
   }
+  if (type) return false;
+  const [owner, step] = (fx.flags?.dnd5e?.advancementOrigin ?? "").split(".");
+  const record = item.system?.advancement?.[step];
+  return owner === id && record?.type === "ModifyItem"
+    && record.value?.modified?.some?.(m => m.item === parent._id && m.effect === fx._id
+      && values(item.effects).some(e => e._id === m.change))
+    && (parent.flags?.dnd5e?.advancementOrigin?.startsWith(id + ".")
+      || fx.flags?.dnd5e?.sourceId?.startsWith("Actor." + actor.id + ".Item." + id + ".ActiveEffect."));
+}
 
-  static async rebindActor(actor, { reason = "materialization", render = true } = {}) {
-    const rows = this.scan(actor);
-    const summary = { checked: rows.length, documents: 0, references: 0, reason };
-    for (const row of rows) {
-      const result = await this.rebindDocument(actor, row, { reason, render });
-      if (!result.changed) continue;
-      summary.documents += 1;
-      summary.references += result.references;
-    }
-    return summary;
-  }
-
-  static async rebindDocument(actor, row, { reason = "manual", render = true } = {}) {
-    const prefixes = this.#provenPrefixes(actor, row?.refs ?? []);
-    if (!prefixes.length) return { changed: false, references: 0 };
-
-    const document = this.#resolveDocument(actor, row);
-    if (!document) return { changed: false, references: 0 };
-    const scope = this.#documentScope(document, row.documentType);
-    const paths = [...new Set((row.refs ?? []).map(ref => String(ref?.path ?? "")).filter(Boolean))];
-    const updates = {};
-    let references = 0;
-
-    for (const path of paths) {
-      const current = foundry.utils.getProperty(scope, path);
-      if (typeof current !== "string") continue;
-      let next = current;
-      for (const [from, to] of prefixes) {
-        const occurrences = next.split(from).length - 1;
-        if (!occurrences) continue;
-        references += occurrences;
-        next = next.split(from).join(to);
-      }
-      if (next !== current) updates[path] = next;
-    }
-
-    if (!Object.keys(updates).length) return { changed: false, references: 0 };
-    await document.update(updates, {
-      render,
-      characterBuilderActorReferenceRebinding: true,
-      characterBuilderActorReferenceRebindingReason: reason
-    });
-    return { changed: true, references };
-  }
-
-  static #collect(actor, value, path = "", rows = []) {
+function inspect(actor, data, { draftId, apply = false } = {}) {
+  const items = indexed(data.items), rows = [];
+  const historical = new Set(["_stats","sourceSnapshot","creationTransaction","fixHistory","characterFixBackup",
+    "levelUpHistory","creationHistory","runtimeManagementHistory","lastLevelUp","rulesOriginalAdvancement"]);
+  function visit(doc, root, key, path, item, fx, structured = false) {
+    const value = root?.[key];
     if (typeof value === "string") {
-      ACTOR_ITEM_UUID_PATTERN.lastIndex = 0;
-      let match;
-      while ((match = ACTOR_ITEM_UUID_PATTERN.exec(value))) {
-        const [, actorId, itemId, activityId] = match;
-        if (actorId === actor.id) continue;
-        const localItem = actor.items.get?.(itemId);
-        if (!localItem) continue;
-        if (activityId && !this.#activityExists(localItem, activityId)) continue;
-        rows.push({ path, value, actorId, itemId, activityId: activityId ?? null });
+      const after = value.replace(RAW_UUID, (whole, from, id, type, child) => {
+        if (from === actor.id || (!structured && !id)) return whole;
+        if (draftId ? from !== draftId : !structured || !fx || value !== whole) return whole;
+        if (!isInternal(items, data.effects, id, type, child)) return whole;
+        const allowed = !!draftId || provenLegacy(actor, item, fx, [whole, from, id, type, child], items);
+        if (!allowed) {
+          if (id && !game.actors?.get?.(from)) rows.push({ itemId:item?._id, effectId:fx?._id, path,
+            name:fx?.name ?? doc.name, before:value, after:null, review:true });
+          return whole;
+        }
+        return whole.replace("Actor." + from, "Actor." + actor.id);
+      });
+      if (after !== value) {
+        rows.push({itemId:item?._id, effectId:fx?._id, path, name:doc.name, before:value, after});
+        if (apply) root[key] = after;
       }
-      return rows;
+    } else if (value && typeof value === "object") {
+      for (const k of Object.keys(value)) {
+        if (historical.has(k)) continue;
+        visit(doc, value, k, path + "." + k, item, fx, structured);
+      }
     }
-    if (Array.isArray(value)) {
-      value.forEach((child, index) => this.#collect(actor, child, path ? `${path}.${index}` : String(index), rows));
-      return rows;
+  }
+  function effects(doc, item) {
+    for (const fx of values(doc.effects)) {
+      if (draftId) for (const key of ["origin","description","flags"]) visit(fx,fx,key,key,item,fx);
+      for (const key of PATHS) visit(fx,fx.system?.origin,key,"system.origin."+key,item,fx,true);
     }
-    if (!value || typeof value !== "object") return rows;
-    for (const [key, child] of Object.entries(value)) {
-      this.#collect(actor, child, path ? `${path}.${key}` : key, rows);
+  }
+  if (draftId) for (const key of ["system","prototypeToken"]) visit(data,data,key,key);
+  effects(data, null);
+  for (const item of items.values()) {
+    if (draftId) for (const key of ["system","flags"]) visit(item,item,key,key,item);
+    effects(item,item);
+  }
+  return rows;
+}
+
+export class InternalActorReferenceRebindingService {
+  // Mutate only the new transaction's detached data, before Foundry indexes enchantments.
+  static prepare(actor, draft, data, items) {
+    if (!actor.id || !draft?.id || draft.id === actor.id) return [];
+    return inspect(actor, {system:data.system,prototypeToken:data.prototypeToken,items,effects:values(actor.effects).map(raw)},
+      {draftId:draft.id,apply:true});
+  }
+
+  static scan(actor, options={}) {
+    if (!actor?.id) return [];
+    const source = actor._source ?? raw(actor);
+    const data = {system:source.system,prototypeToken:source.prototypeToken,
+      items:values(actor.items).map(raw),effects:values(actor.effects).map(raw)};
+    return inspect(actor,data,options);
+  }
+
+  static resolve(actor,row) {
+    const parent = row.itemId ? actor.items.get(row.itemId) : actor;
+    return row.effectId ? parent?.effects?.get(row.effectId) : parent;
+  }
+
+  static refresh(effect, oldOrigin) {
+    const registry = globalThis.dnd5e?.registry?.enchantments;
+    if (effect?.isAppliedEnchantment && effect.uuid && effect.origin && effect.origin !== oldOrigin) {
+      if (oldOrigin) registry?.untrack?.(oldOrigin,effect.uuid);
+      registry?.track?.(effect.origin,effect.uuid);
     }
-    return rows;
   }
 
-  static #provenPrefixes(actor, refs) {
-    return [...new Map(refs.map(ref => {
-      const actorId = String(ref?.actorId ?? "");
-      const itemId = String(ref?.itemId ?? "");
-      if (!actorId || !itemId || actorId === actor.id) return null;
-      const localItem = actor.items.get?.(itemId);
-      if (!localItem) return null;
-      if (ref?.activityId && !this.#activityExists(localItem, ref.activityId)) return null;
-      const activitySuffix = ref?.activityId ? `.Activity.${ref.activityId}` : "";
-      return [
-        `Actor.${actorId}.Item.${itemId}${activitySuffix}`,
-        `Actor.${actor.id}.Item.${itemId}${activitySuffix}`
-      ];
-    }).filter(Boolean)).entries()];
-  }
-
-  static #resolveDocument(actor, row) {
-    if (row?.documentType === "Actor") return actor;
-    if (row?.documentType === "Item") return actor.items.get?.(row.documentId) ?? null;
-    if (row?.documentType === "ItemActiveEffect") {
-      return actor.items.get?.(row.parentId)?.effects?.get?.(row.documentId) ?? null;
+  static async rebindActor(actor, { draftId, reason = "materialization", render = true } = {}) {
+    if (!draftId) return { checked:0, documents:0, references:0, reason };
+    const rows = this.scan(actor,{draftId});
+    const byDoc = new Map();
+    for (const row of rows) {
+      const doc = this.resolve(actor,row);
+      if (!doc || foundry.utils.getProperty(raw(doc),row.path) !== row.before) continue;
+      if (!byDoc.has(doc)) byDoc.set(doc,{});
+      byDoc.get(doc)[row.path] = row.after;
     }
-    if (row?.documentType === "ActorActiveEffect") return actor.effects?.get?.(row.documentId) ?? null;
-    return null;
-  }
-
-  static #documentScope(document, type) {
-    const raw = document.toObject?.() ?? document._source ?? {};
-    if (type === "Actor") {
-      return {
-        system: raw.system ?? {},
-        flags: raw.flags ?? {},
-        prototypeToken: raw.prototypeToken ?? {}
-      };
+    for (const [doc,changes] of byDoc) {
+      const origin = doc.origin;
+      await doc.update(changes,{render,characterBuilderActorReferenceRebinding:true,characterBuilderActorReferenceRebindingReason:reason});
+      this.refresh(doc,origin);
     }
-    if (type === "Item") return { system: raw.system ?? {}, flags: raw.flags ?? {} };
-    return {
-      origin: raw.origin,
-      description: raw.description,
-      flags: raw.flags ?? {}
-    };
+    this.verify(actor,draftId);
+    return {checked:rows.length,documents:byDoc.size,references:rows.length,reason};
   }
 
-  static #activityExists(item, activityId) {
-    if (!activityId) return true;
-    if (item.system?.activities?.get?.(activityId)) return true;
-    const raw = item.toObject?.() ?? item._source ?? {};
-    return Boolean(raw.system?.activities?.[activityId]);
-  }
-
-  static #items(actor) {
-    if (!actor?.items) return [];
-    if (Array.isArray(actor.items)) return actor.items;
-    if (Array.isArray(actor.items.contents)) return actor.items.contents;
-    return [...actor.items];
-  }
-
-  static #effects(document) {
-    const effects = document?.effects;
-    if (!effects) return [];
-    if (Array.isArray(effects)) return effects;
-    if (Array.isArray(effects.contents)) return effects.contents;
-    return [...effects];
+  static verify(actor,draftId) {
+    if (draftId && this.scan(actor,{draftId}).length) throw new Error("A character reference still points to the temporary draft.");
   }
 }

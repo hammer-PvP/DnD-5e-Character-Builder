@@ -1,3 +1,5 @@
+import { eligibleWarcraftSpell } from "./warcraft-content-compatibility.mjs";
+export { eligibleWarcraftSpell };
 import { heroDialog } from "./warcraft-hero-dialog.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
@@ -538,30 +540,6 @@ async function applyHero(actor, cls, variant) {
     await writeAdvancementRecords(cls, records, { characterBuilderHeroConversion: true });
   }
   return "changed";
-}
-
-export function eligibleWarcraftSpell(actor, spell) {
-  if (!activeWarcraft() || !(spell?.packCollection === WOW + ".spells" || sourceOf(spell).startsWith("Compendium." + WOW + ".spells."))) return true;
-  const text = String(spell.system?.description?.value ?? "").replace(/<[^>]*>/g, " ").trim();
-  const match = /^Prerequisite:\s*([^\n]+?)(?:\s{2,}|$)/i.exec(text);
-  if (!match) return true;
-  const required = match[1].trim().toLowerCase().replace(/ subclass$/, "").replaceAll(" ", "-");
-  const items = [...(actor?.items ?? [])];
-  if (["void-elf", "nightborne-elf"].includes(required)) {
-    const id = required === "void-elf" ? "wowsptVoidElf000" : "wowsptNightborne";
-    return items.some(item => sourceOf(item) === "Compendium." + WOW + ".origins.Item." + id);
-  }
-  for (const [identifier, variants] of Object.entries(activeWarcraft().config?.heroClasses ?? {})) {
-    const variant = variants.find(row => row.identifier === required);
-    if (!variant) continue;
-    const cls = items.find(item => item.type === "class" && item.system?.identifier === identifier);
-    if (!cls) return false;
-    if (required === "hunter") return !cls.flags?.[WOW]?.heroClass || cls.flags[WOW].heroClass === "hunter";
-    if (!variant.subclass) return cls.flags?.[WOW]?.heroClass === required;
-    if (required === "evoker" && cls.flags?.[WOW]?.heroClass !== required) return false;
-    return items.some(item => item.type === "subclass" && item.system?.classIdentifier === identifier && sourceOf(item) === variant.subclass);
-  }
-  return false;
 }
 
 export function restrictedOrdinarySpell(actor, item) {
