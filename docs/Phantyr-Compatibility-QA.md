@@ -1,6 +1,6 @@
 # Phantyr Compatibility — GM QA Guide (Experimental)
 
-This page is for testing Character Builder **0.12.3-rc.2** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
+This page is for testing Character Builder **0.12.3-rc.3** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
 
 ## How to test safely
 
@@ -12,14 +12,15 @@ This page is for testing Character Builder **0.12.3-rc.2** with **Foundry VTT 14
 6. Cast a prepared spell using the Phantyr casting dialog. Verify that the **Essência espiritual** Feature is consumed through the native Activity/item-uses mechanism, not through artificial ordinary spell slots. Confirm the correct cost and resulting remaining Essence.
 7. Advance the test character to level 2: verify the additional prepared-list capacity is offered as **one choice**, without re-granting an existing spell or duplicating a cantrip.
 8. Advance from level 2 to 3: verify access reaches second-circle spells and the total prepared-list limit becomes **eight**. Repeat at levels 5 and 11 for the third and sixth circles (separate cloned test Actors are recommended).
-9. Test the native **Ancestralidade Compartilhada** feature on a separate test Actor, including proficiency and trait choice; any missing or repeated native choice should be reported with the console log, selected source UUID and Actor export.
+9. Take **Ancestralidade Compartilhada** at level 4. The trait and the extra skill must appear in **Spells & Features**, and Phantyr's own window must open neither on the draft nor on the real character after the commit. Repeat with **Arquiconjurador** on a separate test Actor: the class is chosen in the same place, and its prepared-spell limit increases.
 10. Control scenarios: create/level an official Cleric, Wizard, Paladin (including Blessed Warrior), Ranger, and a Warcraft class if installed. Verify their ordinary spell methods and Weapon Mastery cards are unchanged.
 
 ## Limitations of this RC
 
 - **No full Foundry runtime test was available for this build.** Local Node.js isolated tests validate the registered spellcasting contract, the actual Xamã class fixture, creation choices and level-up context. They do not validate Phantyr's casting hooks, all Activities or the native AdvancementManager in a live world.
 - The exact cadence for changing prepared spells is **not defined by the basic native spellcasting progression metadata**. This RC supports preparation selection during creation and Level Up plus numeric preparation limits. It does **not** newly claim to support Xamã preparation changes through Character Keeper Long Rest. Native rules/GM handling remain authoritative until a compatible cadence contract is identified.
-- The Phantyr **Ancestralidade Compartilhada** runtime feature is unchanged. This RC does not patch its implementation or make the Phantyr module depend on Character Builder Draft flags.
+- **Ancestralidade Compartilhada** and **Arquiconjurador** are configured by Character Builder only on its own drafts, using the trait list and data of the installed Phantyr files. A feat added by hand outside Character Builder still opens Phantyr's window. If those files change shape, Character Builder blocks the step with a message instead of guessing.
+- Choices nested inside a trait, such as a feat that has choices of its own, still use the native D&D5e window.
 - Phantyr's **Legado ancestral** higher-circle access, special casting restrictions, multiclass interactions and ritual casting are not certified by this build. Validate those independently; preserve native source grants and Activities.
 
 ## Reporting

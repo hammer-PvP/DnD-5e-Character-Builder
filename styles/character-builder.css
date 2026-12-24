@@ -7619,3 +7619,16 @@
 .application.cb-native-advancement-skin .step .cb-mastery-selected {color:#ffe7a2; border-color:#d4b36a; background:#594427;}
 .application.cb-native-advancement-skin .cb-mastery-grid > :is(h4,[hidden]) {display:none!important;}
 .dnd5e-character-builder .cb-summary-card .cb-slot-change strong {color:#a9eac1;}
+
+/* Choices for feats that the source module configures outside native Advancement. */
+.character-builder .cb-source-feat-section [hidden] { display: none !important; }
+.character-builder .cb-source-feat-section.complete [data-source-feat-count] { color: #8fd99f; }
+.character-builder .cb-source-feat-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 10px;
+}
+.character-builder .cb-source-feat-panel > section,
+.character-builder .cb-source-feat-panel > span { flex: 1 1 auto; margin: 0; }
+.character-builder .cb-source-feat-panel > button { flex: 0 0 auto; width: auto; }

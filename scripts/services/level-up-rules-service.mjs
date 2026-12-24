@@ -26,6 +26,7 @@ import { SpellPreparationPolicyService } from "./spell-preparation-policy-servic
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
 import { AlwaysPreparedSpellReconciliationService } from "./always-prepared-spell-reconciliation-service.mjs";
 import { NativeFeatureCompatibilityService } from "./native-feature-compatibility-service.mjs";
+import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import {
@@ -317,7 +318,8 @@ export class LevelUpRulesService {
       levelLabel: this.#levelLabel(option.system?.level)
     })));
 
-    const hasChoices = Boolean(spellListIssue) || cantripCount > 0 || spellCount > 0 || savant.count > 0 || invocations.count > 0
+    const sourceFeats = await SourceFeatChoiceService.buildContext(draft, registry);
+    const hasChoices = Boolean(spellListIssue) || sourceFeats.active || cantripCount > 0 || spellCount > 0 || savant.count > 0 || invocations.count > 0
       || replacement.available || cantripReplacement.available || invocations.replacement.available || features.hasChoices
       || pactOfTheTome.visible || metamagic.active;
     const hasAutomatic = automaticSpells.length > 0 || automaticItemGrants.length > 0
@@ -361,7 +363,7 @@ export class LevelUpRulesService {
       requiredSpellSelections,
       selectedSpellSelections,
       spellSelectionComplete: !spellListIssue && baseSelectionComplete && spellReplacementComplete && cantripReplacementComplete
-        && features.complete && tomeSelectionComplete && metamagic.complete,
+        && features.complete && tomeSelectionComplete && metamagic.complete && !sourceFeats.active,
       duplicateSelectionCount,
       cantripGroups: registry.groupOptions(cantripOptions),
       cantripLevelGroups: this.#groupSpellsByLevel(cantripOptions, registry),
@@ -380,6 +382,7 @@ export class LevelUpRulesService {
         id: item.id, keys: itemPrerequisiteKeys(item)
       }))),
       pactOfTheTome,
+      sourceFeats,
       replacement,
       cantripReplacement,
       features,
@@ -722,6 +725,9 @@ export class LevelUpRulesService {
       preferredCantripItemIds: createdSpellIds,
       transactionId: state.transactionId
     });
+    // After the spells and features above, so that a trait never satisfies one of
+    // their prerequisites, and before the audits below, which cover its grants.
+    const sourceFeatItemIds = await SourceFeatChoiceService.apply(draft, registry, formData);
     await this.#refreshCantripAugments(draft);
     await AgonizingBlastBindingService.reconcileActor(draft, { reason: "level-up-draft" });
     await NativeFeatureCompatibilityService.reconcileActor(draft, { reason: "level-up-draft" });
@@ -783,6 +789,7 @@ export class LevelUpRulesService {
         ...createdSpellIds,
         ...createdInvocationIds,
         ...featureResult.createdItemIds,
+        ...sourceFeatItemIds,
         ...(metamagicResult.createdItemIds ?? [])
       ])].filter(id => !reconciledRemovedSpellIds.has(id)),
       step: "review"
@@ -2194,6 +2201,7 @@ export class LevelUpRulesService {
       savant: this.#emptySavantContext(),
       invocations: this.#emptyInvocationContext(),
       metamagic: MetamagicService.emptyContext(),
+      sourceFeats: { active: false },
       replacement: { available: false, existing: [], options: [] },
       cantripReplacement: { available: false, existing: [], options: [] },
       features: {

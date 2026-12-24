@@ -265,6 +265,19 @@
       </div>
       </div>
 
+      {{#if sourceFeats.active}}
+      <div class="cb-source-feat-panel">
+        {{> "modules/dnd5e-character-builder/templates/partials/source-feat-choices.hbs" sourceFeats=sourceFeats}}
+        <button type="button" class="cb-primary-confirm" data-action="save-source-feats" disabled>
+          <i class="fa-solid fa-circle-check"></i>
+          <span><strong>Confirm</strong><small>{{#if sourceFeats.ancestry.active}}{{sourceFeats.ancestry.name}}{{else}}{{sourceFeats.archcaster.name}}{{/if}}</small></span>
+        </button>
+      </div>
+      {{else if sharedAncestryConfigured}}
+      <p class="cb-success-notice cb-source-feat-panel"><span><i class="fa-solid fa-check"></i> {{sharedAncestryConfigured.name}} is configured.</span>
+        <button type="button" data-action="reset-shared-ancestry"><i class="fa-solid fa-rotate-left"></i> Change</button></p>
+      {{/if}}
+
       <div class="cb-browser-layout">
         <section class="cb-browser">
           <div id="cb-species-options" class="cb-option-groups">

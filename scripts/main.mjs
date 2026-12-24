@@ -35,6 +35,7 @@ import { PlayerSheetIntegrityService } from "./services/player-sheet-integrity-s
 import { LevelUpReadySoundService } from "./services/level-up-ready-sound-service.mjs";
 import { WarBondManagementService } from "./services/war-bond-management-service.mjs";
 import { WarBondManagerApp } from "./apps/war-bond-manager-app.mjs";
+import { SourceFeatChoiceService } from "./services/source-feat-choice-service.mjs";
 import { BlindSkillToolCheckService } from "./services/blind-skill-tool-check-service.mjs";
 
 let scribeIconPromise = null;
@@ -50,7 +51,8 @@ Hooks.once("init", async () => {
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
-    `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`
+    `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`,
+    `modules/${MODULE_ID}/templates/partials/source-feat-choices.hbs`
   ]);
 
   game.settings.register(MODULE_ID, "settings", {
@@ -256,11 +258,13 @@ Hooks.once("ready", async () => {
   await DASKnownFormsSyncService.ready();
   void DASCompatibilityService.warnMasteryConflict().catch(error => console.warn(`${MODULE_ID} | DAS mastery warning failed.`, error));
   await PlayerSheetIntegrityService.ready();
+  await SourceFeatChoiceService.ready();
   await SplashTutorialService.initializeForCurrentUser();
 });
 
 Hooks.on("preCreateItem", (item, data, options) => {
-  return ClassProgressionGuard.blockDirectCreate(item, data, options);
+  if (ClassProgressionGuard.blockDirectCreate(item, data, options) === false) return false;
+  SourceFeatChoiceService.prepareCreate(item, options);
 });
 
 Hooks.on("dnd5e.preAdvancementManagerComplete", (manager, updates, toCreate, toUpdate, toDelete) => {

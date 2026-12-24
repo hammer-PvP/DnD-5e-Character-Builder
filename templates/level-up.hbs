@@ -872,6 +872,8 @@
       </section>
       {{/if}}
 
+      {{> "modules/dnd5e-character-builder/templates/partials/source-feat-choices.hbs" sourceFeats=rules.sourceFeats}}
+
       {{#if rules.invocations.count}}
       <section class="cb-choice-section cb-invocation-section" data-invocation-selection-section data-required="{{rules.invocations.count}}" data-target-class-level="{{rules.invocations.targetClassLevel}}">
         <header class="cb-choice-section-header"><div><h3>Eldritch Invocations</h3><p>{{rules.invocations.note}}</p></div><strong data-invocation-count>0 / {{rules.invocations.count}}</strong></header>

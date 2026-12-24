@@ -17,6 +17,7 @@ import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { ProtectedTransactionDialogService } from "../services/protected-transaction-dialog-service.mjs";
 import { SourceFullDetailsApp } from "./source-full-details-app.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
+import { bindSourceFeatChoices, refreshSourceFeatChoices } from "../utils/source-feat-choice-view.mjs";
 import { LevelUpFeatureService } from "../services/level-up-feature-service.mjs";
 import {
   advancementName, itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites
@@ -239,6 +240,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.#refreshSpellSelectionState();
       });
     });
+    bindSourceFeatChoices(root, () => this.#refreshSpellSelectionState());
     bindLevelUpSearch(root);
     this.#bindSpellCardDetails(root);
     this.#refreshSpellSelectionState();
@@ -1443,7 +1445,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       invocationReplacement.classList.toggle("invalid", !invocationReplacementComplete);
     }
 
-    const complete = everySectionComplete
+    const complete = refreshSourceFeatChoices(selectionRoot)
+      && everySectionComplete
       && managedSectionsComplete
       && managedSelectsComplete
       && optionalPairsComplete
