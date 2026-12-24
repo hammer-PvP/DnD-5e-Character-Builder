@@ -7,9 +7,9 @@ Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handleb
 > Character Builder determines what the character has. D&D5e and the content modules determine how that content works.
 
 1. Use native D&D5e Advancement and documents as the base. Never create a parallel character model.
-2. Prefer native D&D5e configuration to special cases for one book, class, importer or module.
-3. Do not add Phantyr-specific exceptions to CB, and do not make Phantyr depend on CB draft flags. Fix native Phantyr data in Phantyr.
-4. If D&D5e cannot represent a rule, check its native capability and upstream issues before writing a workaround.
+2. Follow the source material as closely as possible: read native D&D5e configuration instead of special-casing a book, class, importer or module.
+3. Hardcode a rule only when Foundry, D&D5e or the source content (Phantyr, Warcraft, Player's Handbook) cannot express it or gets it wrong. Make the hardcode a fallback: when the source provides correct data, the source wins. Comment the limitation, so the fallback can be removed later.
+4. Do not make Phantyr depend on CB draft flags. Errors in Phantyr's own data are best fixed in Phantyr.
 5. Preserve transaction rollback, source provenance, native receipts, closed pools and explicit UUID restrictions.
 6. Never fabricate spell slots for a resource system that has none.
 7. CB owns character construction. DAS owns runtime automation when its tier is active. Do not duplicate Weapon Mastery or Wild Shape ownership.
@@ -29,6 +29,12 @@ Nine files in the repository are not imported from `main.mjs` and are absent fro
 ## Targets
 
 Foundry 14.371 (minimum 14.367), D&D5e 6.1.2 (minimum 6.0.0, maximum 6.1.999), libWrapper 1.13.5.1 or newer.
+
+## Ways of working
+
+- Keep changes small: one subject per pull request.
+- Keep the existing automations, including those that DAS also covers, and the existing Character Keeper interface and visual style.
+- Consolidate redundant services only in a dedicated stage, in small steps covered by tests.
 
 ## Checks
 
