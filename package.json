@@ -1,0 +1,13 @@
+{
+  "name": "dnd5e-character-builder",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "package:test": "node tools/build-package.mjs test",
+    "package:public": "node tools/build-package.mjs public"
+  }
+}

@@ -1,3 +1,8 @@
+## 0.12.3-rc.2 — Test channel build
+
+- Same module behavior as 0.12.3-phantyr-rc.1, described below. Only version text changed.
+- Add automated tests and a packaging tool to the repository. Neither is part of the installable package.
+
 ## 0.12.3-phantyr-rc.1 — Experimental native custom spellcasting compatibility
 
 - Extend registered non-slot spell progressions using the method's D&D5e `getAvailableLevels(actor)` instead of requiring fabricated spell slots.

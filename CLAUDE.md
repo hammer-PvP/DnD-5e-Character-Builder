@@ -1,6 +1,6 @@
 # Character Builder (DnD 5e): guide for Claude
 
-Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handlebars templates and one stylesheet. There is no build step, `package.json` or automated test suite in this repository. Talk to Raphael in Brazilian Portuguese; code, docs, UI text and changelog are in English.
+Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handlebars templates and one stylesheet. There are no dependencies and no build step beyond packaging. Talk to Raphael in Brazilian Portuguese; code, docs, UI text and changelog are in English.
 
 ## Guiding rule
 
@@ -24,7 +24,7 @@ Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handleb
 - Player protection: `player-sheet-integrity-service`. Rests: `rest-execution-handoff-service`, `global-rest-service`.
 - `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
 
-Nine files in the repository are not imported from `main.mjs` and are absent from the v0.12.2-rc.1 and v0.12.3-phantyr-rc.1 packages. Do not extend them by mistake: `apps/character-validation-app`, and in `services/`: `ammunition-assistance-service`, `character-validation-service`, `character-validation-build-projection-service`, `character-validation-progression-service`, `fey-touched-choice-service`, `long-rest-lifecycle-service`, `native-advancement-validation-service`, `spell-progression-service`. The template `character-validation.hbs` is also absent from the package.
+Nine files in the repository are not imported from `main.mjs` and are absent from the v0.12.2-rc.1 and v0.12.3-phantyr-rc.1 packages. `tools/build-package.mjs` lists them. Do not extend them by mistake: `apps/character-validation-app`, and in `services/`: `ammunition-assistance-service`, `character-validation-service`, `character-validation-build-projection-service`, `character-validation-progression-service`, `fey-touched-choice-service`, `long-rest-lifecycle-service`, `native-advancement-validation-service`, `spell-progression-service`. The template `character-validation.hbs` is also absent from the package.
 
 ## Targets
 
@@ -39,23 +39,26 @@ Foundry 14.371 (minimum 14.367), D&D5e 6.1.2 (minimum 6.0.0, maximum 6.1.999), l
 ## Checks
 
 ```bash
-find scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check
-node -e 'console.log(JSON.parse(require("fs").readFileSync("module.json")).version)'
+npm test                 # everything in tests/, on plain Node 20 or newer
+npm run package:test     # writes dist/test/, publishes nothing
+npm run package:public   # writes dist/public/, publishes nothing
 ```
 
-These check syntax only. Say plainly what was tested with mocks and what was tested in a live Foundry world. Never describe a mocked check as live QA.
+- `tests/package.test.mjs` checks versions, syntax, imports, files and both channel manifests. The other test files check rules with a small stand-in for Foundry (`tests/support/foundry.mjs`).
+- Add a test with every bug fix, and check that it fails without the fix.
+- Use invented names and data in tests. The repository is public: never copy content from the books, Phantyr, Warcraft or DAS into it.
+- These tests are not live QA. Say plainly what was tested with stand-ins and what was tested in a live Foundry world.
 
 ## Releases
 
 - A version change touches `module.json` (`version`, `download`, `changelog`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the version line in `README.md` and in the manual, and a new entry at the top of `CHANGELOG.md`.
 - A release has two assets: `dnd5e-character-builder.zip` (with `module.json` at the root of the ZIP) and `module.json`. The two `module.json` files must be identical.
-- Leave the unused files listed above, `CLAUDE.md` and dotfiles out of the ZIP.
-- Users install from `releases/latest`. Any full release reaches everyone who updates. Merging to `main` does not.
-- Never create a release, pre-release or tag, and never merge, without the maintainer's go-ahead for that version.
+- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module.
+- Users install from `releases/latest`. Any full release reaches everyone who updates.
+- The order is fixed: work on a branch, automated tests, test build, the maintainer's test in Foundry, the maintainer's approval, and only then `main` and the public release. Never merge to `main` or publish a full release before that approval.
+- The maintainer does not work with pull requests. Write to them about the test version, approval and publication, and do not ask them to review or merge code.
 
-### Test channel (proposed, not in use yet)
-
-Purpose: the maintainer tests a build in Foundry before users can receive it. Get the maintainer's agreement before the first use.
+### Test channel
 
 Foundry checks for updates at the `manifest` URL inside the *installed* `module.json`, so that field decides the channel. GitHub never serves a pre-release from `releases/latest`.
 
@@ -68,11 +71,12 @@ Foundry checks for updates at the `manifest` URL inside the *installed* `module.
 
 `<repo>` is `https://github.com/hammer-PvP/DnD-5e-Character-Builder`.
 
-1. Work in a pull request. Raise `N` for every new test build; Foundry offers an update only when the version is newer.
-2. Package the build with the test values above. Set `manifest`, `download` and `changelog` only while packaging. The committed `module.json` always keeps the public `manifest`.
-3. Replace both assets of the single GitHub pre-release tagged `test-channel`. It must stay marked as a pre-release. Upload the ZIP first and `module.json` last. Write the version and source commit in its notes.
-4. The maintainer installs once from the test `manifest` URL. If Foundry asks whether to keep the local manifest URL or use the one from its package listing, keep the local one.
-5. After the maintainer approves, promote: set the final version, merge, build from that commit with the public values, and compare the ZIP with the tested one. Only the version text and the four fields above may differ. Create the `vX.Y.Z` release as a draft, attach both assets, then publish it as latest.
+1. Work on a branch with an open pull request. Raise `N` for every new test build; Foundry offers an update only when the version is newer.
+2. Run `npm test`, then `npm run package:test`. The tool sets the test values above. The committed `module.json` always keeps the public `manifest`.
+3. Publish to the single GitHub pre-release tagged `test-channel`: move the tag to the source commit, replace the ZIP first and `module.json` last, and write the version and commit in its notes. Keep it marked as a pre-release.
+4. Check that `releases/latest` still serves the previous public version, and that the test `manifest` URL serves the new one.
+5. Give the maintainer a short list of basic checks for Foundry. They install once from the test `manifest` URL. If Foundry asks whether to keep the local manifest URL or use the one from its package listing, keep the local one.
+6. After the maintainer approves, set the final version on the branch, run the tests, merge to `main`, and run `npm run package:public` from that commit. Compare it with the tested build: only version text, changelog text and the four fields above may differ. Create the `vX.Y.Z` release as a draft, attach both assets, then publish it as latest.
 
 Notes:
 

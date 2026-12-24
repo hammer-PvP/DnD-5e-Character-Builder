@@ -1,6 +1,6 @@
 # Character Builder
 
-> **User guide — Character Builder 0.12.2-rc.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.2.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing, Epic Boons and Character Keeper in Foundry Virtual Tabletop 14. Choose a Warcraft class variant to review its source entry and feature changes before confirming. At class level 3, native subclass choices and the Level Up review guide supported identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
@@ -643,6 +643,6 @@ See [LICENSE](LICENSE) for the complete license terms.
 
 ## Experimental Phantyr / registered spellcasting QA
 
-Character Builder 0.12.3-phantyr-rc.1 adds experimental support for D&D5e-registered spellcasting methods **without traditional slots**. Classes that declare a native custom progression and a prepared-class-list formula can now use their registered spell list, spell-level availability, prepared limits and casting method during creation and Level Up. This is **not** a replacement for the spellcasting module; all costs and casting behavior remain native/module-owned.
+Character Builder 0.12.3-rc.2 adds experimental support for D&D5e-registered spellcasting methods **without traditional slots**. Classes that declare a native custom progression and a prepared-class-list formula can now use their registered spell list, spell-level availability, prepared limits and casting method during creation and Level Up. This is **not** a replacement for the spellcasting module; all costs and casting behavior remain native/module-owned.
 
 For a step-by-step GM test using Phantyr Xamã, see [Phantyr Compatibility — GM QA Guide](docs/Phantyr-Compatibility-QA.md). This RC is not a stable release.

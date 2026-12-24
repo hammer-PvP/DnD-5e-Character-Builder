@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-phantyr-rc.1";
-export const MODULE_BUILD = "registered-non-slot-spellcasting-phantyr-rc1";
+export const MODULE_VERSION = "0.12.3-rc.2";
+export const MODULE_BUILD = "registered-non-slot-spellcasting-rc2";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
