@@ -1,0 +1,87 @@
+# Character Builder (DnD 5e): guide for Claude
+
+Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handlebars templates and one stylesheet. There are no dependencies and no build step beyond packaging. Talk to Raphael in Brazilian Portuguese; code, docs, UI text and changelog are in English.
+
+## Guiding rule
+
+> Character Builder determines what the character has. D&D5e and the content modules determine how that content works.
+
+1. Use native D&D5e Advancement and documents as the base. Never create a parallel character model.
+2. Follow the source material as closely as possible: read native D&D5e configuration instead of special-casing a book, class, importer or module.
+3. Hardcode a rule only when Foundry, D&D5e or the source content (Phantyr, Warcraft, Player's Handbook) cannot express it or gets it wrong. Make the hardcode a fallback: when the source provides correct data, the source wins. Comment the limitation, so the fallback can be removed later.
+4. Do not make Phantyr depend on CB draft flags. Errors in Phantyr's own data are best fixed in Phantyr.
+5. Preserve transaction rollback, source provenance, native receipts, closed pools and explicit UUID restrictions.
+6. Never fabricate spell slots for a resource system that has none.
+7. CB owns character construction. DAS owns runtime automation when its tier is active. Do not duplicate Weapon Mastery or Wild Shape ownership.
+
+## Where things are
+
+- `scripts/main.mjs`: hooks and service wiring. `scripts/constants.mjs`: ids, version, defaults.
+- `scripts/apps/`: windows. `scripts/services/`: rules and logic. `templates/`, `styles/`, `lang/en.json`: UI.
+- Creation: `draft-manager`, `actor-commit-service`. Level Up: `level-up-draft-manager`, `level-up-rules-service`, `level-up-commit-service`.
+- Choices are made on a draft Actor. The live Actor changes only in the commit services, behind a safety snapshot.
+- Spells: `spell-access-service`, `additional-native-spell-progression-service`, `prepared-spell-limit-service`.
+- Player protection: `player-sheet-integrity-service`. Rests: `rest-execution-handoff-service`, `global-rest-service`.
+- `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
+
+Nine files in the repository are not imported from `main.mjs` and are absent from the v0.12.2-rc.1 and v0.12.3-phantyr-rc.1 packages. `tools/build-package.mjs` lists them. Do not extend them by mistake: `apps/character-validation-app`, and in `services/`: `ammunition-assistance-service`, `character-validation-service`, `character-validation-build-projection-service`, `character-validation-progression-service`, `fey-touched-choice-service`, `long-rest-lifecycle-service`, `native-advancement-validation-service`, `spell-progression-service`. The template `character-validation.hbs` is also absent from the package.
+
+## Targets
+
+Foundry 14.371 (minimum 14.367), D&D5e 6.1.2 (minimum 6.0.0, maximum 6.1.999), libWrapper 1.13.5.1 or newer.
+
+## Ways of working
+
+- Keep changes small: one subject per pull request.
+- Keep the existing automations, including those that DAS also covers, and the existing Character Keeper interface and visual style.
+- Consolidate redundant services only in a dedicated stage, in small steps covered by tests.
+
+## Checks
+
+```bash
+npm test                 # everything in tests/, on plain Node 20 or newer
+npm run package:test     # writes dist/test/, publishes nothing
+npm run package:public   # writes dist/public/, publishes nothing
+```
+
+- `tests/package.test.mjs` checks versions, syntax, imports, files and both channel manifests. The other test files check rules with a small stand-in for Foundry (`tests/support/foundry.mjs`).
+- Add a test with every bug fix, and check that it fails without the fix.
+- Use invented names and data in tests. The repository is public: never copy content from the books, Phantyr, Warcraft or DAS into it.
+- These tests are not live QA. Say plainly what was tested with stand-ins and what was tested in a live Foundry world.
+
+## Releases
+
+- A version change touches `module.json` (`version`, `download`, `changelog`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the version line in `README.md` and in the manual, and a new entry at the top of `CHANGELOG.md`.
+- A release has two assets: `dnd5e-character-builder.zip` (with `module.json` at the root of the ZIP) and `module.json`. The two `module.json` files must be identical.
+- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module.
+- Users install from `releases/latest`. Any full release reaches everyone who updates.
+- The order is fixed: work on a branch, automated tests, test build, the maintainer's test in Foundry, the maintainer's approval, and only then `main` and the public release. Never merge to `main` or publish a full release before that approval.
+- The maintainer does not work with pull requests. Write to them about the test version, approval and publication, and do not ask them to review or merge code.
+
+### Test channel
+
+Foundry checks for updates at the `manifest` URL inside the *installed* `module.json`, so that field decides the channel. GitHub never serves a pre-release from `releases/latest`.
+
+| Field in `module.json` | Test build | Public release |
+|---|---|---|
+| `version` | `X.Y.Z-rc.N` | `X.Y.Z` |
+| `manifest` | `<repo>/releases/download/test-channel/module.json` | `<repo>/releases/latest/download/module.json` |
+| `download` | `<repo>/releases/download/test-channel/dnd5e-character-builder.zip` | `<repo>/releases/download/vX.Y.Z/dnd5e-character-builder.zip` |
+| `changelog` | `<repo>/releases/tag/test-channel` | `<repo>/releases/tag/vX.Y.Z` |
+
+`<repo>` is `https://github.com/hammer-PvP/DnD-5e-Character-Builder`.
+
+1. Work on a branch with an open pull request. Raise `N` for every new test build; Foundry offers an update only when the version is newer.
+2. Run `npm test`, then `npm run package:test`. The tool sets the test values above. The committed `module.json` always keeps the public `manifest`.
+3. Publish to the single GitHub pre-release tagged `test-channel`: move the tag to the source commit, replace the ZIP first and `module.json` last, and write the version and commit in its notes. Keep it marked as a pre-release.
+4. Check that `releases/latest` still serves the previous public version, and that the test `manifest` URL serves the new one.
+5. Give the maintainer a short list of basic checks for Foundry. They install once from the test `manifest` URL. If Foundry asks whether to keep the local manifest URL or use the one from its package listing, keep the local one.
+6. After the maintainer approves, set the final version on the branch, run the tests, merge to `main`, and run `npm run package:public` from that commit. Compare it with the tested build: only version text, changelog text and the four fields above may differ. Create the `vX.Y.Z` release as a draft, attach both assets, then publish it as latest.
+
+Notes:
+
+- Claude's project threads cannot create, edit or delete GitHub releases: the API answers 403. Build both assets there and hand them over; the maintainer publishes them on the GitHub releases page. Do not look for a way around this limit.
+- Until the `test-channel` pre-release exists, install a test build by hand: extract the ZIP into `Data/modules/dnd5e-character-builder` of the test User Data folder.
+- Foundry installs modules per User Data folder, not per world. A test build therefore affects every world in the same installation. Test in a separate User Data folder with a copy of the world.
+- Public versions use numbers only. Foundry compares versions part by part between dots, and a part with letters, such as `3-rc`, is compared as text. The public `X.Y.Z` is not offered as an update over `X.Y.Z-rc.N`; the test installation moves on with the next test build.
+- For the same reason, go to the next minor version instead of using a patch number of 10 or more.
