@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-rc.3";
-export const MODULE_BUILD = "source-feat-choices-rc3";
+export const MODULE_VERSION = "0.12.3-rc.4";
+export const MODULE_BUILD = "native-spell-swaps-rc4";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

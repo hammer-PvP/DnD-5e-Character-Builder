@@ -233,7 +233,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     root.querySelectorAll("[data-filter-target]").forEach(input => {
       input.addEventListener("input", event => this.#filterSpellOptions(event));
     });
-    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
+    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], select[name^="levelUp.nativeSpell."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
       input.addEventListener("change", () => {
         if (input.matches("[data-land-select]")) this.#refreshLandPreview(input.value);
         this.#clearInvalidCantripReplacementDependents(input);
@@ -1298,12 +1298,15 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectedByIdentifier.set(identifier, rows);
     }
     const replacementIdentifier = String(replacement?.value ?? "");
+    const swapIdentifiers = new Set([...selectionRoot.querySelectorAll("[data-native-spell-swap]")]
+      .map(select => select.selectedOptions[0]?.dataset.spellIdentifier).filter(Boolean));
     let conflict = false;
 
     for (const control of allSpellControls) {
       const identifier = control.dataset.spellIdentifier;
       const selectedElsewhere = (selectedByIdentifier.get(identifier) ?? []).some(row => row !== control);
-      const selectedAsReplacement = Boolean(replacementIdentifier && replacementIdentifier === identifier);
+      const selectedAsReplacement = Boolean(replacementIdentifier && replacementIdentifier === identifier)
+        || control.matches("[data-native-spell-pick]") && swapIdentifiers.has(identifier);
       const baseDisabled = control.dataset.baseDisabled === "true";
       const duplicateDisabled = !control.checked && (selectedElsewhere || selectedAsReplacement);
       control.disabled = baseDisabled || duplicateDisabled;
@@ -1328,8 +1331,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     let everySectionComplete = true;
+    let conditionalSpells = 0;
+    const bonusOwner = selectionRoot.querySelector('[name="sourceFeat.archcaster.class"]')?.value;
     for (const section of selectionRoot.querySelectorAll("[data-spell-selection-section]")) {
-      const expected = Number(section.dataset.required ?? 0);
+      const bonus = bonusOwner && section.dataset.bonusOwner === bonusOwner ? Number(section.dataset.bonusCount ?? 0) : 0;
+      conditionalSpells += bonus;
+      const expected = Number(section.dataset.required ?? 0) + bonus;
       const selected = [...section.querySelectorAll("input[type=checkbox][data-spell-identifier]:checked")].length;
       section.querySelectorAll("[data-selection-count]").forEach(node => {
         node.textContent = `${selected} / ${expected}`;
@@ -1395,8 +1402,9 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const current = add.value;
         for (const option of [...add.options].slice(1)) {
           const eligible = !selectedLevel || Number(option.dataset.spellLevel ?? 0) === selectedLevel;
-          option.disabled = !eligible;
-          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${eligible ? "" : ` — requires level ${selectedLevel}`}`;
+          const picked = add.matches("[data-native-spell-swap]") && selectedByIdentifier.has(option.dataset.spellIdentifier);
+          option.disabled = !eligible || picked;
+          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${!eligible ? ` — requires level ${selectedLevel}` : picked ? " — already selected" : ""}`;
         }
         if (current && add.selectedOptions?.[0]?.disabled) add.value = "";
       }
@@ -1405,7 +1413,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       section.classList.toggle("invalid", !complete);
     }
 
-    const expectedTotal = Number(selectionRoot.dataset.required ?? 0);
+    const expectedTotal = Number(selectionRoot.dataset.required ?? 0) + conditionalSpells;
     const selectedTotal = selectedControls.length;
     const spellReplacementComplete = !replacement && !replacementRemove
       || Boolean(replacement?.value) === Boolean(replacementRemove?.value);

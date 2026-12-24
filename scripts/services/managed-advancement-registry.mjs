@@ -26,6 +26,23 @@ export class ManagedAdvancementRegistry {
     { classIdentifier: "warlock", ownerIdentifier: "pact-of-the-tome", type: "ItemChoice", choiceType: "spell", handler: "pact-of-the-tome" }
   ]);
 
+  /**
+   * A class spell choice with a closed list of spells of one level that also
+   * opens an optional swap on later levels. The D&D5e window needs one page per
+   * level even when nothing is swapped, so CB shows it with its other choices.
+   * Recognized by the shape of the data, never by a class or a book.
+   */
+  static #nativeSpellChoice(configuration, owner, type, workflow) {
+    return workflow === "levelUp" && type.includes("itemchoice") && configuration?.type === "spell"
+      && (["class", "subclass"].includes(owner?.type) || owner?.type === "feat" && owner.system?.type?.value === "class")
+      && Array.from(configuration.pool ?? []).length > 0
+      && /^\d$/.test(String(configuration.restriction?.level ?? ""))
+      // More than one ability would be a second question.
+      && Array.from(configuration.spell?.ability ?? []).length <= 1
+      && Object.values(configuration.choices ?? {}).some(row => row?.replacement)
+      ? { type: "ItemChoice", handler: "native-spell-choice", workflow: "levelUp" } : null;
+  }
+
   static descriptor(advancement, { classIdentifier = "", owner = null, workflow = "levelUp", actor = owner?.actor, grant = null } = {}) {
     const source = advancement?._source ?? advancement ?? {};
     const type = String(advancement?.constructor?.typeName
@@ -51,7 +68,8 @@ export class ManagedAdvancementRegistry {
       && (!rule.atLevel || Number(source.configuration?.choices?.[rule.atLevel]?.count) === 1 && source.configuration?.pool?.length > 0)
       && (!rule.workflow || rule.workflow === requestedWorkflow)
       && type.includes(String(rule.type).toLowerCase())
-    ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow });
+    ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow })
+      ?? this.#nativeSpellChoice(source.configuration ?? advancement?.configuration, sourceOwner, type, requestedWorkflow);
   }
 
   static isManaged(advancement, context = {}) {

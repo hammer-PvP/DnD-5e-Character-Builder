@@ -63,6 +63,26 @@ export class ArchcasterPreparationService {
     return targets.length ? { feat, targets } : null;
   }
 
+  /** Prepared spells that recorded bonuses add to one class or subclass. The effect adds the proficiency bonus. */
+  static bonus(owner, actor) {
+    const count = [...(owner?.effects ?? [])].filter(effect => record(effect) && !effect.disabled).length;
+    return count * Number(actor?.system?.attributes?.prof ?? 0);
+  }
+
+  /**
+   * How many more spells the bonus lets one class prepare after this Level Up.
+   * `conditional` counts them only if the class still being chosen is this one.
+   */
+  static preparedIncrease(sourceOwner, sourceActor, owner, draft) {
+    const pending = this.#pending(draft);
+    const pendingHere = pending?.targets.some(row => row.id === owner?.id) ? Number(draft.system?.attributes?.prof ?? 0) : 0;
+    const certain = pending?.targets.length === 1;
+    return {
+      count: Math.max(0, this.bonus(owner, draft) - this.bonus(sourceOwner, sourceActor)) + (certain ? pendingHere : 0),
+      conditional: certain ? 0 : pendingHere
+    };
+  }
+
   static issue(draft) {
     const pending = this.#pending(draft);
     return pending ? { ownerId: pending.feat.id, title: `${pending.feat.name} — class for the prepared-spell bonus` } : null;

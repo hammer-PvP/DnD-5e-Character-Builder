@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.3.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.4.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -259,6 +259,12 @@ At Paladin level 5, open the **Find Steed** spell granted by Warcraft **Faithful
 ### Phantyr feats with their own choices
 
 **Ancestralidade Compartilhada** and **Arquiconjurador** are completed inside Character Builder, in **Spells & Features** during Level Up. When a Background grants Ancestralidade Compartilhada, the choice appears in the **Species** step, after the Species is confirmed. The options come from the installed Phantyr module. The choices are saved on the draft and reach the character with the final commit. Changing the Species during creation clears the Ancestralidade Compartilhada choice. A character that already has the feat without a completed choice is asked for it at the next Level Up.
+
+The prepared spells that **Arquiconjurador** adds are chosen on the same screen when the feat is taken, and again when the proficiency bonus increases on a level of the chosen class. If the increase comes from a level of another class, or the character already had the feat before this version, prepare the remaining spells on the character sheet.
+
+### Class spell choices with an optional swap
+
+Some classes offer a closed list of spells and let the player swap one of them on later levels, such as the Xamã's cantrips and **Legado ancestral** spells. During Level Up, new spells of these lists and the optional swaps appear in **Spells & Features**. Leave a swap blank to keep the current spells. Character creation still uses the native window for the first cantrips.
 
 ### Subclass review before continuing
 
