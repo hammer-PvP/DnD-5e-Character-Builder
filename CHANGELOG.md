@@ -1,3 +1,13 @@
+## 0.12.3-phantyr-rc.1 — Experimental native custom spellcasting compatibility
+
+- Extend registered non-slot spell progressions using the method's D&D5e `getAvailableLevels(actor)` instead of requiring fabricated spell slots.
+- Preserve the registered casting method (e.g. `phantyr-xama`) when CB grants class-list spells at creation and Level Up.
+- Recognize additional registered prepared-list classes from native `prepares` and the Class preparation formula; select their initial prepared spells and newly available preparation capacity during progression.
+- Respect class native ItemChoice for cantrips, rather than duplicating its non-standard ScaleValue.
+- Extend the optional numeric Prepared Spell Limit integrity check to registered full-list preparers.
+- Preserve v0.12.2-rc.1 fixes for Blessed Warrior and Weapon Mastery cards. No changes to Phantyr sources, to safety backup/recovery, or to casting resource consumption.
+- QA note: isolated tests passed. No live Foundry verification for this RC; Character Keeper custom-class rest cadence and Ancestralidade Compartilhada require separate verification.
+
 ## 0.12.2-rc.1 — Blessed Warrior & Weapon Mastery cards (LOCAL QA HOTFIX)
 
 - Accept official, explicitly pooled ItemChoice feat features whose broad feature category differs from the generic restriction, such as the Paladin's **Blessed Warrior** (`class` instead of `feat`). The selected document must match a source UUID actually listed in the Advancement pool. Keep document type, subtype, receipt/provenance, closed-pool membership, spell restrictions and other validations intact; non-pooled exceptions are not allowed.

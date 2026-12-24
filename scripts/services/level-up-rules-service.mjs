@@ -51,8 +51,11 @@ export class LevelUpRulesService {
       : null;
     const model = subclassCaster ? "limited" : this.#modelFor(cls);
     const progression = subclassCaster?.progression ?? classProgression;
-    const oldMaximumSpellLevel = this.#maximumSpellLevel(progression, oldClassLevel);
-    const maximumSpellLevel = this.#maximumSpellLevel(progression, newClassLevel);
+    const oldMaximumSpellLevel = this.#maximumSpellLevel(progression, oldClassLevel, sourceActor);
+    const maximumSpellLevel = this.#maximumSpellLevel(progression, newClassLevel, draft);
+    const nativeAvailableLevels = AdditionalNativeSpellProgressionService.isAdditionalRegistered(progression)
+      ? new Set(AdditionalNativeSpellProgressionService.availableSpellLevels(progression, newClassLevel, draft))
+      : null;
     const spellList = subclassCaster
       ? await SubclassSpellcastingService.spellList(subclassCaster, draft, newClassLevel)
       : { type: "class", identifier };
@@ -74,7 +77,8 @@ export class LevelUpRulesService {
     const cantripPool = registry.preferOptions(cantripSource.filter(option => Number(option.system?.level ?? 0) === 0));
     const leveledPool = registry.preferOptions(spellPool.filter(option => {
       const level = Number(option.system?.level ?? 0);
-      return level > 0 && level <= maximumSpellLevel;
+      return level > 0 && level <= maximumSpellLevel
+        && (!nativeAvailableLevels || nativeAvailableLevels.has(level));
     }));
     const bardBaseSpellIdentifiers = identifier === "bard"
       ? new Set((await LevelUpFeatureService.bardBasePool(registry,draft)).map(option => option.identifier))
@@ -148,9 +152,11 @@ export class LevelUpRulesService {
     let spellCount = 0;
     let automaticSpells = [];
     let rangerPreparationIncrease = 0;
+    const additionalPreparedList = AdditionalNativeSpellProgressionService.hasPreparedClassList(cls);
+    const needsPreparationIncrease = identifier === "ranger" || additionalPreparedList;
     if (model === "fullList") {
       automaticSpells = leveledPool.filter(option => !existingIdentifiers.has(option.identifier));
-      if (identifier === "ranger") {
+      if (needsPreparationIncrease) {
         const oldPrepared = this.#scaleValue(cls, oldClassLevel, { identifier: "max-prepared", title: "max prepared" });
         const newPrepared = this.#scaleValue(cls, newClassLevel, { identifier: "max-prepared", title: "max prepared" });
         rangerPreparationIncrease = Math.max(0, newPrepared - oldPrepared);
@@ -179,7 +185,7 @@ export class LevelUpRulesService {
     if (identifier === "ranger" && model === "fullList") {
       for (const spellIdentifier of rangerAlwaysPreparedIdentifiers) selectedSpellSet.delete(spellIdentifier);
     }
-    const spellOptions = identifier === "ranger" && model === "fullList"
+    const spellOptions = needsPreparationIncrease && model === "fullList"
       ? leveledPool.map(option => {
         const existing = existingNormalByIdentifier.get(option.identifier) ?? null;
         const featureAlwaysPrepared = rangerAlwaysPreparedIdentifiers.has(String(option.identifier));
@@ -346,6 +352,7 @@ export class LevelUpRulesService {
       spellCount,
       rangerPreparationIncrease,
       isRangerPreparationIncrease: identifier === "ranger" && model === "fullList" && rangerPreparationIncrease > 0,
+      isFullListPreparationIncrease: needsPreparationIncrease && model === "fullList" && rangerPreparationIncrease > 0,
       releasedPreparedSpellCount,
       releasedPreparedSpells,
       preparedReconciliationCount: preparedReconciliationPlans.length,
@@ -543,7 +550,7 @@ export class LevelUpRulesService {
       ...spellAccess
     });
     for (const identifier of selectedSpells) {
-      if (context.classIdentifier === "ranger" && context.model === "fullList") continue;
+      if (context.isFullListPreparationIncrease) continue;
       const magicalSecret = context.magicalSecrets.active && !context.magicalSecrets.bardBaseSpellIdentifiers.includes(identifier);
       entries.push({
         option: selectedByIdentifier.get(identifier),
@@ -558,7 +565,7 @@ export class LevelUpRulesService {
       option: selectedByIdentifier.get(identifier), category: "wizard-savant", prepared: 0,
       featureItemId: context.savant.featureItemId
     });
-    const rangerPreparedIdentifiers = context.classIdentifier === "ranger" && context.model === "fullList"
+    const rangerPreparedIdentifiers = context.isFullListPreparationIncrease
       ? new Set(selectedSpells)
       : new Set();
     for (const group of context.automaticGroups) {
@@ -624,7 +631,7 @@ export class LevelUpRulesService {
         createdSpellIds, selectedCantrips, original: draft.items.get(removeCantripId), addCantripIdentifier
       });
     }
-    if (context.classIdentifier === "ranger" && context.model === "fullList" && selectedSpells.length) {
+    if (context.isFullListPreparationIncrease && selectedSpells.length) {
       const selectedSet = new Set(selectedSpells);
       const updates = draft.items
         .filter(item => item.type === "spell"
@@ -635,7 +642,7 @@ export class LevelUpRulesService {
       if (updates.length) {
         await draft.updateEmbeddedDocuments("Item", updates, {
           characterBuilderLevelUp: true,
-          characterBuilderRangerPreparationIncrease: true
+          characterBuilderFullListPreparationIncrease: true
         });
       }
     }
@@ -825,6 +832,7 @@ export class LevelUpRulesService {
     if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
     if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
     if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system?.spellcasting?.progression === "none" ? "none" : "limited";
   }
 
@@ -862,7 +870,7 @@ export class LevelUpRulesService {
     return Object.values(item?.toObject?.().system?.advancement ?? item?._source?.system?.advancement ?? item?.system?.advancement ?? {});
   }
 
-  static #maximumSpellLevel(progression, level) {
+  static #maximumSpellLevel(progression, level, actor = null) {
     if (level <= 0) return 0;
     switch (progression) {
       case "full": return Math.min(9, Math.ceil(level / 2));
@@ -875,7 +883,7 @@ export class LevelUpRulesService {
         return 4;
       }
       case "pact": return Math.min(5, Math.ceil(level / 2));
-      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level);
+      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level, actor);
     }
   }
 
@@ -1787,7 +1795,7 @@ export class LevelUpRulesService {
       delete data._id;
       data.system ??= {};
       data.system.ability = entry.ability ?? cls.system?.spellcasting?.ability ?? data.system.ability ?? "";
-      data.system.method = cls.system?.spellcasting?.progression === "pact" ? "pact" : "spell";
+      data.system.method = AdditionalNativeSpellProgressionService.spellMethod(cls.system?.spellcasting?.progression);
       SpellPreparationPolicyService.applyToData(data, {
         explicitPrepared: entry.prepared,
         category: entry.category,
@@ -2093,7 +2101,7 @@ export class LevelUpRulesService {
       const preparation = spellCount > 0 ? ` Prepare ${spellCount} additional spell${spellCount === 1 ? "" : "s"} because the Ranger prepared-spell limit increased.` : " The prepared-spell limit did not increase at this Ranger level.";
       return `${className} automatically receives ${automaticCount} newly accessible class-list spell${automaticCount === 1 ? "" : "s"}.${preparation}`;
     }
-    if (model === "fullList") return `${className} automatically receives ${automaticCount} newly accessible class-list spells; only new cantrip choices require input.`;
+    if (model === "fullList") return `${className} automatically receives ${automaticCount} newly accessible class-list spells.${spellCount > 0 ? ` Choose ${spellCount} additional ordinary spell${spellCount === 1 ? "" : "s"} to prepare from the class list.` : " Only unresolved cantrip choices require input."}`;
     if (model === "spellbook") return `${className} adds ${spellCount} Wizard spellbook spells at this class level, before any Savant bonus.`;
     if (model === "limited") return `${className} gains ${spellCount} new prepared spell${spellCount === 1 ? "" : "s"} from the class list at this class level.`;
     return "No class spell selection is required.";

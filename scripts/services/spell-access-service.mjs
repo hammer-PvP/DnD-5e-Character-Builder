@@ -40,7 +40,10 @@ export class SpellAccessService {
 
     const pool = (await this.#classSpellPool(identifier, registry, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const classLevel = Number(cls.system.levels ?? 1);
-    const maximumSpellLevel = this.#maximumSpellLevel(progression, classLevel);
+    const maximumSpellLevel = this.#maximumSpellLevel(progression, classLevel, draft);
+    const nativeAvailableLevels = AdditionalNativeSpellProgressionService.isAdditionalRegistered(progression)
+      ? new Set(AdditionalNativeSpellProgressionService.availableSpellLevels(progression, classLevel, draft))
+      : null;
     // ScaleValue is the base class entitlement. Selected features that add to
     // the derived cantrips-known scale are projected separately and never
     // subtracted from the raw class progression.
@@ -52,14 +55,17 @@ export class SpellAccessService {
     const knownCantrips=CantripAcquisitionService.known(draft,cls,{exclude:item=>Boolean(item.getFlag?.(MODULE_ID,"classSpellAccess"))});
 
     const maxPrepared = this.#scaleValue(cls, classLevel, { identifier: "max-prepared" });
-    const initialPreparedCount = model === "fullList" && identifier === "ranger" ? maxPrepared : 0;
+    const initialPreparedCount = model === "fullList"
+      && (identifier === "ranger" || AdditionalNativeSpellProgressionService.hasPreparedClassList(cls))
+      ? maxPrepared : 0;
     const spellCount = model === "spellbook" ? (classLevel === 1 ? 6 : 2)
       : model === "limited" ? maxPrepared : 0;
 
     const cantrips = registry.preferOptions(pool.filter(option => Number(option.system?.level ?? -1) === 0));
     const leveled = registry.preferOptions(pool.filter(option => {
       const level = Number(option.system?.level ?? -1);
-      return level >= 1 && level <= maximumSpellLevel;
+      return level >= 1 && level <= maximumSpellLevel
+        && (!nativeAvailableLevels || nativeAvailableLevels.has(level));
     }));
 
     const selectedCantrips = new Set(saved.classIdentifier === identifier ? saved.cantrips ?? [] : []);
@@ -248,7 +254,7 @@ export class SpellAccessService {
       delete data._id;
       data.system ??= {};
       data.system.ability = cls.system.spellcasting?.ability ?? "";
-      data.system.method = progression === "pact" ? "pact" : "spell";
+      data.system.method = AdditionalNativeSpellProgressionService.spellMethod(progression);
       SpellPreparationPolicyService.applyToData(data, {
         explicitPrepared: entry.prepared,
         category: entry.category,
@@ -500,6 +506,7 @@ export class SpellAccessService {
     if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
     if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
     if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system.spellcasting?.progression === "none" ? "none" : "limited";
   }
 
@@ -547,13 +554,13 @@ export class SpellAccessService {
     return Object.values(source).map(entry => entry.toObject ? entry.toObject() : foundry.utils.deepClone(entry));
   }
 
-  static #maximumSpellLevel(progression, level) {
+  static #maximumSpellLevel(progression, level, actor = null) {
     switch (progression) {
       case "full": return Math.min(9, Math.ceil(level / 2));
       case "half": return Math.min(5, Math.max(1, Math.floor((level + 3) / 4)));
       case "third": return Math.min(4, Math.max(1, Math.floor((level + 2) / 3)));
       case "pact": return Math.min(5, Math.ceil(level / 2));
-      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level);
+      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level, actor);
     }
   }
 

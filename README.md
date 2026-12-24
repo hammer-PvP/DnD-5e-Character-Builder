@@ -639,3 +639,10 @@ Release history is available separately in [CHANGELOG.md](CHANGELOG.md).
 Copyright © Raphael Andrade.
 
 See [LICENSE](LICENSE) for the complete license terms.
+
+
+## Experimental Phantyr / registered spellcasting QA
+
+Character Builder 0.12.3-phantyr-rc.1 adds experimental support for D&D5e-registered spellcasting methods **without traditional slots**. Classes that declare a native custom progression and a prepared-class-list formula can now use their registered spell list, spell-level availability, prepared limits and casting method during creation and Level Up. This is **not** a replacement for the spellcasting module; all costs and casting behavior remain native/module-owned.
+
+For a step-by-step GM test using Phantyr Xamã, see [Phantyr Compatibility — GM QA Guide](docs/Phantyr-Compatibility-QA.md). This RC is not a stable release.
