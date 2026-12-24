@@ -1,3 +1,10 @@
+## 0.12.2-rc.1 — Blessed Warrior & Weapon Mastery cards (LOCAL QA HOTFIX)
+
+- Accept official, explicitly pooled ItemChoice feat features whose broad feature category differs from the generic restriction, such as the Paladin's **Blessed Warrior** (`class` instead of `feat`). The selected document must match a source UUID actually listed in the Advancement pool. Keep document type, subtype, receipt/provenance, closed-pool membership, spell restrictions and other validations intact; non-pooled exceptions are not allowed.
+- Restore the native checkbox–icon–label geometry when selected **Weapon Mastery** cards are reconstructed. Keep long names readable and selected cards clickable for the original native removal action. No changes to native mastery choices, filtering, advancement data or combat rules.
+- Focused local validation: 14 eligibility cases, an ItemChoice transaction-gate check, Chromium checks for 0/1/2 selected Masteries and native removal, and full JavaScript syntax/package checks. **A real Foundry 14.371 / D&D5e 6.1.2 GM-player Level Up run is still required.**
+- Derived exclusively from v0.12.1. No changes to Safety Backup, Sheet Integrity, Attunement, Rest, or other queued features. This is a manual-test candidate; no GitHub publication or Stable promotion has been performed.
+
 ## 0.12.1 — Level Up, creation and native choices
 
 - Accept native start metadata on newly applied enchantments with an unset start. Preserve explicit timing and validate mechanical fields. Handle empty trailing Darsh class bar cells during rollback and identify unresolved differences.

@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.2-rc.1.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 

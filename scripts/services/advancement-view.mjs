@@ -40,6 +40,24 @@ export function restoreView(state) {
   state.view=null;
 }
 
+/** Preserve native card geometry when its selected option moves into the
+ * native removal list. The normal and selected cards have identical three-
+ * column children: checkbox, icon and label. */
+function masteryCardContent(card, {label,icon}, selected=false) {
+  const mark=document.createElement("span");
+  mark.className=selected?"cb-native-square checked":"cb-native-square";
+  mark.setAttribute("aria-hidden","true");
+  mark.textContent=selected?"✓":"";
+  const artwork=icon?.cloneNode(true)??document.createElement("i");
+  artwork.classList.add("cb-native-trait-icon");
+  if (!icon) artwork.classList.add("fa-solid","fa-dice-d20");
+  artwork.setAttribute("aria-hidden","true");
+  const title=document.createElement("span");
+  title.className="cb-native-trait-label";
+  title.textContent=label;
+  card.append(mark,artwork,title);
+}
+
 function weaponTags(value) {
   const [,category,id] = value.split(":");
   const slug=String(id ?? "").replace(/^(hand|heavy|light)(crossbow|hammer)$/,"$1-$2").replace("warpick","war-pick");
@@ -58,12 +76,12 @@ export function masteryTools(step,flow,state) {
     grid=document.createElement("div");
     grid.className="cb-native-trait-choices";
     step.querySelector("li[data-key]").closest(".items-section")?.before(grid);
-    for (const [id,{label}] of state.mastery.order) {
+    for (const [id,known] of state.mastery.order) {
       if ([...step.querySelectorAll("li[data-key]")].some(el=>key(el)===id)) continue;
       const card=document.createElement("button");
       card.type="button";card.disabled=true;card.className="cb-native-trait-choice";
       card.dataset.cbTraitSelect=id;
-      card.textContent=label;
+      masteryCardContent(card,known);
       grid.append(card);
     }
   }
@@ -86,7 +104,11 @@ export function masteryTools(step,flow,state) {
   // Keep a place for the chosen weapon until the native flow is complete.
   for (const card of cards) {
     const id=key(card);
-    if (!prefs.order.has(id)) prefs.order.set(id,{index:prefs.order.size,label:card.lastElementChild?.textContent ?? card.textContent});
+    if (!prefs.order.has(id)) prefs.order.set(id,{
+      index:prefs.order.size,
+      label:card.lastElementChild?.textContent ?? card.textContent,
+      icon:card.querySelector(".cb-native-trait-icon")?.cloneNode(true)
+    });
     card.style.order=prefs.order.get(id).index;
   }
   for (const row of step.querySelectorAll("li[data-key]")) {
@@ -99,10 +121,7 @@ export function masteryTools(step,flow,state) {
     card.setAttribute("aria-pressed","true");
     card.dataset.cbTraitSelect=id;
     card.style.order=known.index;
-    const mark=document.createElement("span");
-    mark.className="cb-native-square checked";mark.textContent="✓";
-    const title=document.createElement("span");title.textContent=known.label;
-    card.append(mark,title);
+    masteryCardContent(card,known,true);
     card.addEventListener("click",()=>remove.click());
     grid.append(card);
     cards.push(card);

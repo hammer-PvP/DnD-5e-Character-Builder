@@ -19,8 +19,15 @@ export class ItemChoiceIntegrityService {
     const same=(a,b)=>a===b||SourceResolver.samePackItemUuid(a??"",owner)===b||SourceResolver.samePackItemUuid(b??"",owner)===a;
     if(uuid&&recordedUuid&&!same(uuid,recordedUuid))return false;
     const pool=configuration?.pool??[];
+    // The official ItemChoice pool may explicitly grant a feature that differs
+    // from the generic feat category (e.g. Paladin Blessed Warrior is `class`
+    // rather than `feat`, yet is listed in the Fighting Style pool). Match the
+    // actual document's source UUID, never the display name or receipt alone.
+    const inPool=value=>Array.isArray(pool)&&pool.some(row=>
+      same(typeof row==="string"?row:row?.uuid,value));
+    const explicitlyPooled=!!uuid&&inPool(uuid);
     if(configuration?.allowDrops===false&&Array.isArray(configuration.pool)){
-      if(![uuid,recordedUuid].filter(Boolean).some(value=>pool.some(row=>same(typeof row==="string"?row:row.uuid,value))))return false;
+      if(![uuid,recordedUuid].filter(Boolean).some(inPool))return false;
     }
     // The native restriction applies to the actual document, not its name.
     if(item.type==="spell") {
@@ -37,7 +44,10 @@ export class ItemChoiceIntegrityService {
         if(resolved.every(list=>Array.isArray(list?.indexes))&&!resolved.some(list=>list.indexes.some(entry=>entry.system?.identifier===item.system?.identifier)))return false;
       }
     } else if(item.type==="feat"){
-      if(restriction.type&&restriction.type!==item.system?.type?.value)return false;
+      // An explicit source-pool entry overrides the broad feature-category
+      // filter only. Keep document type, subtype, source receipt, and closed-
+      // pool validation in force for every selection.
+      if(restriction.type&&restriction.type!==item.system?.type?.value&&!explicitlyPooled)return false;
       if(restriction.subtype&&restriction.subtype!==item.system?.type?.subtype)return false;
     }
     return true;

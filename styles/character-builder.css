@@ -7407,6 +7407,13 @@
   cursor: pointer;
 }
 .application.cb-native-advancement-skin .cb-native-trait-choice > .cb-native-square { margin: auto; }
+.application.cb-native-advancement-skin .step .cb-native-trait-choice > .cb-native-trait-label {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
 .application.cb-native-advancement-skin .cb-native-trait-icon {
   --icon-size: 27px;
   --icon-fill: var(--cb-native-gold);

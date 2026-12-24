@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.1";
-export const MODULE_BUILD = "native-advancement-release";
+export const MODULE_VERSION = "0.12.2-rc.1";
+export const MODULE_BUILD = "blessed-warrior-mastery-cards-rc1";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
