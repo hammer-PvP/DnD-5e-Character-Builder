@@ -1,5 +1,6 @@
 import { ItemChoiceIntegrityService } from "./item-choice-integrity-service.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
+import { SharedAncestryService } from "./shared-ancestry-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { effectiveWarcraftAdvancements } from "./warcraft-progression-service.mjs";
@@ -22,8 +23,9 @@ export class AdvancementCompletionProjectionService {
         ?? source.toObject().system?.advancement ?? {};
       const localAdvancements = readAdvancementRecords(owner);
       const level = this.#level(owner, actor);
+      const moved = SharedAncestryService.movedAdvancementIds(actor, owner);
       for (const [id, advancement] of Object.entries(sourceAdvancements)) {
-        if (!this.#active(advancement, level)) continue;
+        if (moved.has(id) || !this.#active(advancement, level)) continue;
         const local = localAdvancements[id] ?? this.#equivalent(advancement, localAdvancements);
         const name = advancementName(advancement, owner.name);
         const report = (kind, expected, actual, token = "") => {

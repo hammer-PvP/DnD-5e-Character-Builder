@@ -436,9 +436,9 @@
       </section>
       {{/if}}
 
-      {{#if rules.spellCount}}
-      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}">
-        <header class="cb-choice-section-header"><div><h3>{{#if rules.isFullListPreparationIncrease}}Prepare {{rules.spellCount}} Additional {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{else}}Choose {{rules.spellCount}} {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{/if}}</h3><p>{{#if rules.isFullListPreparationIncrease}}The full class list remains on the Actor. Choose only the new preparation slot{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}} unlocked by this level; already prepared spells are not eligible.{{else}}Each spell can fill only one choice channel during this Level Up.{{/if}}</p>{{#if rules.releasedPreparedSpellCount}}<p><strong>{{rules.releasedPreparedSpellCount}} additional choice{{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}s{{/unless}}</strong> {{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}were{{else}}was{{/unless}} released because a feature now grants an existing spell as Always Prepared.</p>{{/if}}</div>
+      {{#if rules.hasSpellSelection}}
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}" data-bonus-owner="{{rules.preparationBonus.ownerId}}" data-bonus-count="{{rules.preparationBonus.conditional}}">
+        <header class="cb-choice-section-header"><div><h3>{{#if rules.isFullListPreparationIncrease}}Prepare {{#if rules.spellCount}}{{rules.spellCount}} {{/if}}Additional {{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{else}}Choose {{#if rules.spellCount}}{{rules.spellCount}} {{/if}}{{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{/if}}</h3><p>{{#if rules.isFullListPreparationIncrease}}The full class list remains on the Actor. Choose only the new preparation slot{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}} unlocked by this level; already prepared spells are not eligible.{{else}}Each spell can fill only one choice channel during this Level Up.{{/if}}</p>{{#if rules.preparationBonus.count}}<p>{{rules.preparationBonus.count}} of them come{{#if (dnd5eCharacterBuilderEq rules.preparationBonus.count 1)}}s{{/if}} from a feat that adds your proficiency bonus.</p>{{/if}}{{#if rules.preparationBonus.conditional}}<p>Choose {{rules.preparationBonus.conditional}} more if the feat's prepared-spell bonus goes to this class.</p>{{/if}}{{#if rules.releasedPreparedSpellCount}}<p><strong>{{rules.releasedPreparedSpellCount}} additional choice{{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}s{{/unless}}</strong> {{#unless (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}were{{else}}was{{/unless}} released because a feature now grants an existing spell as Always Prepared.</p>{{/if}}</div>
           {{> cbLevelSearch placeholder="Search spells"}}
           <strong data-selection-count>{{rules.selectedSpellCount}} / {{rules.spellCount}}</strong></header>
         {{#each rules.spellLevelGroups}}
@@ -871,6 +871,10 @@
           managed=true}}
       </section>
       {{/if}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/native-spell-choices.hbs" nativeSpells=rules.nativeSpells}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/source-feat-choices.hbs" sourceFeats=rules.sourceFeats}}
 
       {{#if rules.invocations.count}}
       <section class="cb-choice-section cb-invocation-section" data-invocation-selection-section data-required="{{rules.invocations.count}}" data-target-class-level="{{rules.invocations.targetClassLevel}}">

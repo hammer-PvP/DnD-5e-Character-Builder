@@ -25,6 +25,9 @@ import { ProtectedTransactionDialogService } from "../services/protected-transac
 import { NativeAdvancementBusyError, NativeAdvancementModalGuard } from "../services/native-advancement-modal-guard.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
+import { SourceFeatChoiceService } from "../services/source-feat-choice-service.mjs";
+import { SharedAncestryService } from "../services/shared-ancestry-service.mjs";
+import { bindSourceFeatChoices, sourceFeatFormData } from "../utils/source-feat-choice-view.mjs";
 import { CreationStepGateService } from "../services/creation-step-gate-service.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -329,7 +332,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (preview?.uuid === effectiveClassUuid) preview = await warcraftClassPreview(preview, identity, this.registry);
     }
 
+    // The species defines which traits are eligible, so the choice sits below it.
+    const sourceFeats = step === "species" && species && !pendingSpeciesUuid && !editingStages.species
+      ? await SourceFeatChoiceService.buildContext(this.draft, this.registry) : { active: false };
+
     return this.lastCreationContext = {
+      sourceFeats,
+      sharedAncestryConfigured: sourceFeats.active ? null : SharedAncestryService.configured(this.draft),
       actor: this.actor,
       draft: this.draft,
       state,
@@ -352,7 +361,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       speciesConfirmDisabled: this.primarySelectionBusy || !effectiveSpeciesUuid
         || !CreationStepGateService.canCommit(this.draft, state, "species")
         || (effectiveSpeciesUuid === selectedSpeciesUuid && !editingStages.species),
-      speciesCanContinue: Boolean(selectedSpeciesUuid && !pendingSpeciesUuid && !editingStages.species
+      speciesCanContinue: Boolean(selectedSpeciesUuid && !pendingSpeciesUuid && !editingStages.species && !sourceFeats.active
         && CreationStepGateService.canCommit(this.draft, state, "species")),
       backgroundGroups,
       selectedBackgroundUuid,
@@ -486,6 +495,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     });
     this.#updateSpellCounters();
     this.#bindSpellCardDetails(root);
+    bindSourceFeatChoices(root, complete => {
+      const confirm = root.querySelector('[data-action="save-source-feats"]');
+      if (confirm) confirm.disabled = !complete || !CreationStepGateService.canCommit(this.draft, DraftManager.getBuildState(this.draft), "species");
+    });
 
     root.querySelectorAll('[name^="equipment."]').forEach(input => {
       input.addEventListener("change", async () => {
@@ -584,6 +597,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         break;
       case "save-abilities-background":
         await this.#saveAbilitiesAndBackground({ advance: false });
+        break;
+      case "save-source-feats":
+        await this.#updateSourceFeats(options => SourceFeatChoiceService.apply(this.draft, this.registry, sourceFeatFormData(this.element), options));
+        break;
+      case "reset-shared-ancestry":
+        await this.#updateSourceFeats(options => SharedAncestryService.reset(this.draft, options));
         break;
       case "save-spell-access":
         await this.#saveSpellAccess({ advance: false });
@@ -972,6 +991,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       }
       this.pendingPrimaryUuid[kind] = null;
       await this.#setStageEditing(kind, false);
+      // A trait of the previous species may now be the character's own species.
+      if (kind === "species" && SharedAncestryService.configured(this.draft)) {
+        await SharedAncestryService.reset(this.draft);
+        ui.notifications.info("The species changed. Choose Shared Ancestry again.");
+      }
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) {
         NativeAdvancementModalGuard.focusActive();
@@ -983,6 +1007,29 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       console.error(`${MODULE_ID} | ${kind} selection failed.`, error);
       ui.notifications.error(`Character Builder could not select that ${kind}: ${error.message}`);
     } finally {
+      this.primarySelectionBusy = false;
+      this.render({ force: true });
+    }
+  }
+
+  /** One protected draft change: either every choice is saved or the draft returns to its previous state. */
+  async #updateSourceFeats(change) {
+    if (!this.#allowStageCommit("species")) return;
+    this.primarySelectionBusy = true;
+    const snapshot = AdvancementService.snapshotDraft(this.draft);
+    let reservationToken = null;
+    try {
+      reservationToken = NativeAdvancementModalGuard.reserve("Shared Ancestry");
+      await change({ reservationToken });
+      await SourceResolver.enforceAllowedSources(this.draft, this.registry);
+      await ItemGrantIntegrityService.reconcile(this.draft, this.registry, { context: "creation" });
+    } catch (error) {
+      if (NativeAdvancementBusyError.is(error)) NativeAdvancementModalGuard.focusActive();
+      else await AdvancementService.restoreDraft(this.draft, snapshot);
+      console.error(`${MODULE_ID} | Shared Ancestry could not be updated.`, error);
+      ui.notifications.error(error.message);
+    } finally {
+      if (reservationToken) NativeAdvancementModalGuard.releaseReservation(reservationToken);
       this.primarySelectionBusy = false;
       this.render({ force: true });
     }
@@ -1070,6 +1117,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (!state.abilitiesSaved || editingStages.abilitiesBackground) return "Confirm valid Ability Scores and Background bonuses before continuing.";
     }
     if (step === "species" && (!this.draft.items.some(item => item.type === "race") || editingStages.species)) return "Confirm the Species before continuing.";
+    if (step === "species") {
+      const [issue] = SourceFeatChoiceService.issues(this.draft);
+      if (issue) return `Complete this choice before continuing: ${issue.title}.`;
+    }
     if (step === "class" && (!this.draft.items.some(item => item.type === "class") || editingStages.class)) return "Confirm the Class before continuing.";
     if (step === "spells" && (!state.spellAccessSaved || editingStages.spells)) return "Complete and confirm the Class spell access selections before continuing.";
     if (step === "equipment" && (!state.equipmentSaved || editingStages.equipment)) return "Save and confirm Starting Equipment before continuing.";

@@ -1,3 +1,22 @@
+## 0.12.3-rc.4 — Optional spell swaps inside Character Builder (test channel build)
+
+- Show the Xamã's class cantrips, **Legado ancestral** spells and their optional swaps in Spells & Features during Level Up. Each swap states its reason, and leaving it blank keeps the current spells. These choices no longer open a native page per level.
+- Recognize such choices by their data: a class spell choice with a closed list and a swap on later levels. Other choices stay where they were. D&D5e's own Advancement still applies the answer to the draft, so the Items and the history are the native ones.
+- Offer one **Legado ancestral** swap per class level. Phantyr's text allows one, but its data opens one per Legado feature.
+- Offer the extra prepared spells of **Arquiconjurador** when the feat is taken, and again when the proficiency bonus increases on a level of that class.
+- Find a listed spell by its document ID when the enabled book uses another identifier. Acid Arrow and Freezing Sphere were missing from the Xamã list because the Player's Handbook renames them.
+- QA note: automated tests use stand-ins and invented data. No live Foundry verification yet.
+
+## 0.12.3-rc.3 — Phantyr feat choices inside Character Builder (test channel build)
+
+- Choose the trait and extra skill of **Ancestralidade Compartilhada** in Spells & Features, or in the Species step during creation. Phantyr's own window compared the whole sheet while Character Builder was saving the draft, and always stopped with an error.
+- Choose the class of **Arquiconjurador** in Spells & Features.
+- Write both choices to the draft and carry them through the protected commit. The real character receives nothing before it, and Phantyr's window opens on neither.
+- Read the trait list and data from the installed Phantyr files, and apply them through native D&D5e Advancement. If those files change shape, stop with a message.
+- Clear the species prerequisite on the character's own copy of a shared trait. The Player's Handbook ties some traits to their original species, which would remove the choice.
+- Block Level Up and creation while either choice is pending, including on characters that already had the feat unfinished.
+- QA note: automated tests use stand-ins and invented data. No live Foundry verification yet.
+
 ## 0.12.3-rc.2 — Test channel build
 
 - Same module behavior as 0.12.3-phantyr-rc.1, described below. Only version text changed.

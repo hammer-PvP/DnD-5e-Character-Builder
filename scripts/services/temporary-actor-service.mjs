@@ -1,4 +1,5 @@
 import { DRAFT_FOLDER_NAME, MODULE_ID, MODULE_VERSION } from "../constants.mjs";
+import { SharedAncestryService } from "./shared-ancestry-service.mjs";
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 const SOCKET_REQUEST = "temporaryActorRequest";
@@ -199,6 +200,7 @@ export class TemporaryActorService {
       }
       const data = this.#cloneActorSource(sourceActor);
       delete data._id;
+      SharedAncestryService.protectItems(data.items);
       data.name = `[Character Builder Draft] ${sourceActor.name}`;
       data.folder = folder.id;
       data.ownership = this.#temporaryOwnership(sourceActor, requester);
@@ -250,6 +252,7 @@ export class TemporaryActorService {
       const data = this.#cloneActorSource(sourceActor);
       levelUpState.sourceItemRevisions = Object.fromEntries(data.items.map(item => [item._id, item._stats?.modifiedTime ?? null]));
       delete data._id;
+      SharedAncestryService.protectItems(data.items);
       data.name = `[Character Builder Level Up] ${sourceActor.name}`;
       data.folder = folder.id;
       data.ownership = this.#temporaryOwnership(sourceActor, requester);
@@ -293,6 +296,8 @@ export class TemporaryActorService {
       }
       const data = this.#cloneActorSource(sourceActor);
       delete data._id;
+      // Closed only while the copy is created: a backup must equal the live Actor.
+      const protectedIds = SharedAncestryService.protectItems(data.items);
       data.name = `[Character Builder Safety Backup] ${sourceActor.name}`;
       data.folder = draft?.folder?.id ?? draft?.folder ?? sourceActor.folder?.id ?? sourceActor.folder ?? folder.id;
       data.ownership = this.#temporaryOwnership(sourceActor, requester);
@@ -313,6 +318,7 @@ export class TemporaryActorService {
         characterBuilderTemporaryKind: "safety-backup"
       });
       if (!backup) throw new Error("Character Builder could not create the pre-commit safety backup Actor.");
+      await SharedAncestryService.unprotect(backup, protectedIds);
       return { actorId: backup.id };
     }
 

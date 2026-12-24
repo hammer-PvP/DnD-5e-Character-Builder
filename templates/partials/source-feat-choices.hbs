@@ -1,0 +1,56 @@
+{{#if sourceFeats.ancestry.active}}
+<section class="cb-choice-section cb-invocation-section cb-source-feat-section" data-source-feat-section>
+  <header class="cb-choice-section-header">
+    <div><h3>{{sourceFeats.ancestry.name}}</h3><p>Choose one trait from another species and one extra skill proficiency. The traits come from the installed source modules.</p></div>
+    <strong data-source-feat-count>0 / 2</strong>
+  </header>
+  {{#if sourceFeats.ancestry.error}}
+  <p class="cb-notice" data-source-feat-error><i class="fa-solid fa-triangle-exclamation"></i> {{sourceFeats.ancestry.error}}</p>
+  {{else}}
+  <div class="cb-invocation-control-grid">
+    <label>Trait
+      <select name="sourceFeat.ancestry.profile" data-source-feat-profile>
+        <option value="">Choose a trait</option>
+        {{#each sourceFeats.ancestry.groups}}
+        <optgroup label="{{label}}">
+          {{#each items}}<option value="{{value}}" {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}
+        </optgroup>
+        {{/each}}
+      </select>
+    </label>
+    {{#each sourceFeats.ancestry.fields}}
+    <label data-source-feat-field data-profile="{{profile}}" hidden>{{label}}
+      <select name="{{name}}" disabled>
+        <option value="">Choose an option</option>
+        {{#each options}}<option value="{{value}}">{{label}}</option>{{/each}}
+      </select>
+    </label>
+    {{/each}}
+    <label>Extra Skill
+      <select name="sourceFeat.ancestry.skill">
+        <option value="">Choose a skill</option>
+        {{#each sourceFeats.ancestry.skills}}<option value="{{value}}">{{label}}</option>{{/each}}
+      </select>
+    </label>
+  </div>
+  {{#if sourceFeats.ancestry.unavailable}}<p class="hint">{{sourceFeats.ancestry.unavailable}} trait(s) are not listed because their source content is missing or has changed.</p>{{/if}}
+  {{/if}}
+</section>
+{{/if}}
+
+{{#if sourceFeats.archcaster.active}}
+<section class="cb-choice-section cb-invocation-section cb-source-feat-section" data-source-feat-section>
+  <header class="cb-choice-section-header">
+    <div><h3>{{sourceFeats.archcaster.name}}</h3><p>Choose the class that receives the prepared-spell bonus.</p></div>
+    <strong data-source-feat-count>0 / 1</strong>
+  </header>
+  <div class="cb-invocation-control-grid">
+    <label>Class
+      <select name="{{sourceFeats.archcaster.field}}">
+        <option value="">Choose a class</option>
+        {{#each sourceFeats.archcaster.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+  </div>
+</section>
+{{/if}}

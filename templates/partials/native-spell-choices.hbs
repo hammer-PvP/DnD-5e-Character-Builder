@@ -1,0 +1,39 @@
+{{#each nativeSpells.sections}}
+<section data-choice-list class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
+  <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+    {{> cbLevelSearch placeholder="Search spells"}}
+    <strong data-managed-selection-count>0 / {{count}}</strong></header>
+  {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
+  <div class="cb-choice-grid">
+    {{#each items}}
+    <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
+      <label class="cb-choice-toggle" title="Select {{name}}">
+        <input type="checkbox" name="{{../field}}" value="{{uuid}}" data-managed-selection-control data-native-spell-pick data-spell-identifier="{{identifier}}">
+      </label>
+      <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{#if level}}Level {{level}}{{else}}Cantrip{{/if}}</small></span></button>
+    </article>
+    {{/each}}
+  </div>
+</section>
+{{/each}}
+
+{{#each nativeSpells.swaps}}
+<section class="cb-choice-section" data-feature-replacement data-same-level="true">
+  <h3>{{title}}</h3><p>{{note}}</p>
+  <div class="cb-replacement-row">
+    <label>Replace
+      <select name="{{removeField}}" data-feature-replace-remove>
+        <option value="">No replacement</option>
+        {{#each existing}}<option value="{{value}}" data-spell-level="{{level}}">{{name}}{{#if level}} — Level {{level}}{{/if}}</option>{{/each}}
+      </select>
+    </label>
+    <i class="fa-solid fa-arrow-right"></i>
+    <label>With
+      <select name="{{addField}}" data-feature-replace-add data-native-spell-swap>
+        <option value="">No replacement</option>
+        {{#each options}}<option value="{{value}}" data-spell-level="{{level}}" data-spell-identifier="{{identifier}}" data-base-label="{{name}}{{#if level}} — Level {{level}}{{/if}}">{{name}}{{#if level}} — Level {{level}}{{/if}}</option>{{/each}}
+      </select>
+    </label>
+  </div>
+</section>
+{{/each}}
