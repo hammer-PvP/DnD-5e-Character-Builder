@@ -80,6 +80,8 @@ Foundry checks for updates at the `manifest` URL inside the *installed* `module.
 
 Notes:
 
+- Claude's project threads cannot create, edit or delete GitHub releases: the API answers 403. Build both assets there and hand them over; the maintainer publishes them on the GitHub releases page. Do not look for a way around this limit.
+- Until the `test-channel` pre-release exists, install a test build by hand: extract the ZIP into `Data/modules/dnd5e-character-builder` of the test User Data folder.
 - Foundry installs modules per User Data folder, not per world. A test build therefore affects every world in the same installation. Test in a separate User Data folder with a copy of the world.
 - Public versions use numbers only. Foundry compares versions part by part between dots, and a part with letters, such as `3-rc`, is compared as text. The public `X.Y.Z` is not offered as an update over `X.Y.Z-rc.N`; the test installation moves on with the next test build.
 - For the same reason, go to the next minor version instead of using a patch number of 10 or more.
