@@ -14,6 +14,7 @@ import { SpellAccessService } from "./spell-access-service.mjs";
 import { selectWarcraftClass } from "./warcraft-progression-service.mjs";
 
 const TYPES = Object.freeze({ background: "background", species: "race", class: "class" });
+/** Always spread into a new object: Foundry writes into the options that it receives. */
 const ROLLBACK = Object.freeze({ characterBuilderNativeAdvancementRollback: true });
 const clone = value => foundry.utils.deepClone(value);
 const sourceUuid = item => item?.getFlag?.("dnd5e", "sourceId") ?? item?._stats?.compendiumSource ?? null;
@@ -171,19 +172,20 @@ export class CreationBuildService {
   }
 
   static #capture(draft) {
-    const { system, items, effects } = AdvancementService.snapshotDraft(draft);
-    return { system, items, effects };
+    const { system, items } = AdvancementService.snapshotDraft(draft);
+    return { system, items };
   }
 
-  /** Replace, not merge: a merge would keep fields that a removed choice had added. */
+  /**
+   * Replace, not merge: a merge would keep fields that a removed choice had added.
+   * The Active Effects of the draft itself stay as they are. No creation choice adds one;
+   * they are conditions from outside, such as Unconscious from DAS while the draft has 0 HP.
+   */
   static async #replace(draft, record, extra = {}) {
     await draft.update({ system: clone(record.system), ...extra }, { ...ROLLBACK, diff: false, recursive: false });
     const itemIds = draft.items.map(item => item.id);
     if (itemIds.length) await draft.deleteEmbeddedDocuments("Item", itemIds, { ...ROLLBACK, deleteContents: true });
-    const effectIds = draft.effects.map(effect => effect.id);
-    if (effectIds.length) await draft.deleteEmbeddedDocuments("ActiveEffect", effectIds, ROLLBACK);
     if (record.items.length) await draft.createEmbeddedDocuments("Item", clone(record.items), { ...ROLLBACK, keepId: true });
-    if (record.effects.length) await draft.createEmbeddedDocuments("ActiveEffect", clone(record.effects), { ...ROLLBACK, keepId: true });
   }
 
   /** One protected change: it is complete, or the draft is exactly what it was. */

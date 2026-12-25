@@ -16,6 +16,7 @@ globalThis.dnd5e = { documents: { Trait: { keyLabel: key => key.split(":").at(-1
 const { CreationPlanService: Plan } = await import("../scripts/services/creation-plan-service.mjs");
 const { CreationStepGateService: Gate } = await import("../scripts/services/creation-step-gate-service.mjs");
 const { CreationBuildService: Build } = await import("../scripts/services/creation-build-service.mjs");
+const { CreationChoiceService: Choices } = await import("../scripts/services/creation-choice-service.mjs");
 const { AdvancementService } = await import("../scripts/services/advancement-service.mjs");
 const { AdvancementCompletionProjectionService: Projection } = await import("../scripts/services/advancement-completion-projection-service.mjs");
 const { DraftManager } = await import("../scripts/services/draft-manager.mjs");
@@ -54,9 +55,24 @@ class Draft {
   getFlag(scope, key) { return this.flags[scope]?.[key]; }
   async setFlag(scope, key, value) { (this.flags[scope] ??= {})[key] = clone(value); }
   toObject() { return { ...clone(this._source), items: this.items.map(item => item.toObject()) }; }
-  async update(changes) { for (const [path, value] of Object.entries(changes)) setPath(this._source, path, clone(value)); return this; }
-  async createEmbeddedDocuments(type, rows) { const created = rows.map(row => new Item(row, this)); this.items.push(...created); return created; }
-  async deleteEmbeddedDocuments(type, ids) { for (const id of ids) this.items.splice(this.items.findIndex(item => item.id === id), 1); }
+  // As in Foundry, each call writes into the options that it receives: a shared frozen object fails.
+  async update(changes, options = {}) {
+    options.parent = null;
+    for (const [path, value] of Object.entries(changes)) setPath(this._source, path, clone(value));
+    this.onUpdate?.(changes);
+    return this;
+  }
+  async createEmbeddedDocuments(type, rows, options = {}) {
+    options.parent = this;
+    const created = rows.map(row => new Item(row, this));
+    (type === "ActiveEffect" ? this.effects : this.items).push(...created);
+    return created;
+  }
+  async deleteEmbeddedDocuments(type, ids, options = {}) {
+    options.parent = this;
+    const list = type === "ActiveEffect" ? this.effects : this.items;
+    for (const id of ids) list.splice(list.findIndex(document => document.id === id), 1);
+  }
 }
 
 // D&D5e applies the source in Foundry. Here each source adds itself and one mark on the sheet.
@@ -179,6 +195,68 @@ test("an open choice is named instead of applied", async () => {
   const draft = await built();
   const question = { complete: false, title: "Two Skills", owners: [{ name: "Baker" }] };
   await assert.rejects(Build.applyOrigin(draft, registry, reader({ background: async () => ({ questions: [question] }) })), /Baker — Two Skills/);
+});
+
+test("a condition that another module puts on the draft neither stops a stage nor enters its records", async () => {
+  const draft = new Draft();
+  // An automation module marks an actor at 0 Hit Points each time its system data is written.
+  draft.onUpdate = changes => {
+    if (changes.system && !draft.effects.length) draft.effects.push(new Item({ name: "Knocked Down" }, draft));
+  };
+  await Build.prepare({ uuid: "Actor.live" }, draft);
+  await set(draft, { baseAbilities: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilitiesSaved: true, speciesSaved: true, classSaved: true,
+    selectedBackgroundUuid: uuid("baker"), selectedSpeciesUuid: uuid("rock"), selectedClassUuid: uuid("lancer") });
+  await Build.applyOrigin(draft, registry, reader());
+  await Build.applyClass(draft, registry, reader());
+  await Build.applyOrigin(draft, registry, reader());
+  await Build.clearClass(draft);
+  assert.deepEqual(names(draft), ["Baker", "Rockfolk"]);
+  assert.equal(draft.effects.length, 1);
+  assert.doesNotMatch(JSON.stringify(draft.flags), /Knocked Down/);
+});
+
+test("reading the choices of a source never reaches the point where D&D5e saves", async () => {
+  const { Hooks: hooksBefore } = globalThis;
+  const listeners = new Map();
+  let next = 0;
+  globalThis.Hooks = {
+    on: (name, call) => { listeners.set(++next, { name, call }); return next; },
+    off: (name, id) => listeners.delete(id),
+    call: (name, ...args) => [...listeners.values()].filter(row => row.name === name).every(row => row.call(...args) !== false)
+  };
+  const ran = [];
+  let saves = 0;
+  // The order of D&D5e: announce the step, ask for its answer, go on, and save after the last one.
+  class Manager {
+    static forNewItem(actor) {
+      const manager = new Manager();
+      const flow = name => ({ level: 1, advancement: { id: name, type: "Other", item: { type: "class", getFlag: () => null } },
+        getAutomaticApplicationValue: async () => { ran.push(name); return {}; } });
+      return Object.assign(manager, { clone: actor, index: 0, steps: ["first", "last"].map(name => ({ type: "forward", flow: flow(name) })) });
+    }
+    get step() { return this.steps[this.index]; }
+    async render() {
+      if (Hooks.call("dnd5e.preAdvancementManagerRender", this) === false) return;
+      await this.step.flow.getAutomaticApplicationValue();
+      this.index += 1;
+      if (this.step) return this.render();
+      saves += 1;
+      Hooks.call("dnd5e.preAdvancementManagerComplete", this, {}, [], [], []);
+      return this.close();
+    }
+    async close() {}
+  }
+  globalThis.dnd5e.applications = { advancement: { AdvancementManager: Manager } };
+  try {
+    const reading = await Choices.readFirstLevel(new Draft(), { registry, answers: new Map(), sources: {} });
+    assert.deepEqual(reading.questions, []);
+    assert.deepEqual(ran, ["first", "last"]);
+    assert.equal(saves, 0);
+    assert.equal(listeners.size, 0);
+  } finally {
+    globalThis.Hooks = hooksBefore;
+    delete globalThis.dnd5e.applications;
+  }
 });
 
 /* ---------------- Screen ---------------- */

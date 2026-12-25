@@ -26,6 +26,7 @@ export class CreationChoiceSession {
   #hook = null;
   #patched = new WeakSet();
   #abilities = new Map();
+  #end = null;
 
   constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false }) {
     Object.assign(this, { manager, kind, sources, registry, dry });
@@ -33,13 +34,20 @@ export class CreationChoiceSession {
     this.questions = new Map();
     this.traits = [];
     this.onStep = null;
+    this.onEnd = null;
     this.onError = null;
   }
 
   attach() {
+    // A dry run stops at a step of its own after the last real one, so D&D5e never starts to save it.
+    if (this.dry) this.manager.steps.push(this.#end = { type: "forward", flow: null });
     this.#hook = Hooks.on("dnd5e.preAdvancementManagerRender", manager => {
       if (manager !== this.manager) return;
       const { step } = manager;
+      if (step && step === this.#end) {
+        this.onEnd?.();
+        return false;
+      }
       if (step?.type !== "forward" || !step.flow || this.#patched.has(step.flow)) return;
       this.#patched.add(step.flow);
       const native = step.flow.getAutomaticApplicationValue.bind(step.flow);
@@ -352,7 +360,6 @@ export class CreationChoiceService {
     const managed = classIdentifier === null ? null
       : ManagedFeatureAdvancementBridge.begin(manager, { workflow: "creation", classIdentifier });
     let timer = null;
-    let block = null;
     return new Promise((resolve, reject) => {
       const heartbeat = () => {
         clearTimeout(timer);
@@ -361,15 +368,12 @@ export class CreationChoiceService {
       session.onStep = heartbeat;
       session.onError = reject;
       heartbeat();
-      // The run ends before D&D5e writes anything: completion is refused and only closes the unseen window.
-      block = Hooks.on("dnd5e.preAdvancementManagerComplete", completed => completed === manager ? false : undefined);
-      manager.close = async () => { resolve(); return manager; };
+      session.onEnd = resolve;
       session.attach();
       Promise.resolve(manager.render(true)).catch(reject);
     }).finally(() => {
       clearTimeout(timer);
       session.detach();
-      if (block !== null) Hooks.off("dnd5e.preAdvancementManagerComplete", block);
       ManagedFeatureAdvancementBridge.end(managed);
       for (const { flow } of manager.steps) if (flow?.rendered) flow.close?.();
     });
