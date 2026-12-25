@@ -1,3 +1,16 @@
+## 0.12.3-rc.9 — Spell origins, cantrip swaps and Class Progression (test channel build)
+
+- **Already known**: a cantrip or spell from another source can be chosen again, in creation and Level Up, with a notice that names the origin. The two copies stay apart, so **Fey-Touched** keeps the free use of Misty Step when the class or subclass also gives the spell. Only the same source refuses a repeated spell. Two classes can prepare the same spell, each with its own ability.
+- **Swap Cantrips**: every optional cantrip swap of a level is in one section, one row per reason (Bard, Eldritch Knight, Void Warrior and others). The swaps of **Blessed Warrior** and **Druidic Warrior**, which had disappeared, are back.
+- **Druidic Warrior** cantrips use Wisdom, as its text says. The data of the book gives Charisma. An existing character is corrected on its next Level Up.
+- **Spellcasting ability** is asked once per feat, and not at all when the text ties it to the ability that the feat increases: Fey-Touched, Shadow-Touched, Telekinetic, Telepathic, Ritual Caster and others with the same wording.
+- **Agonizing Blast, Repelling Blast and Eldritch Spear**: swapping the cantrip that they improve shows a field for the new target below the swap, in place of the old warning window. The incoming cantrip counts. Without an eligible cantrip a notice appears, and the field returns on later Warlock levels, also for characters that already lost their target.
+- **Death Knight**: a Paladin who converts loses Paladin's Smite and its free cast. Divine Smite becomes an ordinary class spell and stays prepared only if it already was and its place is still open. Characters that already converted are not changed.
+- **Class Progression** fits the window, and only the list and the text scroll. Each ability score has its own cell, the choices of a feat stay beside it, and the subclass review has its summary across the full width. The class selection screen scrolls the same way.
+- **Lists with a level requirement**, such as Eldritch Invocations, come by level and then by name.
+- Correction to the 0.12.3-rc.8 notes: an Invocation with its own choices, such as *Lessons of the First Ones*, still opens the D&D5e window on Level Up.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data, and the results compared with 0.12.3-rc.8. The native enchantment of a new Invocation target could not be checked there. No live Foundry verification yet.
+
 ## 0.12.3-rc.8 — Level Up in one layout (test channel build)
 
 Level Up no longer opens native Advancement windows. Character Builder reads the choices of the level from the enabled sources and shows them on its own screens, and D&D5e applies the answers to the draft. The character still changes only in the final commit.

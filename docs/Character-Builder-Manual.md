@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.8.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.9.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -212,12 +212,12 @@ Character Builder changes only the Advancement schedule required by the selected
 
 ## Level Up and Multiclass
 
-Every choice of a level is made in two screens of Character Builder, and no native Advancement window opens.
+The choices of a level are made in two screens of Character Builder. A native Advancement window opens only for an Invocation that has its own choices, such as *Lessons of the First Ones*, and for a kind of choice that Character Builder does not know.
 
-- **Class Progression** asks for the subclass, the Warcraft identity, the feat or the ability scores. A list on the left shows the options of the enabled sources, and the text of the selected one is beside it. A feat that the character already has, or cannot take, stays visible with its reason. The screen also lists what the level gives on its own.
+- **Class Progression** asks for the subclass, the Warcraft identity, the feat or the ability scores. A list on the left shows the options of the enabled sources, and the text of the selected one is beside it. A feat that the character already has, or cannot take, stays visible with its reason. The ability scores of a feat, the other choices that it brings to this screen and what the level gives are beside the list, with the text. Only the list and the text scroll.
 - **Spells & Features** asks for everything else. Its first part holds skills, Expertise, tools, languages, masteries, fighting styles, and the choices of a new feat or subclass. The second part holds spells, invocations, Metamagic and swaps. An option that the character already has cannot be chosen again, unless its source marks it as repeatable.
 
-**Back to Class Progression** and **Change Features** return to the previous screen and keep the Hit Die and the answers. If a source brings a kind of choice that Character Builder does not know, only that choice opens in the D&D5e window.
+**Back to Class Progression** and **Change Features** return to the previous screen and keep the Hit Die and the answers.
 
 Spell slots gained with the level enter ready to use, and spent slots stay spent. Hit Points, slots, coins and Experience Points that change on the sheet while the Level Up is open are kept.
 
@@ -279,6 +279,18 @@ Some class and subclass features let the player swap one earlier choice when the
 
 When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason.
 
+### Cantrip swaps
+
+**Swap Cantrips** in **Spells & Features** is the only place for every optional cantrip swap of a level. Each row names what allows it: the class, a subclass such as Eldritch Knight, or a feature such as Blessed Warrior or Druidic Warrior. The swap is read from the data of the feature, or from its text when the data does not have it.
+
+When the cantrip that leaves is the target of **Agonizing Blast**, **Repelling Blast** or **Eldritch Spear**, a field for each of those Invocations appears below the swap. It lists the eligible Warlock cantrips, including one chosen in the same Level Up. If there is no other eligible cantrip, a notice says so and the swap can still be confirmed: the Invocation stays known without a target, and the field returns on each later Warlock level. A cantrip that the player enchanted with the Invocation's own activity counts as its target.
+
+### Spells that the character already knows
+
+A cantrip or spell from another source can be chosen again, and the option says **Already known** with the origin. The two copies stay apart, each with its own spellcasting ability. The copy of a feat such as Fey-Touched keeps its free use. The same source never gives the same spell twice. Two classes prepare their spells separately, as the multiclass rules say.
+
+When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask.
+
 ### Subclass review before continuing
 
 When a new subclass is confirmed during Level Up, Character Builder deliberately remains on **Class Progression**. The selected subclass's own document supplies a richer review panel with its description, the features granted at the current Class level, and the source-authored Advancement progression at later Class levels. The player explicitly chooses **Continue Level Up** after reviewing the package; normal levels with no new subclass continue through the existing flow unchanged.
@@ -304,7 +316,7 @@ During a new Character Creation or Level Up transaction, when a native Class, Su
 
 For limited-list casters, a normally selected spell that becomes Always Prepared releases its former selection and the player must choose a replacement before committing the Level Up. Full-list casters receive the preparation-state change without an artificial extra choice.
 
-**Paladin's Smite** remains a separate native Feature, while its native ItemGrant enriches the single canonical **Divine Smite** spell with Always Prepared status, the 1/Long Rest free-cast pool, and the forwarding Activities created by D&D5e. The original spell-slot Activities remain intact, so after the free cast is spent the same Divine Smite can still consume normal spell slots.
+**Paladin's Smite** remains a separate native Feature, while its native ItemGrant enriches the single canonical **Divine Smite** spell with Always Prepared status, the 1/Long Rest free-cast pool, and the forwarding Activities created by D&D5e. The original spell-slot Activities remain intact, so after the free cast is spent the same Divine Smite can still consume normal spell slots. A Paladin who becomes a **Death Knight** loses this Feature and its free cast. Divine Smite returns to the class list as an ordinary spell, prepared only if it was prepared before the Feature and its place is still open.
 
 The merge is intentionally conservative. It requires the same canonical spell source and mechanically equivalent base Activities/effects. Non-mechanical metadata such as embedded-document timestamps is ignored. A native ItemGrant may contribute a use pool and free-cast forwarding Activities only when those additions are explicitly declared by that same ItemGrant; arbitrary spell modifications are still rejected. Spells from Items, different classes, casting abilities, or casting methods remain separate. Reconciliation is limited to the active Draft transaction and does not migrate existing Actors.
 
