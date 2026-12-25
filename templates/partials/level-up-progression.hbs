@@ -1,0 +1,95 @@
+{{!-- Class Progression: subclass, feat, ability scores and the decisions of this level. --}}
+{{#with progression}}
+{{#each decisions}}
+<fieldset class="cb-identity-options cb-level-decision" {{#if @root.busy}}disabled{{/if}}>
+  <legend>{{title}}</legend>
+  {{#if hint}}<p>{{hint}}</p>{{/if}}
+  {{#each options}}
+  <label>
+    <input type="radio" name="{{../key}}" data-choice-radio data-choice-key="{{../key}}" value="{{value}}" {{#if selected}}checked{{/if}}>
+    {{#if img}}<img src="{{img}}" alt="">{{/if}}
+    <span><strong>{{label}}</strong></span>
+    {{#if uuid}}<button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button>{{/if}}
+  </label>
+  {{/each}}
+</fieldset>
+{{/each}}
+
+{{#each browsers}}
+<section class="cb-level-browser {{#if complete}}complete{{/if}}" data-level-browser="{{key}}">
+  <div class="cb-level-browser-list" data-choice-list>
+    <header>
+      <h3>{{title}}</h3>
+      <span>{{#if selectedName}}<i class="fa-solid fa-circle-check"></i> {{selectedName}}{{else}}Choose one{{/if}}</span>
+    </header>
+    <div class="cb-choice-search">
+      <input type="search" data-choice-search aria-label="Search {{title}}" placeholder="Search {{title}}" autocomplete="off">
+      <small role="status" aria-live="polite"></small>
+    </div>
+    <div class="cb-level-browser-rows">
+      {{#each groups}}
+      {{#if label}}<h4 class="cb-source-heading">{{label}}</h4>{{/if}}
+      <div class="cb-choice-grid">
+        {{#each items}}
+        <button type="button" class="cb-level-option {{#if selected}}selected{{/if}} {{#if previewed}}previewed{{/if}} {{#if blocked}}blocked{{/if}}"
+                data-action="pick-option" data-key="{{../../key}}" data-value="{{value}}" data-choice-name="{{name}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" {{#if @root.busy}}disabled{{/if}}>
+          <img src="{{img}}" alt="">
+          <span><strong>{{name}}</strong>{{#if detail}}<small>{{detail}}</small>{{/if}}</span>
+          {{#if selected}}<i class="fa-solid fa-circle-check"></i>{{else if blocked}}<i class="fa-solid fa-lock"></i>{{else if recommended}}<em>Suggested</em>{{/if}}
+        </button>
+        {{/each}}
+      </div>
+      {{/each}}
+    </div>
+    {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
+  </div>
+  <div class="cb-level-browser-detail">
+    {{#if option.reason}}<p class="cb-notice"><i class="fa-solid fa-lock"></i> {{option.label}}: {{option.reason}}.</p>{{/if}}
+    {{#if (dnd5eCharacterBuilderEq itemType "feat")}}{{#each ../abilities}}{{> cbLevelAbilities}}{{/each}}{{/if}}
+    {{#if preview}}
+      {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
+    {{else if option}}
+      <p class="cb-multiclass-placeholder"><strong>{{option.label}}.</strong> Place the points beside each ability score.</p>
+    {{else}}
+      <p class="cb-multiclass-placeholder">Select an option to read what it does.</p>
+    {{/if}}
+  </div>
+</section>
+{{else}}
+{{#each abilities}}{{> cbLevelAbilities}}{{/each}}
+{{/each}}
+
+{{#if fields.length}}
+<section class="cb-choice-section">
+  <h3>Choices of This Level</h3>
+  <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
+</section>
+{{/if}}
+
+{{#if (dnd5eCharacterBuilderGt gives.length 0)}}
+<section class="cb-level-gives">
+  <h3 class="cb-gives-title">This level also gives you</h3>
+  {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=this}}
+</section>
+{{/if}}
+{{#if later}}<p class="cb-next-hint"><i class="fa-solid fa-arrow-right"></i> The other choices of this level, such as proficiencies, styles and spells, come next in Spells & Features.</p>{{/if}}
+{{/with}}
+
+{{#*inline "cbLevelAbilities"}}
+<section class="cb-level-abilities {{#if complete}}complete{{/if}}">
+  <header><h4>{{title}}</h4><strong>{{#if left}}{{left}} point{{#unless (dnd5eCharacterBuilderEq left 1)}}s{{/unless}} left{{else}}<i class="fa-solid fa-circle-check"></i> Done{{/if}}</strong></header>
+  <div class="cb-level-ability-rows">
+    {{#each rows}}
+    <div class="cb-level-ability" {{#if reason}}title="{{reason}}"{{/if}}>
+      <span>{{label}}</span>
+      <div class="cb-score-stepper cb-bonus-stepper">
+        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="-1" {{#unless canRemove}}disabled{{/unless}} aria-label="Remove a point from {{label}}">−</button>
+        <output>{{#if total}}+{{total}}{{else}}0{{/if}}</output>
+        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="1" {{#unless canAdd}}disabled{{/unless}} aria-label="Add a point to {{label}}">+</button>
+      </div>
+      <strong>{{current}}{{#if total}} → {{final}}{{/if}}</strong>
+    </div>
+    {{/each}}
+  </div>
+</section>
+{{/inline}}

@@ -236,7 +236,15 @@ async function restoreBaseClass(cls, variant) {
   await cls.update(update);
 }
 
-export async function resolveHeroProgression(actor, cls, level, registry, selection) {
+/** An Ebon Blade character from before hero tracking: its player decides once which class features it keeps. */
+export function legacyKnight(actor, cls, level, registry) {
+  if (!cls || cls.flags?.[WOW]?.heroClass || Number(level) <= 3 || cls.getFlag(MODULE_ID, "reviewedLegacyKnight")) return null;
+  const legacy = optionsFor(cls.system.identifier, registry).find(row => row.identifier === "death-knight");
+  return legacy && actor.items.some(item => item.type === "subclass" && sourceOf(item) === legacy.subclass) ? legacy : null;
+}
+
+/** `legacyChoice` is "standard" or "death-knight". `runManager` runs the native choices of a replaced feature. */
+export async function resolveHeroProgression(actor, cls, level, registry, selection, { legacyChoice = null, runManager } = {}) {
   const current = cls.flags?.[WOW]?.heroClass;
   const variants = optionsFor(cls.system.identifier, registry);
   if (!variants.length) return { changed: false };
@@ -247,23 +255,23 @@ export async function resolveHeroProgression(actor, cls, level, registry, select
     else {
       const hero = variants.find(row => !row.subclass && row.identifier === selection);
       if (!hero) throw new Error("That Warcraft class identity is unavailable.");
-      await applyHero(actor, cls, hero);
+      await applyHero(actor, cls, hero, runManager);
     }
     return { changed: true };
   }
-  if (current) return { changed: false };
-  // Preserve opt-in review for an existing Ebon Blade character created before hero tracking.
-  const legacy = variants.find(row => row.identifier === "death-knight");
-  if (!legacy || Number(level) <= 3 || cls.getFlag(MODULE_ID, "reviewedLegacyKnight")
-    || !actor.items.some(item => item.type === "subclass" && sourceOf(item) === legacy.subclass)) return { changed: false };
-  const choice = await choose("Oath of the Ebon Blade progression", [["standard", "Keep current class features"], ["death-knight", "Apply Death Knight progression"]]);
-  if (!choice) return null;
-  if (choice === "standard") await cls.setFlag(MODULE_ID, "reviewedLegacyKnight", true);
-  else await applyHero(actor, cls, legacy);
+  const legacy = legacyKnight(actor, cls, level, registry);
+  if (!legacy) return { changed: false };
+  if (!["standard", legacy.identifier].includes(legacyChoice)) throw new Error("Choose the Oath of the Ebon Blade progression first.");
+  if (legacyChoice === "standard") await cls.setFlag(MODULE_ID, "reviewedLegacyKnight", true);
+  else await applyHero(actor, cls, legacy, runManager);
   return { changed: true };
 }
 
-// Resolve the chosen native subclass on the manager clone before dependent grants run.
+/**
+ * The Warcraft identity that comes with a subclass at class level 3. A subclass
+ * that another class identity also uses, such as Draconic Sorcery, leaves the
+ * decision to the player; one that belongs to the identity brings it along.
+ */
 export function nativeHeroChoice(manager, cls, level, registry) {
   if (Number(level) !== 3) return null;
   const variants = optionsFor(cls.system.identifier, registry).filter(row => row.subclass);
@@ -271,105 +279,52 @@ export function nativeHeroChoice(manager, cls, level, registry) {
   const step = manager.steps.find(step => step.type === "forward" && step.flow?.advancement?.type === "Subclass"
     && step.flow.advancement.item.id === cls.id && Number(step.flow.level) === 3);
   if (!step) return null;
-  const flow = step.flow;
+  const advancementId = step.flow.advancement.id;
   let accepted = null;
-  const originalEntries = new Map();
+  let hook = null;
 
-  let sharedSelection = null;
-
-  function renderSharedChoice(application, element) {
-    if (application !== flow) return;
-    const { uuid, document: subclass } = flow.advancement.value;
-    const variant = variants.find(row => heroSubclass(row,uuid) && row.replacedSubclassFeatures);
-    const previous = element.querySelector("[data-cb-shared-subclass]");
-    previous?.remove();
-    if (!variant || !subclass) {
-      sharedSelection = null;
-      return;
-    }
-    if (sharedSelection?.id !== subclass.id) sharedSelection = { id: subclass.id, hero: false };
-    const doc = element.ownerDocument;
-    const group = doc.createElement("fieldset");
-    group.dataset.cbSharedSubclass = "";
-    group.className = "cb-identity-options";
-    const legend = doc.createElement("legend");
-    legend.textContent = "Class Identity";
-    group.append(legend);
-    for (const [value, name] of [["standard", cls.name], [variant.identifier, game.i18n.localize(variant.name)]]) {
-      const label = doc.createElement("label");
-      const radio = doc.createElement("input");
-      radio.type = "radio";
-      radio.name = "cb-hero-" + cls.id;
-      radio.value = value;
-      radio.checked = sharedSelection.hero === (value === variant.identifier);
-      radio.addEventListener("change", event => {
-        event.stopPropagation();
-        sharedSelection = { id: subclass.id, hero: value === variant.identifier };
-      });
-      const title = doc.createElement("strong");
-      title.textContent = name;
-      label.append(radio, title);
-      // Draconic Sorcery is shared by the PHB Sorcerer and the WoW Evoker.
-      if (variant.identifier === "evoker") label.append(value === "standard" ? "Draconic Spells" : "Evoker Spells");
-      group.append(label);
-    }
-    const pill = element.querySelector(".pill-lg");
-    if (pill) pill.after(group);
-    else element.append(group);
-  }
-
-  async function review(variant, subclass) {
-    const shared = Boolean(variant.replacedSubclassFeatures);
-    const apply = !shared || (sharedSelection?.id === subclass.id && sharedSelection.hero);
-    if (shared) {
-      // Back/Restart may retain this subclass with its previously adapted grants.
-      // Restore only the entries this review changed before applying a new decision.
-      const data = subclass.toObject();
-      const records = data.system.advancement;
-      for (const edit of originalEntries.get(subclass.id) ?? []) {
-        const entry = records[edit.step]?.configuration.items[edit.index];
-        if (entry?.uuid === edit.after) entry.uuid = edit.before;
-      }
-      const edits = [];
-      if (apply) {
-        const previous = foundry.utils.deepClone(records);
-        await replaceGrants(data, variant.replacedSubclassFeatures);
-        for (const [id, record] of Object.entries(records)) {
-          for (const [index, entry] of Object.entries(record.configuration?.items ?? {})) {
-            const before = previous[id].configuration.items[index].uuid;
-            if (entry.uuid !== before) edits.push({ step: id, index, before, after: entry.uuid });
-          }
-        }
-      }
-      if (apply && variant.identifier==="evoker" && !edits.length && !Object.values(records).some(r=>
-        r.configuration?.items?.some?.(i=>Object.values(variant.replacedSubclassFeatures?.[r.level] ?? {}).includes(i.uuid))))
-        throw new Error("Unable to identify the Evoker grants. Check Warcraft and Draconic Sorcery sources.");
-      if (!manager.rendered || manager.step !== step || flow.advancement.value.document?.id !== subclass.id) return false;
-      originalEntries.set(subclass.id, edits);
-      subclass.updateSource({ "system.advancement": records });
-      flow.retainedData = null;
-    }
-    accepted = { id: subclass.id, uuid: flow.advancement.value.uuid, variant: apply ? variant : null };
-    return true;
+  function dispose() {
+    if (hook !== null) Hooks.off("dnd5e.advancementCreateItemData", hook);
+    hook = null;
   }
 
   return {
-    renderSharedChoice,
-    beforeForward() {
-      if (manager.step !== step) return null;
-      accepted = null;
-      const { document: subclass, uuid } = flow.advancement.value;
-      const variant = variants.find(row => heroSubclass(row,uuid));
-      return variant && subclass ? review(variant, subclass) : null;
+    /** The identity that shares this subclass with the base class, or nothing when there is nothing to decide. */
+    shared(uuid) {
+      return variants.find(row => heroSubclass(row, uuid) && row.replacedSubclassFeatures) ?? null;
     },
-    async finish(actor) {
+    /** Called with the chosen subclass, right before D&D5e creates it on the manager clone. */
+    async answer(uuid, identity) {
+      dispose();
+      const variant = variants.find(row => heroSubclass(row, uuid));
+      const shared = Boolean(variant?.replacedSubclassFeatures);
+      const apply = Boolean(variant) && (!shared || identity === variant.identifier);
+      accepted = { uuid, variant: apply ? variant : null };
+      if (!apply || !shared) return;
+      const document = await fromUuid(uuid);
+      if (!document) throw new Error("The selected subclass could not be loaded.");
+      const data = document.toObject();
+      await replaceGrants(data, variant.replacedSubclassFeatures);
+      const records = data.system.advancement ?? {};
+      const replaced = Object.values(records).some(row => Object.values(row.configuration?.items ?? {})
+        .some(item => Object.values(variant.replacedSubclassFeatures[row.level] ?? {}).includes(item.uuid)));
+      if (!replaced) throw new Error(`Unable to identify the ${game.i18n.localize(variant.name)} grants. Check the Warcraft and ${document.name} sources.`);
+      hook = Hooks.on("dnd5e.advancementCreateItemData", (advancement, item) => {
+        if (advancement?.item?.actor !== manager.clone || advancement.id !== advancementId || item?.type !== "subclass") return;
+        dispose();
+        item.updateSource({ "system.advancement": foundry.data.operators.ForcedReplacement.create(records) });
+      });
+    },
+    dispose,
+    async finish(actor, runManager) {
+      dispose();
       const owner = actor.items.get(cls.id);
-      const receipt = readAdvancementRecords(owner)[flow.advancement.id]?.value;
-      if (!variants.some(row => heroSubclass(row,receipt?.uuid))) return;
-      if (receipt.document !== accepted?.id || receipt.uuid !== accepted?.uuid) {
-        throw new Error("The native subclass changed during progression. Restart class selection to review it.");
+      const receipt = readAdvancementRecords(owner)[advancementId]?.value;
+      if (!variants.some(row => heroSubclass(row, receipt?.uuid))) return;
+      if (receipt.uuid !== accepted?.uuid) {
+        throw new Error("The subclass changed during progression. Choose it again in Class Progression.");
       }
-      if (accepted.variant) await applyHero(actor, owner, accepted.variant);
+      if (accepted.variant) await applyHero(actor, owner, accepted.variant, runManager);
     }
   };
 }
@@ -463,7 +418,7 @@ async function transplantHeroFeature(previous, replacement, replacementUuid) {
   await previous.update(update, { characterBuilderHeroConversion: true });
 }
 
-async function createHeroReplacement(actor, cls, row, source) {
+async function createHeroReplacement(actor, cls, row, source, runManager = manager => NativeAdvancementModalGuard.run(manager)) {
   const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
   if (!Manager) throw new Error("D&D5e native AdvancementManager is required to resolve converted class features.");
   const data = source.toObject();
@@ -480,7 +435,7 @@ async function createHeroReplacement(actor, cls, row, source) {
     automaticApplication: true,
     showVisualizer: false
   });
-  const result = await NativeAdvancementModalGuard.run(manager);
+  const result = await runManager(manager);
   if (!result.completed) throw new Error(`The native choices for ${source.name} were cancelled; restart the Level Up conversion.`);
   const created = actor.items.filter(item => !before.has(item.id)
     && sourceOf(item) === row.replacementUuid
@@ -491,7 +446,7 @@ async function createHeroReplacement(actor, cls, row, source) {
   return created[0];
 }
 
-async function applyHero(actor, cls, variant) {
+async function applyHero(actor, cls, variant, runManager) {
   const removed = [];
   const data = await configure(cls.toObject(), variant, removed);
   const replacements = [];
@@ -525,7 +480,7 @@ async function applyHero(actor, cls, variant) {
   }
   if (retiredIds.length) await retireGrantTree(actor, retiredIds);
   for (const replacement of replacements.filter(row => !row.transplant)) {
-    const created = await createHeroReplacement(actor, cls, replacement.row, replacement.source);
+    const created = await createHeroReplacement(actor, cls, replacement.row, replacement.source, runManager);
     acquired.push({ row: replacement.row, id: created.id });
   }
   if (acquired.length) {
@@ -608,9 +563,24 @@ async function levelSixGrant(cls, records) {
   return null;
 }
 
-export async function prepareHunterChoice(actor, cls, nextLevel, registry) {
-  if (nextLevel < 6 || !eligibleBeastMaster(actor, cls, registry) 
-    || (nextLevel > 6 && existingPetChoice(cls, actor))) return "unchanged";
+/** The Ranger 6 decision between Roving and Pet Specialization, or nothing when it does not apply or is already made. */
+export function hunterDecision(actor, cls, nextLevel, registry) {
+  if (nextLevel < 6 || !eligibleBeastMaster(actor, cls, registry) || (nextLevel > 6 && existingPetChoice(cls, actor))) return null;
+  const owned = nextLevel > 6 && actor.items.some(item => item.type === "feat" && item.system?.identifier === "roving");
+  return { petUuid: PET_SPECIALIZATION, owned };
+}
+
+/** What the level 6 grant gives after that decision, or nothing for any other grant. */
+export async function hunterGrant(uuids, choice) {
+  if (!uuids.includes(PET_SPECIALIZATION)) return null;
+  if (!["keep", "pet"].includes(choice)) throw new Error("Choose either Roving or Pet Specialization.");
+  const documents = await Promise.all(uuids.map(uuid => fromUuid(uuid)));
+  return uuids.filter((uuid, index) => choice === "pet" ? documents[index]?.system?.identifier !== "roving" : uuid !== PET_SPECIALIZATION);
+}
+
+export async function prepareHunterChoice(actor, cls, nextLevel, registry, choice) {
+  if (!hunterDecision(actor, cls, nextLevel, registry)) return "unchanged";
+  if (!["keep", "pet"].includes(choice)) throw new Error("Choose either Roving or Pet Specialization.");
   const records = readAdvancementRecords(cls);
   const slot = await levelSixGrant(cls, records);
   if (!slot) throw new Error("Cannot locate the level 6 Roving advancement in this Ranger class. Check its source or skip this finding.");
@@ -645,9 +615,6 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry) {
     owned.push(adoptable[0]);
   }
   const current = owned[0];
-  const choice = await choose("Beast Master · Ranger Level 6", [["keep", current ? "Keep Roving" : "Gain Roving"],
-    ["pet", current ? "Replace Roving with Pet Specialization" : "Gain Pet Specialization"]]);
-  if (!choice) return "cancelled";
   const previous = readAdvancementRecords(cls);
   const selected = choice === "pet" ? await fromUuid(PET_SPECIALIZATION) : source;
   if (!selected) throw new Error("The selected feature is unavailable in the enabled source.");

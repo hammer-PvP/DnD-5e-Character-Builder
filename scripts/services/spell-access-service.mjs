@@ -2,9 +2,10 @@ import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
-import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
+import { MODULE_ID } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
@@ -192,8 +193,8 @@ export class SpellAccessService {
         { icon: "fa-rotate", label: "When they change", value: (change ?? fallback)[0], detail: (change ?? fallback)[1] }
       ],
       // LIMITATION (D&D5e 6.1.2): no field says whether a class receives its whole
-      // list or when it changes prepared spells. Known classes come from a table.
-      assumed: !change && model === "limited"
+      // list or when it changes prepared spells. SpellcastingRulesService explains the order.
+      assumed: SpellcastingRulesService.forClass(cls)?.source === "default"
     };
   }
 
@@ -536,10 +537,8 @@ export class SpellAccessService {
   }
 
   static #modelFor(cls) {
-    const identifier = cls.system.identifier;
-    if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
-    if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
-    if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    const access = SpellcastingRulesService.forClass(cls)?.access;
+    if (access) return access;
     if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system.spellcasting?.progression === "none" ? "none" : "limited";
   }

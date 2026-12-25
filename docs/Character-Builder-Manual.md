@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.7.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.8.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -212,6 +212,15 @@ Character Builder changes only the Advancement schedule required by the selected
 
 ## Level Up and Multiclass
 
+Every choice of a level is made in two screens of Character Builder, and no native Advancement window opens.
+
+- **Class Progression** asks for the subclass, the Warcraft identity, the feat or the ability scores. A list on the left shows the options of the enabled sources, and the text of the selected one is beside it. A feat that the character already has, or cannot take, stays visible with its reason. The screen also lists what the level gives on its own.
+- **Spells & Features** asks for everything else. Its first part holds skills, Expertise, tools, languages, masteries, fighting styles, and the choices of a new feat or subclass. The second part holds spells, invocations, Metamagic and swaps. An option that the character already has cannot be chosen again, unless its source marks it as repeatable.
+
+**Back to Class Progression** and **Change Features** return to the previous screen and keep the Hit Die and the answers. If a source brings a kind of choice that Character Builder does not know, only that choice opens in the D&D5e window.
+
+Spell slots gained with the level enter ready to use, and spent slots stay spent. Hit Points, slots, coins and Experience Points that change on the sheet while the Level Up is open are kept.
+
 In **Class Progression**, check the highest spell level for the class and any change in spell slots. Shared multiclass slots can exceed the level of spells you can learn in that class. Pact Magic has separate slots.
 
 For **Weapon Mastery**, search by name and combine Melee or Ranged with Simple or Martial. Select a weapon again to remove it. Clear resets the filters and keeps your choices.
@@ -229,7 +238,7 @@ It supports:
 - advancing an existing class;
 - adding a new class when multiclassing is allowed;
 - class-level and total-character-level rules;
-- native D&D5e Advancements;
+- native D&D5e Advancements, answered on Character Builder's own screens;
 - Hit Point advancement with locked roll protection;
 - subclass choices with an explicit native-document review step before continuing;
 - feature and spell replacements;
@@ -268,11 +277,11 @@ The prepared spells that **Arquiconjurador** adds are chosen on the same screen 
 
 Some class and subclass features let the player swap one earlier choice when the class gains a level: a **Fighting Style**, a **maneuver**, an Ebon Blade **rune**, an Alquimista das Sombras **mixture**, or the Xamã's cantrips and **Legado ancestral** spells. During Level Up these swaps appear in **Spells & Features**, with the current choice on the left and the new one on the right. Leave both sides blank to keep what you have. A swap with only one side filled blocks the confirmation, and the screen says what is missing.
 
-When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason. Character creation still uses the native window for these first choices.
+When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason.
 
 ### Subclass review before continuing
 
-When native D&D5e Advancement creates a new Subclass Item during Level Up, Character Builder deliberately remains on **Class Progression**. The selected subclass's own document supplies a richer review panel with its description, the features granted at the current Class level, and the source-authored Advancement progression at later Class levels. The player explicitly chooses **Continue Level Up** after reviewing the package; normal levels with no new subclass continue through the existing flow unchanged.
+When a new subclass is confirmed during Level Up, Character Builder deliberately remains on **Class Progression**. The selected subclass's own document supplies a richer review panel with its description, the features granted at the current Class level, and the source-authored Advancement progression at later Class levels. The player explicitly chooses **Continue Level Up** after reviewing the package; normal levels with no new subclass continue through the existing flow unchanged.
 
 The review's **Full Details** button resolves the subclass's original content package and displays its dedicated source Journal page inside a Character Builder viewer when the source provides one. D&D5e's native subclass Journal rendering remains authoritative, including source art, editorial text, progression tables, and feature descriptions. Character Builder does not copy the book page into the module; it reads the active source at runtime. If no dedicated Journal page exists, Full Details falls back to the source Item description.
 
@@ -284,7 +293,7 @@ The module distinguishes:
 - **ASI +2:** only the generic Ability Score Improvement option that grants two points;
 - **Epic Boon:** its own configured and level-gated category.
 
-Character Builder checks the completed choice on the draft against the GM’s feat settings. Its source priority applies to supported advancement pickers. Independently opened Compendium Browsers keep their normal behavior.
+Class Progression offers only what the GM's feat settings allow, and Character Builder checks the completed choice on the draft again. Its source priority applies to these lists. Independently opened Compendium Browsers keep their normal behavior.
 
 
 ### Always Prepared spell ownership
@@ -334,6 +343,8 @@ The player may perform a change or continue the rest without changing anything. 
 Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
 
 Each class is isolated on a multiclass Actor. Cleric, Druid, Paladin, and Ranger review their own ordinary class spell Items; Wizard reviews only level 1+ Wizard spells actually present in that Wizard's spellbook. Cantrips are outside this interface. Always Prepared and other feature-granted spells are shown as locked context and do not count against the ordinary prepared-spell limit. Wizard Savant acquisitions remain ordinary spellbook spells and therefore remain valid preparation candidates.
+
+Character Builder reads both from the spellcasting feature of each class: whether it receives its whole list, and when a prepared spell can be changed. A class whose text it cannot read works like a Bard and shows a notice. The GM can choose another rule per class under **Prepared Spells by Class** in the settings. Classes that register their own spell progression, such as the Xamã, keep the rules of their module.
 
 Spell access and preparation timing are separate policies. **Paladin** and **Ranger** keep the full-list access model but have their own preparation cadence: creation selects the initial ordinary prepared list, eligible Level Ups add only the newly unlocked preparation capacity, and a Long Rest offers an optional **Replace <Class> Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
 
@@ -778,7 +789,7 @@ At least one method must remain enabled.
 
 - **Default:** On.
 - **Dependency:** Has effect only when Enable Multiclass is on.
-- **Enabled:** Applies the configured official prerequisite model.
+- **Enabled:** Requires 13 in the primary ability of the current class and of the new one. Character Builder reads the ability from the class itself, and uses the Player's Handbook table for a class without that data.
 - **Disabled:** Allows authorized multiclass selection without prerequisite enforcement.
 
 ### Enable Feats
@@ -845,6 +856,7 @@ At least one method must remain enabled.
 - **Authorized transactions:** Character Creation, Level Up, Character Keeper commits, grants, and other Character Builder-authorized updates bypass the player guard.
 - **Commit timing:** Keeper selections remain staged until the authoritative Long Rest finishes; cancelling D&D5e or Rest Recovery leaves the live prepared list unchanged.
 - **Class cadence:** Paladin and Ranger have a special full-list cadence: initial prepared spells are selected at creation, new capacity is filled on eligible Level Ups, and Long Rest permits at most one optional one-for-one replacement. Bard, Sorcerer, and Warlock remain progression-timed rather than full Long Rest re-preparation classes.
+- **Prepared Spells by Class:** One list per caster class of the enabled sources. **From the book** is the default. Change it only when a book is read wrongly or the table plays in another way. The change applies from the next character or level.
 - **Review tools:** The spell search/filter toolbar stays visible while scrolling long spell lists. **All** shows the ordinary preparation pool; **Prepared Only** shows the currently prepared state, **Selected Only** shows the pending selection, and **Clear Selection** explicitly clears the staged ordinary choices.
 
 ## Character Builder Tool — Party / Group filtering
@@ -1101,7 +1113,7 @@ Existing official third-caster subclass compatibility and fixed Feature grants r
 
 ## Native advancement choices
 
-When you create a character or level up through Character Builder, the D&D5e advancement dialog uses the same visual style as the builder. The game's advancement still applies the choices to the draft.
+When you create a character or level up through Character Builder, its own screens ask for the choices and the game's advancement applies them to the draft. The D&D5e dialog opens only for a kind of choice that Character Builder does not know, with the same visual style as the builder.
 
 - **Human Versatile, Eldritch Invocations and subclasses.** Select a square to choose an item. Click the icon or name to inspect the item. The book appears below the name. Use search to narrow the list. Clear it to see the remaining options. Your selections stay in the current step.
 - **Sources.** D&D5e Content Sources controls which packs are available. Source Priority determines which eligible copy appears when more than one source supplies the same identifier. Subclasses also match the parent class. If a source recommends an item such as Skilled, look for its existing card above the additional choices.

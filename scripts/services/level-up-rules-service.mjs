@@ -8,7 +8,7 @@ import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconci
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
-import { MODULE_ID, SPELL_ACCESS_MODELS, WIZARD_SCHOOLS } from "../constants.mjs";
+import { MODULE_ID, WIZARD_SCHOOLS } from "../constants.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
@@ -22,6 +22,7 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { MetamagicService } from "./metamagic-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { WarlockProjectedCantripService } from "./warlock-projected-cantrip-service.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
@@ -244,8 +245,9 @@ export class LevelUpRulesService {
     }
     savant.levelGroups = this.#groupSpellsByLevel(savant.groups.flatMap(group => group.items), registry);
 
+    // The class text decides. The table covers a copied class whose text says it in another way.
     const cantripReplacementClasses = new Set(["bard", "sorcerer", "warlock"]);
-    const cantripReplacement = oldClassLevel > 0 && (cantripReplacementClasses.has(identifier) || subclassCaster)
+    const cantripReplacement = oldClassLevel > 0 && (cantripReplacementClasses.has(identifier) || subclassCaster || SpellcastingRulesService.swapsCantrip(cls))
       ? this.#cantripReplacementContext(draft, identifier, cantripPool, stateChoices, new Set(selectedCantripSet), {
         excludedIdentifiers: subclassCaster?.identifier === "arcane-trickster" ? new Set(["mage-hand"]) : new Set(),
         unavailableChoiceInfo
@@ -425,7 +427,7 @@ export class LevelUpRulesService {
         threshold: this.#cantripScalingThreshold(Number(state.targetCharacterLevel)),
         note: `Cantrip damage scaling is validated against total character level ${state.targetCharacterLevel}, not ${cls.name} level ${newClassLevel}.`
       },
-      note: this.#ruleNote(model, cls.name, spellCount, automaticSpells.length, identifier)
+      note: [this.#ruleNote(model, cls.name, spellCount, automaticSpells.length, subclassCaster ? null : cls), subclassCaster ? "" : SpellcastingRulesService.notice(cls)].filter(Boolean).join(" ")
     };
   }
 
@@ -860,10 +862,8 @@ export class LevelUpRulesService {
   }
 
   static #modelFor(cls) {
-    const identifier = cls.system?.identifier;
-    if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
-    if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
-    if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    const access = SpellcastingRulesService.forClass(cls)?.access;
+    if (access) return access;
     if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system?.spellcasting?.progression === "none" ? "none" : "limited";
   }
@@ -2128,8 +2128,8 @@ export class LevelUpRulesService {
     return value === 0 ? "Cantrip" : `Level ${value}`;
   }
 
-  static #ruleNote(model, className, spellCount, automaticCount, classIdentifier = "") {
-    if (model === "fullList" && SpellPreparationCadenceService.replacesOneAtLongRest(classIdentifier)) {
+  static #ruleNote(model, className, spellCount, automaticCount, cls = null) {
+    if (model === "fullList" && SpellPreparationCadenceService.replacesOneAtLongRest(cls)) {
       const preparation = spellCount > 0 ? ` Prepare ${spellCount} additional spell${spellCount === 1 ? "" : "s"} for the new places in the ${className} prepared list.` : ` The prepared-spell limit did not increase at this ${className} level.`;
       return `${className} automatically receives ${automaticCount} newly accessible class-list spell${automaticCount === 1 ? "" : "s"}.${preparation}`;
     }

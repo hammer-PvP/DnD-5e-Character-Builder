@@ -2,6 +2,8 @@ import { MODULE_ID, CUSTOM_ARRAY_SLOT_COUNT, SUGGESTED_CUSTOM_ARRAY, normalizeCu
 import { SplashTutorialService } from "../services/splash-tutorial-service.mjs";
 import { ContentSourceService } from "../services/content-source-service.mjs";
 import { RulesCompatibilityService } from "../services/rules-compatibility-service.mjs";
+import { SourceRegistry } from "../services/source-registry.mjs";
+import { SpellcastingRulesService } from "../services/spellcasting-rules-service.mjs";
 import { SettingsResetService } from "../services/settings-reset-service.mjs";
 import { ContentSourcesApp } from "./content-sources-app.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
@@ -57,6 +59,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       isGM: game.user.isGM,
       tutorialSuppressed: SplashTutorialService.isSuppressed(),
       settings,
+      spellcastingRules: game.user.isGM ? await this.#spellcastingRules(settings) : [],
       longRestHours: settings.restManagement.longMinutes / 60,
       rulesModes: Object.values(RULES_MODES).map(mode => ({
         ...mode,
@@ -77,6 +80,17 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
         .map(row => row.label ?? row.id)
         .join(" → ")
     };
+  }
+
+  /** One row per caster class of the enabled sources. Unreadable sources only hide the list. */
+  async #spellcastingRules(settings) {
+    try {
+      const registry = await new SourceRegistry().load();
+      return SpellcastingRulesService.settingRows(registry.optionsByType("class").flatMap(group => group.items), settings.spellcastingRules);
+    } catch (error) {
+      console.warn(`${MODULE_ID} | The caster classes could not be listed.`, error);
+      return [];
+    }
   }
 
   _onRender() {
@@ -258,6 +272,8 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       requireArcanaCheckForSpellScrollScribing: form.querySelector('[name="requireArcanaCheckForSpellScrollScribing"]')?.checked ?? true,
       chargeScribingCostOnFailedCheck: form.querySelector('[name="chargeScribingCostOnFailedCheck"]')?.checked ?? true,
       manageSpellPreparationWithKeeper: form.querySelector('[name="manageSpellPreparationWithKeeper"]')?.checked ?? true,
+      spellcastingRules: Object.fromEntries([...form.querySelectorAll("[data-spellcasting-rule]")]
+        .map(select => [select.dataset.spellcastingRule, select.value])),
       halfLongRestRecoveryOnShortRest: form.querySelector('[name="halfLongRestRecoveryOnShortRest"]')?.checked ?? false,
       shortRestHomebrewCooldownMinutes,
       blindSkillToolChecks: form.querySelector('[name="blindSkillToolChecks"]')?.checked ?? false,

@@ -51,8 +51,10 @@ Hooks.once("init", async () => {
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
+    `modules/${MODULE_ID}/templates/partials/creation-choice-field.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-choices.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-gives.hbs`,
+    `modules/${MODULE_ID}/templates/partials/level-up-progression.hbs`,
     `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-feat-choices.hbs`,
     `modules/${MODULE_ID}/templates/partials/native-item-choices.hbs`

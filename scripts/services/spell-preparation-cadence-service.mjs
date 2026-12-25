@@ -1,7 +1,5 @@
-import {
-  SPELL_PREPARATION_CADENCE_BY_CLASS,
-  SPELL_PREPARATION_CADENCES
-} from "../constants.mjs";
+import { SPELL_PREPARATION_CADENCES } from "../constants.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 
 /**
  * Rules timing for replacing ordinary prepared spells.
@@ -18,10 +16,7 @@ export class SpellPreparationCadenceService {
   static SPECIAL = SPELL_PREPARATION_CADENCES.special;
 
   static forClass(clsOrIdentifier) {
-    const identifier = typeof clsOrIdentifier === "string"
-      ? clsOrIdentifier
-      : clsOrIdentifier?.system?.identifier;
-    return SPELL_PREPARATION_CADENCE_BY_CLASS[String(identifier ?? "").trim().toLowerCase()] ?? null;
+    return SpellcastingRulesService.forClass(clsOrIdentifier)?.cadence ?? null;
   }
 
   static allowsLongRest(clsOrIdentifier) {

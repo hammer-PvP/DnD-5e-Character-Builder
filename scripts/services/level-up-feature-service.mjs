@@ -101,7 +101,7 @@ export class LevelUpFeatureService {
           category: "magical-discoveries",
           alwaysPrepared: true,
           sourceItem: "subclass:lore"
-        }, registry));
+        }, registry, draft));
       } else if (discoveries && oldClassLevel >= 6) {
         const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         replacementSections.push(this.#featureSpellReplacement({
@@ -161,7 +161,7 @@ export class LevelUpFeatureService {
           exactSpellLevel: arcanumLevel,
           special: "mystic-arcanum",
           sourceItem: "class:warlock"
-        }, registry));
+        }, registry, draft));
       }
       if (arcanumFeature && oldClassLevel >= 11) {
         replacementSections.push(this.#featureSpellReplacement({
@@ -266,7 +266,7 @@ export class LevelUpFeatureService {
           additionalClassCantrip: true,
           classOwned: true,
           repair
-        }, registry));
+        }, registry, draft));
       }
     }
 
@@ -551,10 +551,17 @@ export class LevelUpFeatureService {
     return SubclassSpellcastingService.preparedCount(caster, oldLevel, newLevel);
   }
 
-  static #spellSection(config, registry) {
+  static #spellSection(config, registry, draft) {
     const selected = new Set(config.selected ?? []);
+    // A cantrip or an Always Prepared spell gains nothing from a second copy. The spells that
+    // this same feature already placed on the draft stay available, so the step can be redone.
+    const owned = new Set(draft.items.filter(item => item.type === "spell"
+      && (Number(item.system?.level ?? 0) === 0 || Number(item.system?.prepared ?? 0) === 2)
+      && !(item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner.featureItemId === config.featureItemId))
+      .map(item => item.system?.identifier));
     const options = config.pool.map(option => ({
       ...option,
+      disabled: owned.has(option.identifier) && !selected.has(option.identifier),
       checked: selected.has(option.identifier),
       levelLabel: this.#levelLabel(option.system?.level),
       school: option.system?.school ?? ""
@@ -1191,7 +1198,7 @@ export class LevelUpFeatureService {
 
   static #validateExact(selected, expected, options, label, key = "identifier") {
     if (selected.length !== expected) throw new Error(`${label} requires exactly ${expected} selection${expected === 1 ? "" : "s"}.`);
-    const allowed = new Set(options.map(option => String(option[key])));
+    const allowed = new Set(options.filter(option => !option.disabled).map(option => String(option[key])));
     const invalid = selected.find(value => !allowed.has(String(value)));
     if (invalid) throw new Error(`${label} contains an unavailable selection.`);
   }

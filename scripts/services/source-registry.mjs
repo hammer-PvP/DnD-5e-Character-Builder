@@ -16,6 +16,8 @@ const INDEX_FIELDS = [
   "system.type.baseItem",
   "system.mastery",
   "system.classIdentifier",
+  "system.primaryAbility",
+  "system.spellcasting",
   "system.level",
   "system.school",
   "system.prerequisites.level",

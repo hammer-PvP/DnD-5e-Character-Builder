@@ -36,7 +36,7 @@ function groupOptions(options, selected, own) {
   return [...groups].map(([label, items]) => ({ label, items }));
 }
 
-async function field(question) {
+export async function choiceField(question) {
   const labels = new Map(question.options.map(option => [option.value, option.label]));
   const selects = Array.from({ length: question.count }, (_, index) => ({ index,
     label: question.count > 1 ? `${question.title} ${index + 1}` : question.title,
@@ -48,8 +48,11 @@ async function field(question) {
     selects, details, summary: question.selected.map(value => labels.get(value)).filter(Boolean).join(", ") };
 }
 
-/** `questions` may come from two readings: the source itself and the first character level. */
-async function groups(kind, questions, rootName) {
+/**
+ * `questions` may come from two readings: the source itself and the first character level.
+ * Without a `kind`, as in Level Up, every root names its own group.
+ */
+export async function choiceGroups(kind, questions, rootName) {
   const map = new Map();
   const roots = questions.filter(question => question.owners.length === 1);
   for (const question of questions) {
@@ -59,11 +62,11 @@ async function groups(kind, questions, rootName) {
     const holder = question.owners.length === 1 ? (question.kind === "item" ? question : null) : parent;
     const id = holder ? holder.key : feature ? `${feature.via}${feature.uuid}` : `${root.uuid ?? kind}/own`;
     if (!map.has(id)) map.set(id, { id, holder, feature: holder ? null : feature, img: holder ? root.img : (feature ?? root).img,
-      title: holder ? holder.title : feature?.name ?? STAGE_ROOT[kind] ?? `${rootName} Traits`, questions: [] });
+      title: holder ? holder.title : feature?.name ?? STAGE_ROOT[kind ?? root.type] ?? `${rootName ?? root.name} Traits`, questions: [] });
     map.get(id).questions.push(question);
   }
   return Promise.all([...map.values()].map(async group => {
-    const fields = await Promise.all(group.questions.map(field));
+    const fields = await Promise.all(group.questions.map(choiceField));
     // Questions that only exist because of an answer above them.
     const nested = index => group.holder ? group.questions[index] !== group.holder : group.questions[index].owners.length > 2;
     const total = group.questions.reduce((sum, question) => sum + (question.optional ? 0 : question.count), 0);
@@ -86,7 +89,7 @@ async function groups(kind, questions, rootName) {
   }));
 }
 
-function traitRows(traits) {
+export function traitRows(traits) {
   const { Trait } = globalThis.dnd5e.documents;
   const byType = new Map();
   for (const { keys, mode } of traits) for (const key of keys) {
@@ -106,7 +109,7 @@ export async function choiceColumn(reading, { extra = null, img = null, name = n
   const questions = [...reading.questions, ...(reading.firstLevel?.questions ?? []), ...(extra?.questions ?? [])]
     .filter(question => question.kind !== "asi" || reading.kind !== "background").filter(mine);
   const rootName = name ?? reading.root?.name ?? "";
-  const list = await groups(reading.kind, questions, rootName);
+  const list = await choiceGroups(reading.kind, questions, rootName);
   const chosen = new Set(questions.filter(question => question.kind === "item").flatMap(question => question.selected));
   const items = [...reading.items, ...(reading.firstLevel?.items ?? [])].filter(item => item.owners[0].type === reading.root?.type);
   const titles = new Set(list.map(group => group.id));

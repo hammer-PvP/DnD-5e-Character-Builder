@@ -225,6 +225,22 @@
                     <label><input type="checkbox" name="manageSpellPreparationWithKeeper" {{checked settings.manageSpellPreparationWithKeeper}}> Manage Long Rest Spell Preparation with Character Keeper</label>
                     <p class="hint"><strong>Enabled by default.</strong> Cleric, Druid, and Wizard prepare their ordinary level 1+ spells through Character Keeper at Long Rest; Paladin and Ranger replace one. While enabled, players cannot prepare or unprepare those spells directly from the sheet; the GM and authorized Character Builder transactions remain allowed. Disable this option to return manual sheet preparation to players and remove the Keeper preparation action.</p>
                   </div>
+                  {{#if spellcastingRules.length}}
+                  <details class="cb-spellcasting-rules">
+                    <summary>Prepared Spells by Class</summary>
+                    <p class="hint">Character Builder reads this rule from each class. Change it only when a book is read wrongly or your table plays in another way. A change applies from the next character or level; spells already on a sheet stay there.</p>
+                    {{#each spellcastingRules}}
+                    <label class="cb-spellcasting-rule">
+                      <img src="{{img}}" alt="">
+                      <span>{{name}}</span>
+                      <select data-spellcasting-rule="{{identifier}}">
+                        <option value="">From the book</option>
+                        {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+                      </select>
+                    </label>
+                    {{/each}}
+                  </details>
+                  {{/if}}
 
                   <hr>
                   <div class="cb-settings-toggle">

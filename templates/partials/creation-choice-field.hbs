@@ -1,0 +1,25 @@
+{{!-- One question: dropdowns, or checkboxes when it is optional. --}}
+<div class="cb-choice-field {{#if complete}}complete{{/if}}" style="--cb-span:{{span}};--cb-columns:{{columns}}">
+  <span class="cb-choice-label">{{title}} {{#if count}}<em>{{#if optional}}Optional{{else}}{{chosen}} / {{count}}{{/if}}</em>{{/if}}</span>
+  {{#if hint}}<small>{{hint}}</small>{{/if}}
+  {{#if optional}}
+  <div class="cb-choice-checks">
+    {{#each selects.[0].options}}{{#each items}}
+    <label><input type="checkbox" data-choice-key="{{../../key}}" value="{{value}}" {{#if selected}}checked{{/if}} {{#if ../../locked}}disabled{{/if}}> {{label}}</label>
+    {{/each}}{{/each}}
+  </div>
+  {{else}}
+  <div class="cb-choice-selects">
+    {{#each selects}}
+    <select data-choice-key="{{../key}}" data-index="{{index}}" aria-label="{{label}}" {{#if ../locked}}disabled{{/if}}>
+      <option value="">Choose…</option>
+      {{#each options}}
+      {{#if label}}<optgroup label="{{label}}">{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</optgroup>
+      {{else}}{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}{{/if}}
+      {{/each}}
+    </select>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
+</div>

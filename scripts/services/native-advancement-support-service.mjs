@@ -47,7 +47,8 @@ export class NativeAdvancementSupportService {
     state,
     beforeItemIds = new Set(),
     workflow = "Class Progression",
-    validateManagedCounts = workflow !== "Class Progression"
+    validateManagedCounts = workflow !== "Class Progression",
+    deferred = []
   } = {}) {
     await SpellPreparationPolicyService.normalizeNewCantrips(draft, {
       beforeItemIds,
@@ -64,7 +65,7 @@ export class NativeAdvancementSupportService {
     this.#validateEpicBoonEligibility(draft, added, state, workflow);
     this.#validateExplicitRequirements(draft, added, state, workflow);
     await this.#validateNativePrerequisites(draft, added, state, workflow);
-    this.#validateRequiredAdvancementCounts(draft, state, workflow, new Set(added.map(item => item.id)), { validateManagedCounts });
+    this.#validateRequiredAdvancementCounts(draft, state, workflow, new Set(added.map(item => item.id)), { validateManagedCounts, deferred });
     return { addedItemIds: added.map(item => item.id) };
   }
 
@@ -398,7 +399,7 @@ export class NativeAdvancementSupportService {
     }
   }
 
-  static #validateRequiredAdvancementCounts(draft, state, workflow, addedItemIds = new Set(), { validateManagedCounts = true } = {}) {
+  static #validateRequiredAdvancementCounts(draft, state, workflow, addedItemIds = new Set(), { validateManagedCounts = true, deferred = [] } = {}) {
     const classIdentifier = String(state?.selectedClassIdentifier ?? "");
     const targetClassLevel = Number(state?.targetClassLevel ?? 0);
     if (!classIdentifier || !targetClassLevel) return;
@@ -420,6 +421,8 @@ export class NativeAdvancementSupportService {
       const advancements = owner.toObject().system?.advancement ?? {};
       for (const [advancementId, advancement] of Object.entries(advancements)) {
         if (advancement?.type !== "ItemChoice") continue;
+        // Asked on the next screen, and checked again there.
+        if (deferred.some(row => row.itemId === owner.id && row.advancementId === advancementId)) continue;
         if (!validateManagedCounts && ManagedAdvancementRegistry.isManagedRaw(owner, advancement, { classIdentifier })) continue;
         const choices = advancement.configuration?.choices ?? {};
         // Nested feature choices use their own level-0 bucket. Class and
@@ -465,6 +468,12 @@ export class NativeAdvancementSupportService {
     };
     walk(value);
     return ids.size;
+  }
+
+  /** What an option's written requirement still needs, or nothing. For screens that show an option before it is chosen. */
+  static missingRequirement(actor, item, targetCharacterLevel) {
+    const requirement = String(item.system?.requirements ?? "").trim();
+    return requirement ? this.#missingRequirement(actor, requirement, { targetCharacterLevel }) : null;
   }
 
   static #missingRequirement(draft, requirement, state) {

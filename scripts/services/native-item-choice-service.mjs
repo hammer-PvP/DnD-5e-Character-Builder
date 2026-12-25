@@ -44,7 +44,10 @@ export class NativeItemChoiceService {
     return rows;
   }
 
-  /** Enabled documents that the choice offers: its pool, or everything its restrictions describe when it has none. */
+  /**
+   * Enabled documents that the choice offers: its pool, or everything its restrictions describe when it has none.
+   * A choice without a type offers its pool whatever the documents are.
+   */
   static async documents(draft, { configuration }, registry) {
     const { type, restriction } = configuration;
     let uuids = values(configuration.pool).map(entry => typeof entry === "string" ? entry : entry?.uuid);
@@ -67,7 +70,7 @@ export class NativeItemChoiceService {
       uuids = registry.preferOptions(options).map(option => option.uuid);
     }
     const documents = await Promise.all([...new Set(uuids)].filter(uuid => uuid && registry.isUuidAllowed(uuid)).map(uuid => fromUuid(uuid)));
-    return documents.filter(document => document?.type === type && (type !== "spell" || acceptsClassSpell(draft, document, configuration)));
+    return documents.filter(document => document && (type ? document.type === type : uuids.length > 0) && (type !== "spell" || acceptsClassSpell(draft, document, configuration)));
   }
 
   /** Why D&D5e or the source module would refuse this option now. */

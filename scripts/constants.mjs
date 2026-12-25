@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-rc.7";
-export const MODULE_BUILD = "creation-layout-rc7";
+export const MODULE_VERSION = "0.12.3-rc.8";
+export const MODULE_BUILD = "level-up-layout-rc8";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -440,6 +440,7 @@ export function defaultSettings() {
     requireArcanaCheckForSpellScrollScribing: true,
     chargeScribingCostOnFailedCheck: true,
     manageSpellPreparationWithKeeper: true,
+    spellcastingRules: {},
     halfLongRestRecoveryOnShortRest: false,
     shortRestHomebrewCooldownMinutes: 5,
     blindSkillToolChecks: false,

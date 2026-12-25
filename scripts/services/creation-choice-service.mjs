@@ -1,7 +1,10 @@
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
+import { SPELL_CHOICE_PROPERTIES } from "../utils/native-advancement-source-rules.mjs";
 import { AdvancementService } from "./advancement-service.mjs";
+import { featChoiceOptions, ABILITY_SCORES } from "./feat-choice-options.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
+import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 
 const values = value => Array.from(value ?? []);
@@ -21,6 +24,9 @@ const ROOT_TYPES = Object.freeze({ background: "background", species: "race", cl
  *   answered, so the questions of a chosen feat appear as well.
  * - live: the manager works on the draft. A step without a complete answer keeps
  *   the D&D5e window, so nothing is ever skipped silently.
+ *
+ * `only` names the kinds of Advancement that this screen asks. A step of another
+ * kind with something to ask is left out and listed in `deferred`, for the next screen.
  */
 export class CreationChoiceSession {
   #hook = null;
@@ -28,8 +34,10 @@ export class CreationChoiceSession {
   #abilities = new Map();
   #end = null;
 
-  constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false }) {
-    Object.assign(this, { manager, kind, sources, registry, dry });
+  constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false, only = null, settings = null, level = null,
+    onSubclass = null, onGrant = null }) {
+    Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, only: only && new Set(only) });
+    this.deferred = [];
     this.answers = answers instanceof Map ? answers : new Map(answers);
     this.questions = new Map();
     this.traits = [];
@@ -83,16 +91,35 @@ export class CreationChoiceSession {
       return {};
     }
     const type = advancement._source?.type ?? advancement.type;
+    const asked = new Set(this.questions.keys());
+    const abilities = new Map(this.#abilities);
     const result = await this[`_${type}`]?.({ advancement, level: flow.level, base });
+    const elsewhere = this.only && !this.only.has(type);
+    if (elsewhere && this.questions.size > asked.size) {
+      for (const key of [...this.questions.keys()]) if (!asked.has(key)) this.questions.delete(key);
+      this.#abilities = abilities;
+      return this.#defer(step);
+    }
     if (!result) {
       const value = await native();
-      if (value !== false || !this.dry) return value;
+      if (value !== false) return value;
+      if (elsewhere) return this.#defer(step);
+      if (!this.dry) return false;
       this.#ask({ base, key: `${base}/native`, kind: "native", advancement, level: flow.level, count: 0, options: [],
         hint: "This choice opens in the D&D5e window when you confirm." });
       return {};
     }
     const open = [...this.questions.values()].some(question => question.base === base && !question.complete);
     return open && !this.dry ? false : result;
+  }
+
+  /** Leave the step out: D&D5e applies nothing for it now, so nothing has to be taken back later. */
+  #defer(step) {
+    const { advancement, level } = step.flow;
+    this.deferred.push({ itemId: advancement.item.id, advancementId: advancement.id, level });
+    step.flow = null;
+    step.automatic = true;
+    return {};
   }
 
   /* -------------------------------------------- */
@@ -178,8 +205,8 @@ export class CreationChoiceSession {
     };
     const ask = (id, count, keys, pool, title = null) => {
       const options = [...keys].map(key => option(key));
-      if (configuration.mode === "default") {
-        // Shown so that the player sees why a listed proficiency cannot be picked.
+      if (["default", "mastery"].includes(configuration.mode)) {
+        // Shown so that the player sees why a listed option cannot be picked.
         options.push(...pool.filter(key => owned.has(key) && !keys.has(key)).map(key => option(key, "You already have it")));
       }
       options.sort((left, right) => left.group.localeCompare(right.group, game.i18n.lang) || left.label.localeCompare(right.label, game.i18n.lang));
@@ -190,6 +217,8 @@ export class CreationChoiceSession {
         return count - open.length;
       }
       const question = this.#ask({ base, key: `${base}/${id}`, kind: "trait", mode: configuration.mode, advancement, level, count, options, title,
+        // Resilient and the like: the saving throw of the ability that the feat raised.
+        preset: count === 1 ? this.#raised(advancement.item).map(value => `saves:${value}`).filter(value => keys.has(value)) : [],
         hint: waiting ? "More options appear as you choose the proficiencies that this one builds on." : "",
         trait: configuration.mode === "mastery" ? "mastery" : String(options[0]?.value ?? values(advancement.representedTraits())[0] ?? "").split(":")[0] });
       for (const value of question.selected) chosen.add(value);
@@ -211,13 +240,26 @@ export class CreationChoiceSession {
     return { chosen: [...chosen] };
   }
 
+  /** Abilities that the same feat has just raised. */
+  #raised(item) {
+    return values(item.advancement).filter(row => row.type === "AbilityScoreImprovement")
+      .flatMap(row => Object.keys(row.value?.assignments ?? {}).filter(value => row.value.assignments[value] > 0));
+  }
+
   #ability({ advancement, level, base }) {
     const abilities = values(advancement.configuration.spell?.ability);
     if (abilities.length < 2) return abilities[0];
     // One feature uses one spellcasting ability, also when its data asks once per spell.
     const shared = `${this.#path(advancement.item)}|${[...abilities].sort().join()}`;
     if (this.#abilities.has(shared)) return this.#abilities.get(shared);
+    // Answered at an earlier level, or for another spell of the same feature.
+    const same = row => values(row.configuration?.spell?.ability).sort().join() === [...abilities].sort().join();
+    const known = values(advancement.item.advancement).find(row => row.id !== advancement.id && same(row) && abilities.includes(row.value?.ability))?.value.ability;
+    if (known) return known;
+    // A feat that raises an ability and grants spells usually ties both together: suggest that ability.
+    const raised = this.#raised(advancement.item).filter(value => abilities.includes(value));
     const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability",
+      preset: raised.length === 1 ? raised : [],
       options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
     this.#abilities.set(shared, question.selected[0]);
     return question.selected[0];
@@ -232,8 +274,14 @@ export class CreationChoiceSession {
     const found = await NativeItemChoiceService.documents(clone, advancement, this.registry);
     const known = found.map(document => this.registry.findOption(document.uuid)).filter(Boolean);
     const preferred = new Set(this.registry.preferOptions(known).map(option => option.uuid));
-    const documents = found.filter(document => preferred.has(document.uuid) || !this.registry.findOption(document.uuid));
-    const owned = new Map(clone.items.filter(item => item.type !== "spell" || Number(item.system.level) === 0)
+    // A feat can limit its spells to some schools, or to a property, only in its text.
+    const property = SPELL_CHOICE_PROPERTIES[advancement.item.getFlag?.("dnd5e", "sourceId")]?.[advancement.id];
+    const rule = NativeAdvancementSupportService.spellChoiceRule(advancement.item, { ...advancement._source, type: "ItemChoice", configuration }, level);
+    const documents = found.filter(document => (preferred.has(document.uuid) || !this.registry.findOption(document.uuid))
+      && (!rule || NativeAdvancementSupportService.isEligibleSpell(document, rule))
+      && (!property || values(document.system.properties).includes(property)));
+    const owned = new Map(clone.items.filter(item => item.type !== "spell" || Number(item.system.level) === 0
+      || Number(item.system.prepared) === 2)
       .map(item => [`${item.type}:${item.system.identifier}`, this.chain(item)[0].name]));
     const options = documents.map(document => {
       const source = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
@@ -250,6 +298,8 @@ export class CreationChoiceSession {
   async _ItemGrant({ advancement, level, base }) {
     const { configuration } = advancement;
     const items = values(configuration.items);
+    const decided = await this.onGrant?.(items.map(item => item.uuid));
+    if (decided) return { selected: decided, ability: this.#ability({ advancement, level, base }) };
     const free = items.filter(item => configuration.optional || item.optional);
     let selected = items.map(item => item.uuid);
     if (free.length) {
@@ -263,34 +313,55 @@ export class CreationChoiceSession {
   }
 
   async _AbilityScoreImprovement({ advancement, level, base }) {
-    // A class level that also offers a feat belongs to Level Up.
-    if (advancement.allowFeat) return null;
+    if (!advancement.allowFeat) return this.#improvement({ advancement, level, base });
+    // Creation has no such step, and only Level Up brings the GM's feat settings.
+    if (!this.settings) return null;
+    const options = await featChoiceOptions(this.manager.clone, { registry: this.registry, settings: this.settings, level: this.level,
+      epic: advancement.isEpicBoon, recommended: advancement.configuration.recommendation });
+    const question = this.#ask({ base, key: `${base}/feat`, kind: "item", itemType: "feat", advancement, level, count: 1, options,
+      title: advancement.isEpicBoon ? "Epic Boon" : "Feat" });
+    if (!question.count) Object.assign(question, { complete: false, error: "The GM settings and the enabled sources offer no option here." });
+    const [selected] = question.selected;
+    if (!selected) return { type: null };
+    return selected === ABILITY_SCORES ? this.#improvement({ advancement, level, base }) : { type: "feat", uuid: selected };
+  }
+
+  #improvement({ advancement, level, base }) {
     const { configuration } = advancement;
     const fixed = Object.fromEntries(Object.entries(configuration.fixed ?? {}).filter(([, value]) => Number(value)));
     const locked = new Set(values(configuration.locked));
     const cap = Number(configuration.cap ?? configuration.points) || configuration.points;
-    const maximum = key => Math.max(Number(this.manager.clone.system.abilities[key]?.max ?? 20), Number(configuration.max ?? 0));
+    const { abilities } = this.manager.clone.system;
+    const current = key => Number(this.manager.clone.system._source?.abilities?.[key]?.value ?? abilities[key]?.value ?? 0);
+    const maximum = key => Math.max(Number(abilities[key]?.max ?? 20), Number(configuration.max ?? 0));
     const key = `${base}/asi`;
     const assignments = {};
     const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
-      .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), reason: locked.has(value) ? "Not offered here" : "" }));
+      .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), current: current(value),
+        reason: locked.has(value) ? "Not offered here" : current(value) + (fixed[value] ?? 0) >= maximum(value) ? "Already at its maximum" : "" }));
+    // A character with every offered ability at its maximum has fewer points to place.
+    const room = options.filter(row => !row.reason)
+      .reduce((sum, row) => sum + Math.min(cap, maximum(row.value) - row.current - (fixed[row.value] ?? 0)), 0);
+    const points = Math.min(configuration.points, room);
     for (const value of this.answers.get(key) ?? []) {
       const option = options.find(row => row.value === value && !row.reason);
-      const total = Object.values(assignments).reduce((sum, points) => sum + points, 0);
-      const current = Number(this.manager.clone.system._source?.abilities?.[value]?.value ?? this.manager.clone.system.abilities[value]?.value ?? 0);
-      if (!option || total >= configuration.points || (assignments[value] ?? 0) >= cap
-        || current + (assignments[value] ?? 0) + (fixed[value] ?? 0) >= maximum(value)) continue;
+      const total = Object.values(assignments).reduce((sum, amount) => sum + amount, 0);
+      if (!option || total >= points || (assignments[value] ?? 0) >= cap
+        || option.current + (assignments[value] ?? 0) + (fixed[value] ?? 0) >= maximum(value)) continue;
       assignments[value] = (assignments[value] ?? 0) + 1;
     }
-    const selected = Object.entries(assignments).flatMap(([value, points]) => Array(points).fill(value));
+    // Only one ability is offered: there is nothing to choose.
+    const open = options.filter(row => !row.reason);
+    if (this.settings && points && open.length === 1 && Math.min(cap, points) === points) assignments[open[0].value] = points;
+    const selected = Object.entries(assignments).flatMap(([value, amount]) => Array(amount).fill(value));
     if (configuration.points) {
-      const question = this.#ask({ base, key, kind: "asi", advancement, level, count: configuration.points, options, cap, fixed,
+      const question = this.#ask({ base, key, kind: "asi", advancement, level, count: points, options, cap, fixed,
         maximum: Object.fromEntries(options.map(option => [option.value, maximum(option.value)])) });
       question.selected = selected;
-      question.count = configuration.points;
-      question.complete = selected.length === configuration.points;
+      question.count = points;
+      question.complete = selected.length === points;
     } else if (Object.keys(fixed).length) this.fixedAbilities = fixed;
-    for (const [value, points] of Object.entries(fixed)) assignments[value] = (assignments[value] ?? 0) + Number(points);
+    for (const [value, amount] of Object.entries(fixed)) assignments[value] = (assignments[value] ?? 0) + Number(amount);
     return { type: "asi", assignments };
   }
 
@@ -305,13 +376,20 @@ export class CreationChoiceSession {
   async _Subclass({ advancement, level, base }) {
     const { identifier } = advancement.item.system;
     const suggested = advancement.configuration?.suggested;
-    if (suggested?.fixed && suggested.uuid) return { uuid: suggested.uuid };
+    if (suggested?.fixed && suggested.uuid) {
+      await this.onSubclass?.(suggested.uuid);
+      return { uuid: suggested.uuid };
+    }
     const options = this.registry.preferOptions(this.registry.allOptionsByType("subclass")
       .filter(option => option.system?.classIdentifier === identifier))
       .map(option => ({ value: option.uuid, uuid: option.uuid, label: option.name, img: option.img, group: "", reason: "" }));
     if (!options.length) return null;
     const question = this.#ask({ base, key: `${base}/subclass`, kind: "item", itemType: "subclass", advancement, level, count: 1, options });
-    return question.selected[0] ? { uuid: question.selected[0] } : {};
+    const [uuid] = question.selected;
+    if (uuid) await this.onSubclass?.(uuid);
+    // Without an answer the step is left out: D&D5e would look for a subclass without an ID.
+    else if (this.dry) return this.#defer(this.manager.step);
+    return { uuid };
   }
 }
 
@@ -342,23 +420,24 @@ export class CreationChoiceService {
     if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
     const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, dry: true });
-    if (manager.steps.length) await this.#drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
+    if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
     const root = manager.clone.items.find(item => item.type === ROOT_TYPES[kind]);
-    const granted = this.#granted(manager.clone, session);
+    const granted = this.granted(manager.clone, session);
     return { kind, actor: manager.clone, root, questions: [...session.questions.values()], traits: session.traits,
       fixedAbilities: session.fixedAbilities ?? {}, granted, items: granted.filter(row => row.owners[0].id === root?.id) };
   }
 
   /** Items that a background, species or class gave, and where each one came from. */
-  static #granted(actor, session) {
+  static granted(actor, session) {
     return actor.items.map(item => ({ item, owners: session.chain(item) })).filter(({ owners }) => owners.length > 1)
       .map(({ item, owners }) => ({ id: item.id, type: item.type, name: item.name, img: item.img, uuid: owners.at(-1).uuid, owners,
         level: Number(item.system.level ?? 0) }));
   }
 
-  static #drain(manager, session, classIdentifier) {
+  /** Let D&D5e walk through every step of a manager in memory while the session collects the questions. */
+  static drain(manager, session, classIdentifier, workflow = "creation") {
     const managed = classIdentifier === null ? null
-      : ManagedFeatureAdvancementBridge.begin(manager, { workflow: "creation", classIdentifier });
+      : ManagedFeatureAdvancementBridge.begin(manager, { workflow, classIdentifier });
     let timer = null;
     return new Promise((resolve, reject) => {
       const heartbeat = () => {

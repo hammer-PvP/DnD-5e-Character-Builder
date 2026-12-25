@@ -1,3 +1,21 @@
+## 0.12.3-rc.8 — Level Up in one layout (test channel build)
+
+Level Up no longer opens native Advancement windows. Character Builder reads the choices of the level from the enabled sources and shows them on its own screens, and D&D5e applies the answers to the draft. The character still changes only in the final commit.
+
+- **Class Progression**: choose the subclass, the Warcraft identity (Death Knight, Evoker, Shaman), the feat or the ability scores, and Pet Specialization or Roving for a Beast Master. The options are on the left and their text on the right. The screen also lists what the level gives.
+- **Spells & Features**: skills, Expertise, tools, languages, masteries, fighting styles, feat spells and the other choices come first, in collapsible groups. Spells, invocations, Metamagic and swaps follow as before.
+- **No repeated options**: what the character already has is marked and refused, also in Magical Discoveries, Mystic Arcanum and Always Prepared spells. An option that its source marks as repeatable stays open.
+- **Going back**: *Back to Class Progression* and *Change Features* keep the Hit Die and the answers.
+- **Cantrip swap**: **Cleric** and **Druid** can replace one cantrip on each new level, as their text says. The other classes already could.
+- **Metamagic**: options of other enabled books join the list of the Sorcerer.
+- **Multiclass**: the required ability comes from the class itself. A class that the old table did not know now has its requirement checked, such as Wisdom 13 for the **Xamã**. Nothing changes when *Enforce Multiclass Requirements* is off.
+- **Prepared spells**: whether a class receives its whole list, and when it swaps, is read from its own text. New setting **Prepared Spells by Class** lets the GM choose another rule per class. The Xamã keeps the rules of its module.
+- **Spell slots**: slots gained with a level enter ready to use, and spent slots stay spent. New characters start with all their slots.
+- Fix the final commit taking back Hit Points, spell slots, coins and Experience Points that had changed on the sheet while the Level Up was open.
+- A kind of choice that Character Builder does not know still opens in the D&D5e window, and only that one.
+- A Level Up that was already open in an earlier version should be restarted with *Restart Class Selection*.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data, and the results compared with 0.12.3-rc.7. No live Foundry verification yet.
+
 ## 0.12.3-rc.7 — Fix Confirm in Origin Features (test channel build)
 
 Corrections to 0.12.3-rc.6 only. Screens, rules and Level Up are unchanged.

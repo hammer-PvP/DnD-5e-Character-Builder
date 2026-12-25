@@ -8,6 +8,9 @@ import { LevelUpService } from "../services/level-up-service.mjs";
 import { LevelUpDraftManager } from "../services/level-up-draft-manager.mjs";
 import { HitPointAdvancementService } from "../services/hit-point-advancement-service.mjs";
 import { LevelUpAdvancementService } from "../services/level-up-advancement-service.mjs";
+import { LevelUpChoiceReader, assertAnswered, storeAnswer } from "../services/level-up-choice-service.mjs";
+import { CreationPlanService } from "../services/creation-plan-service.mjs";
+import { abilityRows, featuresView, progressionView } from "../utils/level-up-choice-view.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
 import { LevelUpCommitService } from "../services/level-up-commit-service.mjs";
 import { AdvancementChoiceAnnotationService } from "../services/advancement-choice-annotation-service.mjs";
@@ -40,6 +43,10 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.metadataReconciled = false;
     this.warcraftPicks = new Map();
     this.multiclassPreview = null;
+    this.choiceReader = new LevelUpChoiceReader();
+    this.optionPreviews = new Map();
+    this.browserViews = new Map();
+    this.closedGroups = new Set();
   }
 
   static DEFAULT_OPTIONS = {
@@ -90,7 +97,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         items: group.items
           .filter(option => !ownedIdentifiers.has(option.identifier))
           .map(option => {
-            const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option.identifier);
+            const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option);
             return {
               ...option,
               variants: classVariants(option, this.registry),
@@ -119,7 +126,10 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ? await HitPointAdvancementService.methodAvailability(this.draft, this.registry)
       : HitPointAdvancementService.methods().map(method => ({ ...method, disabled: false }));
 
-    const rules = state.nativeComplete
+    const pending = Boolean(state.nativeComplete && state.pendingAdvancements?.length);
+    const { progression, progressionError } = await this.#progressionContext(state);
+    const features = pending && state.step === "choices" ? await this.#featuresContext(state) : null;
+    const rules = state.nativeComplete && !pending
       ? await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry)
       : null;
     const subclassReview = state.subclassReviewRequired
@@ -169,6 +179,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ? await fromUuid(state.selectedClassSourceUuid).catch(()=>null) : null),state),
       hpSummary: HitPointAdvancementService.summary(state.hpResult),
       rules,
+      progression, progressionError, features,
+      canReopen: Boolean(state.nativeComplete && CreationPlanService.record(this.draft, "levelUpBase")),
       warcraft,
       subclassReview,
       review,
@@ -178,6 +190,110 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       commitDialog: this.commitDialog,
       commitInProgress: this.commitInProgress
     };
+  }
+
+  #identity(state) {
+    return state.multiclass ? state.selectedWarcraftIdentity : this.warcraftPicks.get(state.selectedClassId) ?? null;
+  }
+
+  /** The questions of Class Progression. A source that cannot be read does not lock the player out. */
+  async #progressionContext(state) {
+    if (state.step !== "advancements" || state.nativeComplete || !state.hpResult) return {};
+    try {
+      const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
+      return { progression: reading ? await progressionView(reading, this.registry, this.optionPreviews) : null };
+    } catch (error) {
+      console.error(`${MODULE_ID} | The choices of this level could not be read.`, error);
+      return { progressionError: error.message };
+    }
+  }
+
+  async #featuresContext(state) {
+    const view = await featuresView(await this.choiceReader.features(this.draft, this.registry, state));
+    for (const group of view.groups) group.closed = this.closedGroups.has(group.id);
+    const chosen = new Set([...CreationPlanService.answers(state).values()].flat());
+    const base = new Set((CreationPlanService.record(this.draft, "levelUpBase")?.items ?? []).map(item => item._id));
+    const gives = this.draft.items.filter(item => !base.has(item.id) && !["class", "subclass", "spell"].includes(item.type)
+      && !chosen.has(item.getFlag("dnd5e", "sourceId")))
+      .map(item => ({ uuid: item.uuid, name: item.name, img: item.img, text: item.type === "feat" ? "Feature" : item.type }));
+    const cls = this.draft.items.get(state.selectedClassId);
+    return { ...view, gives, img: cls?.img, name: cls ? `${cls.name} ${state.targetClassLevel}` : state.selectedClassName };
+  }
+
+  #bindChoices(root) {
+    for (const control of root.querySelectorAll("select[data-choice-key], input[data-choice-key]")) {
+      control.addEventListener("change", () => this.#storeChoice(control));
+    }
+    for (const group of root.querySelectorAll("details[data-choice-group]")) {
+      group.addEventListener("toggle", () => this.closedGroups[group.open ? "delete" : "add"](group.dataset.choiceGroup));
+    }
+    for (const browser of root.querySelectorAll("[data-level-browser]")) {
+      const key = browser.dataset.levelBrowser;
+      const rows = browser.querySelector(".cb-level-browser-rows");
+      const search = browser.querySelector("[data-choice-search]");
+      const saved = this.browserViews.get(key);
+      if (saved?.query) {
+        search.value = saved.query;
+        search.dispatchEvent(new Event("input"));
+      }
+      if (saved) rows.scrollTop = saved.scroll;
+      const remember = () => this.browserViews.set(key, { query: search.value, scroll: rows.scrollTop });
+      rows.addEventListener("scroll", remember, { passive: true });
+      search.addEventListener("input", remember);
+    }
+    // Every answer renders the screen again: keep the place where the player is.
+    const step = root.querySelector("[data-level-step]")?.dataset.levelStep ?? "";
+    for (const selector of [".cb-level-up-main", ".cb-level-up-choices-scroll", ".cb-level-browser-detail"]) {
+      const pane = root.querySelector(selector);
+      if (!pane) continue;
+      const key = `${step}|${selector}`;
+      pane.scrollTop = this.paneScroll?.get(key) ?? 0;
+      pane.addEventListener("scroll", () => (this.paneScroll ??= new Map()).set(key, pane.scrollTop), { passive: true });
+    }
+    if (this.pendingFocus) {
+      const { key, index } = this.pendingFocus;
+      this.pendingFocus = null;
+      [...root.querySelectorAll("select[data-choice-key]")].find(row => row.dataset.choiceKey === key && row.dataset.index === index)?.focus();
+    }
+  }
+
+  /** One dropdown, checkbox or card changed. The answer is saved, and the questions are read again. */
+  async #storeChoice(control) {
+    if (this.busy) return this.render({ force: true });
+    const { choiceKey: key, index } = control.dataset;
+    const controls = [...this.element.querySelectorAll("[data-choice-key]")].filter(row => row.dataset.choiceKey === key);
+    const selected = controls.filter(row => !["checkbox", "radio"].includes(row.type) || row.checked).map(row => row.value).filter(Boolean);
+    this.pendingFocus = control.matches("select") ? { key, index } : null;
+    await storeAnswer(this.draft, key, selected);
+    this.render({ force: true });
+  }
+
+  async #currentQuestion(key) {
+    const state = LevelUpDraftManager.getState(this.draft);
+    const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
+    return reading?.questions.find(question => question.key === key) ?? null;
+  }
+
+  /** A card shows its text. It is also chosen, unless something blocks it. */
+  async #pickOption(key, value) {
+    const question = await this.#currentQuestion(key);
+    const option = question?.options.find(row => row.value === value);
+    if (!option) return;
+    if (this.optionPreviews.get(key) !== value) this.paneScroll?.delete("advancements|.cb-level-browser-detail");
+    this.optionPreviews.set(key, value);
+    if (!option.reason && !question.selected.includes(value)) await storeAnswer(this.draft, key, [value]);
+    this.render({ force: true });
+  }
+
+  async #abilityPoint(key, ability, delta) {
+    const question = await this.#currentQuestion(key);
+    const row = question && abilityRows(question).find(entry => entry.key === ability);
+    if (!row || !(delta > 0 ? row.canAdd : row.canRemove)) return;
+    const selected = [...question.selected];
+    if (delta > 0) selected.push(ability);
+    else selected.splice(selected.lastIndexOf(ability), 1);
+    await storeAnswer(this.draft, key, selected);
+    this.render({ force: true });
   }
 
   _onRender() {
@@ -243,6 +359,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     bindSourceFeatChoices(root, () => this.#refreshSpellSelectionState());
     bindLevelUpSearch(root);
+    this.#bindChoices(root);
     this.#bindSpellCardDetails(root);
     this.#refreshSpellSelectionState();
   }
@@ -307,6 +424,19 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         case "run-native":
           await this.#runNativeAdvancements();
+          break;
+        case "pick-option":
+          await this.#pickOption(target.dataset.key, target.dataset.value);
+          break;
+        case "ability-point":
+          await this.#abilityPoint(target.dataset.key, target.dataset.ability, Number(target.dataset.delta));
+          break;
+        case "save-features":
+          await this.#saveFeatures();
+          break;
+        case "reopen-progression":
+        case "reopen-features":
+          await this.#reopen(action === "reopen-features" ? "features" : "progression");
           break;
         case "continue-subclass-review":
           await this.#continueSubclassReview();
@@ -402,6 +532,9 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: level + 1,
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
+      choiceAnswers: [],
+      pendingAdvancements: [],
+      featuresApplied: false,
       nativeComplete: false,
       subclassReviewRequired: false,
       subclassReviewComplete: false,
@@ -425,7 +558,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.draft.items.some(item => item.type === "class" && item.system?.identifier === option.identifier)) {
       throw new Error(`${option.name} already exists on this Actor. Advance its existing Class row instead.`);
     }
-    const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option.identifier);
+    const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option);
     if (!prerequisite.qualified) throw new Error(prerequisite.message);
     const identity = this.multiclassPreview?.uuid === uuid ? this.multiclassPreview.identity : "standard";
     const variant = classVariants(option, this.registry).find(row => row.id === identity);
@@ -446,6 +579,9 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: 1,
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
+      choiceAnswers: [],
+      pendingAdvancements: [],
+      featuresApplied: false,
       nativeComplete: false,
       subclassReviewRequired: false,
       subclassReviewComplete: false,
@@ -479,16 +615,50 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const identity = current.multiclass ? current.selectedWarcraftIdentity : this.element.querySelector('[name="warcraftIdentity"]:checked')?.value;
     this.busy = true;
     this.render({ force: true });
+    const reading = await this.choiceReader.progression(this.draft, this.registry, current, this.#identity(current)).catch(() => null);
+    if (reading) assertAnswered(reading);
     const result = await LevelUpAdvancementService.apply(this.draft, this.registry, identity);
     if (result.completed) {
       const state = LevelUpDraftManager.getState(this.draft);
-      if (!state.subclassReviewRequired) {
-        await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry);
-      }
+      if (!state.subclassReviewRequired) await this.#enterChoices();
       ui.notifications.info(state.subclassReviewRequired
         ? "Subclass selected. Review its progression before continuing."
         : "Class Progression completed on the Level Up draft.");
     }
+    this.busy = false;
+    this.render({ force: true });
+  }
+
+  /** Skip what asks nothing: an Advancement without an open question, and an empty Spells & Features. */
+  async #enterChoices() {
+    const state = LevelUpDraftManager.getState(this.draft);
+    if (state.pendingAdvancements?.length) {
+      const { questions } = await this.choiceReader.features(this.draft, this.registry, state);
+      if (questions.length) return;
+      await LevelUpAdvancementService.applyFeatures(this.draft, this.registry);
+    }
+    await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry);
+  }
+
+  async #saveFeatures() {
+    this.busy = true;
+    this.render({ force: true });
+    const state = LevelUpDraftManager.getState(this.draft);
+    assertAnswered(await this.choiceReader.features(this.draft, this.registry, state));
+    const result = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry);
+    if (result.completed && !(await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry)).hasChoices) {
+      // Nothing else to choose: the same checks run, and Review comes next.
+      await LevelUpRulesService.apply(this.actor, this.draft, this.registry, { get: () => null, getAll: () => [] });
+    }
+    this.busy = false;
+    this.render({ force: true });
+  }
+
+  async #reopen(stage) {
+    this.busy = true;
+    this.render({ force: true });
+    await LevelUpAdvancementService.reopen(this.draft, stage);
+    this.choiceReader.clear();
     this.busy = false;
     this.render({ force: true });
   }
@@ -501,7 +671,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       subclassReviewComplete: true,
       step: "choices"
     });
-    await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry);
+    await this.#enterChoices();
     this.render({ force: true });
   }
 

@@ -82,7 +82,7 @@
     </button>
   </aside>
 
-  <main class="cb-level-up-main {{#if (dnd5eCharacterBuilderEq state.step 'choices')}}cb-level-up-main-choices{{/if}}">
+  <main data-level-step="{{state.step}}{{#if features}}-features{{/if}}" class="cb-level-up-main {{#if (dnd5eCharacterBuilderEq state.step 'choices')}}cb-level-up-main-choices{{/if}}">
     {{#if (dnd5eCharacterBuilderEq state.step "class")}}
     <section class="cb-level-up-panel">
       <header class="cb-section-heading">
@@ -210,12 +210,12 @@
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq state.step "advancements")}}
-    <section class="cb-level-up-panel">
+    <section class="cb-level-up-panel cb-level-progression">
       <header class="cb-section-heading cb-level-up-confirm-heading">
         <div>
           <span class="cb-kicker">Step 3</span>
           <h2>Class Progression</h2>
-          <p>Confirm the source Class progression on the transaction Draft, including features, subclass choices, proficiencies, feats, and multiclass-specific grants.</p>
+          <p>See what this level gives and decide its main choices, such as a subclass, a feat, or ability scores.</p>
         </div>
         {{#if subclassReview}}
         <button type="button" class="cb-primary-confirm cb-confirm-progression" data-action="continue-subclass-review" {{#if busy}}disabled{{/if}}>
@@ -223,9 +223,9 @@
           <span><strong>Continue Level Up</strong><small>Finish subclass review first</small></span>
         </button>
         {{else}}
-        <button type="button" class="cb-primary-confirm cb-confirm-progression" data-action="run-native" {{#if busy}}disabled{{/if}}>
+        <button type="button" class="cb-primary-confirm cb-confirm-progression" data-action="run-native" {{#if busy}}disabled{{/if}} {{#if progression.left}}disabled{{/if}}>
           <i class="fa-solid fa-circle-check"></i>
-          <span><strong>Confirm Progression</strong><small>Run source-native Class options</small></span>
+          <span><strong>Confirm Progression</strong><small>{{#if progression.left}}{{progression.left}} choice{{#unless (dnd5eCharacterBuilderEq progression.left 1)}}s{{/unless}} left{{else}}Apply this level to the draft{{/if}}</small></span>
         </button>
         {{/if}}
       </header>
@@ -241,6 +241,7 @@
             <div><span>Entry Type</span><strong>{{#if state.multiclass}}New Multiclass{{else}}Existing Class{{/if}}</strong></div>
           </div>
           <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged. Review the subclass package before continuing.</p>
+          {{#if canReopen}}<button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Change Subclass</button>{{/if}}
         </div>
 
         <section class="cb-subclass-review-panel">
@@ -321,12 +322,41 @@
         {{/each}}
       </div>
 
-      <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged. Closing a native Advancement window cancels only that attempt; the locked HP result remains.</p>
+      {{> "modules/dnd5e-character-builder/templates/partials/level-up-progression.hbs"}}
+      {{#if progressionError}}
+      <p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> Character Builder could not read the choices of this level: {{progressionError}} When you confirm, any choice that it cannot show opens in the D&D5e window.</p>
+      {{/if}}
+      <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged until the last step. The locked Hit Point result is kept.</p>
       {{/if}}
     </section>
     {{/if}}
 
-    {{#if (dnd5eCharacterBuilderEq state.step "choices")}}
+    {{#if features}}
+    <section class="cb-level-up-panel cb-level-up-choices">
+      <header class="cb-section-heading cb-level-up-confirm-heading">
+        <div>
+          <span class="cb-kicker">Step 4</span>
+          <h2>Spells & Features</h2>
+          <p>Choose the features of this level first. Spells and other class choices, when the level has them, come right after.</p>
+        </div>
+        <button type="button" class="cb-primary-confirm" data-action="save-features" {{#if features.left}}disabled{{/if}} {{#if busy}}disabled{{/if}}>
+          <i class="fa-solid fa-circle-check"></i>
+          <span><strong>Confirm Features</strong><small>{{#if features.left}}{{features.left}} choice{{#unless (dnd5eCharacterBuilderEq features.left 1)}}s{{/unless}} left{{else}}Everything is chosen{{/if}}</small></span>
+        </button>
+      </header>
+      <div class="cb-level-up-choices-scroll cb-features-columns cb-class-features">
+        <div>{{> "modules/dnd5e-character-builder/templates/partials/creation-choices.hbs" column=features}}</div>
+        <div class="cb-class-gives">
+          <h3 class="cb-gives-title">This level also gives you</h3>
+          {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=features}}
+          {{#unless features.gives.length}}<p class="hint">Nothing else without a choice.</p>{{/unless}}
+        </div>
+      </div>
+      <footer class="cb-panel-footer">
+        <button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Back to Class Progression</button>
+      </footer>
+    </section>
+    {{else if (dnd5eCharacterBuilderEq state.step "choices")}}
     <section class="cb-level-up-panel cb-level-up-choices {{#if rules.spellSelectionComplete}}complete{{/if}}" data-spell-selection-root data-required="{{rules.requiredSpellSelections}}" data-invocation-target-class-level="{{rules.invocations.targetClassLevel}}" data-prerequisite-items="{{rules.prerequisiteItems}}">
       <header class="cb-section-heading cb-spell-choice-heading cb-level-up-confirm-heading">
         <div>
@@ -716,9 +746,9 @@
               {{#each items}}
               <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
                 <label class="cb-choice-toggle" title="Select {{name}}">
-                  <input type="checkbox" name="levelUp.featureSpell.{{../../../id}}" value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" {{checked checked}}>
+                  <input type="checkbox" name="levelUp.featureSpell.{{../../../id}}" value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabled}} · You already have it{{/if}}</small></span></button>
               </article>
               {{/each}}
             </div>
@@ -1005,7 +1035,12 @@
         {{/unless}}
       {{/unless}}
       </div>
-
+      {{#if canReopen}}
+      <footer class="cb-panel-footer">
+        <button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Back to Class Progression</button>
+        {{#if state.featuresApplied}}<button type="button" data-action="reopen-features" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-pen"></i> Change Features</button>{{/if}}
+      </footer>
+      {{/if}}
     </section>
     {{/if}}
 
@@ -1089,6 +1124,11 @@
           {{#each review.cantripAugmentChanges}}<article><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{change}} — {{invocation}}</small><small>{{detail}}</small></span></article>{{/each}}
         </div>
       </section>
+      {{/if}}
+      {{#if canReopen}}
+      <footer class="cb-panel-footer">
+        <button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Back to Class Progression</button>
+      </footer>
       {{/if}}
     </section>
     {{/if}}
