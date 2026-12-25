@@ -183,7 +183,7 @@ test("a feature choice without a pool offers what its restriction describes", as
   assert.deepEqual([sections.length, complete, swaps.length], [0, true, 1]);
   assert.equal(swaps[0].title, "Optional Stance Swap — Stances");
   assert.deepEqual(swaps[0].existing.map(row => row.name), ["low"]);
-  assert.deepEqual(swaps[0].options.map(row => [row.name, row.reason]), [["last", "Needs level 9"], ["tall", ""], ["wide", ""]]);
+  assert.deepEqual(swaps[0].options.map(row => [row.name, row.reason]), [["tall", ""], ["wide", ""], ["last", "Needs level 9"]]);
   managers = 0;
   await apply(draft, 2, {});
   assert.equal(managers, 0);

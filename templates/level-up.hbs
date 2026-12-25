@@ -455,7 +455,7 @@
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.cantrips" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="cantrip" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
               </article>
               {{/each}}
             </div>
@@ -485,7 +485,7 @@
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.spells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="class-spell" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
               </article>
               {{/each}}
             </div>
@@ -539,7 +539,7 @@
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.savantSpells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="savant" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
               </article>
               {{/each}}
             </div>
@@ -564,17 +564,21 @@
           <label>With
             <select name="levelUp.replaceSpell.add">
               <option value="">No replacement</option>
-              {{#each rules.replacement.options}}<option value="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{/if}}</option>{{/each}}
+              {{#each rules.replacement.options}}<option value="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{else if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
             </select>
           </label>
         </div>
       </section>
       {{/if}}
 
+      {{#if rules.hasCantripSwap}}
+      <section class="cb-choice-section cb-cantrip-swaps">
+        <h3>Swap Cantrips</h3>
+        <p>Optional. Each row names what allows the swap. Leave both lists blank to keep what you have.</p>
       {{#if rules.cantripReplacement.available}}
+      <article class="cb-cantrip-swap" data-optional-pair>
+        <header><strong>{{rules.cantripReplacement.reason}}</strong><small>{{rules.cantripReplacement.note}}</small></header>
         {{#if rules.cantripReplacement.conflictNote}}<p class="hint">{{rules.cantripReplacement.conflictNote}}</p>{{/if}}
-      <section class="cb-choice-section" data-optional-pair>
-        <h3>Optional Cantrip Replacement</h3>
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceCantrip.remove" data-optional-pair-remove>
@@ -594,10 +598,14 @@
                 data-base-label="{{displayLabel}}"
                 data-disabled-reason="{{disabledReason}}"
                 {{#if disabled}}disabled{{/if}}
-                {{#if (dnd5eCharacterBuilderEq ../rules.cantripReplacement.addIdentifier identifier)}}selected{{/if}}>{{name}}{{#if disabled}} — {{disabledReason}}{{/if}}</option>{{/each}}
+                {{#if (dnd5eCharacterBuilderEq ../rules.cantripReplacement.addIdentifier identifier)}}selected{{/if}}>{{displayLabel}}{{#if disabled}} — {{disabledReason}}{{/if}}</option>{{/each}}
             </select>
           </label>
         </div>
+      </article>
+      {{/if}}
+      {{> "modules/dnd5e-character-builder/templates/partials/invocation-targets.hbs" targetRows=rules.invocations.targetRows}}
+      {{#each rules.nativeChoices.cantripSwaps}}{{> "modules/dnd5e-character-builder/templates/partials/native-swap.hbs"}}{{/each}}
       </section>
       {{/if}}
 
@@ -748,7 +756,7 @@
                 <label class="cb-choice-toggle" title="Select {{name}}">
                   <input type="checkbox" name="levelUp.featureSpell.{{../../../id}}" value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabled}} · You already have it{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabled}} · You already have it{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
               </article>
               {{/each}}
             </div>
@@ -792,7 +800,7 @@
           <label>With
             <select name="levelUp.featureReplace.{{id}}.add" data-feature-replace-add>
               <option value="">No replacement</option>
-              {{#each options}}<option value="{{identifier}}" data-spell-level="{{level}}" data-base-label="{{name}} — {{levelLabel}}" {{#if (dnd5eCharacterBuilderEq ../selectedAddValue identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}</option>{{/each}}
+              {{#each options}}<option value="{{identifier}}" data-spell-level="{{level}}" data-base-label="{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}" {{#if (dnd5eCharacterBuilderEq ../selectedAddValue identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
             </select>
           </label>
         </div>

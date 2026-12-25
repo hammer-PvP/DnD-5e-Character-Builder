@@ -1,3 +1,4 @@
+import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { missingFeatLevel } from "./warcraft-content-compatibility.mjs";
@@ -50,12 +51,12 @@ export async function featChoiceOptions(actor, { registry, settings, level, epic
       && !(NativeFeatChoiceGuard.isEpicBoon(document) && level < 19))
     .map(document => {
       const { subtype, label } = category(document);
-      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: label,
+      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: label, level: requiredLevel(document),
         rank: (order.indexOf(subtype) + 1) || order.length + 1, reason: reason(actor, document, level),
         requirements: String(document.system.requirements ?? ""), recommended: document.uuid === recommended };
     })
     .sort((left, right) => left.rank - right.rank || left.group.localeCompare(right.group, game.i18n.lang)
-      || Number(right.recommended) - Number(left.recommended) || left.label.localeCompare(right.label, game.i18n.lang));
+      || Number(right.recommended) - Number(left.recommended) || byLevelThenName(row => row.level, row => row.label)(left, right));
   if (settings.enableAbilityScoreImprovement) {
     rows.unshift({ value: ABILITY_SCORES, uuid: null, label: "Ability Score Improvement", img: "icons/magic/symbols/star-solid-gold.webp",
       group: "Ability Scores", rank: 0, reason: "", requirements: "", recommended: false });

@@ -1,5 +1,8 @@
+import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
-import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { advancementName, readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { cantripSwapClass, statedSpellAbility } from "../utils/feature-text.mjs";
+import { knownSpellNotes } from "../utils/spell-source.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
 import { MixtureLockService } from "./mixture-lock-service.mjs";
@@ -18,30 +21,53 @@ const FIELD = "levelUp.nativeChoice";
  */
 const SHARED_SWAP = /^legado-ancestral-/;
 
+/**
+ * LIMITATION (Player's Handbook 3.0.0 and SRD 2024): the text of these styles allows one
+ * cantrip swap per class level, and their data has none. The text is read for any feature;
+ * the identifiers only cover a translated text. It changes nothing once the data has the swap.
+ */
+const WRITTEN_SWAPS = Object.freeze(["blessed-warrior", "druidic-warrior"]);
+
 const values = value => Array.from(value ?? []);
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /**
- * Class choices of spells, features or items with an optional swap on later
- * levels. CB shows them in Spells & Features and D&D5e's own Advancement applies
+ * Choices of spells, features or items with an optional swap on later levels, whatever
+ * grants them: a class, a subclass, a feature or a feat. CB shows them in Spells & Features and D&D5e's own Advancement applies
  * the answer to the draft, so the Items and the history are the native ones.
  */
 export class NativeItemChoiceService {
   static #records(draft, cls, level) {
     const classIdentifier = String(cls?.system?.identifier ?? "");
+    const characterLevel = [...draft.items].reduce((sum, item) => sum + (item.type === "class" ? Number(item.system.levels) || 0 : 0), 0);
     const rows = [];
     for (const owner of draft.items) {
       if (!["class", "subclass", "feat"].includes(owner.type)) continue;
-      if (owner.id !== cls.id && CantripAcquisitionService.classFor(draft, owner) !== classIdentifier) continue;
+      // D&D5e advances a feat with the character, and everything else with its class.
+      const feat = this.#isFeat(owner);
+      if (!feat && owner.id !== cls.id && CantripAcquisitionService.classFor(draft, owner) !== classIdentifier) continue;
+      const ownLevel = feat ? characterLevel : level;
       for (const [id, record] of Object.entries(readAdvancementRecords(owner))) {
-        const choice = record.configuration?.choices?.[level];
-        if (!choice || ManagedAdvancementRegistry.descriptor(record, { owner, classIdentifier })?.handler !== HANDLER) continue;
+        if (record.type !== "ItemChoice") continue;
+        const descriptor = ManagedAdvancementRegistry.descriptor(record, { owner, classIdentifier });
+        if (descriptor && descriptor.handler !== HANDLER) continue;
+        const written = !descriptor && !record.configuration?.choices?.[ownLevel] && this.#writtenSwap(owner, record);
+        const choice = written ? { replacement: true } : record.configuration?.choices?.[ownLevel];
+        // The choice reader asks for new options that have no handler here, but it has no place for a swap.
+        if (!choice || !descriptor && !choice.replacement) continue;
         // D&D5e prepares no step for a choice restricted to the original class or to a multiclass.
         if (owner.advancement?.byId?.[id]?.appliesToClass === false) continue;
-        rows.push({ owner, id, key: `${owner.id}.${id}`, record, choice });
+        rows.push({ owner, id, key: `${owner.id}.${id}`, record, choice, level: ownLevel, written, asked: !descriptor });
       }
     }
     return rows;
+  }
+
+  /** A swap that only the text gives: "Whenever you gain a Paladin level, you can replace one of these cantrips". */
+  static #writtenSwap(owner, { configuration }) {
+    return owner.type === "feat" && configuration?.type === "spell" && String(configuration.restriction?.level) === "0"
+      && !Object.values(configuration.choices ?? {}).some(row => row?.replacement)
+      && Boolean(cantripSwapClass(owner) || WRITTEN_SWAPS.includes(owner.system?.identifier));
   }
 
   /**
@@ -81,12 +107,12 @@ export class NativeItemChoiceService {
     return result === true ? "" : values(result).join(" ") || "Prerequisite not met";
   }
 
-  static async #options(draft, cls, row, registry, level) {
-    const { record, key } = row;
+  static async #options(draft, cls, row, registry, notes) {
+    const { record, key, owner, level } = row;
     const { type } = record.configuration;
     const cantrips = type === "spell" && Number(record.configuration.restriction.level) === 0;
     // A spell of another feature may repeat; a feature or an Item that the character has may not.
-    const known = cantrips ? CantripAcquisitionService.known(draft, cls) : new Set([...draft.items]
+    const known = cantrips && !this.#isFeat(owner) ? CantripAcquisitionService.known(draft, cls) : new Set([...draft.items]
       .filter(item => item.type === type && (type !== "spell" || item.getFlag?.("dnd5e", "advancementOrigin") === key))
       .map(item => item.system.identifier).filter(Boolean));
     // Items such as consumables can be used up and are still chosen.
@@ -100,13 +126,14 @@ export class NativeItemChoiceService {
         return { value: document.uuid, uuid: document.uuid, name: document.name, img: document.img, identifier: document.system.identifier,
           // Tells apart equal identifiers of different kinds when the screen looks for repeated picks.
           pick: spell ? document.system.identifier : `${document.type}:${document.system.identifier}`,
-          level: Number(spell ? document.system.level ?? 0 : 0), reason: this.unavailable(draft, row, document, level), document };
+          note: spell ? notes.get(document.system.identifier) ?? "" : "",
+          level: Number(spell ? document.system.level ?? 0 : 0), required: requiredLevel(document), reason: this.unavailable(draft, row, document, level), document };
       })
-      .sort((left, right) => left.name.localeCompare(right.name, game.i18n.lang));
+      .sort(byLevelThenName(option => option.required, option => option.name));
   }
 
   /** Current Items of this choice that came from an earlier level. Swapped ones are no longer on the draft. */
-  static #existing(draft, { record }, level) {
+  static #existing(draft, { record, level }) {
     return Object.entries(record.value?.added ?? {}).filter(([added]) => Number(added) < level)
       .flatMap(([, entries]) => Object.keys(entries ?? {})).map(id => draft.items.get(id)).filter(Boolean);
   }
@@ -115,6 +142,10 @@ export class NativeItemChoiceService {
     if (type === "spell") return Number(restriction.level) === 0 ? "Cantrip" : "Spell";
     const label = CONFIG.DND5E.featureTypes?.[restriction?.type]?.subtypes?.[restriction?.subtype];
     return label ? game.i18n.localize(label) : "Option";
+  }
+
+  static #isFeat(owner) {
+    return owner.type === "feat" && owner.system?.type?.value === "feat";
   }
 
   static async #describe(row, document) {
@@ -131,30 +162,32 @@ export class NativeItemChoiceService {
 
   static async buildContext(draft, cls, registry, level) {
     const context = { active: false, complete: true, sections: [], swaps: [] };
+    const notes = knownSpellNotes(draft);
     const swaps = new Map();
     for (const row of this.#records(draft, cls, level)) {
-      const { record, choice, owner, key } = row;
+      const { record, choice, owner, key, level: ownLevel } = row;
       const { configuration } = record;
       const spellLevel = configuration.type === "spell" ? Number(configuration.restriction.level) : 0;
-      const options = await this.#options(draft, cls, row, registry, level);
+      const options = await this.#options(draft, cls, row, registry, notes);
       const noun = this.#noun(configuration);
       const kind = spellLevel ? `Level ${spellLevel}` : noun;
       const title = advancementName(record, owner.name);
-      const count = Object.keys(record.value?.added?.[level] ?? {}).length ? 0 : Number(choice.count ?? 0);
+      const count = row.asked || Object.keys(record.value?.added?.[ownLevel] ?? {}).length ? 0 : Number(choice.count ?? 0);
       if (count) {
         const available = options.filter(option => !option.reason).length;
         context.sections.push({ key, title, count, kind, items: options, field: `${FIELD}.add.${key}`,
-          note: `Choose ${plural(count, `new ${noun.toLowerCase()}`)} for level ${level}.`,
+          note: `Choose ${plural(count, `new ${noun.toLowerCase()}`)} for level ${ownLevel}.`,
           error: available < count ? `The enabled sources offer only ${available} of the ${count} required.` : "" });
       }
-      if (!choice.replacement || record.value?.replaced?.[level]) continue;
-      const existing = this.#existing(draft, row, level);
+      if (!choice.replacement || record.value?.replaced?.[ownLevel]) continue;
+      const existing = this.#existing(draft, row);
       if (!existing.length || !options.length) continue;
       const shared = SHARED_SWAP.test(owner.system?.identifier ?? "");
       const id = shared ? "shared" : key;
       const swap = swaps.get(id) ?? { id, kind, removeField: `${FIELD}.${id}.remove`, addField: `${FIELD}.${id}.with`,
+        cantrip: noun === "Cantrip", reason: owner.name,
         title: shared ? "Optional Legacy Spell Swap" : `Optional ${noun} Swap${noun === title ? "" : ` — ${title}`}`,
-        note: `Gaining ${cls.name} level ${level} lets you swap ${shared ? "one Legacy spell for another of the same level" : `one ${noun.toLowerCase()} for another`}. Leave it blank to keep what you have.`,
+        note: `Gaining ${ownLevel === level && !this.#isFeat(owner) ? `${cls.name} level ${level}` : `character level ${ownLevel}`} lets you swap ${shared ? "one Legacy spell for another of the same level" : `one ${noun.toLowerCase()} for another`}. Leave it blank to keep what you have.`,
         existing: [], options: [] };
       swap.existing.push(...await Promise.all(existing.map(item => this.#describe({ value: `${key}|${item.id}`, name: item.name, img: item.img,
         uuid: item.getFlag?.("dnd5e", "sourceId") ?? item.uuid, level: spellLevel }, item))));
@@ -163,6 +196,9 @@ export class NativeItemChoiceService {
       swaps.set(id, swap);
     }
     context.swaps = [...swaps.values()];
+    // Every cantrip swap of the level shares one place on the screen.
+    context.cantripSwaps = context.swaps.filter(swap => swap.cantrip);
+    context.otherSwaps = context.swaps.filter(swap => !swap.cantrip);
     context.active = context.sections.length > 0 || context.swaps.length > 0;
     context.complete = !context.sections.length;
     return context;
@@ -205,10 +241,19 @@ export class NativeItemChoiceService {
     if (!answers.size) return { createdItemIds: [], deleted: 0, choices: null };
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
     if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    const rows = new Map(this.#records(draft, cls, level).map(row => [row.key, row]));
+    for (const [key] of answers) {
+      const { owner, id, written, level: ownLevel } = rows.get(key);
+      if (!written) continue;
+      // D&D5e opens a swap only at a level that has one in the data of the choice.
+      const records = readAdvancementRecords(owner);
+      records[id].configuration.choices = { ...records[id].configuration.choices, [ownLevel]: { count: null, replacement: true } };
+      await writeAdvancementRecords(owner, records);
+    }
     const manager = new Manager(draft, { automaticApplication: true, showVisualizer: false });
     for (const [key, answer] of answers) {
       const [ownerId, advancementId] = key.split(".");
-      const flow = Manager.flowsForLevel(manager.clone.items.get(ownerId), level)
+      const flow = Manager.flowsForLevel(manager.clone.items.get(ownerId), rows.get(key).level)
         .find(row => row.advancement?.id === advancementId);
       if (!flow) throw new Error("D&D5e did not prepare a choice of this level.");
       const { ability } = flow.advancement.configuration.spell ?? {};
@@ -217,7 +262,7 @@ export class NativeItemChoiceService {
       flow.getAutomaticApplicationValue = async () => {
         if (answered) return false;
         answered = true;
-        return { ...answer, ability: flow.advancement.value?.ability || values(ability)[0] };
+        return { ...answer, ability: statedSpellAbility(flow.advancement.item) || flow.advancement.value?.ability || values(ability)[0] };
       };
       manager.steps.push({ type: "forward", flow });
     }
@@ -229,13 +274,16 @@ export class NativeItemChoiceService {
     const choices = [];
     for (const [key, { selected, replace }] of answers) {
       const [ownerId, advancementId] = key.split(".");
+      const { level: ownLevel, asked } = rows.get(key);
       const { value } = readAdvancementRecords(draft.items.get(ownerId))[advancementId] ?? {};
-      const added = Object.entries(value?.added?.[level] ?? {});
+      const all = Object.entries(value?.added?.[ownLevel] ?? {});
+      // The choice reader may have added new options at this level.
+      const added = asked ? all.filter(([, source]) => selected.includes(source)) : all;
       const saved = selected.every(uuid => added.some(([id, source]) => source === uuid && draft.items.get(id)));
-      const replaced = value?.replaced?.[level];
+      const replaced = value?.replaced?.[ownLevel];
       if (!saved || added.length !== selected.length
-        || replace && (replaced?.original !== replace || value.added[level][replaced.replacement] !== selected[0] || draft.items.get(replace))) {
-        console.error(`${MODULE_ID} | A native choice was not saved.`, { key, level, selected, replace, value });
+        || replace && (replaced?.original !== replace || value.added[ownLevel][replaced.replacement] !== selected[0] || draft.items.get(replace))) {
+        console.error(`${MODULE_ID} | A native choice was not saved.`, { key, level: ownLevel, selected, replace, value });
         throw new Error("A choice was not saved on the draft.");
       }
       createdItemIds.push(...added.map(([id]) => id));

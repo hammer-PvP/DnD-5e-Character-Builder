@@ -4,6 +4,7 @@ import { DraftManager } from "./draft-manager.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
 import { SpellGrantReversalService } from "./spell-grant-reversal-service.mjs";
+import { independentSource } from "../utils/spell-source.mjs";
 
 /**
  * Reconciles a native Always Prepared feature grant with a normal acquisition
@@ -237,6 +238,8 @@ export class AlwaysPreparedSpellReconciliationService {
   }
 
   static #currentGrant(spell, draft, transactionId, state = null) {
+    // The free use of a feat such as Fey-Touched stays on its own copy, apart from the class spell.
+    if (independentSource(spell, draft)) return null;
     const grant = spell.getFlag(MODULE_ID, "itemGrantInstance");
     const receipts = (state?.itemGrantIntegrity?.items
       ?? state?.itemGrantReconciliation?.items

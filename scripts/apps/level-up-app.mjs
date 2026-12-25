@@ -677,27 +677,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async #saveAdditionalRules() {
     const formData = new FormData(this.element);
-    const removeCantripId = String(formData.get("levelUp.replaceCantrip.remove") ?? "");
-    if (removeCantripId) {
-      const cantrip = this.draft.items.get(removeCantripId);
-      const augments = cantrip?.getFlag(MODULE_ID, "eldritchInvocationAugments") ?? [];
-      if (augments.length) {
-        const names = augments.map(row => foundry.utils.escapeHTML(row.name ?? row.identifier ?? "Eldritch Invocation"));
-        const minimumLevels = augments.length;
-        const confirmed = await this.#confirm({
-          title: "Replace an Augmented Cantrip?",
-          yes: "Replace Anyway",
-          content: `<div class="cb-structural-error">
-            <p><strong>${foundry.utils.escapeHTML(cantrip.name)} is currently augmented by ${augments.length} Invocation${augments.length === 1 ? "" : "s"}:</strong></p>
-            <ul>${names.map(name => `<li>${name}</li>`).join("")}</ul>
-            <p>The Invocations will remain known but provide no benefit. Their targets will not transfer automatically, and relearning ${foundry.utils.escapeHTML(cantrip.name)} will not reconnect them.</p>
-            <p>Under the normal replacement sequence, restoring all targets may require at least <strong>${minimumLevels} future Warlock level${minimumLevels === 1 ? "" : "s"}</strong>.</p>
-            <p><strong>I understand that these Invocations may remain inactive for multiple Warlock levels.</strong></p>
-          </div>`
-        });
-        if (!confirmed) return;
-      }
-    }
     this.busy = true;
     await LevelUpRulesService.apply(this.actor, this.draft, this.registry, formData);
     this.busy = false;
@@ -1395,7 +1374,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const select of root.querySelectorAll("[data-invocation-target-select]")) {
       const current = select.value;
       const invocation = select.closest("[data-invocation-slot],.cb-replacement-row")?.querySelector('[data-invocation-select],[name="levelUp.replaceInvocation.add"]')?.selectedOptions[0]?.dataset.identifier;
-      const used = new Set([...root.querySelectorAll("[data-existing-target]")].filter(o=>o.value!==removeInvocationId && o.dataset.identifier===invocation).map(o=>o.dataset.existingTarget));
+      const used = new Set([...root.querySelectorAll("[data-existing-target]")].filter(o=>o.value!==removeInvocationId && o.dataset.identifier===invocation)
+        .map(o => this.#projectedTarget(o.value) ?? o.dataset.existingTarget));
       for (const option of [...select.options].slice(1)) {
         const identifier = option.dataset.cantripIdentifier ?? option.value;
         const pendingSelectable = option.dataset.pendingSelectable === "true";
@@ -1421,6 +1401,52 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const selected = [...select.options].find(option => option.value === current);
       if (current && (selected?.disabled || selected?.hidden)) select.value = "";
     }
+  }
+
+  /** Where an Invocation points once this Level Up is applied, or null when its field is not in use. */
+  #projectedTarget(invocationId) {
+    const row = this.element.querySelector(`[data-invocation-retarget="${invocationId}"]`);
+    return !row ? null : row.hidden ? row.dataset.currentIdentifier : row.querySelector("select").value;
+  }
+
+  /** Shows a field only for the Invocations without a cantrip, or whose cantrip is being swapped now. */
+  #refreshInvocationRetargets() {
+    const root = this.element;
+    const value = name => String(root.querySelector(`[name="${name}"]`)?.value ?? "");
+    const removals = { removeInvocationId: value("levelUp.replaceInvocation.remove"), removeCantripId: value("levelUp.replaceCantrip.remove") };
+    const pending = new Set([...root.querySelectorAll('input[name="levelUp.cantrips"][data-spell-identifier]:checked')]
+      .map(input => input.dataset.spellIdentifier).concat(value("levelUp.replaceCantrip.add")).filter(Boolean));
+    const rows = [...root.querySelectorAll("[data-invocation-retarget]")];
+    let complete = true;
+    for (const row of rows) {
+      const { invocationRetarget: id, identifier, currentItem } = row.dataset;
+      const stale = row.dataset.stale === "true";
+      const select = row.querySelector("select");
+      row.hidden = id === removals.removeInvocationId || !stale && (!currentItem || currentItem !== removals.removeCantripId);
+      select.disabled = row.hidden;
+      if (row.hidden) { select.value = ""; continue; }
+      const taken = new Set(rows.filter(other => other !== row && other.dataset.identifier === identifier
+        && other.dataset.invocationRetarget !== removals.removeInvocationId).map(other => this.#projectedTarget(other.dataset.invocationRetarget)));
+      const open = [];
+      for (const option of [...select.options].slice(1)) {
+        const survives = option.dataset.hasExistingAcquisition === "true" && WarlockProjectedCantripService.hasSurvivingAcquisition(
+          WarlockProjectedCantripService.parseAcquisitions(option.dataset.acquisitionBindings ?? ""), removals);
+        const known = survives || pending.has(option.value);
+        const reason = !known ? "choose this cantrip above first" : taken.has(option.value) ? "already improved by the same Invocation" : "";
+        option.hidden = !known && option.dataset.pendingSelectable !== "true";
+        option.disabled = Boolean(reason);
+        option.textContent = `${option.dataset.baseLabel}${reason ? ` — ${reason}` : ""}`;
+        if (!reason) open.push(option);
+      }
+      if (select.selectedOptions[0]?.disabled) select.value = "";
+      if (!stale && open.length === 1) select.value = open[0].value;
+      // While the other side of the swap is blank, the incoming cantrip may still be an eligible one.
+      const waiting = !stale && !value("levelUp.replaceCantrip.add");
+      row.querySelector("[data-invocation-retarget-notice]").hidden = open.length > 0 || waiting;
+      complete &&= stale || Boolean(select.value) || !open.length;
+      row.classList.toggle("invalid", !stale && !select.value && open.length > 0);
+    }
+    return complete;
   }
 
   #refreshPactOfTheTomeVisibility() {
@@ -1452,6 +1478,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#refreshCantripReplacementProjection();
     this.#refreshInvocationSelectionState();
     this.#refreshPactOfTheTomeVisibility();
+    const retargetsComplete = this.#refreshInvocationRetargets();
     this.#refreshInvocationTargetEligibility();
     const metamagicComplete = this.#refreshMetamagicSelectionState(selectionRoot);
 
@@ -1637,7 +1664,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       && spellReplacementComplete
       && invocationComplete
       && invocationReplacementComplete
-      && metamagicComplete;
+      && metamagicComplete
+      && retargetsComplete;
     selectionRoot.classList.toggle("complete", complete);
     selectionRoot.classList.toggle("invalid", !complete && (conflict || selectedTotal > expectedTotal || !spellReplacementComplete));
 

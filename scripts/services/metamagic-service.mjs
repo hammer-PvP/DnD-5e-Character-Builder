@@ -1,3 +1,4 @@
+import { byLevelThenName } from "../utils/option-order.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
@@ -333,7 +334,7 @@ export class MetamagicService {
         description: await this.#enrichDescription(preferredDocument)
       });
     }
-    return registry.preferOptions(options).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
+    return registry.preferOptions(options).sort(byLevelThenName(option => option.minimumLevel, option => option.name));
   }
 
 

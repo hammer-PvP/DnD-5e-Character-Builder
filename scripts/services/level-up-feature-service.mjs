@@ -12,6 +12,7 @@ import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitl
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
+import { independentSource, knownSpellNotes } from "../utils/spell-source.mjs";
 
 const LAND_SPELLS = Object.freeze({
   arid: {
@@ -113,31 +114,6 @@ export class LevelUpFeatureService {
           category: "magical-discoveries",
           featureItemId: discoveries.id,
           selected: saved.replacements?.["magical-discoveries"] ?? null
-        }));
-      }
-    }
-
-    if (["paladin", "ranger"].includes(identifier) && oldClassLevel > 0) {
-      const config = identifier === "paladin"
-        ? { feature: "blessed-warrior", list: "cleric", title: "Optional Blessed Warrior Cantrip Replacement", ability: "cha" }
-        : { feature: "druidic-warrior", list: "druid", title: "Optional Druidic Warrior Cantrip Replacement", ability: "wis" };
-      const feature = this.#feature(draft, config.feature);
-      if (feature) {
-        const pool = (await this.#classSpellPool(config.list, registry, draft))
-          .filter(option => Number(option.system?.level ?? 0) === 0);
-        replacementSections.push(this.#featureSpellReplacement({
-          id: config.feature,
-          title: config.title,
-          note: `Replace at most one cantrip granted by ${feature.name}.`,
-          draft,
-          pool,
-          category: config.feature,
-          featureItemId: feature.id,
-          selected: saved.replacements?.[config.feature] ?? null,
-          alwaysPrepared: true,
-          sourceItem: `class:${identifier}`,
-          ability: config.ability,
-          exactSpellLevel: 0
         }));
       }
     }
@@ -557,11 +533,14 @@ export class LevelUpFeatureService {
     // this same feature already placed on the draft stay available, so the step can be redone.
     const owned = new Set(draft.items.filter(item => item.type === "spell"
       && (Number(item.system?.level ?? 0) === 0 || Number(item.system?.prepared ?? 0) === 2)
-      && !(item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner.featureItemId === config.featureItemId))
+      && !(item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner.featureItemId === config.featureItemId)
+      && this.#sameClass(draft, item, config.featureItemId))
       .map(item => item.system?.identifier));
+    const notes = knownSpellNotes(draft);
     const options = config.pool.map(option => ({
       ...option,
       disabled: owned.has(option.identifier) && !selected.has(option.identifier),
+      knownNote: notes.get(option.identifier) ?? "",
       checked: selected.has(option.identifier),
       levelLabel: this.#levelLabel(option.system?.level),
       school: option.system?.school ?? ""
@@ -573,6 +552,14 @@ export class LevelUpFeatureService {
       levelGroups: this.#groupSpellsByLevel(options, registry),
       selectedCount: selected.size
     };
+  }
+
+  /** A spell of a feat, a species or another class is a separate copy, so it blocks nothing here. */
+  static #sameClass(draft, spell, featureItemId) {
+    if (independentSource(spell, draft)) return false;
+    const spellClass = CantripAcquisitionService.classFor(draft, spell);
+    const featureClass = CantripAcquisitionService.classFor(draft, draft.items.get(featureItemId));
+    return !spellClass || !featureClass || spellClass === featureClass;
   }
 
   static #targetSpellSection(config) {
@@ -593,11 +580,14 @@ export class LevelUpFeatureService {
       && (item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner =>
         owner.category === category && (!featureItemId || owner.featureItemId === featureItemId)
       )).map(item => ({ id: item.id, name: item.name, img: item.img, level: Number(item.system?.level ?? 0) }));
-    const existingIdentifiers = new Set(draft.items.filter(item => item.type === "spell").map(item => item.system?.identifier));
+    const existingIdentifiers = new Set(draft.items.filter(item => item.type === "spell" && this.#sameClass(draft, item, featureItemId))
+      .map(item => item.system?.identifier));
+    const notes = knownSpellNotes(draft);
     const options = pool.filter(option => !existingIdentifiers.has(option.identifier)).map(option => ({
       ...option,
       level: Number(option.system?.level ?? 0),
-      levelLabel: this.#levelLabel(option.system?.level)
+      levelLabel: this.#levelLabel(option.system?.level),
+      knownNote: notes.get(option.identifier) ?? ""
     }));
     return {
       id, title, note, category, featureItemId, sameLevel,

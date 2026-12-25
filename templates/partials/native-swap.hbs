@@ -1,0 +1,38 @@
+{{!-- One optional swap: what the character has on the left, what takes its place on the right. --}}
+<{{#if cantrip}}article class="cb-cantrip-swap"{{else}}section class="cb-choice-section"{{/if}} data-feature-replacement data-same-level="true">
+  {{#if cantrip}}<header><strong>{{reason}}</strong><small>{{note}}</small></header>{{else}}<h3>{{title}}</h3><p>{{note}}</p>{{/if}}
+  <div class="cb-replacement-row">
+    <label>Replace
+      <select name="{{removeField}}" data-feature-replace-remove>
+        <option value="">No replacement</option>
+        {{#each existing}}<option value="{{value}}" data-spell-level="{{level}}">{{name}}{{#if level}} — Level {{level}}{{/if}}</option>{{/each}}
+      </select>
+    </label>
+    <i class="fa-solid fa-arrow-right"></i>
+    <label>With
+      <select name="{{addField}}" data-feature-replace-add data-native-choice-swap>
+        <option value="">No replacement</option>
+        {{#each options}}<option value="{{value}}" data-spell-level="{{level}}" data-spell-identifier="{{pick}}" data-disabled-reason="{{reason}}" data-base-label="{{name}}{{#if level}} — Level {{level}}{{/if}}{{#if note}} — {{note}}{{/if}}" {{#if reason}}disabled{{/if}}>{{name}}{{#if level}} — Level {{level}}{{/if}}{{#if reason}} — {{reason}}{{else if note}} — {{note}}{{/if}}</option>{{/each}}
+      </select>
+    </label>
+  </div>
+  <div class="cb-metamagic-replacement-details" data-swap-details hidden>
+    <div class="cb-metamagic-replacement-detail-column">
+      {{#each existing}}{{> cbSwapDetail kind=../kind side="remove"}}{{/each}}
+    </div>
+    <div class="cb-metamagic-replacement-detail-column">
+      {{#each options}}{{> cbSwapDetail kind=../kind side="add"}}{{/each}}
+    </div>
+  </div>
+</{{#if cantrip}}article{{else}}section{{/if}}>
+
+{{#*inline "cbSwapDetail"}}
+<article class="cb-spell-choice-card cb-metamagic-replacement-detail-card" data-swap-detail="{{side}}" data-detail-key="{{value}}" hidden>
+  <button type="button" class="cb-metamagic-replacement-detail-header" data-action="open-document" data-uuid="{{uuid}}" aria-label="Open {{name}} details">
+    <img src="{{img}}" alt="">
+    <span><strong>{{name}}</strong><small>{{kind}}</small></span>
+    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+  </button>
+  <div class="cb-metamagic-replacement-detail-description">{{{description}}}</div>
+</article>
+{{/inline}}

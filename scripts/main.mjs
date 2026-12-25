@@ -57,6 +57,8 @@ Hooks.once("init", async () => {
     `modules/${MODULE_ID}/templates/partials/level-up-progression.hbs`,
     `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-feat-choices.hbs`,
+    `modules/${MODULE_ID}/templates/partials/native-swap.hbs`,
+    `modules/${MODULE_ID}/templates/partials/invocation-targets.hbs`,
     `modules/${MODULE_ID}/templates/partials/native-item-choices.hbs`
   ]);
 

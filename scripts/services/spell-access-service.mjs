@@ -3,6 +3,7 @@ import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { knownSpellNotes } from "../utils/spell-source.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
@@ -82,6 +83,7 @@ export class SpellAccessService {
       : new Set();
     const selectedPreparedSpells = new Set((saved.classIdentifier === identifier ? saved.preparedSpells ?? [] : [])
       .filter(spellIdentifier => !alwaysPreparedIdentifiers.has(String(spellIdentifier))));
+    const notes = knownSpellNotes(draft, { exclude: item => Boolean(item.getFlag?.(MODULE_ID, "classSpellAccess")) });
     const decorate = (option, selected, { disabled = false, disabledReason = "" } = {}) => {
       const level = Number(option.system?.level ?? 0);
       return {
@@ -89,19 +91,20 @@ export class SpellAccessService {
         selected: !disabled && selected.has(option.identifier),
         disabled: Boolean(disabled || option.disabled),
         disabledReason: disabledReason || option.disabledReason || "",
+        knownNote: notes.get(option.identifier) ?? "",
         level,
         levelLabel: level === 0 ? "Cantrip" : `Level ${level}`
       };
     };
 
     const cantripOptions = cantrips.map(option => decorate(option, selectedCantrips, {
-      disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
+      disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
     }));
     const additionalCantripSections = additionalCantripGrants.map(grant => {
       const legacyMagician = grant.category === "primal-order-magician" ? (saved.magicianCantrip ?? []) : [];
       const selected = new Set(savedAdditionalCantrips[grant.key] ?? legacyMagician);
       const options = cantrips.map(option => decorate(option, selected, {
-        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
+        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
       }));
       return {
         ...grant,

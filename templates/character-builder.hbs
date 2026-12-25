@@ -488,7 +488,7 @@
                 </label>
                 <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
               </article>
               {{/each}}
@@ -519,7 +519,7 @@
                   <input type="checkbox" name="{{../../fieldName}}" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
                 <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
-                  <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
+                  <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
               </article>
               {{/each}}
@@ -550,7 +550,7 @@
                 </label>
                 <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
               </article>
               {{/each}}
@@ -583,7 +583,7 @@
                 </label>
                 <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
               </article>
               {{/each}}

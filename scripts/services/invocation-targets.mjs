@@ -1,5 +1,19 @@
 // Rules are applied to resolved documents, including pending Level Up spells.
 export const bindings = new Set(["agonizing-blast","repelling-blast","eldritch-spear"]);
+export const requirements = Object.freeze({
+  "agonizing-blast": "deals damage",
+  "repelling-blast": "makes an attack roll",
+  "eldritch-spear": "deals damage and has a range of 10 feet or more"
+});
+
+/** The cantrip on which the player used the Invocation's own native activity, outside Character Builder. */
+export function manualTarget(actor, invocation) {
+  const marker = `.Item.${invocation.id}.`;
+  return [...actor.items].find(item => item.type === "spell" && [...(item.effects ?? [])].some(effect => effect.type === "enchantment"
+    && !(effect.flags?.["dnd5e-character-builder"]?.nativeEnchantmentBinding)
+    && [effect.system?.origin?.activity, effect.origin].some(origin => `${origin ?? ""}.`.includes(marker)))) ?? null;
+}
+
 export function targetRules(item) {
   if (item?.type !== "spell" || Number(item.system?.level)!==0) return [];
   const {activities,range} = item.system;

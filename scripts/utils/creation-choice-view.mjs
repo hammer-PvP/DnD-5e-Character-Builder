@@ -31,7 +31,7 @@ function groupOptions(options, selected, own) {
     const taken = !option.reason && option.value !== own && selected.includes(option.value);
     const rows = groups.get(option.group ?? "") ?? groups.set(option.group ?? "", []).get(option.group ?? "");
     rows.push({ ...option, selected: option.value === own, disabled: Boolean(option.reason) || taken,
-      label: option.reason ? `${option.label} — ${option.reason}` : option.label });
+      label: option.reason || option.note ? `${option.label} — ${option.reason || option.note}` : option.label });
   }
   return [...groups].map(([label, items]) => ({ label, items }));
 }

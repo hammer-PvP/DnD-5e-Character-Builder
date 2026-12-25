@@ -1,7 +1,11 @@
+import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { SPELL_CHOICE_PROPERTIES } from "../utils/native-advancement-source-rules.mjs";
+import { statedSpellAbility, usesRaisedAbility } from "../utils/feature-text.mjs";
+import { independentOwner, independentSource, knownSpellNotes } from "../utils/spell-source.mjs";
 import { AdvancementService } from "./advancement-service.mjs";
+import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { featChoiceOptions, ABILITY_SCORES } from "./feat-choice-options.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
@@ -248,16 +252,22 @@ export class CreationChoiceSession {
 
   #ability({ advancement, level, base }) {
     const abilities = values(advancement.configuration.spell?.ability);
-    if (abilities.length < 2) return abilities[0];
+    const { item } = advancement;
+    if (abilities.length < 2) return (abilities.length && statedSpellAbility(item)) || abilities[0];
     // One feature uses one spellcasting ability, also when its data asks once per spell.
-    const shared = `${this.#path(advancement.item)}|${[...abilities].sort().join()}`;
+    const shared = `${this.#path(item)}|${[...abilities].sort().join()}`;
     if (this.#abilities.has(shared)) return this.#abilities.get(shared);
     // Answered at an earlier level, or for another spell of the same feature.
     const same = row => values(row.configuration?.spell?.ability).sort().join() === [...abilities].sort().join();
-    const known = values(advancement.item.advancement).find(row => row.id !== advancement.id && same(row) && abilities.includes(row.value?.ability))?.value.ability;
+    const known = values(item.advancement).find(row => same(row) && abilities.includes(row.value?.ability))?.value.ability;
     if (known) return known;
-    // A feat that raises an ability and grants spells usually ties both together: suggest that ability.
-    const raised = this.#raised(advancement.item).filter(value => abilities.includes(value));
+    const raised = this.#raised(item).filter(value => abilities.includes(value));
+    // "The ability increased by this feat" is no second question: the data only lacks the link.
+    if (usesRaisedAbility(item)) {
+      if (raised.length === 1) return raised[0];
+      if ([...this.questions.values()].some(row => row.kind === "asi" && !row.complete && row.owners.at(-1).id === item.id)) return undefined;
+    }
+    // Any other feat that raises an ability and grants spells usually ties both together: suggest that ability.
     const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability",
       preset: raised.length === 1 ? raised : [],
       options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
@@ -268,7 +278,10 @@ export class CreationChoiceSession {
   async _ItemChoice({ advancement, level, base }) {
     const { configuration } = advancement;
     const count = Number(configuration.choices[level]?.count ?? 0);
-    if (!count) return { selected: [], ability: this.#ability({ advancement, level, base }) };
+    if (!count) {
+      // NativeItemChoiceService shows the optional swap of such a level.
+      return { selected: [], ability: this.#ability({ advancement, level, base }) };
+    }
     const { clone } = this.manager;
     // The same feat can come from two enabled books: offer the one of the preferred source.
     const found = await NativeItemChoiceService.documents(clone, advancement, this.registry);
@@ -280,15 +293,28 @@ export class CreationChoiceSession {
     const documents = found.filter(document => (preferred.has(document.uuid) || !this.registry.findOption(document.uuid))
       && (!rule || NativeAdvancementSupportService.isEligibleSpell(document, rule))
       && (!property || values(document.system.properties).includes(property)));
-    const owned = new Map(clone.items.filter(item => item.type !== "spell" || Number(item.system.level) === 0
-      || Number(item.system.prepared) === 2)
+    // A spell of another source is a separate copy with its own ability and uses. Only the same source blocks it.
+    const source = independentOwner(advancement.item, clone)?.id ?? CantripAcquisitionService.classFor(clone, advancement.item);
+    const sameSource = item => {
+      const other = independentSource(item, clone)?.id ?? CantripAcquisitionService.classFor(clone, item);
+      return !source || !other || source === other;
+    };
+    const owned = new Map(clone.items.filter(item => item.type !== "spell" || sameSource(item)
+      && (Number(item.system.level) === 0 || Number(item.system.prepared) === 2))
       .map(item => [`${item.type}:${item.system.identifier}`, this.chain(item)[0].name]));
+    const notes = knownSpellNotes(clone);
     const options = documents.map(document => {
-      const source = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
-      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "",
-        reason: source ? `You already have it from ${source}`
+      const holder = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
+      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "", level: requiredLevel(document),
+        note: document.type === "spell" ? notes.get(document.system.identifier) ?? "" : "",
+        reason: holder ? `You already have it from ${holder}`
           : NativeItemChoiceService.unavailable(clone, { owner: advancement.item, id: advancement.id, record: advancement }, document, level) };
-    }).sort((left, right) => left.label.localeCompare(right.label, game.i18n.lang));
+    }).sort(byLevelThenName(option => option.level, option => option.label));
+    if (new Set(options.map(option => option.level)).size > 1) {
+      const spells = documents.every(document => document.type === "spell");
+      for (const option of options) option.group = spells ? (option.level ? `Level ${option.level} Spells` : "Cantrips")
+        : option.level ? `Level ${option.level}+` : "No Level Prerequisite";
+    }
     const question = this.#ask({ base, key: `${base}/items`, kind: "item", itemType: configuration.type, advancement, level, count, options });
     if (question.count < count) Object.assign(question, { complete: false,
       error: `The enabled sources offer only ${question.count} of the ${count} required.` });

@@ -1,0 +1,14 @@
+{{!-- One field per Invocation that lost, or is about to lose, the cantrip that it improves. --}}
+{{#each targetRows}}
+<div class="cb-invocation-retarget" data-invocation-retarget="{{id}}" data-identifier="{{identifier}}" data-current-item="{{currentItemId}}" data-current-identifier="{{currentIdentifier}}" data-stale="{{stale}}" {{#unless stale}}hidden{{/unless}}>
+  <img src="{{img}}" alt="">
+  <div><strong>{{name}}</strong><small>{{#if stale}}It has no cantrip to improve. You may choose one now.{{else}}You are swapping {{currentName}}. Choose the cantrip it improves now.{{/if}} It needs a Warlock cantrip that {{requirement}}.</small></div>
+  <select name="levelUp.invocationTarget.{{id}}" data-invocation-retarget-select aria-label="New target of {{name}}">
+    <option value="">{{#if stale}}Leave without a target{{else}}Choose the new target{{/if}}</option>
+    {{#each options}}
+    <option value="{{identifier}}" data-pending-selectable="{{pendingSelectable}}" data-has-existing-acquisition="{{hasExistingAcquisition}}" data-acquisition-bindings="{{acquisitionBindingsString}}" data-base-label="{{name}}" {{#unless eligible}}disabled{{/unless}} {{#if (dnd5eCharacterBuilderEq ../selected identifier)}}selected{{/if}}>{{name}}</option>
+    {{/each}}
+  </select>
+  <p class="cb-notice" data-invocation-retarget-notice hidden><i class="fa-solid fa-triangle-exclamation"></i> You have no other Warlock cantrip that {{requirement}}. {{name}} stays known but gives no benefit until it has a target. You can replace the Invocation, or choose a target when you gain another Warlock level.</p>
+</div>
+{{/each}}
