@@ -1,4 +1,4 @@
-import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
+import { byLevelThenName, levelInChoice } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { SPELL_CHOICE_PROPERTIES } from "../utils/native-advancement-source-rules.mjs";
@@ -305,7 +305,7 @@ export class CreationChoiceSession {
     const notes = knownSpellNotes(clone);
     const options = documents.map(document => {
       const holder = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
-      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "", level: requiredLevel(document),
+      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "", level: levelInChoice(document, configuration),
         note: document.type === "spell" ? notes.get(document.system.identifier) ?? "" : "",
         reason: holder ? `You already have it from ${holder}`
           : NativeItemChoiceService.unavailable(clone, { owner: advancement.item, id: advancement.id, record: advancement }, document, level) };

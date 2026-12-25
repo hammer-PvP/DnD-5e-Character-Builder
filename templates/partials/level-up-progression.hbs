@@ -46,6 +46,7 @@
   <div class="cb-level-browser-detail">
     {{#if option.reason}}<p class="cb-notice"><i class="fa-solid fa-lock"></i> {{option.label}}: {{option.reason}}.</p>{{/if}}
     {{#if (dnd5eCharacterBuilderEq itemType "feat")}}{{#each ../abilities}}{{> cbLevelAbilities}}{{/each}}{{/if}}
+    {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelFields}}{{/with}}{{/if}}
     {{#if preview}}
       {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
     {{else if option}}
@@ -53,27 +54,35 @@
     {{else}}
       <p class="cb-multiclass-placeholder">Select an option to read what it does.</p>
     {{/if}}
+    {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelGives}}{{/with}}{{/if}}
   </div>
 </section>
 {{else}}
 {{#each abilities}}{{> cbLevelAbilities}}{{/each}}
 {{/each}}
 
+{{!-- Beside the option that asks for them when there is one list, and below everything otherwise. --}}
+{{#unless (dnd5eCharacterBuilderEq browsers.length 1)}}{{> cbLevelFields}}{{> cbLevelGives}}{{/unless}}
+{{#if later}}<p class="cb-next-hint"><i class="fa-solid fa-arrow-right"></i> The other choices of this level, such as proficiencies, styles and spells, come next in Spells & Features.</p>{{/if}}
+{{/with}}
+
+{{#*inline "cbLevelFields"}}
 {{#if fields.length}}
-<section class="cb-choice-section">
+<section class="cb-choice-section cb-level-fields">
   <h3>Choices of This Level</h3>
   <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
 </section>
 {{/if}}
+{{/inline}}
 
+{{#*inline "cbLevelGives"}}
 {{#if (dnd5eCharacterBuilderGt gives.length 0)}}
 <section class="cb-level-gives">
   <h3 class="cb-gives-title">This level also gives you</h3>
   {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=this}}
 </section>
 {{/if}}
-{{#if later}}<p class="cb-next-hint"><i class="fa-solid fa-arrow-right"></i> The other choices of this level, such as proficiencies, styles and spells, come next in Spells & Features.</p>{{/if}}
-{{/with}}
+{{/inline}}
 
 {{#*inline "cbLevelAbilities"}}
 <section class="cb-level-abilities {{#if complete}}complete{{/if}}">
@@ -81,13 +90,12 @@
   <div class="cb-level-ability-rows">
     {{#each rows}}
     <div class="cb-level-ability" {{#if reason}}title="{{reason}}"{{/if}}>
-      <span>{{label}}</span>
+      <span>{{label}} <strong>{{current}}{{#if total}} → {{final}}{{/if}}</strong></span>
       <div class="cb-score-stepper cb-bonus-stepper">
         <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="-1" {{#unless canRemove}}disabled{{/unless}} aria-label="Remove a point from {{label}}">−</button>
         <output>{{#if total}}+{{total}}{{else}}0{{/if}}</output>
         <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="1" {{#unless canAdd}}disabled{{/unless}} aria-label="Add a point to {{label}}">+</button>
       </div>
-      <strong>{{current}}{{#if total}} → {{final}}{{/if}}</strong>
     </div>
     {{/each}}
   </div>

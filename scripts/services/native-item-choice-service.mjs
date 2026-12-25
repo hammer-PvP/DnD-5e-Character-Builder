@@ -1,4 +1,4 @@
-import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
+import { byLevelThenName, levelInChoice } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { cantripSwapClass, statedSpellAbility } from "../utils/feature-text.mjs";
@@ -127,7 +127,7 @@ export class NativeItemChoiceService {
           // Tells apart equal identifiers of different kinds when the screen looks for repeated picks.
           pick: spell ? document.system.identifier : `${document.type}:${document.system.identifier}`,
           note: spell ? notes.get(document.system.identifier) ?? "" : "",
-          level: Number(spell ? document.system.level ?? 0 : 0), required: requiredLevel(document), reason: this.unavailable(draft, row, document, level), document };
+          level: Number(spell ? document.system.level ?? 0 : 0), required: levelInChoice(document, record.configuration), reason: this.unavailable(draft, row, document, level), document };
       })
       .sort(byLevelThenName(option => option.required, option => option.name));
   }

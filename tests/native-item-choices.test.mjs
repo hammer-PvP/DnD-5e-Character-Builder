@@ -11,6 +11,7 @@ foundry.utils.randomID = () => `id${String(++sequence).padStart(14, "0")}`;
 globalThis.HTMLElement = class {};
 globalThis.document = { addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null };
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0);
+foundry.data.operators = { ForcedReplacement: { create: value => value } };
 const hooks = new Map();
 Hooks.on = (name, handler) => { (hooks.get(name) ?? hooks.set(name, new Set()).get(name)).add(handler); return handler; };
 Hooks.off = (name, handler) => hooks.get(name)?.delete(handler);
@@ -31,6 +32,7 @@ class FakeItem {
   get effects() { return this.source.effects; }
   getFlag(scope, key) { return this.flags[scope]?.[key]; }
   toObject() { return clone(this.source); }
+  async update(data) { this.source.system.advancement = clone(data["system.advancement"]); }
 }
 class FakeActor {
   constructor(rows, { prof = 2 } = {}) {
@@ -77,7 +79,7 @@ class FakeManager {
   }
   static flowsForLevel(item, level) {
     return Object.values(item.system.advancement ?? {}).filter(row => row.configuration.choices[level])
-      .map(row => ({ level, item, advancement: { id: row._id, value: row.value, configuration: row.configuration } }));
+      .map(row => ({ level, item, advancement: { id: row._id, item, value: row.value, configuration: row.configuration } }));
   }
   async render() {
     for (const { flow: { level, item, advancement: { value }, getAutomaticApplicationValue } } of this.steps) {
@@ -193,6 +195,22 @@ test("a feature choice without a pool offers what its restriction describes", as
   await apply(draft, 2, swap("wide"));
   assert.deepEqual(draft.items.filter(row => row.system.identifier !== "stances" && row.type === "feat").map(row => row.name), ["wide"]);
   assert.equal(draft.items.get("stances000000000").system.advancement.pick.value.replaced[2].original, LOW);
+});
+
+test("a cantrip swap that only the text of a style gives appears with the other cantrip swaps", async () => {
+  const style = words => ({ _id: "style00000000000", type: "feat", name: "Seer Style", flags: { dnd5e: { advancementOrigin: "seerClass0000000.grant" } },
+    system: { identifier: "seer-style", type: { value: "feat", subtype: "fightingStyle" }, description: { value: words },
+      advancement: { gift: { ...choice("gift", CANTRIPS, 0, { 1: { count: 1 } }, { added: { 1: { elm0000000000000: uuid("elm") } }, ability: "cha" }) } } } });
+  const elm = known("elm", 0, "style00000000000.gift");
+  const words = "Wisdom is your spellcasting ability for them. Whenever you gain a Seer level, you can replace one of these cantrips with another Seer cantrip.";
+  const draft = new FakeActor([seer(), ash, bog, style(words), elm]);
+  const { cantripSwaps } = await build(draft, 2);
+  assert.deepEqual(cantripSwaps.map(row => [row.reason, row.existing.map(entry => entry.name)]), [["Seer", ["ash", "bog"]], ["Seer Style", ["elm"]]]);
+  const [, swap] = cantripSwaps;
+  await apply(draft, 2, { [swap.removeField]: `style00000000000.gift|${elm._id}`, [swap.addField]: `style00000000000.gift|${uuid("clay")}` });
+  assert.deepEqual(draft.items.filter(row => row.type === "spell").map(row => row.name).sort(), ["ash", "bog", "clay"]);
+  assert.equal(draft.items.get("style00000000000").system.advancement.gift.value.ability, "wis");
+  assert.deepEqual((await build(new FakeActor([seer(), ash, bog, style("Nothing to swap."), elm]), 2)).cantripSwaps.map(row => row.reason), ["Seer"]);
 });
 
 test("new features and a swap of the same level are one answer", async () => {

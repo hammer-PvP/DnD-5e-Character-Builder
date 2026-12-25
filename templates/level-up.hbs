@@ -84,7 +84,7 @@
 
   <main data-level-step="{{state.step}}{{#if features}}-features{{/if}}" class="cb-level-up-main {{#if (dnd5eCharacterBuilderEq state.step 'choices')}}cb-level-up-main-choices{{/if}}">
     {{#if (dnd5eCharacterBuilderEq state.step "class")}}
-    <section class="cb-level-up-panel">
+    <section class="cb-level-up-panel {{#if multiclassAvailable}}cb-level-fit{{/if}}">
       <header class="cb-section-heading">
         <div>
           <span class="cb-kicker">Step 1</span>
@@ -210,7 +210,7 @@
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq state.step "advancements")}}
-    <section class="cb-level-up-panel cb-level-progression">
+    <section class="cb-level-up-panel cb-level-progression {{#if subclassReview}}cb-level-fit{{else if (dnd5eCharacterBuilderEq progression.browsers.length 1)}}cb-level-fit{{/if}}">
       <header class="cb-section-heading cb-level-up-confirm-heading">
         <div>
           <span class="cb-kicker">Step 3</span>
@@ -232,18 +232,16 @@
 
       {{> "modules/dnd5e-character-builder/templates/partials/warcraft-class-options.hbs"}}
       {{#if subclassReview}}
-      <div class="cb-progression-review-layout">
-        <div class="cb-progression-summary-column">
-          <div class="cb-summary-card cb-progression-summary-stack">
-            <div><span>Class</span><strong>{{state.selectedClassName}} {{state.sourceClassLevel}} → {{state.targetClassLevel}}</strong></div>
-            <div><span>Hit Points</span><strong>{{hpSummary}}</strong></div>
-            <div><span>Character</span><strong>Level {{state.sourceCharacterLevel}} → {{state.targetCharacterLevel}}</strong></div>
-            <div><span>Entry Type</span><strong>{{#if state.multiclass}}New Multiclass{{else}}Existing Class{{/if}}</strong></div>
-          </div>
-          <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged. Review the subclass package before continuing.</p>
-          {{#if canReopen}}<button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Change Subclass</button>{{/if}}
-        </div>
-
+      <div class="cb-summary-card">
+        <div><span>Class</span><strong>{{state.selectedClassName}} {{state.sourceClassLevel}} → {{state.targetClassLevel}}</strong></div>
+        <div><span>Character</span><strong>Level {{state.sourceCharacterLevel}} → {{state.targetCharacterLevel}}</strong></div>
+        <div><span>Hit Points</span><strong>{{hpSummary}}</strong></div>
+        <div><span>Entry Type</span><strong>{{#if state.multiclass}}New Multiclass{{else}}Existing Class{{/if}}</strong></div>
+      </div>
+      <div class="cb-progression-review-bar">
+        <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> The live Actor remains unchanged. Review the subclass package before continuing.</p>
+        {{#if canReopen}}<button type="button" data-action="reopen-progression" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-arrow-left"></i> Change Subclass</button>{{/if}}
+      </div>
         <section class="cb-subclass-review-panel">
           <header class="cb-subclass-review-header">
             <img src="{{subclassReview.img}}" alt="">
@@ -310,7 +308,6 @@
           </section>
           {{/if}}
         </section>
-      </div>
       {{else}}
       <div class="cb-summary-card">
         <div><span>Class</span><strong>{{state.selectedClassName}} {{state.sourceClassLevel}} → {{state.targetClassLevel}}</strong></div>

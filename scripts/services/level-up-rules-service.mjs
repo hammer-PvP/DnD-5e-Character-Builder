@@ -1,4 +1,4 @@
-import { targetRules, bindings, manualTarget, requirements } from "./invocation-targets.mjs";
+import { targetRules, bindings, manualTarget, requirements, invocationRetargets } from "./invocation-targets.mjs";
 import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
 import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { invocationLevels } from "./invocation-acquisition.mjs";
@@ -549,7 +549,7 @@ export class LevelUpRulesService {
     }
     const allInvocationSelections = invocationReplacementSelection
       ? [...invocationSelections, invocationReplacementSelection] : invocationSelections;
-    const retargets = this.#invocationRetargets(context.invocations, formData, {
+    const retargets = invocationRetargets(context.invocations.targetRows, formData, {
       removeInvocationId: replaceInvocationId, removeCantripId, pendingCantripIdentifiers: pendingInvocationCantrips
     });
     this.#validateInvocations(context.invocations, allInvocationSelections, replaceInvocationId, retargets);
@@ -1732,27 +1732,6 @@ export class LevelUpRulesService {
         options: targetCantrips.filter(cantrip => cantrip.rules?.split("|").includes(identifier))
       };
     });
-  }
-
-  /** New targets by Invocation ID. An empty target means that the Invocation is about to lose its cantrip and has no other. */
-  static #invocationRetargets(context, formData, { removeInvocationId, removeCantripId, pendingCantripIdentifiers }) {
-    const retargets = new Map();
-    const rows = (context.targetRows ?? []).filter(row => row.id !== removeInvocationId);
-    const lost = rows.filter(row => row.stale || removeCantripId && row.currentItemId === removeCantripId);
-    for (const row of lost) {
-      const identifier = String(formData.get(`levelUp.invocationTarget.${row.id}`) ?? "");
-      const taken = new Set(rows.filter(other => other !== row && other.identifier === row.identifier)
-        .map(other => lost.includes(other) ? retargets.get(other.id) : other.currentIdentifier));
-      const eligible = row.options.filter(option => !taken.has(option.identifier) && WarlockProjectedCantripService.targetSurvives({
-        acquisitions: option.acquisitions ?? [], pendingSelected: pendingCantripIdentifiers.has(option.identifier)
-      }, { removeInvocationId, removeCantripId }));
-      if (identifier && !eligible.some(option => option.identifier === identifier)) {
-        throw new Error(`The new target of ${row.name} is not an eligible Warlock cantrip.`);
-      }
-      if (!identifier && !row.stale && eligible.length) throw new Error(`Choose the cantrip that ${row.name} improves now.`);
-      if (identifier || !row.stale) retargets.set(row.id, identifier);
-    }
-    return retargets;
   }
 
   static #validateInvocations(context, selections, removed, retargets = new Map()) {

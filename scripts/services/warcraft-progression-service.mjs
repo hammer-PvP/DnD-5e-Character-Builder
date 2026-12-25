@@ -217,7 +217,7 @@ export async function retireGrantTree(actor, parentIds) {
  * A spell that was prepared before the feature made it Always Prepared returns to that state. The place that it
  * left open may be in use by another spell since then, and the new places of this level belong to the player.
  */
-async function keepWithinPreparedLimit(actor, cls, spellIds) {
+export async function keepWithinPreparedLimit(actor, cls, spellIds) {
   const before = game.actors.get(actor.getFlag(MODULE_ID, "sourceActorId"))?.items.get(cls.id);
   const limit = PreparedSpellLimitService.maxPrepared(before ?? cls);
   if (!limit) return;

@@ -1,3 +1,4 @@
+import { WarlockProjectedCantripService } from "./warlock-projected-cantrip-service.mjs";
 // Rules are applied to resolved documents, including pending Level Up spells.
 export const bindings = new Set(["agonizing-blast","repelling-blast","eldritch-spear"]);
 export const requirements = Object.freeze({
@@ -24,4 +25,28 @@ export function targetRules(item) {
   const feet = {ft:1,mi:5280,m:3.3333333333333335,km:3333.33};
   if (damage && Number(range?.value)*feet[range?.units]>=10) rules.push("eldritch-spear");
   return rules;
+}
+
+/**
+ * New targets by Invocation ID, for the Invocations that have no cantrip or are losing it now.
+ * An empty target means that the Invocation is losing its cantrip and the character has no other.
+ */
+export function invocationRetargets(targetRows, formData, { removeInvocationId, removeCantripId, pendingCantripIdentifiers }) {
+  const retargets = new Map();
+  const rows = (targetRows ?? []).filter(row => row.id !== removeInvocationId);
+  const lost = rows.filter(row => row.stale || removeCantripId && row.currentItemId === removeCantripId);
+  for (const row of lost) {
+    const identifier = String(formData.get(`levelUp.invocationTarget.${row.id}`) ?? "");
+    const taken = new Set(rows.filter(other => other !== row && other.identifier === row.identifier)
+      .map(other => lost.includes(other) ? retargets.get(other.id) : other.currentIdentifier));
+    const eligible = row.options.filter(option => !taken.has(option.identifier) && WarlockProjectedCantripService.targetSurvives({
+      acquisitions: option.acquisitions ?? [], pendingSelected: pendingCantripIdentifiers.has(option.identifier)
+    }, { removeInvocationId, removeCantripId }));
+    if (identifier && !eligible.some(option => option.identifier === identifier)) {
+      throw new Error(`The new target of ${row.name} is not an eligible Warlock cantrip.`);
+    }
+    if (!identifier && !row.stale && eligible.length) throw new Error(`Choose the cantrip that ${row.name} improves now.`);
+    if (identifier || !row.stale) retargets.set(row.id, identifier);
+  }
+  return retargets;
 }
