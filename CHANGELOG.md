@@ -2,7 +2,7 @@
 
 Corrections to 0.12.3-rc.6 only. Screens, rules and Level Up are unchanged.
 
-- Fix **Confirm** in Origin Features stopping with *Cannot add property parent, object is not extensible*. It happened when another module had put a condition on the draft: D&D5e Automation System marks the draft Unconscious and Prone, because a character without a class has 0 Hit Points. The same error could also stop Confirm in Class Features and a change of Background, Species or Class.
+- Fix **Confirm** in Origin Features stopping with *Cannot add property parent, object is not extensible*. It happened when another module had put a condition on the draft: DAS marks the draft Unconscious and Prone, because a character without a class has 0 Hit Points. The same error could also stop Confirm in Class Features and a change of Background, Species or Class.
 - Conditions on the draft are no longer stored with its stages. The finished character never receives them.
 - Read the choices of a source without starting the D&D5e save. The console no longer shows *AdvancementManager completion was prevented* after each choice.
 - A draft stopped by this error can be opened and confirmed again.
