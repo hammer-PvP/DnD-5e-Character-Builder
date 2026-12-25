@@ -18,7 +18,8 @@ Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handleb
 
 - `scripts/main.mjs`: hooks and service wiring. `scripts/constants.mjs`: ids, version, defaults.
 - `scripts/apps/`: windows. `scripts/services/`: rules and logic. `templates/`, `styles/`, `lang/en.json`: UI.
-- Creation: `draft-manager`, `actor-commit-service`. Level Up: `level-up-draft-manager`, `level-up-rules-service`, `level-up-commit-service`.
+- Creation: `draft-manager`, `actor-commit-service`. `creation-choice-service` turns native Advancements into questions, `creation-plan-service` keeps the answers in the draft state, and `creation-build-service` applies them and rebuilds the draft when something earlier changes. `utils/creation-choice-view` prepares the Features screens.
+- Level Up: `level-up-draft-manager`, `level-up-rules-service`, `level-up-commit-service`.
 - Choices are made on a draft Actor. The live Actor changes only in the commit services, behind a safety snapshot.
 - Spells: `spell-access-service`, `additional-native-spell-progression-service`, `prepared-spell-limit-service`.
 - Player protection: `player-sheet-integrity-service`. Rests: `rest-execution-handoff-service`, `global-rest-service`.

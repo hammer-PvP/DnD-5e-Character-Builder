@@ -1,0 +1,381 @@
+import { MODULE_ID } from "../constants.mjs";
+import { advancementName } from "../utils/advancement-utils.mjs";
+import { AdvancementService } from "./advancement-service.mjs";
+import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
+import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
+
+const values = value => Array.from(value ?? []);
+const tail = uuid => String(uuid ?? "").split(".").at(-1);
+const label = value => value ? game.i18n.localize(value) : "";
+/** A step that never answers must not leave the screen waiting forever. */
+const STALL_MS = 20000;
+
+const ROOT_TYPES = Object.freeze({ background: "background", species: "race", class: "class" });
+
+/**
+ * Reads what a D&D5e AdvancementManager asks and answers it with the player's
+ * choices. Questions are recognized by the kind of Advancement, never by a book,
+ * class, species or feat. D&D5e still applies every answer.
+ *
+ * - dry: the manager works on an actor that exists only in memory. Every step is
+ *   answered, so the questions of a chosen feat appear as well.
+ * - live: the manager works on the draft. A step without a complete answer keeps
+ *   the D&D5e window, so nothing is ever skipped silently.
+ */
+export class CreationChoiceSession {
+  #hook = null;
+  #patched = new WeakSet();
+  #abilities = new Map();
+
+  constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false }) {
+    Object.assign(this, { manager, kind, sources, registry, dry });
+    this.answers = answers instanceof Map ? answers : new Map(answers);
+    this.questions = new Map();
+    this.traits = [];
+    this.onStep = null;
+    this.onError = null;
+  }
+
+  attach() {
+    this.#hook = Hooks.on("dnd5e.preAdvancementManagerRender", manager => {
+      if (manager !== this.manager) return;
+      const { step } = manager;
+      if (step?.type !== "forward" || !step.flow || this.#patched.has(step.flow)) return;
+      this.#patched.add(step.flow);
+      const native = step.flow.getAutomaticApplicationValue.bind(step.flow);
+      step.flow.getAutomaticApplicationValue = async () => {
+        try {
+          return await this.#answer(step, native);
+        } catch (error) {
+          // The manager does not report errors of later steps to its caller.
+          if (!this.onError) throw error;
+          this.onError(error);
+          return new Promise(() => {});
+        }
+      };
+    });
+    return this;
+  }
+
+  detach() {
+    if (this.#hook !== null) Hooks.off("dnd5e.preAdvancementManagerRender", this.#hook);
+    this.#hook = null;
+  }
+
+  async #answer(step, native) {
+    this.onStep?.();
+    const { flow } = step;
+    const { advancement } = flow;
+    const base = `${this.#path(advancement.item)}/${advancement.id}/${flow.level}`;
+    // D&D5e refused the answer. Show why, and let the player choose again.
+    if (step.error) {
+      if (!this.dry) return false;
+      const question = [...this.questions.values()].find(row => row.base === base);
+      if (question) Object.assign(question, { error: step.error.message, complete: false });
+      return {};
+    }
+    const type = advancement._source?.type ?? advancement.type;
+    const result = await this[`_${type}`]?.({ advancement, level: flow.level, base });
+    if (!result) {
+      const value = await native();
+      if (value !== false || !this.dry) return value;
+      this.#ask({ base, key: `${base}/native`, kind: "native", advancement, level: flow.level, count: 0, options: [],
+        hint: "This choice opens in the D&D5e window when you confirm." });
+      return {};
+    }
+    const open = [...this.questions.values()].some(question => question.base === base && !question.complete);
+    return open && !this.dry ? false : result;
+  }
+
+  /* -------------------------------------------- */
+  /*  Where a question comes from                 */
+  /* -------------------------------------------- */
+
+  #parent(item) {
+    const [parentId, advancementId] = String(item.getFlag?.("dnd5e", "advancementOrigin") ?? "").split(".");
+    const parent = parentId ? this.manager.clone.items.get(parentId) : null;
+    return parent ? { parent, advancementId } : null;
+  }
+
+  /** Stable between one run and the next, unlike the random IDs of the Items. */
+  #path(item) {
+    const origin = this.#parent(item);
+    if (!origin) {
+      // A class level also asks what the species or the background grants at character level 1.
+      const kind = Object.keys(ROOT_TYPES).find(key => ROOT_TYPES[key] === item.type);
+      return `${kind ?? item.type}:${this.sources[kind] ?? tail(item.getFlag?.("dnd5e", "sourceId"))}`;
+    }
+    return `${this.#path(origin.parent)}/${origin.advancementId}:${tail(item.getFlag("dnd5e", "sourceId"))}`;
+  }
+
+  /** From the background, species or class down to the given Item. */
+  chain(item) {
+    const origin = this.#parent(item);
+    const row = { id: item.id, type: item.type, name: item.name, img: item.img, uuid: item.getFlag?.("dnd5e", "sourceId") ?? null,
+      via: origin ? `${this.#path(origin.parent)}/${origin.advancementId}/` : null };
+    return origin ? [...this.chain(origin.parent), row] : [row];
+  }
+
+  #ask({ base, key, kind, advancement, level, count, options, optional = false, preset = [], title = null, hint = "", ...rest }) {
+    const open = options.filter(option => !option.reason);
+    const required = optional ? 0 : Math.min(count, open.length);
+    const saved = this.answers.get(key);
+    const selected = [...new Set(saved ?? preset)].filter(value => open.some(option => option.value === value)).slice(0, count);
+    const question = { base, key, kind, level, count: optional ? count : required, optional, options, selected, title: title ?? this.#title(advancement, rest.trait), advancementId: advancement.id,
+      hint: hint || String(advancement.hint ?? ""), owners: this.chain(advancement.item), error: "", ...rest };
+    question.complete = kind === "native" || !question.error && selected.length >= required;
+    this.questions.set(key, question);
+    return question;
+  }
+
+  /** D&D5e names an untitled Advancement after its own type, which tells the player nothing. */
+  #title(advancement, trait) {
+    const { item, _source: source } = advancement;
+    if (source?.title || source?.name) return advancementName(advancement);
+    if (item.type === ROOT_TYPES[this.kind] && trait) return globalThis.dnd5e.documents.Trait.traitLabel(trait === "mastery" ? "weapon" : trait, 1);
+    return item.name;
+  }
+
+  /* -------------------------------------------- */
+  /*  One reader per kind of Advancement          */
+  /* -------------------------------------------- */
+
+  async _Trait({ advancement, level, base }) {
+    const Trait = globalThis.dnd5e.documents.Trait;
+    const { configuration } = advancement;
+    const { selected: owned } = await advancement.actorSelected();
+    const { available: slots } = await advancement.unfulfilledChoices(new Set());
+    const granted = [];
+    const groups = new Map();
+    let replacements = 0;
+    for (const slot of slots) {
+      const keys = values(slot.choices.asSet());
+      if (slot.type !== "choice" && keys.length <= 1) {
+        if (keys.length) granted.push(keys[0]);
+        else replacements += 1;
+        continue;
+      }
+      const id = slot.type === "choice" ? `t${slot.choiceIdx}` : `g${groups.size}`;
+      const group = groups.get(id) ?? { id, count: 0, keys: new Set(), pool: slot.type === "choice" ? configuration.choices[slot.choiceIdx].pool : null };
+      group.count += 1;
+      for (const key of keys) group.keys.add(key);
+      groups.set(id, group);
+    }
+    const chosen = new Set(granted);
+    const option = (key, reason = "") => {
+      const parts = key.split(":");
+      const parent = parts.length > 2 ? parts.slice(0, -1).join(":") : "";
+      return { value: key, label: Trait.keyLabel(key) || key, group: parent ? Trait.keyLabel(parent) || "" : "",
+        reason: reason || (chosen.has(key) ? "Already chosen here" : "") };
+    };
+    const ask = (id, count, keys, pool, title = null) => {
+      const options = [...keys].map(key => option(key));
+      if (configuration.mode === "default") {
+        // Shown so that the player sees why a listed proficiency cannot be picked.
+        options.push(...pool.filter(key => owned.has(key) && !keys.has(key)).map(key => option(key, "You already have it")));
+      }
+      options.sort((left, right) => left.group.localeCompare(right.group, game.i18n.lang) || left.label.localeCompare(right.label, game.i18n.lang));
+      const open = options.filter(row => !row.reason);
+      const waiting = configuration.mode !== "default" && open.length < count;
+      if (open.length <= count && !waiting) {
+        for (const row of open) { chosen.add(row.value); granted.push(row.value); }
+        return count - open.length;
+      }
+      const question = this.#ask({ base, key: `${base}/${id}`, kind: "trait", mode: configuration.mode, advancement, level, count, options, title,
+        hint: waiting ? "More options appear as you choose the proficiencies that this one builds on." : "",
+        trait: configuration.mode === "mastery" ? "mastery" : String(options[0]?.value ?? values(advancement.representedTraits())[0] ?? "").split(":")[0] });
+      for (const value of question.selected) chosen.add(value);
+      return 0;
+    };
+    for (const group of groups.values()) {
+      const pool = group.pool ? values((await Trait.mixedChoices(group.pool)).asSet()) : [];
+      const missing = ask(group.id, group.count, group.keys, pool);
+      replacements += missing;
+    }
+    if (configuration.allowReplacements && replacements > 0) {
+      // Same rule as D&D5e: a proficiency that the character already has becomes any other of the same type.
+      const types = [...advancement.representedTraits()];
+      const keys = new Set(values((await advancement.actorSelected()).available)
+        .filter(key => types.includes(key.split(":")[0])));
+      ask("r", replacements, keys, [], "Replacement for a proficiency you already have");
+    }
+    if (granted.length) this.traits.push({ mode: configuration.mode, keys: granted, owners: this.chain(advancement.item) });
+    return { chosen: [...chosen] };
+  }
+
+  #ability({ advancement, level, base }) {
+    const abilities = values(advancement.configuration.spell?.ability);
+    if (abilities.length < 2) return abilities[0];
+    // One feature uses one spellcasting ability, also when its data asks once per spell.
+    const shared = `${this.#path(advancement.item)}|${[...abilities].sort().join()}`;
+    if (this.#abilities.has(shared)) return this.#abilities.get(shared);
+    const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability",
+      options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
+    this.#abilities.set(shared, question.selected[0]);
+    return question.selected[0];
+  }
+
+  async _ItemChoice({ advancement, level, base }) {
+    const { configuration } = advancement;
+    const count = Number(configuration.choices[level]?.count ?? 0);
+    if (!count) return { selected: [], ability: this.#ability({ advancement, level, base }) };
+    const { clone } = this.manager;
+    // The same feat can come from two enabled books: offer the one of the preferred source.
+    const found = await NativeItemChoiceService.documents(clone, advancement, this.registry);
+    const known = found.map(document => this.registry.findOption(document.uuid)).filter(Boolean);
+    const preferred = new Set(this.registry.preferOptions(known).map(option => option.uuid));
+    const documents = found.filter(document => preferred.has(document.uuid) || !this.registry.findOption(document.uuid));
+    const owned = new Map(clone.items.filter(item => item.type !== "spell" || Number(item.system.level) === 0)
+      .map(item => [`${item.type}:${item.system.identifier}`, this.chain(item)[0].name]));
+    const options = documents.map(document => {
+      const source = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
+      return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "",
+        reason: source ? `You already have it from ${source}`
+          : NativeItemChoiceService.unavailable(clone, { owner: advancement.item, id: advancement.id, record: advancement }, document, level) };
+    }).sort((left, right) => left.label.localeCompare(right.label, game.i18n.lang));
+    const question = this.#ask({ base, key: `${base}/items`, kind: "item", itemType: configuration.type, advancement, level, count, options });
+    if (question.count < count) Object.assign(question, { complete: false,
+      error: `The enabled sources offer only ${question.count} of the ${count} required.` });
+    return { selected: question.selected, ability: this.#ability({ advancement, level, base }) };
+  }
+
+  async _ItemGrant({ advancement, level, base }) {
+    const { configuration } = advancement;
+    const items = values(configuration.items);
+    const free = items.filter(item => configuration.optional || item.optional);
+    let selected = items.map(item => item.uuid);
+    if (free.length) {
+      const options = (await Promise.all(free.map(async item => ({ item, document: await fromUuid(item.uuid) })))).filter(row => row.document)
+        .map(({ item, document }) => ({ value: item.uuid, uuid: item.uuid, label: document.name, img: document.img, group: "", reason: "" }));
+      const question = this.#ask({ base, key: `${base}/items`, kind: "item", itemType: "grant", advancement, level, count: options.length, optional: true, options,
+        preset: free.filter(item => !item.optional).map(item => item.uuid) });
+      selected = selected.filter(uuid => !free.some(item => item.uuid === uuid) || question.selected.includes(uuid));
+    }
+    return { selected, ability: this.#ability({ advancement, level, base }) };
+  }
+
+  async _AbilityScoreImprovement({ advancement, level, base }) {
+    // A class level that also offers a feat belongs to Level Up.
+    if (advancement.allowFeat) return null;
+    const { configuration } = advancement;
+    const fixed = Object.fromEntries(Object.entries(configuration.fixed ?? {}).filter(([, value]) => Number(value)));
+    const locked = new Set(values(configuration.locked));
+    const cap = Number(configuration.cap ?? configuration.points) || configuration.points;
+    const maximum = key => Math.max(Number(this.manager.clone.system.abilities[key]?.max ?? 20), Number(configuration.max ?? 0));
+    const key = `${base}/asi`;
+    const assignments = {};
+    const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
+      .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), reason: locked.has(value) ? "Not offered here" : "" }));
+    for (const value of this.answers.get(key) ?? []) {
+      const option = options.find(row => row.value === value && !row.reason);
+      const total = Object.values(assignments).reduce((sum, points) => sum + points, 0);
+      const current = Number(this.manager.clone.system._source?.abilities?.[value]?.value ?? this.manager.clone.system.abilities[value]?.value ?? 0);
+      if (!option || total >= configuration.points || (assignments[value] ?? 0) >= cap
+        || current + (assignments[value] ?? 0) + (fixed[value] ?? 0) >= maximum(value)) continue;
+      assignments[value] = (assignments[value] ?? 0) + 1;
+    }
+    const selected = Object.entries(assignments).flatMap(([value, points]) => Array(points).fill(value));
+    if (configuration.points) {
+      const question = this.#ask({ base, key, kind: "asi", advancement, level, count: configuration.points, options, cap, fixed,
+        maximum: Object.fromEntries(options.map(option => [option.value, maximum(option.value)])) });
+      question.selected = selected;
+      question.count = configuration.points;
+      question.complete = selected.length === configuration.points;
+    } else if (Object.keys(fixed).length) this.fixedAbilities = fixed;
+    for (const [value, points] of Object.entries(fixed)) assignments[value] = (assignments[value] ?? 0) + Number(points);
+    return { type: "asi", assignments };
+  }
+
+  async _Size({ advancement, level, base }) {
+    const sizes = values(advancement.configuration.sizes);
+    if (sizes.length < 2) return null;
+    const question = this.#ask({ base, key: `${base}/size`, kind: "size", advancement, level, count: 1, title: "Size",
+      options: sizes.map(value => ({ value, label: label(CONFIG.DND5E.actorSizes[value]?.label) || value })) });
+    return { size: question.selected[0] ?? sizes[0] };
+  }
+
+  async _Subclass({ advancement, level, base }) {
+    const { identifier } = advancement.item.system;
+    const suggested = advancement.configuration?.suggested;
+    if (suggested?.fixed && suggested.uuid) return { uuid: suggested.uuid };
+    const options = this.registry.preferOptions(this.registry.allOptionsByType("subclass")
+      .filter(option => option.system?.classIdentifier === identifier))
+      .map(option => ({ value: option.uuid, uuid: option.uuid, label: option.name, img: option.img, group: "", reason: "" }));
+    if (!options.length) return null;
+    const question = this.#ask({ base, key: `${base}/subclass`, kind: "item", itemType: "subclass", advancement, level, count: 1, options });
+    return question.selected[0] ? { uuid: question.selected[0] } : {};
+  }
+}
+
+export class CreationChoiceService {
+  /**
+   * Run one background, species or class on an actor in memory.
+   * Nothing is saved: the returned actor is the starting point of the next one.
+   */
+  static async read(actor, document, kind, { registry, answers, sources, preparedClass = null }) {
+    const data = await AdvancementService.prepareItemData(document, ROOT_TYPES[kind], { registry, preparedClass });
+    return this.#run(actor, data, kind, { registry, answers, sources });
+  }
+
+  /**
+   * D&D5e asks some species and background choices only when the character gets
+   * its first level, together with the class. An empty class in memory brings
+   * those questions forward, to the screen where the species is configured.
+   */
+  static async readFirstLevel(actor, { registry, answers, sources }) {
+    const data = { name: "Level 1", type: "class", system: { identifier: "character-builder-first-level", levels: 1, advancement: {} } };
+    const owned = new Set(actor.items.map(item => item.id));
+    const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources });
+    return { questions, traits, items: granted.filter(row => !owned.has(row.id)) };
+  }
+
+  static async #run(actor, data, kind, { registry, answers, sources }) {
+    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
+    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
+    const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, dry: true });
+    if (manager.steps.length) await this.#drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
+    const root = manager.clone.items.find(item => item.type === ROOT_TYPES[kind]);
+    const granted = this.#granted(manager.clone, session);
+    return { kind, actor: manager.clone, root, questions: [...session.questions.values()], traits: session.traits,
+      fixedAbilities: session.fixedAbilities ?? {}, granted, items: granted.filter(row => row.owners[0].id === root?.id) };
+  }
+
+  /** Items that a background, species or class gave, and where each one came from. */
+  static #granted(actor, session) {
+    return actor.items.map(item => ({ item, owners: session.chain(item) })).filter(({ owners }) => owners.length > 1)
+      .map(({ item, owners }) => ({ id: item.id, type: item.type, name: item.name, img: item.img, uuid: owners.at(-1).uuid, owners,
+        level: Number(item.system.level ?? 0) }));
+  }
+
+  static #drain(manager, session, classIdentifier) {
+    const managed = classIdentifier === null ? null
+      : ManagedFeatureAdvancementBridge.begin(manager, { workflow: "creation", classIdentifier });
+    let timer = null;
+    let block = null;
+    return new Promise((resolve, reject) => {
+      const heartbeat = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => reject(new Error("D&D5e did not finish reading this choice. See the browser console (F12).")), STALL_MS);
+      };
+      session.onStep = heartbeat;
+      session.onError = reject;
+      heartbeat();
+      // The run ends before D&D5e writes anything: completion is refused and only closes the unseen window.
+      block = Hooks.on("dnd5e.preAdvancementManagerComplete", completed => completed === manager ? false : undefined);
+      manager.close = async () => { resolve(); return manager; };
+      session.attach();
+      Promise.resolve(manager.render(true)).catch(reject);
+    }).finally(() => {
+      clearTimeout(timer);
+      session.detach();
+      if (block !== null) Hooks.off("dnd5e.preAdvancementManagerComplete", block);
+      ManagedFeatureAdvancementBridge.end(managed);
+      for (const { flow } of manager.steps) if (flow?.rendered) flow.close?.();
+    });
+  }
+
+  static warn(error) {
+    console.error(`${MODULE_ID} | The choices of this source could not be read.`, error);
+  }
+}

@@ -284,20 +284,12 @@ test("changed source files block the feat instead of guessing", async () => {
   } finally { await SharedAncestryService.ready(load); }
 });
 
-test("a species change in Character Creation reopens the choice", async () => {
+test("a configured Shared Ancestry is refused when the species is another one", async () => {
   const draft = new FakeActor({ isDraft: true }, { level: 0 });
   draft.create([species("rock"), ancestryFeat()]);
   await SourceFeatChoiceService.apply(draft, registry, rootsForm());
   draft.items.splice(0, 1, new FakeItem(species("moss"), draft));
   assert.match(SourceFeatChoiceService.issues(draft)[0].title, /another species/);
-
-  assert.equal(await SharedAncestryService.reset(draft), true);
-  assert.equal(draft.items.length, 2);
-  assert.equal(draft.system.skills.elm.value + draft.system.skills.fir.value, 0);
-  const feat = draft.items.get("ancestryFeat0000");
-  assert.equal(feat.system.description.value, "<p>Text</p>");
-  assert.equal(SharedAncestryService.isPending(feat), true);
-  assert.deepEqual(sourceWindows(feat), []);
 });
 
 test("copies of an older character stay quiet and a backup returns to the exact data", async () => {

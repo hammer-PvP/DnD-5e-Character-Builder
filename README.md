@@ -1,6 +1,6 @@
 # Character Builder
 
-> **User guide — Character Builder 0.12.3-rc.5.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.6.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing, Epic Boons and Character Keeper in Foundry Virtual Tabletop 14. Choose a Warcraft class variant to review its source entry and feature changes before confirming. At class level 3, native subclass choices and the Level Up review guide supported identity conversion. Committed Death Knights, Demon Hunters and Evokers keep their heroic progression.
 
@@ -135,21 +135,23 @@ Character creation uses **Free Browse / Ordered Commit**. Every stage may be ope
 Character creation includes:
 
 - Character Name;
-- Origins;
-- Species and Subspecies;
-- Background;
-- Ability Scores and Background improvements;
-- Class and class choices;
+- **Ability Scores & Background**: base scores, Background and its bonus, assigned with + and − next to each eligible Ability;
+- **Species**, and inside it **Origin Features**: every choice of the Background (left) and of the Species (right), such as skills, tools, languages, feats, lineages and their spells;
+- **Class**, and inside it **Class Features**: every level 1 choice of the class (left) and what the class gives without a choice (right);
 - Spell Selection;
 - Starting Equipment and Shop;
 - Review;
 - protected Finish Character transaction.
 
+The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. They stay in the plan until **Confirm**; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+
+**Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
+
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
 With **Roll** selected, each button in **Rolled Sets** shows its label and all six results in one row. If the GM allows more sets than fit, scroll horizontally through that row. Select a set and use the usual six Ability dropdowns.
 
-You can review any confirmed stage and close the window to resume later. Changing confirmed ability scores, background, species, class or class identity prompts **Restart Creation**. Keeping the current choice leaves the draft intact. Restarting creates a fresh draft and discards assignments, purchases and all previous selections. Only rolled sets and the number of used attempts carry over. Select a set again to assign its six values. Changes to spell and equipment choices can be made in their own stages.
+You can review any confirmed stage and close the window to resume later. Changing a confirmed Background, Species or Class first shows what you keep and what you lose. The answers of the other sources stay, and spells and equipment return when they are still valid. A different Background or Class opens Starting Equipment again, and a different Class also opens Spell Selection. If a kept choice is no longer allowed, its stage opens for review. Changing only an ability score or one choice keeps everything else.
 
 For starting packages, choose mundane equipment of the requested kind. A Holy Symbol offers Amulet, Emblem or Reliquary when available. If a saved choice becomes unavailable, reopen Starting Equipment, replace the affected choice and confirm. Fixed grants and Shop purchases are separate.
 

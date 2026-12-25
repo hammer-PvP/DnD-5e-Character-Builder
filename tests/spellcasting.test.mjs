@@ -98,7 +98,7 @@ const halfCaster = (identifier, level = 1) => item({ id: "class1", type: "class"
   spellcasting: { progression: "half", ability: "cha" },
   advancement: { scale: { type: "ScaleValue", configuration: { identifier: "max-prepared", scale: { 1: { value: 2 }, 2: { value: 3 } } } } } } });
 
-test("a class that replaces one prepared spell per Long Rest starts with its list chosen", async () => {
+test("every class that prepares from its whole list starts with its spells chosen", async () => {
   CONFIG.DND5E.spellcasting.spell = { getAvailableLevels: () => [1] };
   const options = ["one", "two", "three"].map(identifier => ({
     id: identifier, uuid: `Compendium.test.spells.Item.${identifier}`, name: identifier, identifier, type: "spell", system: { identifier, level: 1 }
@@ -108,7 +108,7 @@ test("a class that replaces one prepared spell per Long Rest starts with its lis
   const count = async identifier => (await SpellAccessService.buildContext(actor([halfCaster(identifier)]), registry)).initialPreparedCount;
   assert.equal(await count("paladin"), 2);
   assert.equal(await count("ranger"), 2);
-  assert.equal(await count("cleric"), 0);
+  assert.equal(await count("cleric"), 2);
 });
 
 test("Paladin swaps one prepared spell per Long Rest and can fill open places", async () => {

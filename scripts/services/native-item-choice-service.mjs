@@ -45,19 +45,25 @@ export class NativeItemChoiceService {
   }
 
   /** Enabled documents that the choice offers: its pool, or everything its restrictions describe when it has none. */
-  static async #documents(draft, { configuration }, registry) {
+  static async documents(draft, { configuration }, registry) {
     const { type, restriction } = configuration;
     let uuids = values(configuration.pool).map(entry => typeof entry === "string" ? entry : entry?.uuid);
     if (type === "spell" && !uuids.length) {
       const lists = globalThis.dnd5e?.registry?.spellLists;
-      const spells = values(restriction.list).flatMap(key => registry.spellListCandidates(lists?.forType?.(...String(key).split(":"))));
-      const schools = values(restriction.school);
-      uuids = registry.preferOptions(spells.filter(spell => Number(spell.system?.level) === Number(restriction.level)
+      const level = /^\d$/.test(String(restriction?.level ?? "")) ? Number(restriction.level) : null;
+      const schools = values(restriction?.school);
+      const spells = values(restriction?.list).length
+        ? values(restriction.list).flatMap(key => registry.spellListCandidates(lists?.forType?.(...String(key).split(":"))))
+        : registry.allOptionsByType("spell");
+      uuids = registry.preferOptions(spells.filter(spell => (level === null || Number(spell.system?.level) === level)
         && (!schools.length || schools.includes(spell.system?.school)))).map(spell => spell.uuid);
-    } else if (type === "feat" && configuration.allowDrops !== false && restriction?.subtype) {
+    } else if (type === "feat" && configuration.allowDrops !== false && restriction?.type
+      && (restriction.subtype || !uuids.length)
+      // Every species lineage shares one subtype, so the category would offer the lineages of other species.
+      && !(restriction.type === "race" && uuids.length)) {
       const listed = new Set(uuids);
       const options = registry.allOptionsByType("feat").filter(option => listed.has(option.uuid)
-        || option.system?.type?.value === restriction.type && option.system?.type?.subtype === restriction.subtype);
+        || option.system?.type?.value === restriction.type && (!restriction.subtype || option.system?.type?.subtype === restriction.subtype));
       uuids = registry.preferOptions(options).map(option => option.uuid);
     }
     const documents = await Promise.all([...new Set(uuids)].filter(uuid => uuid && registry.isUuidAllowed(uuid)).map(uuid => fromUuid(uuid)));
@@ -65,7 +71,7 @@ export class NativeItemChoiceService {
   }
 
   /** Why D&D5e or the source module would refuse this option now. */
-  static #unavailable(draft, { owner, id, record }, document, level) {
+  static unavailable(draft, { owner, id, record }, document, level) {
     if (MixtureLockService.locked(owner, id, record, level, document.uuid)) return "Requires a higher class level";
     if (document.type === "spell") return "";
     const result = document.system.assertPrerequisites?.(draft, { level }) ?? true;
@@ -84,14 +90,14 @@ export class NativeItemChoiceService {
     const replaced = new Set(Object.values(record.value?.replaced ?? {}).map(entry => entry?.original));
     const chosen = new Set(Object.values(record.value?.added ?? {}).flatMap(entries => Object.entries(entries ?? {}))
       .filter(([id]) => !replaced.has(id)).map(([, uuid]) => uuid));
-    return (await this.#documents(draft, record, registry))
+    return (await this.documents(draft, record, registry))
       .filter(document => document.system.prerequisites?.repeatable || !known.has(document.system.identifier) && !chosen.has(document.uuid))
       .map(document => {
         const spell = document.type === "spell";
         return { value: document.uuid, uuid: document.uuid, name: document.name, img: document.img, identifier: document.system.identifier,
           // Tells apart equal identifiers of different kinds when the screen looks for repeated picks.
           pick: spell ? document.system.identifier : `${document.type}:${document.system.identifier}`,
-          level: Number(spell ? document.system.level ?? 0 : 0), reason: this.#unavailable(draft, row, document, level), document };
+          level: Number(spell ? document.system.level ?? 0 : 0), reason: this.unavailable(draft, row, document, level), document };
       })
       .sort((left, right) => left.name.localeCompare(right.name, game.i18n.lang));
   }

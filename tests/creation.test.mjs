@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import "./support/foundry.mjs";
+import { MODULE_ID } from "../scripts/constants.mjs";
+
+const clone = structuredClone;
+const setPath = (target, path, value) => {
+  const parts = path.split(".");
+  const last = parts.pop();
+  parts.reduce((object, part) => object[part] ??= {}, target)[last] = value;
+};
+CONFIG.DND5E.damageTypes = { ember: {}, frost: {} };
+globalThis.dnd5e = { documents: { Trait: { keyLabel: key => key.split(":").at(-1).toUpperCase(), traitLabel: type => `${type} label` } },
+  registry: { spellLists: { ready: true, forType: () => null } } };
+
+const { CreationPlanService: Plan } = await import("../scripts/services/creation-plan-service.mjs");
+const { CreationStepGateService: Gate } = await import("../scripts/services/creation-step-gate-service.mjs");
+const { CreationBuildService: Build } = await import("../scripts/services/creation-build-service.mjs");
+const { AdvancementService } = await import("../scripts/services/advancement-service.mjs");
+const { AdvancementCompletionProjectionService: Projection } = await import("../scripts/services/advancement-completion-projection-service.mjs");
+const { DraftManager } = await import("../scripts/services/draft-manager.mjs");
+const { choiceColumn, plainSummary } = await import("../scripts/utils/creation-choice-view.mjs");
+
+/* ---------------- A draft with invented sources ---------------- */
+
+const source = (id, type, name) => [`Compendium.test.content.Item.${id}`, { type, name, system: { identifier: id } }];
+const SOURCES = new Map([source("baker", "background", "Baker"), source("sailmaker", "background", "Sailmaker"),
+  source("rock", "race", "Rockfolk"), source("moss", "race", "Mossfolk"),
+  source("lancer", "class", "Lancer"), source("piper", "class", "Piper")]);
+const uuid = id => `Compendium.test.content.Item.${id}`;
+globalThis.fromUuid = async id => SOURCES.has(id) ? { uuid: id, ...SOURCES.get(id), toObject: () => clone(SOURCES.get(id)) } : null;
+
+let nextId = 0;
+class Item {
+  constructor(data, parent) { this._source = clone(data); this._source._id ??= `item${String(++nextId).padStart(12, "0")}`; this.parent = this.actor = parent; }
+  get id() { return this._source._id; }
+  get type() { return this._source.type; }
+  get name() { return this._source.name; }
+  get flags() { return this._source.flags ?? {}; }
+  get system() { return this._source.system ?? {}; }
+  get effects() { return []; }
+  getFlag(scope, key) { return this.flags[scope]?.[key]; }
+  toObject() { return clone(this._source); }
+}
+class Draft {
+  constructor() {
+    this.id = "draft";
+    this._source = { system: { abilities: {}, currency: { gp: 0 }, traits: {} }, flags: { [MODULE_ID]: { isDraft: true, buildState: {} } } };
+    this.items = Object.assign([], { get: id => this.items.find(item => item.id === id) });
+    this.effects = [];
+  }
+  get system() { return this._source.system; }
+  get flags() { return this._source.flags; }
+  getFlag(scope, key) { return this.flags[scope]?.[key]; }
+  async setFlag(scope, key, value) { (this.flags[scope] ??= {})[key] = clone(value); }
+  toObject() { return { ...clone(this._source), items: this.items.map(item => item.toObject()) }; }
+  async update(changes) { for (const [path, value] of Object.entries(changes)) setPath(this._source, path, clone(value)); return this; }
+  async createEmbeddedDocuments(type, rows) { const created = rows.map(row => new Item(row, this)); this.items.push(...created); return created; }
+  async deleteEmbeddedDocuments(type, ids) { for (const id of ids) this.items.splice(this.items.findIndex(item => item.id === id), 1); }
+}
+
+// D&D5e applies the source in Foundry. Here each source adds itself and one mark on the sheet.
+AdvancementService.addItem = async (draft, document, type) => {
+  if (document.name === "Mossfolk" && draft.failOnMoss) throw new Error("Refused by the stand-in.");
+  await draft.createEmbeddedDocuments("Item", [{ type, name: document.name, system: document.system, flags: { [MODULE_ID]: { sourceSnapshot: { uuid: document.uuid } } } }]);
+  await draft.update({ [`system.traits.${document.system.identifier}`]: true });
+  return true;
+};
+const none = { questions: [] };
+const reader = (over = {}) => ({ background: async () => none, species: async () => none, class: async () => none, ...over });
+const registry = { load() {}, groups: [], findOption: () => null, isUuidAllowed: () => true, optionsByType: () => [], preferOptions: rows => rows };
+const state = draft => DraftManager.getBuildState(draft);
+const names = draft => draft.items.map(item => item.name).sort();
+const set = (draft, changes) => DraftManager.setBuildState(draft, changes);
+
+async function built() {
+  const draft = new Draft();
+  await Build.prepare({ uuid: "Actor.live" }, draft);
+  await set(draft, { baseAbilities: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, abilitiesSaved: true, speciesSaved: true, classSaved: true,
+    selectedBackgroundUuid: uuid("baker"), selectedSpeciesUuid: uuid("rock"), selectedClassUuid: uuid("lancer") });
+  await Build.applyOrigin(draft, registry, reader());
+  await Build.applyClass(draft, registry, reader());
+  // Bought and saved in Starting Equipment.
+  const cls = draft.items.find(item => item.type === "class");
+  await draft.createEmbeddedDocuments("Item", [{ type: "weapon", name: "Long Pole", system: {}, flags: { [MODULE_ID]: { startingEquipment: true, sourceItemId: cls.id } } }]);
+  await draft.update({ "system.currency": { gp: 7 } });
+  await set(draft, { equipmentSaved: true, equipment: { [cls.id]: { mode: "package" } } });
+  return draft;
+}
+const statuses = draft => Object.fromEntries(Gate.decorateSteps(draft, state(draft), "review").map(step => [step.id, step.status]));
+
+/* ---------------- Plan and order ---------------- */
+
+test("the stages follow the approved order, with the two Features screens inside their owners", () => {
+  assert.deepEqual(Gate.ORDER, ["abilitiesBackground", "species", "originFeatures", "class", "classFeatures", "spells", "equipment", "review"]);
+  assert.deepEqual(Gate.decorateSteps(new Draft(), {}, "species").filter(step => step.nested).map(step => step.id), ["originFeatures", "classFeatures"]);
+});
+
+test("answers belong to one source and survive a change to another source", () => {
+  const before = { selectedSpeciesUuid: uuid("rock"), choiceAnswers: [] };
+  before.choiceAnswers = Plan.withAnswer(before, "species:rock/size/0/size", ["med"]);
+  assert.equal(Plan.segment(before, "species").length, 1);
+  const other = { ...before, selectedSpeciesUuid: uuid("moss") };
+  assert.equal(Plan.segment(other, "species").length, 0);
+  assert.deepEqual(Plan.segment({ ...other, selectedSpeciesUuid: uuid("rock") }, "species"), Plan.segment(before, "species"));
+  assert.deepEqual(Plan.withAnswer(before, "species:rock/size/0/size", []), []);
+});
+
+/* ---------------- Going back ---------------- */
+
+test("a new character confirms every stage and applies each source once", async () => {
+  const draft = await built();
+  assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Rockfolk"]);
+  assert.equal(statuses(draft).review, "current");
+});
+
+test("another ability score keeps class, equipment and currency", async () => {
+  const draft = await built();
+  await set(draft, { baseAbilities: { str: 15, dex: 13, con: 14, int: 12, wis: 10, cha: 8 } });
+  assert.equal(statuses(draft).originFeatures, "current");
+  assert.deepEqual(await Build.applyOrigin(draft, registry, reader()), {});
+  assert.equal(draft.system.abilities.con.value, 14);
+  assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Rockfolk"]);
+  assert.equal(draft.system.currency.gp, 7);
+  const cls = draft.items.find(item => item.type === "class");
+  assert.equal(draft.items.find(item => item.name === "Long Pole").getFlag(MODULE_ID, "sourceItemId"), cls.id);
+  assert.deepEqual(Object.keys(state(draft).equipment), [cls.id]);
+  assert.equal(statuses(draft).review, "current");
+});
+
+test("another species keeps the class and leaves nothing of the old species", async () => {
+  const draft = await built();
+  await Build.clearOrigin(draft);
+  assert.deepEqual(names(draft), []);
+  await set(draft, { selectedSpeciesUuid: uuid("moss") });
+  await Build.applyOrigin(draft, registry, reader());
+  assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Mossfolk"]);
+  assert.equal(draft.system.traits.rock, undefined);
+  assert.equal(draft.system.traits.moss, true);
+  assert.equal(statuses(draft).review, "current");
+});
+
+test("another background or class opens Starting Equipment again and keeps the rest", async () => {
+  const draft = await built();
+  await Build.clearOrigin(draft);
+  await set(draft, { selectedBackgroundUuid: uuid("sailmaker") });
+  assert.deepEqual(await Build.applyOrigin(draft, registry, reader()), { review: "equipment" });
+  assert.deepEqual(names(draft), ["Lancer", "Rockfolk", "Sailmaker"]);
+  assert.equal(statuses(draft).equipment, "current");
+
+  await Build.clearClass(draft);
+  await set(draft, { selectedClassUuid: uuid("piper") });
+  await Build.applyClass(draft, registry, reader());
+  assert.deepEqual(names(draft), ["Piper", "Rockfolk", "Sailmaker"]);
+  assert.equal(draft.system.traits.lancer, undefined);
+});
+
+test("a kept class with an open choice waits in Class Features", async () => {
+  const draft = await built();
+  await Build.clearOrigin(draft);
+  await set(draft, { selectedSpeciesUuid: uuid("moss") });
+  const open = reader({ class: async () => ({ questions: [{ complete: false }] }) });
+  assert.deepEqual(await Build.applyOrigin(draft, registry, open), { review: "classFeatures" });
+  assert.deepEqual(names(draft), ["Baker", "Mossfolk"]);
+  await Build.applyClass(draft, registry, reader());
+  assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Mossfolk"]);
+});
+
+test("a failure leaves the draft exactly as it was", async () => {
+  const draft = await built();
+  await set(draft, { selectedSpeciesUuid: uuid("moss") });
+  const before = JSON.stringify(draft.toObject());
+  draft.failOnMoss = true;
+  await assert.rejects(Build.applyOrigin(draft, registry, reader()), /Refused/);
+  assert.equal(JSON.stringify(draft.toObject()), before);
+});
+
+test("an open choice is named instead of applied", async () => {
+  const draft = await built();
+  const question = { complete: false, title: "Two Skills", owners: [{ name: "Baker" }] };
+  await assert.rejects(Build.applyOrigin(draft, registry, reader({ background: async () => ({ questions: [question] }) })), /Baker — Two Skills/);
+});
+
+/* ---------------- Screen ---------------- */
+
+const option = (value, extra = {}) => ({ value, label: value, ...extra });
+const root = { type: "race", name: "Rockfolk", img: "rock.webp", uuid: uuid("rock") };
+const question = extra => ({ kind: "trait", title: "Skills", count: 2, optional: false, selected: [], complete: false, error: "", hint: "",
+  key: "species:rock/a/0/t0", owners: [root], options: [option("Knots"), option("Bread"), option("Songs", { reason: "Already known" })], ...extra });
+
+test("one column shows open choices, fills them and never offers a repeated option", async () => {
+  const reading = (selected, complete) => ({ kind: "species", root, traits: [{ owners: [root], keys: ["languages:slate"] }], items: [],
+    questions: [question({ selected, complete })] });
+  const open = await choiceColumn(reading(["Knots"], false), { name: "Rockfolk" });
+  assert.equal(open.left, 1);
+  assert.equal(open.complete, false);
+  const [field] = open.groups[0].fields;
+  assert.equal(field.selects.length, 2);
+  const second = field.selects[1].options[0].items;
+  assert.deepEqual(second.map(row => row.disabled), [true, false, true]);
+  assert.equal(second[2].label, "Songs — Already known");
+  assert.equal(open.traits[0].text, "SLATE");
+  const done = await choiceColumn(reading(["Knots", "Bread"], true), { name: "Rockfolk" });
+  assert.equal(done.left, 0);
+  assert.equal(done.groups[0].summary, "Knots, Bread");
+});
+
+test("the summary of a rules text has no markup", () => {
+  assert.equal(plainSummary('<h3>Title</h3><p>Use @UUID[Compendium.a.b.Item.c]{Stone Skin} &amp; rest.</p>'), "Use Stone Skin & rest.");
+  assert.ok(plainSummary(`<p>${"word ".repeat(200)}</p>`).length <= 231);
+});
+
+/* ---------------- Finish Character ---------------- */
+
+test("a granted damage type that D&D5e does not define does not block the character", async () => {
+  const check = async key => {
+    const id = `Compendium.test.content.Item.${key.replace(":", "")}`;
+    const system = { identifier: "bouncer", advancement: { a: { _id: "a", type: "Trait", level: 0, configuration: { mode: "default", grants: [key], choices: [] }, value: {} } } };
+    SOURCES.set(id, { type: "feat", name: "Bouncer", system });
+    const draft = new Draft();
+    await draft.createEmbeddedDocuments("Item", [{ type: "feat", name: "Bouncer", system, _stats: { compendiumSource: id }, flags: { dnd5e: { sourceId: id } } }]);
+    return (await Projection.scan(draft, registry)).map(issue => issue.kind);
+  };
+  assert.deepEqual(await check("dr:tumbling"), []);
+  assert.deepEqual(await check("dr:ember"), ["trait-grant-missing"]);
+});

@@ -169,6 +169,9 @@ export class AdvancementCompletionProjectionService {
     if (family === "weapon") return values(actor.system?.traits?.weaponProf?.value).includes(id);
     if (family === "armor") return values(actor.system?.traits?.armorProf?.value).includes(id);
     if (family === "languages") return values(actor.system?.traits?.languages?.value).includes(id);
+    // A book can grant a damage type that D&D5e does not define. Native Advancement skips it, so it is not owed.
+    const damageTypes = globalThis.CONFIG?.DND5E?.damageTypes;
+    if (["dr", "di", "dv"].includes(family) && damageTypes && !(id in damageTypes)) return null;
     if (["dr", "di", "dv", "ci"].includes(family)) return values(actor.system?.traits?.[family]?.value).includes(id);
     return null; // Unsupported families cannot be guessed into a blocker.
   }

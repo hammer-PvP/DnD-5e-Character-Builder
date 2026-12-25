@@ -1,3 +1,20 @@
+## 0.12.3-rc.6 — Character Creation in one layout (test channel build)
+
+Character Creation no longer opens native Advancement windows. Character Builder reads the choices from the native data of the enabled sources, shows them in its own screens, and D&D5e applies the answers to the draft on **Confirm**. Level Up is unchanged.
+
+- **Side bar**: two new stages. **Origin Features** sits inside Species, and **Class Features** inside Class.
+- **Ability Scores & Background**: assign the Background bonus with + and − next to each eligible Ability. Tiles show what the Background gives.
+- **Species** and **Class**: only select and confirm. Their choices come in the next stage. Warcraft identities stay inside their base class.
+- **Origin Features**: choices of the Background on the left and of the Species on the right, in collapsible groups with drop-down lists. **Ancestralidade Compartilhada** moved here from Species.
+- **Class Features**: level 1 choices of the class on the left, and what the class gives on the right.
+- **Spell Selection**: three cards explain which spells go to the sheet, how many start prepared, and when they change. **Cleric**, **Druid** and **Wizard** now choose their prepared spells as the other classes do. If the class data does not state its preparation rule, a notice says which default is used.
+- **Going back**: changing the Background, Species or Class no longer restarts creation. A message lists what stays and what goes, and everything that is still valid returns by itself.
+- **Browse only** stages show their choices before the previous stages are complete, without saving anything.
+- Fix **Finish Character** for sources that grant a damage type unknown to D&D5e. Pandaren could not be completed because of *Bouncy*.
+- Fix the page header covering the first lines of each creation screen.
+- Drafts from earlier versions keep ability scores, Background, Species and Class. Their other choices are asked again.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data. No live Foundry verification yet.
+
 ## 0.12.3-rc.5 — Optional swaps in one screen (test channel build)
 
 - Show the optional swaps of **Fighting Style**, **maneuvers**, Ebon Blade **runes**, Alquimista das Sombras **mixtures** and Void Warrior cantrips in Spells & Features during Level Up, next to the Xamã swaps of rc.4. Blank swaps change nothing, and none of them opens a native page.

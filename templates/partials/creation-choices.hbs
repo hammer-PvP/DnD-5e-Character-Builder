@@ -1,0 +1,70 @@
+{{!-- One column of Origin Features or Class Features. --}}
+{{#with column}}
+<header class="cb-features-source">
+  <img src="{{img}}" alt="">
+  <div><h3>{{name}}</h3>
+    {{#if left}}<p>{{left}} choice{{#unless (dnd5eCharacterBuilderEq left 1)}}s{{/unless}} left</p>
+    {{else if groups.length}}<p class="done"><i class="fa-solid fa-circle-check"></i> Everything is chosen</p>
+    {{else}}<p>Nothing to choose here</p>{{/if}}</div>
+</header>
+{{#each groups}}
+<details class="cb-feature-group {{#if complete}}complete{{/if}}" data-choice-group="{{id}}" {{#unless closed}}open{{/unless}}>
+  <summary>
+    <img src="{{img}}" alt="">
+    <span><strong>{{title}}</strong><small>{{summary}}</small></span>
+    {{#if total}}<b>{{done}} / {{total}}</b>{{else}}<b></b>{{/if}}
+    <i class="fa-solid fa-chevron-down"></i>
+  </summary>
+  <div class="cb-feature-body">
+    {{#if text}}
+    <p class="cb-feature-text">{{text}} <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button></p>
+    {{/if}}
+    <div class="cb-choice-fields">{{#each fields}}{{> cbCreationField locked=@root.stepBrowseOnly}}{{/each}}</div>
+    {{> cbCreationDetails details=details}}
+    {{#if nested.length}}
+    <div class="cb-choice-nested"><h4>From {{nestedTitle}}</h4>
+      <div class="cb-choice-fields">{{#each nested}}{{> cbCreationField locked=@root.stepBrowseOnly}}{{/each}}</div>
+      {{> cbCreationDetails details=nestedDetails}}</div>
+    {{/if}}
+  </div>
+</details>
+{{/each}}
+{{/with}}
+
+{{#*inline "cbCreationField"}}
+<div class="cb-choice-field {{#if complete}}complete{{/if}}" style="--cb-span:{{span}};--cb-columns:{{columns}}">
+  <span class="cb-choice-label">{{title}} {{#if count}}<em>{{#if optional}}Optional{{else}}{{chosen}} / {{count}}{{/if}}</em>{{/if}}</span>
+  {{#if hint}}<small>{{hint}}</small>{{/if}}
+  {{#if optional}}
+  <div class="cb-choice-checks">
+    {{#each selects.[0].options}}{{#each items}}
+    <label><input type="checkbox" data-choice-key="{{../../key}}" value="{{value}}" {{#if selected}}checked{{/if}} {{#if ../../locked}}disabled{{/if}}> {{label}}</label>
+    {{/each}}{{/each}}
+  </div>
+  {{else}}
+  <div class="cb-choice-selects">
+    {{#each selects}}
+    <select data-choice-key="{{../key}}" data-index="{{index}}" aria-label="{{label}}" {{#if ../locked}}disabled{{/if}}>
+      <option value="">Choose…</option>
+      {{#each options}}
+      {{#if label}}<optgroup label="{{label}}">{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</optgroup>
+      {{else}}{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}{{/if}}
+      {{/each}}
+    </select>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
+</div>
+{{/inline}}
+
+{{#*inline "cbCreationDetails"}}
+{{#if details.length}}
+<div class="cb-choice-details">{{#each details}}
+  <article class="cb-choice-detail">
+    <img src="{{img}}" alt="">
+    <p><strong>{{name}}{{#if text}}.{{/if}}</strong> {{text}} <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button></p>
+  </article>
+{{/each}}</div>
+{{/if}}
+{{/inline}}
