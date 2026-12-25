@@ -93,3 +93,47 @@ test("creation offers the first circle and the class's prepared spells", async (
   assert.equal(context.cantripCount, 0);
   assert.equal(context.initialPreparedCount, 4);
 });
+
+const halfCaster = (identifier, level = 1) => item({ id: "class1", type: "class", name: identifier, system: { identifier, levels: level,
+  spellcasting: { progression: "half", ability: "cha" },
+  advancement: { scale: { type: "ScaleValue", configuration: { identifier: "max-prepared", scale: { 1: { value: 2 }, 2: { value: 3 } } } } } } });
+
+test("a class that replaces one prepared spell per Long Rest starts with its list chosen", async () => {
+  CONFIG.DND5E.spellcasting.spell = { getAvailableLevels: () => [1] };
+  const options = ["one", "two", "three"].map(identifier => ({
+    id: identifier, uuid: `Compendium.test.spells.Item.${identifier}`, name: identifier, identifier, type: "spell", system: { identifier, level: 1 }
+  }));
+  globalThis.dnd5e = { registry: { spellLists: { ready: true, forType: () => ({ indexes: options }) } } };
+  const registry = { preferOptions: rows => rows, groupOptions: rows => [{ items: rows }], spellListCandidates: () => options };
+  const count = async identifier => (await SpellAccessService.buildContext(actor([halfCaster(identifier)]), registry)).initialPreparedCount;
+  assert.equal(await count("paladin"), 2);
+  assert.equal(await count("ranger"), 2);
+  assert.equal(await count("cleric"), 0);
+});
+
+test("Paladin swaps one prepared spell per Long Rest and can fill open places", async () => {
+  const { LongRestSpellPreparationService: Keeper } = await import("../scripts/services/long-rest-spell-preparation-service.mjs");
+  const id = Keeper.actionId("class1");
+  const setup = (identifier, prepared) => actor([halfCaster(identifier, 2), ...["a", "b", "c", "d", "e"].map((name, index) => {
+    const document = spell(name, 1, index < prepared ? 1 : 0);
+    document.system.sourceItem = `class:${identifier}`;
+    return document;
+  })]);
+  const kind = character => Keeper.actions(character, "long").map(row => row.kind);
+
+  const full = setup("paladin", 3);
+  assert.deepEqual(kind(full), ["replace-prepared-spell"]);
+  assert.equal(Keeper.validateOperation(full, id, { removeItemId: "a", addItemId: "d" }), true);
+  assert.throws(() => Keeper.validateOperation(full, id, { preparedSpellItemIds: ["c", "d", "e"] }), /Choose one prepared/);
+
+  const open = setup("paladin", 2);
+  assert.deepEqual(kind(open), ["prepare-spells"]);
+  assert.equal(Keeper.validateOperation(open, id, { preparedSpellItemIds: ["a", "b", "c"] }), true);
+  assert.equal(Keeper.validateOperation(open, id, { preparedSpellItemIds: ["a", "c", "d"] }), true);
+  assert.throws(() => Keeper.validateOperation(open, id, { preparedSpellItemIds: ["c", "d", "e"] }), /only one prepared spell/);
+  assert.equal(Keeper.validateOperation(setup("paladin", 0), id, { preparedSpellItemIds: ["c", "d", "e"] }), true);
+
+  // Cleric keeps the complete refresh.
+  assert.deepEqual(kind(setup("cleric", 3)), ["prepare-spells"]);
+  assert.equal(Keeper.validateOperation(setup("cleric", 3), id, { preparedSpellItemIds: ["d", "e"] }), true);
+});

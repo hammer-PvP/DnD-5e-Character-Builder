@@ -7,8 +7,8 @@ import {
  * Rules timing for replacing ordinary prepared spells.
  *
  * This deliberately does not describe how a class gains spell access. Access
- * model and preparation cadence are independent: Ranger is the canonical
- * example (full-list access, one-for-one replacement at Long Rest), while
+ * model and preparation cadence are independent: Paladin and Ranger have
+ * full-list access and a one-for-one replacement at Long Rest, while
  * Wizard uses a spellbook and refreshes its ordinary prepared list at Long Rest.
  */
 export class SpellPreparationCadenceService {

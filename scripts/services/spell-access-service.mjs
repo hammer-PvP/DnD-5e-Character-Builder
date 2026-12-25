@@ -5,6 +5,7 @@ import { AdditionalNativeSpellProgressionService } from "./additional-native-spe
 import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
+import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
@@ -56,7 +57,7 @@ export class SpellAccessService {
 
     const maxPrepared = this.#scaleValue(cls, classLevel, { identifier: "max-prepared" });
     const initialPreparedCount = model === "fullList"
-      && (identifier === "ranger" || AdditionalNativeSpellProgressionService.hasPreparedClassList(cls))
+      && (SpellPreparationCadenceService.replacesOneAtLongRest(cls) || AdditionalNativeSpellProgressionService.hasPreparedClassList(cls))
       ? maxPrepared : 0;
     const spellCount = model === "spellbook" ? (classLevel === 1 ? 6 : 2)
       : model === "limited" ? maxPrepared : 0;
@@ -71,7 +72,7 @@ export class SpellAccessService {
     const selectedCantrips = new Set(saved.classIdentifier === identifier ? saved.cantrips ?? [] : []);
     const savedAdditionalCantrips = saved.classIdentifier === identifier ? (saved.additionalCantrips ?? {}) : {};
     const selectedSpells = new Set(saved.classIdentifier === identifier ? saved.spells ?? [] : []);
-    const alwaysPreparedIdentifiers = identifier === "ranger" && model === "fullList"
+    const alwaysPreparedIdentifiers = SpellPreparationCadenceService.replacesOneAtLongRest(cls) && model === "fullList"
       ? await this.#alwaysPreparedClassSpellIdentifiers(draft, cls)
       : new Set();
     const selectedPreparedSpells = new Set((saved.classIdentifier === identifier ? saved.preparedSpells ?? [] : [])
@@ -112,7 +113,7 @@ export class SpellAccessService {
       return decorate(option, spellSelectionState, {
         disabled: alwaysPrepared,
         disabledReason: alwaysPrepared
-          ? "Always Prepared by a Ranger class feature; this spell does not consume one of your ordinary prepared-spell choices."
+          ? `Always Prepared by a ${cls.name} class feature; this spell does not consume one of your ordinary prepared-spell choices.`
           : ""
       });
     });
@@ -434,7 +435,7 @@ export class SpellAccessService {
 
     // The feature Item can exist before its nested spell grant is materialized.
     // Read its native ItemGrant configuration as a second, source-driven guard
-    // so an Always Prepared spell can never consume a Ranger ordinary slot.
+    // so an Always Prepared spell can never consume an ordinary slot.
     for (const owner of draft.items) {
       if (owner?.type === "spell" || this.#classIdentifierForItem(owner, draft) !== classIdentifier) continue;
       for (const advancement of this.#advancementData(owner)) {
@@ -577,8 +578,8 @@ export class SpellAccessService {
 
   static #modelNote(model, className, spellCount) {
     if (model === "fullList") {
-      if (String(className ?? "").trim().toLowerCase() === "ranger") {
-        return `${className} receives the full currently accessible class spell list. Choose the initial prepared list now; later preparation changes follow the Ranger's class timing.`;
+      if (SpellPreparationCadenceService.replacesOneAtLongRest(className)) {
+        return `${className} receives the full currently accessible class spell list. Choose the initial prepared list now; later preparation changes follow the ${className}'s class timing.`;
       }
       return `${className} receives every currently accessible leveled spell on the Actor. Character Builder manages rule-authorized preparation windows.`;
     }

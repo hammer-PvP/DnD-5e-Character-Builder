@@ -53,7 +53,7 @@ Hooks.once("init", async () => {
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
     `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-feat-choices.hbs`,
-    `modules/${MODULE_ID}/templates/partials/native-spell-choices.hbs`
+    `modules/${MODULE_ID}/templates/partials/native-item-choices.hbs`
   ]);
 
   game.settings.register(MODULE_ID, "settings", {

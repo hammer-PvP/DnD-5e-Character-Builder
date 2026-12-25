@@ -1,6 +1,6 @@
 # Phantyr Compatibility — GM QA Guide (Experimental)
 
-This page is for testing Character Builder **0.12.3-rc.4** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
+This page is for testing Character Builder **0.12.3-rc.5** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
 
 ## How to test safely
 
@@ -15,7 +15,8 @@ This page is for testing Character Builder **0.12.3-rc.4** with **Foundry VTT 14
 9. Take **Ancestralidade Compartilhada** at level 4. The trait and the extra skill must appear in **Spells & Features**, and Phantyr's own window must open neither on the draft nor on the real character after the commit. Repeat with **Arquiconjurador** on a separate test Actor: the class is chosen in the same place, and its prepared-spell limit increases. The same screen must ask for the extra prepared spells.
 10. At every Xamã level from 2, **Spells & Features** must show the optional cantrip swap, and Class Progression must not. Leave it blank once and use it once. At levels 4 and 10 a new cantrip is required. From level 13, check the new **Legado ancestral** spell at 13, 15 and 17, and a single Legado swap from level 14.
 11. Acid Arrow must be available from level 3 and Freezing Sphere from level 11, under their Player's Handbook names.
-12. Control scenarios: create/level an official Cleric, Wizard, Paladin (including Blessed Warrior), Ranger, and a Warcraft class if installed. Verify their ordinary spell methods and Weapon Mastery cards are unchanged.
+12. Advance an **Alquimista das Sombras** Rogue: at level 3 choose four mixtures in **Spells & Features**; at level 4 the swap is optional and superior mixtures are visible but locked; at level 13 choose two more, and the superior ones are available.
+13. Control scenarios: create/level an official Cleric, Wizard, Paladin (including Blessed Warrior), Ranger, and a Warcraft class if installed. Verify their ordinary spell methods and Weapon Mastery cards are unchanged.
 
 ## Limitations of this RC
 

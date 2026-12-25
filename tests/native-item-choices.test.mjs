@@ -45,7 +45,13 @@ const spell = (id, level) => ({ uuid: `Compendium.test.spells.Item.${id}`, type:
 const CANTRIPS = ["ash", "bog", "clay", "dew", "elm"].map(id => spell(id, 0));
 const SEVENTH = ["fog", "gale"].map(id => spell(id, 7));
 const EIGHTH = ["hail", "iris"].map(id => spell(id, 8));
-const spells = [...CANTRIPS, ...SEVENTH, ...EIGHTH];
+const feature = (id, subtype, value = "class", prerequisites = {}) => ({ uuid: `Compendium.test.features.Item.${id}`, type: "feat", name: id, img: "",
+  system: { identifier: id, type: { value, subtype }, prerequisites, description: { value: `About ${id}` },
+    assertPrerequisites: (_actor, { level }) => level >= (prerequisites.level ?? 0) || [`Needs level ${prerequisites.level}`] } });
+const STANCES = [feature("low", "stance"), feature("tall", "stance"), feature("wide", "stance"), feature("last", "stance", "class", { level: 9 })];
+const OTHER = [feature("low-odd", "stance", "feat"), feature("jump", "leap")];
+const BREWS = ["amber", "brine", "cinder", "dusk", "ember"].map(id => ({ uuid: `Compendium.test.brews.Item.${id}`, type: "consumable", name: id, img: "", system: { identifier: id } }));
+const spells = [...CANTRIPS, ...SEVENTH, ...EIGHTH, ...STANCES, ...OTHER, ...BREWS];
 globalThis.fromUuid = async uuid => spells.find(row => row.uuid === uuid) ?? null;
 const uuid = id => spells.find(row => row.name === id).uuid;
 
@@ -82,7 +88,7 @@ class FakeManager {
         const document = spells.find(row => row.uuid === source);
         const id = foundry.utils.randomID();
         first ??= id;
-        this.clone.items.push(new FakeItem({ _id: id, type: "spell", name: document.name, system: { ...document.system, sourceItem: "class:seer" },
+        this.clone.items.push(new FakeItem({ _id: id, type: document.type, name: document.name, system: { ...JSON.parse(JSON.stringify(document.system)), sourceItem: "class:seer" },
           flags: { dnd5e: { sourceId: source, advancementOrigin: `${item.id}.${Object.keys(item.system.advancement)[0]}` } } }, this.clone));
         ((value.added ??= {})[level] ??= {})[id] = source;
       }
@@ -99,32 +105,143 @@ class FakeManager {
 globalThis.dnd5e = { applications: { advancement: { AdvancementManager: FakeManager } } };
 
 const { ManagedAdvancementRegistry } = await import("../scripts/services/managed-advancement-registry.mjs");
-const { NativeSpellChoiceService } = await import("../scripts/services/native-spell-choice-service.mjs");
+const { NativeItemChoiceService } = await import("../scripts/services/native-item-choice-service.mjs");
 const { ItemChoiceIntegrityService } = await import("../scripts/services/item-choice-integrity-service.mjs");
 const { ArchcasterPreparationService } = await import("../scripts/services/archcaster-preparation-service.mjs");
 const { SourceRegistry } = await import("../scripts/services/source-registry.mjs");
 
-const registry = { isUuidAllowed: () => true };
+const registry = { isUuidAllowed: () => true, preferOptions: rows => rows, allOptionsByType: type => spells.filter(row => row.type === type),
+  spellListCandidates: list => list?.candidates ?? [] };
 const form = values => ({ get: key => values[key] ?? null, getAll: key => [values[key] ?? []].flat() });
-const build = (draft, level) => NativeSpellChoiceService.buildContext(draft, draft.items.get("seerClass0000000"), registry, level);
-const apply = (draft, level, values) => NativeSpellChoiceService.apply(draft, draft.items.get("seerClass0000000"), registry, form(values), level);
-const CLASS_SWAP = "levelUp.nativeSpell.seerClass0000000.cantrips";
+const build = (draft, level) => NativeItemChoiceService.buildContext(draft, draft.items.get("seerClass0000000"), registry, level);
+const apply = (draft, level, values) => NativeItemChoiceService.apply(draft, draft.items.get("seerClass0000000"), registry, form(values), level);
+const CLASS_SWAP = "levelUp.nativeChoice.seerClass0000000.cantrips";
 
-test("only closed class spell choices with a swap leave the native window", () => {
+test("only complete class choices with a swap leave the native window", () => {
   const cls = { type: "class", system: { identifier: "seer" } };
   const handler = (record, owner = cls, workflow = "levelUp") =>
     ManagedAdvancementRegistry.descriptor(record, { owner, classIdentifier: "seer", workflow })?.handler;
   const base = () => choice("x", CANTRIPS, 0, { 1: { count: 2 }, 2: swapOnly });
-  assert.equal(handler(base()), "native-spell-choice");
-  assert.equal(handler(base(), { type: "feat", system: { type: { value: "class" } } }), "native-spell-choice");
+  assert.equal(handler(base()), "native-item-choice");
+  assert.equal(handler(base(), { type: "feat", system: { type: { value: "class" } } }), "native-item-choice");
   assert.equal(handler(base(), cls, "creation"), undefined);
   assert.equal(handler(base(), { type: "feat", system: { type: { value: "feat" } } }), undefined);
-  const variants = { pool: [], type: "feat", choices: { 1: { count: 2 } }, restriction: { level: "available" }, spell: { ability: ["wis", "int"] } };
+  const variants = { pool: [], type: "", choices: { 1: { count: 2 } }, restriction: { level: "available" }, spell: { ability: ["wis", "int"] } };
   for (const [key, value] of Object.entries(variants)) {
     const record = base();
     record.configuration[key] = value;
     assert.equal(handler(record), undefined, key);
   }
+
+  const feat = { type: "feat", system: { identifier: "stances", type: { value: "class" } } };
+  const other = (type, changes) => {
+    const record = base();
+    Object.assign(record.configuration, { type, pool: [], allowDrops: true, restriction: {}, spell: null }, changes);
+    return record;
+  };
+  const stance = { restriction: { type: "class", subtype: "stance" } };
+  assert.equal(handler(other("feat", stance), feat), "native-item-choice");
+  assert.equal(handler(other("feat", { restriction: { type: "class" } }), feat), undefined);
+  assert.equal(handler(other("feat", { pool: [{ uuid: "x" }], allowDrops: false }), feat), "native-item-choice");
+  assert.equal(handler(other("consumable", { pool: [{ uuid: "x" }], allowDrops: false }), { type: "subclass", system: {} }), "native-item-choice");
+  assert.equal(handler(other("consumable", { pool: [{ uuid: "x" }] }), { type: "subclass", system: {} }), undefined);
+  assert.equal(handler(other("spell", { restriction: { level: "0", list: ["class:seer"] } }), feat), "native-item-choice");
+  assert.equal(handler(other("spell", { restriction: { level: "0", list: ["class:seer"] } }), cls), undefined);
+});
+
+test("choices that already had their own Character Builder screen keep it", () => {
+  const record = (type, restriction) => ({ type: "ItemChoice", configuration: { type, pool: [], allowDrops: true, restriction,
+    choices: { 1: { count: 1 }, 2: swapOnly } } });
+  const owner = identifier => ({ type: "feat", system: { identifier, type: { value: "class" } } });
+  const handler = (row, identifier, classIdentifier) => ManagedAdvancementRegistry.descriptor(row, { owner: owner(identifier), classIdentifier })?.handler;
+  const invocation = record("feat", { type: "class", subtype: "eldritchInvocation" });
+  const metamagic = record("feat", { type: "class", subtype: "metamagic" });
+  const arcanum = record("spell", { level: "6", list: ["class:warlock"] });
+  assert.equal(handler(invocation, "eldritch-invocations", "warlock"), "warlock-invocations");
+  assert.equal(handler(metamagic, "metamagic", "sorcerer"), "sorcerer-metamagic");
+  assert.equal(handler(arcanum, "mystic-arcanum", "warlock"), "feature-spells");
+  // While another class of the same character advances, nobody asks for them.
+  for (const [row, identifier] of [[invocation, "eldritch-invocations"], [metamagic, "metamagic"], [arcanum, "mystic-arcanum"]]) {
+    assert.equal(handler(row, identifier, "seer"), undefined);
+  }
+});
+
+const itemChoice = (id, configuration, value = {}) => ({ _id: id, type: "ItemChoice", value, configuration: { allowDrops: true, pool: [], spell: null, ...configuration } });
+const owned = (document, id, origin) => ({ _id: id, type: document.type, name: document.name, system: { identifier: document.system.identifier, description: { value: "" } },
+  flags: { dnd5e: { sourceId: document.uuid, advancementOrigin: origin } } });
+const stances = value => ({ _id: "stances000000000", type: "feat", name: "Stances", flags: { dnd5e: { advancementOrigin: "seerClass0000000.grant" } },
+  system: { identifier: "stances", type: { value: "class" }, advancement: { pick: itemChoice("pick", { type: "feat",
+    restriction: { type: "class", subtype: "stance" }, choices: { 1: { count: 1 }, 2: swapOnly, 7: { count: 1, replacement: true } } }, value) } } });
+const LOW = "low0000000000000";
+const withStance = () => new FakeActor([seer(), stances({ added: { 1: { [LOW]: STANCES[0].uuid } } }), owned(STANCES[0], LOW, "stances000000000.pick")]);
+const STANCE = "stances000000000.pick";
+
+test("a feature choice without a pool offers what its restriction describes", async () => {
+  CONFIG.DND5E.featureTypes = { class: { subtypes: { stance: "Stance" } } };
+  const draft = withStance();
+  const { swaps, sections, complete } = await build(draft, 2);
+  assert.deepEqual([sections.length, complete, swaps.length], [0, true, 1]);
+  assert.equal(swaps[0].title, "Optional Stance Swap — Stances");
+  assert.deepEqual(swaps[0].existing.map(row => row.name), ["low"]);
+  assert.deepEqual(swaps[0].options.map(row => [row.name, row.reason]), [["last", "Needs level 9"], ["tall", ""], ["wide", ""]]);
+  managers = 0;
+  await apply(draft, 2, {});
+  assert.equal(managers, 0);
+  const swap = add => ({ [swaps[0].removeField]: `${STANCE}|${LOW}`, [swaps[0].addField]: add && `${STANCE}|Compendium.test.features.Item.${add}` });
+  await assert.rejects(apply(draft, 2, swap("last")), /do not match/);
+  await assert.rejects(apply(draft, 2, swap("")), /both sides/);
+  await apply(draft, 2, swap("wide"));
+  assert.deepEqual(draft.items.filter(row => row.system.identifier !== "stances" && row.type === "feat").map(row => row.name), ["wide"]);
+  assert.equal(draft.items.get("stances000000000").system.advancement.pick.value.replaced[2].original, LOW);
+});
+
+test("new features and a swap of the same level are one answer", async () => {
+  const draft = withStance();
+  const context = await build(draft, 7);
+  assert.equal(context.complete, false);
+  const id = name => `Compendium.test.features.Item.${name}`;
+  await apply(draft, 7, { [context.sections[0].field]: id("tall"), [context.swaps[0].removeField]: `${STANCE}|${LOW}`, [context.swaps[0].addField]: `${STANCE}|${id("wide")}` });
+  assert.deepEqual(draft.items.filter(row => row.type === "feat").map(row => row.name).sort(), ["Stances", "tall", "wide"]);
+});
+
+test("a listed item can be locked by its source module and a used-up one is not offered again", async () => {
+  const { MixtureLockService } = await import("../scripts/services/mixture-lock-service.mjs");
+  const [amber, brine] = BREWS;
+  const draft = new FakeActor([seer(), { _id: "brewer0000000000", type: "subclass", name: "Brewer", system: { identifier: "brewer", classIdentifier: "seer",
+    advancement: { brews: itemChoice("brews", { type: "consumable", allowDrops: false, restriction: {}, pool: BREWS.map(row => ({ uuid: row.uuid })),
+      choices: { 3: { count: 2 }, 4: swapOnly, 13: { count: 1, replacement: true } } }, { added: { 3: { amber00000000000: amber.uuid, brine00000000000: brine.uuid } } }) } } },
+    owned(amber, "amber00000000000", "brewer0000000000.brews")]);
+  game.modules.set("phantyr-mecanicas", { active: true });
+  await MixtureLockService.ready(async () => ({ mixtureLocked: (advancement, level, uuid) =>
+    advancement.item.system.identifier === "brewer" && uuid.endsWith("ember") && level < 13 }));
+  try {
+    const { swaps: [swap] } = await build(draft, 4);
+    assert.deepEqual(swap.existing.map(row => row.name), ["amber"]);
+    assert.deepEqual(swap.options.map(row => [row.name, Boolean(row.reason)]), [["cinder", false], ["dusk", false], ["ember", true]]);
+    assert.deepEqual((await build(draft, 13)).sections[0].items.map(row => Boolean(row.reason)), [false, false, false]);
+  } finally {
+    game.modules.delete("phantyr-mecanicas");
+    await MixtureLockService.ready();
+  }
+  assert.equal((await build(draft, 4)).swaps[0].options.some(row => row.reason), false);
+});
+
+test("an open spell choice of a feature reads its spell list", async () => {
+  dnd5e.registry = { spellLists: { forType: (type, id) => ({ candidates: type === "class" && id === "mage" ? [CANTRIPS[0], CANTRIPS[2], SEVENTH[0]] : [] }) } };
+  const feat = { _id: "voidling00000000", type: "feat", name: "Voidling", flags: { dnd5e: { advancementOrigin: "seerClass0000000.grant" } },
+    system: { identifier: "voidling", type: { value: "class" }, advancement: { pick: itemChoice("pick", { type: "spell", spell: { ability: ["wis"] },
+      restriction: { level: "0", list: ["class:mage"] }, choices: { 2: { count: 1 }, 3: swapOnly } }) } } };
+  const { sections } = await build(new FakeActor([seer(), ash, feat]), 2);
+  assert.deepEqual(sections.find(row => row.title === "Voidling").items.map(row => row.name), ["clay"]);
+});
+
+test("a half-filled swap says what is missing", async () => {
+  const { swapReason } = await import("../scripts/utils/swap-reason.mjs");
+  const none = { value: "", textContent: "No replacement" };
+  assert.equal(swapReason(none, none), "");
+  assert.equal(swapReason({ value: "a" }, { value: "b" }), "");
+  assert.match(swapReason({ value: "a", textContent: "Low" }, none), /^Low is only half of a swap\. Choose what takes its place/);
+  assert.match(swapReason(none, { value: "b", textContent: "Tall — note", dataset: { baseLabel: "Tall" } }), /^Tall is only half of a swap\. Choose what it replaces/);
 });
 
 test("a level with only a swap needs no answer and opens nothing", async () => {
@@ -144,7 +261,7 @@ test("a new cantrip and a swap are saved together in the native history", async 
   const draft = new FakeActor([seer(), ash, bog]);
   assert.equal((await build(draft, 4)).complete, false);
   const swap = { [`${CLASS_SWAP}.remove`]: `seerClass0000000.cantrips|${ash._id}`, [`${CLASS_SWAP}.with`]: `seerClass0000000.cantrips|${uuid("dew")}` };
-  const pick = "levelUp.nativeSpell.add.seerClass0000000.cantrips";
+  const pick = "levelUp.nativeChoice.add.seerClass0000000.cantrips";
   await assert.rejects(apply(draft, 4, swap), /exactly 1/);
   await assert.rejects(apply(draft, 4, { ...swap, [pick]: uuid("dew") }), /only once/);
   await assert.rejects(apply(draft, 4, { ...swap, [`${CLASS_SWAP}.with`]: "", [pick]: uuid("clay") }), /both sides/);
@@ -241,6 +358,28 @@ test("the Level Up screen counts the bonus and keeps the swaps optional", async 
     // Two from the class table and one because the proficiency bonus went up.
     assert.equal(context.spellCount, 3);
     assert.equal(context.hasChoices, true);
-    assert.equal(context.nativeSpells.complete, true);
+    assert.equal(context.nativeChoices.complete, true);
+  } finally { LevelUpDraftManager.getState = original; }
+});
+
+test("Paladin and Ranger get back the place of a spell that became Always Prepared", async () => {
+  const { LevelUpRulesService } = await import("../scripts/services/level-up-rules-service.mjs");
+  const { LevelUpDraftManager } = await import("../scripts/services/level-up-draft-manager.mjs");
+  dnd5e.registry = { spellLists: { ready: true, forType: () => ({ indexes: [] }) } };
+  const original = LevelUpDraftManager.getState;
+  const count = async (identifier, previousPrepared) => {
+    const character = levels => new FakeActor([{ _id: "halfClass0000000", type: "class", name: identifier, system: { identifier, levels,
+      spellcasting: { progression: "none", ability: "cha" },
+      advancement: { scale: { _id: "scale", type: "ScaleValue", configuration: { identifier: "max-prepared", scale: { 1: { value: 2 }, 2: { value: 3 } } } } } } }]);
+    LevelUpDraftManager.getState = () => ({ nativeComplete: true, additionalComplete: true, selectedClassId: "halfClass0000000", sourceClassLevel: 1, targetClassLevel: 2, targetCharacterLevel: 2,
+      alwaysPreparedSpellReconciliation: { items: [{ classIdentifier: identifier, previousPrepared, canonicalItemId: "smite" }] } });
+    return (await LevelUpRulesService.buildContext(character(1), character(2), new SourceRegistry())).spellCount;
+  };
+  try {
+    for (const identifier of ["paladin", "ranger"]) {
+      assert.equal(await count(identifier, 0), 1, identifier);
+      assert.equal(await count(identifier, 1), 2, identifier);
+    }
+    assert.equal(await count("cleric", 1), 0);
   } finally { LevelUpDraftManager.getState = original; }
 });

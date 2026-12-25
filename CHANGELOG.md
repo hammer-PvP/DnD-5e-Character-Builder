@@ -1,3 +1,14 @@
+## 0.12.3-rc.5 — Optional swaps in one screen (test channel build)
+
+- Show the optional swaps of **Fighting Style**, **maneuvers**, Ebon Blade **runes**, Alquimista das Sombras **mixtures** and Void Warrior cantrips in Spells & Features during Level Up, next to the Xamã swaps of rc.4. Blank swaps change nothing, and none of them opens a native page.
+- When one of these choices also gives new options at a level, such as maneuvers at Fighter 3, 7, 10 and 15 or mixtures at Rogue 3 and 13, choose them in the same screen.
+- Recognize them by their data, as in rc.4: a class or subclass choice with a swap on later levels, whose options come from a closed list, from a feature category or from a spell list. Open lists show the documents of the enabled sources. D&D5e's own Advancement still applies the answer to the draft. Invocations, Metamagic, Mystic Arcanum and the other existing screens keep their own flow.
+- Show what each side of a swap does, and keep options with an unmet prerequisite visible with the reason. The level that superior mixtures require is read from the installed Phantyr code.
+- Say next to a half-filled swap what is missing. This covers every optional swap of the step, including spells, cantrips, Metamagic and invocations.
+- **Paladin** now follows the 2024 Player's Handbook: one prepared spell can be replaced per Long Rest, as for the Ranger. Character Builder therefore asks for the prepared spells at creation and for the new ones on Level Up.
+- Paladins and Rangers with open places in their prepared list can fill them at a Long Rest, still replacing at most one spell. A prepared spell that becomes Always Prepared on Level Up gives its place back.
+- QA note: automated tests use stand-ins and invented data, and the screen was checked in a browser outside Foundry. No live Foundry verification yet.
+
 ## 0.12.3-rc.4 — Optional spell swaps inside Character Builder (test channel build)
 
 - Show the Xamã's class cantrips, **Legado ancestral** spells and their optional swaps in Spells & Features during Level Up. Each swap states its reason, and leaving it blank keeps the current spells. These choices no longer open a native page per level.

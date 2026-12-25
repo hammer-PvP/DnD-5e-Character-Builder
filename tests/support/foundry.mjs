@@ -17,7 +17,7 @@ globalThis.foundry = {
   utils,
   applications: {
     api: { ApplicationV2: Base, DialogV2: Base, HandlebarsApplicationMixin: Parent => class extends Parent {} },
-    handlebars: {}, ux: { TextEditor: { implementation: {} } }, apps: {}
+    handlebars: {}, ux: { TextEditor: { implementation: { enrichHTML: async value => value } } }, apps: {}
   },
   abstract: {}, data: {}, documents: {}
 };

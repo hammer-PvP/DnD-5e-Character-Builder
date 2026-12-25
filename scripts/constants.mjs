@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-rc.4";
-export const MODULE_BUILD = "native-spell-swaps-rc4";
+export const MODULE_VERSION = "0.12.3-rc.5";
+export const MODULE_BUILD = "optional-swaps-rc5";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -342,9 +342,9 @@ export const SPELL_ACCESS_MODELS = {
 };
 
 // Spell access and the rules timing for changing prepared spells are separate
-// concerns. Ranger keeps full-list access, selects its initial/expanded ordinary
-// prepared list during progression, then may replace one spell after a Long Rest.
-// Cleric/Druid/Paladin/Wizard retain their class-specific Long Rest preparation policy.
+// concerns. Paladin and Ranger keep full-list access, select their initial/expanded
+// ordinary prepared list during progression, then may replace one spell after a Long
+// Rest. Cleric/Druid/Wizard retain their class-specific Long Rest preparation policy.
 export const SPELL_PREPARATION_CADENCES = Object.freeze({
   longRest: "longRest",
   longRestReplaceOne: "longRestReplaceOne",
@@ -356,7 +356,7 @@ export const SPELL_PREPARATION_CADENCE_BY_CLASS = Object.freeze({
   bard: SPELL_PREPARATION_CADENCES.levelUp,
   cleric: SPELL_PREPARATION_CADENCES.longRest,
   druid: SPELL_PREPARATION_CADENCES.longRest,
-  paladin: SPELL_PREPARATION_CADENCES.longRest,
+  paladin: SPELL_PREPARATION_CADENCES.longRestReplaceOne,
   ranger: SPELL_PREPARATION_CADENCES.longRestReplaceOne,
   sorcerer: SPELL_PREPARATION_CADENCES.levelUp,
   warlock: SPELL_PREPARATION_CADENCES.levelUp,

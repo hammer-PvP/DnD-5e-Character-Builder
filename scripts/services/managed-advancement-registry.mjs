@@ -27,20 +27,35 @@ export class ManagedAdvancementRegistry {
   ]);
 
   /**
-   * A class spell choice with a closed list of spells of one level that also
-   * opens an optional swap on later levels. The D&D5e window needs one page per
-   * level even when nothing is swapped, so CB shows it with its other choices.
+   * A class or subclass choice of spells, features or items that also opens an
+   * optional swap on later levels. The D&D5e window needs one page per level even
+   * when nothing is swapped, so CB shows it with its other choices.
    * Recognized by the shape of the data, never by a class or a book.
    */
-  static #nativeSpellChoice(configuration, owner, type, workflow) {
-    return workflow === "levelUp" && type.includes("itemchoice") && configuration?.type === "spell"
-      && (["class", "subclass"].includes(owner?.type) || owner?.type === "feat" && owner.system?.type?.value === "class")
-      && Array.from(configuration.pool ?? []).length > 0
-      && /^\d$/.test(String(configuration.restriction?.level ?? ""))
-      // More than one ability would be a second question.
-      && Array.from(configuration.spell?.ability ?? []).length <= 1
-      && Object.values(configuration.choices ?? {}).some(row => row?.replacement)
-      ? { type: "ItemChoice", handler: "native-spell-choice", workflow: "levelUp" } : null;
+  static #nativeItemChoice(configuration, owner, type, workflow) {
+    if (workflow !== "levelUp" || !type.includes("itemchoice")
+      || !(["class", "subclass"].includes(owner?.type) || owner?.type === "feat" && owner.system?.type?.value === "class")
+      || !Object.values(configuration?.choices ?? {}).some(row => row?.replacement)) return null;
+    const { restriction } = configuration;
+    const closed = Array.from(configuration.pool ?? []).length > 0;
+    let supported = false;
+    if (configuration.type === "spell") {
+      supported = /^\d$/.test(String(restriction?.level ?? ""))
+        // More than one ability would be a second question.
+        && Array.from(configuration.spell?.ability ?? []).length <= 1
+        // Without a pool, only a feature that names its spell lists says what it offers.
+        && (closed || owner.type === "feat" && !this.#ownedElsewhere(owner) && Array.from(restriction?.list ?? []).length > 0);
+    } else if (!this.#ownedElsewhere(owner)) {
+      supported = configuration.type === "feat"
+        ? closed && configuration.allowDrops === false || Boolean(restriction?.type && restriction?.subtype)
+        : Boolean(configuration.type) && closed && configuration.allowDrops === false;
+    }
+    return supported ? { type: "ItemChoice", handler: "native-item-choice", workflow: "levelUp" } : null;
+  }
+
+  /** Features with a flow of their own, also while another class of the same character advances. */
+  static #ownedElsewhere(owner) {
+    return this.#rules.some(rule => rule.ownerIdentifier && rule.ownerIdentifier === owner?.system?.identifier);
   }
 
   static descriptor(advancement, { classIdentifier = "", owner = null, workflow = "levelUp", actor = owner?.actor, grant = null } = {}) {
@@ -69,7 +84,7 @@ export class ManagedAdvancementRegistry {
       && (!rule.workflow || rule.workflow === requestedWorkflow)
       && type.includes(String(rule.type).toLowerCase())
     ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow })
-      ?? this.#nativeSpellChoice(source.configuration ?? advancement?.configuration, sourceOwner, type, requestedWorkflow);
+      ?? this.#nativeItemChoice(source.configuration ?? advancement?.configuration, sourceOwner, type, requestedWorkflow);
   }
 
   static isManaged(advancement, context = {}) {

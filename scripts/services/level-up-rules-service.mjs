@@ -22,13 +22,14 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { MetamagicService } from "./metamagic-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { WarlockProjectedCantripService } from "./warlock-projected-cantrip-service.mjs";
+import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
 import { AlwaysPreparedSpellReconciliationService } from "./always-prepared-spell-reconciliation-service.mjs";
 import { NativeFeatureCompatibilityService } from "./native-feature-compatibility-service.mjs";
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { ArchcasterPreparationService } from "./archcaster-preparation-service.mjs";
-import { NativeSpellChoiceService } from "./native-spell-choice-service.mjs";
+import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import {
@@ -115,8 +116,11 @@ export class LevelUpRulesService {
         state,
         classItem: cls
       });
+    // Paladin and Ranger also choose their ordinary prepared spells during progression,
+    // so one that a feature now keeps Always Prepared frees its place in the same way.
     const releasedPreparedSpells = preparedReconciliationPlans
-      .filter(row => row.normalSelectionReleased);
+      .filter(row => row.normalSelectionReleased || SpellPreparationCadenceService.replacesOneAtLongRest(cls)
+        && row.classIdentifier === identifier && Number(row.previousPrepared) === SpellPreparationPolicyService.PREPARED);
     const releasedPreparedSpellItemIds = new Set(
       releasedPreparedSpells.map(row => row.spellItemId ?? row.canonicalItemId).filter(Boolean)
     );
@@ -156,7 +160,8 @@ export class LevelUpRulesService {
     let automaticSpells = [];
     let rangerPreparationIncrease = 0;
     const additionalPreparedList = AdditionalNativeSpellProgressionService.hasPreparedClassList(cls);
-    const needsPreparationIncrease = identifier === "ranger" || additionalPreparedList;
+    const replacesOneAtLongRest = SpellPreparationCadenceService.replacesOneAtLongRest(cls);
+    const needsPreparationIncrease = replacesOneAtLongRest || additionalPreparedList;
     const preparationOwner = subclassCaster?.subclass ?? cls;
     const preparationBonus = model === "limited" || model === "fullList" && needsPreparationIncrease
       ? ArchcasterPreparationService.preparedIncrease(sourceActor.items.find(item => item.type === preparationOwner.type
@@ -167,7 +172,8 @@ export class LevelUpRulesService {
       if (needsPreparationIncrease) {
         const oldPrepared = this.#scaleValue(cls, oldClassLevel, { identifier: "max-prepared", title: "max prepared" });
         const newPrepared = this.#scaleValue(cls, newClassLevel, { identifier: "max-prepared", title: "max prepared" });
-        rangerPreparationIncrease = Math.max(0, newPrepared - oldPrepared) + preparationBonus.count;
+        rangerPreparationIncrease = Math.max(0, newPrepared - oldPrepared) + preparationBonus.count
+          + (replacesOneAtLongRest ? releasedPreparedSpellCount : 0);
         spellCount = rangerPreparationIncrease;
       }
     } else if (model === "limited") {
@@ -183,14 +189,14 @@ export class LevelUpRulesService {
     }
     if (model === "limited") spellCount += releasedPreparedSpellCount + preparationBonus.count;
 
-    const rangerAlwaysPreparedIdentifiers = identifier === "ranger" && model === "fullList"
+    const rangerAlwaysPreparedIdentifiers = replacesOneAtLongRest && model === "fullList"
       ? new Set(existingSpells.filter(spell =>
         this.#spellClassIdentifier(spell, draft) === identifier
         && (Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.ALWAYS_PREPARED
           || (spell.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner?.alwaysPrepared)))
         .map(spell => String(spell.system?.identifier ?? "")).filter(Boolean))
       : new Set();
-    if (identifier === "ranger" && model === "fullList") {
+    if (replacesOneAtLongRest && model === "fullList") {
       for (const spellIdentifier of rangerAlwaysPreparedIdentifiers) selectedSpellSet.delete(spellIdentifier);
     }
     const spellOptions = needsPreparationIncrease && model === "fullList"
@@ -207,9 +213,9 @@ export class LevelUpRulesService {
           checked,
           disabled: !checked && disabled,
           disabledReason: featureAlwaysPrepared
-            ? "Always Prepared by a Ranger class or subclass feature; it does not consume an ordinary preparation slot."
+            ? `Always Prepared by a ${cls.name} class or subclass feature; it does not consume an ordinary preparation slot.`
             : alreadyPrepared
-              ? "Already prepared; choose an ordinary unprepared Ranger spell for the new preparation slot."
+              ? `Already prepared; choose an ordinary unprepared ${cls.name} spell for the new preparation slot.`
               : "",
           levelLabel: this.#levelLabel(option.system?.level),
           school: option.system?.school ?? ""
@@ -326,8 +332,8 @@ export class LevelUpRulesService {
     })));
 
     const sourceFeats = await SourceFeatChoiceService.buildContext(draft, registry);
-    const nativeSpells = await NativeSpellChoiceService.buildContext(draft, cls, registry, newClassLevel);
-    const hasChoices = Boolean(spellListIssue) || sourceFeats.active || nativeSpells.active || cantripCount > 0 || spellCount > 0 || savant.count > 0 || invocations.count > 0
+    const nativeChoices = await NativeItemChoiceService.buildContext(draft, cls, registry, newClassLevel);
+    const hasChoices = Boolean(spellListIssue) || sourceFeats.active || nativeChoices.active || cantripCount > 0 || spellCount > 0 || savant.count > 0 || invocations.count > 0
       || replacement.available || cantripReplacement.available || invocations.replacement.available || features.hasChoices
       || pactOfTheTome.visible || metamagic.active;
     const hasAutomatic = automaticSpells.length > 0 || automaticItemGrants.length > 0
@@ -361,7 +367,7 @@ export class LevelUpRulesService {
       cantripCount,
       spellCount,
       rangerPreparationIncrease,
-      isRangerPreparationIncrease: identifier === "ranger" && model === "fullList" && rangerPreparationIncrease > 0,
+      isRangerPreparationIncrease: replacesOneAtLongRest && model === "fullList" && rangerPreparationIncrease > 0,
       isFullListPreparationIncrease: needsPreparationIncrease && model === "fullList"
         && rangerPreparationIncrease + preparationBonus.conditional > 0,
       hasSpellSelection: spellCount + preparationBonus.conditional > 0,
@@ -374,7 +380,7 @@ export class LevelUpRulesService {
       requiredSpellSelections,
       selectedSpellSelections,
       spellSelectionComplete: !spellListIssue && baseSelectionComplete && spellReplacementComplete && cantripReplacementComplete
-        && features.complete && tomeSelectionComplete && metamagic.complete && !sourceFeats.active && nativeSpells.complete,
+        && features.complete && tomeSelectionComplete && metamagic.complete && !sourceFeats.active && nativeChoices.complete,
       duplicateSelectionCount,
       cantripGroups: registry.groupOptions(cantripOptions),
       cantripLevelGroups: this.#groupSpellsByLevel(cantripOptions, registry),
@@ -394,7 +400,7 @@ export class LevelUpRulesService {
       }))),
       pactOfTheTome,
       sourceFeats,
-      nativeSpells,
+      nativeChoices,
       replacement,
       cantripReplacement,
       features,
@@ -739,8 +745,8 @@ export class LevelUpRulesService {
       preferredCantripItemIds: createdSpellIds,
       transactionId: state.transactionId
     });
-    const nativeSpellResult = await NativeSpellChoiceService.apply(draft, cls, registry, formData, Number(state.targetClassLevel));
-    deleted += nativeSpellResult.deleted;
+    const nativeChoiceResult = await NativeItemChoiceService.apply(draft, cls, registry, formData, Number(state.targetClassLevel));
+    deleted += nativeChoiceResult.deleted;
     // After the spells and features above, so that a trait never satisfies one of
     // their prerequisites, and before the audits below, which cover its grants.
     const sourceFeatItemIds = await SourceFeatChoiceService.apply(draft, registry, formData);
@@ -786,7 +792,7 @@ export class LevelUpRulesService {
       spellReplacement: removeSpellId ? { removeId: removeSpellId, addIdentifier: addReplacementIdentifier } : null,
       cantripReplacement: removeCantripId ? { removeId: removeCantripId, addIdentifier: addCantripIdentifier } : null,
       features: featureResult.featureChoices,
-      nativeSpells: nativeSpellResult.choices,
+      nativeChoices: nativeChoiceResult.choices,
       pactOfTheTome: (tomeSelectedNow || tomeNeedsInitialConfiguration) ? {
         cantrips: selectedTomeCantrips,
         rituals: selectedTomeRituals
@@ -807,7 +813,7 @@ export class LevelUpRulesService {
         ...createdInvocationIds,
         ...featureResult.createdItemIds,
         ...sourceFeatItemIds,
-        ...nativeSpellResult.createdItemIds,
+        ...nativeChoiceResult.createdItemIds,
         ...(metamagicResult.createdItemIds ?? [])
       ])].filter(id => !reconciledRemovedSpellIds.has(id)),
       step: "review"
@@ -815,7 +821,7 @@ export class LevelUpRulesService {
 
     return {
       created: createdSpellIds.length + createdInvocationIds.length + featureResult.createdItemIds.length
-        + nativeSpellResult.createdItemIds.length
+        + nativeChoiceResult.createdItemIds.length
         + Number(metamagicResult.createdItemIds?.length ?? 0),
       deleted
     };
@@ -2123,8 +2129,8 @@ export class LevelUpRulesService {
   }
 
   static #ruleNote(model, className, spellCount, automaticCount, classIdentifier = "") {
-    if (model === "fullList" && classIdentifier === "ranger") {
-      const preparation = spellCount > 0 ? ` Prepare ${spellCount} additional spell${spellCount === 1 ? "" : "s"} because the Ranger prepared-spell limit increased.` : " The prepared-spell limit did not increase at this Ranger level.";
+    if (model === "fullList" && SpellPreparationCadenceService.replacesOneAtLongRest(classIdentifier)) {
+      const preparation = spellCount > 0 ? ` Prepare ${spellCount} additional spell${spellCount === 1 ? "" : "s"} for the new places in the ${className} prepared list.` : ` The prepared-spell limit did not increase at this ${className} level.`;
       return `${className} automatically receives ${automaticCount} newly accessible class-list spell${automaticCount === 1 ? "" : "s"}.${preparation}`;
     }
     if (model === "fullList") return `${className} automatically receives ${automaticCount} newly accessible class-list spells.${spellCount > 0 ? ` Choose ${spellCount} additional ordinary spell${spellCount === 1 ? "" : "s"} to prepare from the class list.` : " Only unresolved cantrip choices require input."}`;
@@ -2221,7 +2227,7 @@ export class LevelUpRulesService {
       invocations: this.#emptyInvocationContext(),
       metamagic: MetamagicService.emptyContext(),
       sourceFeats: { active: false },
-      nativeSpells: { active: false, complete: true, sections: [], swaps: [] },
+      nativeChoices: { active: false, complete: true, sections: [], swaps: [] },
       replacement: { available: false, existing: [], options: [] },
       cantripReplacement: { available: false, existing: [], options: [] },
       features: {

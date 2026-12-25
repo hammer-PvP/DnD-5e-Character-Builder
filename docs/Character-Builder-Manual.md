@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.4.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.5.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -262,9 +262,11 @@ At Paladin level 5, open the **Find Steed** spell granted by Warcraft **Faithful
 
 The prepared spells that **Arquiconjurador** adds are chosen on the same screen when the feat is taken, and again when the proficiency bonus increases on a level of the chosen class. If the increase comes from a level of another class, or the character already had the feat before this version, prepare the remaining spells on the character sheet.
 
-### Class spell choices with an optional swap
+### Class choices with an optional swap
 
-Some classes offer a closed list of spells and let the player swap one of them on later levels, such as the Xamã's cantrips and **Legado ancestral** spells. During Level Up, new spells of these lists and the optional swaps appear in **Spells & Features**. Leave a swap blank to keep the current spells. Character creation still uses the native window for the first cantrips.
+Some class and subclass features let the player swap one earlier choice when the class gains a level: a **Fighting Style**, a **maneuver**, an Ebon Blade **rune**, an Alquimista das Sombras **mixture**, or the Xamã's cantrips and **Legado ancestral** spells. During Level Up these swaps appear in **Spells & Features**, with the current choice on the left and the new one on the right. Leave both sides blank to keep what you have. A swap with only one side filled blocks the confirmation, and the screen says what is missing.
+
+When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason. Character creation still uses the native window for these first choices.
 
 ### Subclass review before continuing
 
@@ -327,11 +329,11 @@ The player may perform a change or continue the rest without changing anything. 
 
 ### Long Rest Spell Preparation
 
-Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, Paladin, and Wizard**. Ranger uses the separate **Replace Ranger Spell** one-for-one Long Rest action. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
+Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
 
-Each class is isolated on a multiclass Actor. Cleric, Druid, and Paladin review their own ordinary class spell Items; Wizard reviews only level 1+ Wizard spells actually present in that Wizard's spellbook. Cantrips are outside this interface. Always Prepared and other feature-granted spells are shown as locked context and do not count against the ordinary prepared-spell limit. Wizard Savant acquisitions remain ordinary spellbook spells and therefore remain valid preparation candidates.
+Each class is isolated on a multiclass Actor. Cleric, Druid, Paladin, and Ranger review their own ordinary class spell Items; Wizard reviews only level 1+ Wizard spells actually present in that Wizard's spellbook. Cantrips are outside this interface. Always Prepared and other feature-granted spells are shown as locked context and do not count against the ordinary prepared-spell limit. Wizard Savant acquisitions remain ordinary spellbook spells and therefore remain valid preparation candidates.
 
-Spell access and preparation timing are separate policies. **Ranger** keeps the full-list access model but has its own preparation cadence: creation selects the initial ordinary prepared list, eligible Level Ups add only the newly unlocked preparation capacity, and a Long Rest offers an optional **Replace Ranger Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
+Spell access and preparation timing are separate policies. **Paladin** and **Ranger** keep the full-list access model but have their own preparation cadence: creation selects the initial ordinary prepared list, eligible Level Ups add only the newly unlocked preparation capacity, and a Long Rest offers an optional **Replace <Class> Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
 
 
 ### Runtime Feature Maintenance
@@ -835,12 +837,12 @@ At least one method must remain enabled.
 
 - **Scope:** World, GM-only.
 - **Default:** **On**.
-- **Enabled:** Cleric, Druid, Paladin, and Wizard ordinary level 1+ preparation is handled through Character Keeper at Long Rest; Ranger receives its one-for-one replacement action. Direct player preparation remains governed by the preparation-authority/Sheet Integrity policy.
+- **Enabled:** Cleric, Druid, and Wizard ordinary level 1+ preparation is handled through Character Keeper at Long Rest; Paladin and Ranger receive their one-for-one replacement action. Direct player preparation remains governed by the preparation-authority/Sheet Integrity policy.
 - **Disabled:** Character Keeper no longer offers these Long Rest preparation actions. Direct sheet editing is still controlled independently by the Player Sheet Integrity preparation rule.
 - **GM:** GM sheet edits remain allowed in either state.
 - **Authorized transactions:** Character Creation, Level Up, Character Keeper commits, grants, and other Character Builder-authorized updates bypass the player guard.
 - **Commit timing:** Keeper selections remain staged until the authoritative Long Rest finishes; cancelling D&D5e or Rest Recovery leaves the live prepared list unchanged.
-- **Class cadence:** Ranger is a special full-list cadence: initial prepared spells are selected at creation, new capacity is filled on eligible Level Ups, and Long Rest permits at most one optional one-for-one replacement. Bard, Sorcerer, and Warlock remain progression-timed rather than full Long Rest re-preparation classes.
+- **Class cadence:** Paladin and Ranger have a special full-list cadence: initial prepared spells are selected at creation, new capacity is filled on eligible Level Ups, and Long Rest permits at most one optional one-for-one replacement. Bard, Sorcerer, and Warlock remain progression-timed rather than full Long Rest re-preparation classes.
 - **Review tools:** The spell search/filter toolbar stays visible while scrolling long spell lists. **All** shows the ordinary preparation pool; **Prepared Only** shows the currently prepared state, **Selected Only** shows the pending selection, and **Clear Selection** explicitly clears the staged ordinary choices.
 
 ## Character Builder Tool — Party / Group filtering

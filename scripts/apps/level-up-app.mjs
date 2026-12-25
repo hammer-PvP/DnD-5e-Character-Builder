@@ -18,6 +18,7 @@ import { ProtectedTransactionDialogService } from "../services/protected-transac
 import { SourceFullDetailsApp } from "./source-full-details-app.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
 import { bindSourceFeatChoices, refreshSourceFeatChoices } from "../utils/source-feat-choice-view.mjs";
+import { swapReason } from "../utils/swap-reason.mjs";
 import { LevelUpFeatureService } from "../services/level-up-feature-service.mjs";
 import {
   advancementName, itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites
@@ -233,7 +234,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     root.querySelectorAll("[data-filter-target]").forEach(input => {
       input.addEventListener("input", event => this.#filterSpellOptions(event));
     });
-    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], select[name^="levelUp.nativeSpell."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
+    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], select[name^="levelUp.nativeChoice."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
       input.addEventListener("change", () => {
         if (input.matches("[data-land-select]")) this.#refreshLandPreview(input.value);
         this.#clearInvalidCantripReplacementDependents(input);
@@ -1298,7 +1299,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectedByIdentifier.set(identifier, rows);
     }
     const replacementIdentifier = String(replacement?.value ?? "");
-    const swapIdentifiers = new Set([...selectionRoot.querySelectorAll("[data-native-spell-swap]")]
+    const swapIdentifiers = new Set([...selectionRoot.querySelectorAll("[data-native-choice-swap]")]
       .map(select => select.selectedOptions[0]?.dataset.spellIdentifier).filter(Boolean));
     let conflict = false;
 
@@ -1306,7 +1307,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const identifier = control.dataset.spellIdentifier;
       const selectedElsewhere = (selectedByIdentifier.get(identifier) ?? []).some(row => row !== control);
       const selectedAsReplacement = Boolean(replacementIdentifier && replacementIdentifier === identifier)
-        || control.matches("[data-native-spell-pick]") && swapIdentifiers.has(identifier);
+        || control.matches("[data-native-choice-pick]") && swapIdentifiers.has(identifier);
       const baseDisabled = control.dataset.baseDisabled === "true";
       const duplicateDisabled = !control.checked && (selectedElsewhere || selectedAsReplacement);
       control.disabled = baseDisabled || duplicateDisabled;
@@ -1402,15 +1403,17 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const current = add.value;
         for (const option of [...add.options].slice(1)) {
           const eligible = !selectedLevel || Number(option.dataset.spellLevel ?? 0) === selectedLevel;
-          const picked = add.matches("[data-native-spell-swap]") && selectedByIdentifier.has(option.dataset.spellIdentifier);
-          option.disabled = !eligible || picked;
-          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${!eligible ? ` — requires level ${selectedLevel}` : picked ? " — already selected" : ""}`;
+          const picked = add.matches("[data-native-choice-swap]") && selectedByIdentifier.has(option.dataset.spellIdentifier);
+          const reason = !eligible ? `requires level ${selectedLevel}` : picked ? "already selected" : option.dataset.disabledReason ?? "";
+          option.disabled = Boolean(reason);
+          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${reason ? ` — ${reason}` : ""}`;
         }
         if (current && add.selectedOptions?.[0]?.disabled) add.value = "";
       }
       const complete = Boolean(remove?.value) === Boolean(add?.value);
       featureReplacementsComplete &&= complete;
       section.classList.toggle("invalid", !complete);
+      this.#refreshSwapDetails(section, remove, add);
     }
 
     const expectedTotal = Number(selectionRoot.dataset.required ?? 0) + conditionalSpells;
@@ -1468,8 +1471,41 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     selectionRoot.classList.toggle("complete", complete);
     selectionRoot.classList.toggle("invalid", !complete && (conflict || selectedTotal > expectedTotal || !spellReplacementComplete));
 
+    const unfinishedSwap = this.#refreshSwapReasons(selectionRoot);
     const applyButton = selectionRoot.querySelector('[data-action="save-additional"]');
-    if (applyButton && applyButton.dataset.busy !== "true") applyButton.disabled = !complete;
+    if (applyButton && applyButton.dataset.busy !== "true") {
+      applyButton.disabled = !complete;
+      applyButton.title = unfinishedSwap;
+    }
+  }
+
+  #refreshSwapDetails(section, remove, add) {
+    const details = section.querySelector("[data-swap-details]");
+    if (!details) return;
+    for (const card of details.querySelectorAll("[data-swap-detail]")) {
+      card.hidden = card.dataset.detailKey !== (card.dataset.swapDetail === "remove" ? remove : add)?.value;
+    }
+    details.hidden = !remove?.value && !add?.value;
+  }
+
+  /** Every optional swap has two sides. Says next to a half-filled one why the step cannot be confirmed. */
+  #refreshSwapReasons(selectionRoot) {
+    let first = "";
+    for (const row of selectionRoot.querySelectorAll(".cb-replacement-row")) {
+      const [remove, add] = row.querySelectorAll("select");
+      if (!remove || !add) continue;
+      const reason = swapReason(remove.selectedOptions[0], add.selectedOptions[0]);
+      if (row.nextElementSibling?.matches("[data-swap-reason]")) row.nextElementSibling.remove();
+      if (reason) {
+        const note = document.createElement("p");
+        note.className = "cb-notice";
+        note.dataset.swapReason = "";
+        note.textContent = reason;
+        row.after(note);
+      }
+      first ||= reason;
+    }
+    return first;
   }
 
   #refreshMetamagicSelectionState(selectionRoot) {

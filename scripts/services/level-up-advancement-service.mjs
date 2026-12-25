@@ -1,5 +1,5 @@
-import { isWarcraftRune, removeRuneInscriptions } from "./warcraft-runeforging-service.mjs";
-import { validateHunterChoice, prepareHunterChoice, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, retireGrantTree, invalidListGrant, activeWarcraft } from "./warcraft-progression-service.mjs";
+import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
+import { validateHunterChoice, prepareHunterChoice, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, invalidListGrant } from "./warcraft-progression-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { HitPointAdvancementService } from "./hit-point-advancement-service.mjs";
@@ -33,7 +33,7 @@ export class LevelUpAdvancementService {
       let manager;
       let progressionChanged = false;
       let subclassChoice;
-      const previousRunes = activeWarcraft() ? draft.items.filter(isWarcraftRune) : [];
+      const previousRunes = draft.items.filter(isWarcraftRune);
       let classIdentifier = state.selectedClassIdentifier;
       const hpValue = HitPointAdvancementService.advancementValue(state.hpResult);
 
@@ -111,11 +111,7 @@ export class LevelUpAdvancementService {
         context: "current Level Up"
       });
       await ItemChoiceReplacementIntegrityService.reconcile(draft);
-      const retiredRunes = previousRunes.filter(item => !draft.items.has(item.id));
-      if (retiredRunes.length) {
-        await retireGrantTree(draft, retiredRunes.map(item => item.id));
-        await removeRuneInscriptions(draft, retiredRunes);
-      }
+      await retireReplacedRunes(draft, previousRunes);
       const invalid = draft.items.filter(item => invalidListGrant(draft, item));
       if (invalid.length) await draft.deleteEmbeddedDocuments("Item", invalid.map(item => item.id));
       await AdvancementService.dedupe(draft, { beforeItemIds });
