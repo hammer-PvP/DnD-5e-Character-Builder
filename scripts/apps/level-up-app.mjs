@@ -1433,7 +1433,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           WarlockProjectedCantripService.parseAcquisitions(option.dataset.acquisitionBindings ?? ""), removals);
         const known = survives || pending.has(option.value);
         const reason = !known ? "choose this cantrip above first" : taken.has(option.value) ? "already improved by the same Invocation" : "";
-        option.hidden = !known && option.dataset.pendingSelectable !== "true";
+        option.hidden = !known && (option.dataset.pendingSelectable !== "true" || option.value === row.dataset.currentIdentifier);
         option.disabled = Boolean(reason);
         option.textContent = `${option.dataset.baseLabel}${reason ? ` — ${reason}` : ""}`;
         if (!reason) open.push(option);

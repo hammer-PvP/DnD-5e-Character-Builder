@@ -1,3 +1,4 @@
+import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { eligibleWarcraftSpell, heroSubclass } from "./warcraft-content-compatibility.mjs";
 export { eligibleWarcraftSpell };
 import { heroDialog } from "./warcraft-hero-dialog.mjs";
@@ -137,8 +138,10 @@ function otherAcquisition(item) {
     || (flags.levelUpSpell && !flags.levelUpSpell.featureItemId);
 }
 
+/** Removes the features and everything that they granted. Returns the class spells that stay as ordinary ones. */
 export async function retireGrantTree(actor, parentIds) {
   const retired = new Set(parentIds);
+  const released = [];
   for (const parentId of retired) {
     for (const item of [...actor.items]) {
       const flags = item.flags?.[MODULE_ID] ?? {};
@@ -192,12 +195,36 @@ export async function retireGrantTree(actor, parentIds) {
           }
           if (flags.itemGrantInstance?.ownerItemId === parentId) update["flags." + MODULE_ID + ".itemGrantInstance"] = new foundry.data.operators.ForcedDeletion();
         }
+        if (item.type === "spell" && flags.classIdentifier && !remaining.length && !survivingReceipts.length && !survivingGrants.length) {
+          // What stays is the spell of the class list, with nothing left that points to the feature.
+          update["system.sourceItem"] = "class:" + flags.classIdentifier;
+          if (native.advancementRoot) update["flags.dnd5e.advancementRoot"] = new foundry.data.operators.ForcedDeletion();
+          if (flags.advancementChoiceBadges) {
+            update["flags." + MODULE_ID + ".advancementChoiceBadges"] = flags.advancementChoiceBadges.filter(row => row.sourceItemId !== parentId);
+          }
+          released.push(item.id);
+        }
         if (Object.keys(update).length) await item.update(update);
       } else retired.add(item.id);
     }
   }
   const ids = [...retired].filter(id => actor.items.has(id));
   if (ids.length) await actor.deleteEmbeddedDocuments("Item", ids, { deleteContents: false });
+  return released.filter(id => actor.items.has(id));
+}
+
+/**
+ * A spell that was prepared before the feature made it Always Prepared returns to that state. The place that it
+ * left open may be in use by another spell since then, and the new places of this level belong to the player.
+ */
+async function keepWithinPreparedLimit(actor, cls, spellIds) {
+  const before = game.actors.get(actor.getFlag(MODULE_ID, "sourceActorId"))?.items.get(cls.id);
+  const limit = PreparedSpellLimitService.maxPrepared(before ?? cls);
+  if (!limit) return;
+  for (const id of spellIds) {
+    const prepared = PreparedSpellLimitService.normalPreparedSpells(actor, cls);
+    if (prepared.length > limit && prepared.some(spell => spell.id === id)) await actor.items.get(id).update({ "system.prepared": 0 });
+  }
 }
 
 // An unrestricted Warcraft identity can still return to its base class at level 3.
@@ -478,7 +505,7 @@ async function applyHero(actor, cls, variant, runManager) {
       acquired.push({ row: replacement.row, id: replacement.item.id });
     } else retiredIds.push(replacement.item.id);
   }
-  if (retiredIds.length) await retireGrantTree(actor, retiredIds);
+  if (retiredIds.length) await keepWithinPreparedLimit(actor, cls, await retireGrantTree(actor, retiredIds));
   for (const replacement of replacements.filter(row => !row.transplant)) {
     const created = await createHeroReplacement(actor, cls, replacement.row, replacement.source, runManager);
     acquired.push({ row: replacement.row, id: created.id });
