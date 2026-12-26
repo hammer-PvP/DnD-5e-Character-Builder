@@ -38,8 +38,18 @@ export function independentSource(item, actor) {
   return independentOwner(item, actor);
 }
 
+/**
+ * D&D5e keeps a hidden copy of the spell for each Cast activity on the Actor. It belongs to that
+ * activity: the class of the feature never learned or prepared it.
+ */
+export const isCastCopy = item => item?.type === "spell" && Boolean(flag(item, "dnd5e", "cachedFor"));
+
+/** The Item whose Cast activity keeps this copy. */
+const castOwner = (item, actor) => actor?.items.get?.(/(?:^|\.)Item\.([^.]+)/.exec(String(flag(item, "dnd5e", "cachedFor") ?? ""))?.[1]) ?? null;
+
 /** Name to show for where a spell came from. */
 export function spellSourceLabel(item, actor) {
+  if (isCastCopy(item)) return castOwner(item, actor)?.name ?? "";
   const independent = independentSource(item, actor);
   if (independent) return independent.name;
   const [owner] = originChain(item, actor);
@@ -57,7 +67,7 @@ export function knownSpellNotes(actor, { exclude = () => false } = {}) {
   for (const item of actor?.items ?? []) {
     const identifier = item.type === "spell" ? String(item.system?.identifier ?? "") : "";
     // A class with its whole list on the sheet does not know the spells that it has not prepared.
-    if (!identifier || Number(item.system.level) > 0 && !Number(item.system.prepared) || exclude(item)) continue;
+    if (!identifier || Number(item.system.level) > 0 && !Number(item.system.prepared) && !isCastCopy(item) || exclude(item)) continue;
     const names = sources.get(identifier) ?? sources.set(identifier, new Set()).get(identifier);
     const label = spellSourceLabel(item, actor);
     if (label) names.add(label);

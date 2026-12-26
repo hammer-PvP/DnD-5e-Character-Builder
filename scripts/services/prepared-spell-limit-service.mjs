@@ -4,6 +4,7 @@ import { ClassProgressionGuard } from "./class-progression-guard.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { normalizedAdvancementName } from "../utils/advancement-utils.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
+import { isCastCopy } from "../utils/spell-source.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 
 const PREPARED = SpellPreparationPolicyService.PREPARED;
@@ -106,7 +107,7 @@ export class PreparedSpellLimitService {
     return [...(actor.items ?? [])].filter(spell => {
       if (spell?.type !== "spell") return false;
       if (Number(spell.system?.level ?? 0) <= 0) return false;
-      if (this.#excludedGrant(spell) || invalidListGrant(actor, spell)) return false;
+      if (isCastCopy(spell) || this.#excludedGrant(spell) || invalidListGrant(actor, spell)) return false;
       return this.#belongsToClass(actor, spell, cls);
     });
   }

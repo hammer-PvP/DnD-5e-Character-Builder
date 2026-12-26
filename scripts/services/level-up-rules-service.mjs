@@ -38,7 +38,9 @@ import {
   advancementName, itemPrerequisiteIndex, itemPrerequisiteKeys, itemPrerequisiteLabel, itemPrerequisites,
   meetsItemPrerequisites, orderItemPrerequisites
 } from "../utils/advancement-utils.mjs";
-import { independentSource, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
+import { independentSource, isCastCopy, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
+
+const TOME_CHANNEL = "pact-of-the-tome";
 
 export class LevelUpRulesService {
   static async buildContext(sourceActor, draft, registry) {
@@ -296,23 +298,8 @@ export class LevelUpRulesService {
     cantripReplacement.conflictNote=cantripReplacement.available&&fixedCantripConflicts.length
       ? `A mandatory feature also grants ${fixedCantripConflicts.join(", ")}. If replacing an earlier elective cantrip is allowed, use the replacement below; mandatory grants are protected.` : "";
 
-    const pendingInvocationCantrips = [
-      ...cantripOptions.map(option => ({ ...option, pendingChannel: "new-cantrip" })),
-      ...cantripReplacement.options.map(option => ({ ...option, pendingChannel: "cantrip-replacement" }))
-    ];
-    const selectedPendingInvocationCantrips = new Set([
-      ...selectedCantripSet,
-      ...(cantripReplacement.addIdentifier ? [cantripReplacement.addIdentifier] : [])
-    ]);
     const invocations = identifier === "warlock"
-      ? await this.#invocationContext(
-        draft,
-        cls,
-        registry,
-        stateChoices,
-        pendingInvocationCantrips,
-        selectedPendingInvocationCantrips
-      )
+      ? await this.#invocationContext(draft, cls, registry, stateChoices)
       : this.#emptyInvocationContext();
     const metamagic = identifier === "sorcerer"
       ? await MetamagicService.buildContext(draft, cls, registry, {
@@ -347,6 +334,19 @@ export class LevelUpRulesService {
     pactOfTheTome.selectedInState = tomeSelectedInState;
     pactOfTheTome.needsInitialConfiguration = tomeNeedsInitialConfiguration;
     pactOfTheTome.existingInvocationItemId = currentTome?.id ?? null;
+    if (invocations.advancementId) {
+      invocations.targetCantrips = await this.#eligibleWarlockCantrips(draft, [
+        ...cantripOptions.map(option => ({ ...option, pendingChannel: "new-cantrip" })),
+        ...cantripReplacement.options.map(option => ({ ...option, pendingChannel: "cantrip-replacement" })),
+        ...pactOfTheTome.cantripGroups.flatMap(group => group.items).map(option => ({ ...option, pendingChannel: TOME_CHANNEL }))
+      ], new Set([
+        ...selectedCantripSet,
+        ...(cantripReplacement.addIdentifier ? [cantripReplacement.addIdentifier] : []),
+        ...(pactOfTheTome.visible ? stateChoices.pactOfTheTome?.cantrips ?? [] : [])
+      ]));
+      invocations.targetRows = this.#invocationTargetRows(draft, draft.items.filter(item => this.#isInvocation(item)),
+        invocations.targetCantrips, stateChoices.invocationTargets ?? {});
+    }
 
     const replacement = model === "limited" && oldClassLevel > 0
       ? this.#spellReplacementContext(
@@ -557,11 +557,6 @@ export class LevelUpRulesService {
       if (!uuid) throw new Error(`Choose Eldritch Invocation ${index + 1}.`);
       invocationSelections.push({ uuid, targetIdentifier });
     }
-    const pendingInvocationCantrips = new Set([
-      ...selectedCantrips,
-      ...(addCantripIdentifier ? [addCantripIdentifier] : [])
-    ]);
-
     const replaceInvocationId = String(formData.get("levelUp.replaceInvocation.remove") ?? "");
     const replaceInvocationUuid = String(formData.get("levelUp.replaceInvocation.add") ?? "");
     const replaceInvocationTarget = String(formData.get("levelUp.replaceInvocation.target") ?? "");
@@ -587,6 +582,13 @@ export class LevelUpRulesService {
     const tomeNeedsInitialConfiguration = Boolean(tomeExistingBefore
       && ((tomeSelectionBefore?.cantrips?.length ?? 0) !== PactOfTheTomeService.CANTRIP_COUNT
         || (tomeSelectionBefore?.rituals?.length ?? 0) !== PactOfTheTomeService.RITUAL_COUNT));
+
+    const newTomeCantrips = tomeSelectedNow || tomeNeedsInitialConfiguration ? selectedTomeCantrips : [];
+    const pendingInvocationCantrips = new Set([
+      ...selectedCantrips,
+      ...(addCantripIdentifier ? [addCantripIdentifier] : []),
+      ...newTomeCantrips
+    ]);
 
     let invocationReplacementSelection = null;
     if (replaceInvocationUuid) {
@@ -766,7 +768,7 @@ export class LevelUpRulesService {
     const createdInvocationTargetBindings = [...retargets].filter(([, targetIdentifier]) => targetIdentifier)
       .map(([invocationItemId, targetIdentifier]) => ({ invocationItemId, targetIdentifier }));
     for (const selection of orderedInvocations) {
-      const item = await this.#createInvocation(draft, cls, context.invocations, selection, state, registry);
+      const item = await this.#createInvocation(draft, cls, context.invocations, selection, state, registry, newTomeCantrips);
       createdInvocationIds.push(item.id);
       if (selection.targetIdentifier) createdInvocationTargetBindings.push({
         invocationItemId: item.id,
@@ -807,6 +809,7 @@ export class LevelUpRulesService {
     });
     const nativeChoiceResult = await NativeItemChoiceService.apply(draft, cls, registry, formData, Number(state.targetClassLevel));
     deleted += nativeChoiceResult.deleted;
+    await this.#readyLearnedSpells(draft);
     // After the spells and features above, so that a trait never satisfies one of
     // their prerequisites, and before the audits below, which cover its grants.
     const sourceFeatItemIds = await SourceFeatChoiceService.apply(draft, registry, formData);
@@ -913,6 +916,7 @@ export class LevelUpRulesService {
   static async autoCompleteIfEmpty(sourceActor, draft, registry) {
     const context = await this.buildContext(sourceActor, draft, registry);
     if (!context.noAdditionalWork) return false;
+    await this.#readyLearnedSpells(draft);
     await LevelUpDraftManager.setState(draft, {
       additionalChoices: {},
       additionalComplete: true,
@@ -920,6 +924,39 @@ export class LevelUpRulesService {
       step: "review"
     });
     return true;
+  }
+
+  /**
+   * Spells of a class that learns them, such as Bard, Sorcerer and Warlock, which are off on the
+   * sheet. These classes prepare nothing: what they learned is always ready. A class whose rules
+   * Character Builder could not read is left alone.
+   */
+  static #unreadyLearnedSpells(actor) {
+    return actor.items.filter(cls => cls.type === "class").flatMap(cls => {
+      const rules = SpellcastingRulesService.forClass(cls);
+      if (rules?.access !== "limited" || rules.source === "default") return [];
+      const spells = PreparedSpellLimitService.ordinaryClassSpells(actor, cls)
+        .filter(item => Number(item.system?.prepared ?? 0) === SpellPreparationPolicyService.UNPREPARED);
+      return spells.map(item => ({ item, cls }));
+    });
+  }
+
+  /** Turns them on again, never above the number that the class has at its level. */
+  static async #readyLearnedSpells(draft) {
+    const free = new Map();
+    const updates = this.#unreadyLearnedSpells(draft).filter(({ cls }) => {
+      const places = free.get(cls.id) ?? PreparedSpellLimitService.maxPrepared(cls) - PreparedSpellLimitService.normalPreparedSpells(draft, cls).length;
+      free.set(cls.id, places - 1);
+      return places > 0;
+    }).map(({ item }) => ({ _id: item.id, "system.prepared": SpellPreparationPolicyService.PREPARED }));
+    if (updates.length) await draft.updateEmbeddedDocuments("Item", updates, { characterBuilderLevelUp: true });
+  }
+
+  /** For the Review: the learned spells that were off on the character and are ready on the draft. */
+  static readiedSpells(sourceActor, draft) {
+    return this.#unreadyLearnedSpells(sourceActor)
+      .filter(({ item }) => Number(draft.items.get(item.id)?.system?.prepared ?? 0) !== SpellPreparationPolicyService.UNPREPARED && draft.items.get(item.id))
+      .map(({ item, cls }) => ({ id: item.id, name: item.name, img: item.img, className: cls.name }));
   }
 
   static #modelFor(cls) {
@@ -1019,7 +1056,8 @@ export class LevelUpRulesService {
     };
   }
 
-  static async #invocationContext(draft, cls, registry, stateChoices, pendingCantripOptions = [], selectedPendingCantrips = null) {
+  /** The target cantrips come later, once the choices of Pact of the Tome are known. */
+  static async #invocationContext(draft, cls, registry, stateChoices) {
     const feature = draft.items.find(item => item.type === "feat"
       && String(item.system?.identifier ?? "").toLowerCase() === "eldritch-invocations");
     const owner = feature ?? cls;
@@ -1123,11 +1161,6 @@ export class LevelUpRulesService {
       };
     }).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
 
-    const targetCantrips = await this.#eligibleWarlockCantrips(
-      draft,
-      pendingCantripOptions,
-      selectedPendingCantrips ?? new Set(stateChoices.cantrips ?? [])
-    );
     const selected = stateChoices.invocationSelections ?? [];
     const savedSelections = Array.from({ length: count }, (_, index) => selected[index]?.uuid)
       .map(uuid => options.find(option => option.uuid === uuid));
@@ -1183,8 +1216,8 @@ export class LevelUpRulesService {
       options,
       levelGroups: this.#groupInvocationOptions(options),
       slots,
-      targetCantrips,
-      targetRows: this.#invocationTargetRows(draft, existing, targetCantrips, stateChoices.invocationTargets ?? {}),
+      targetCantrips: [],
+      targetRows: [],
       targetClassLevel: Number(state.targetClassLevel),
       replacement: {
         available: allowReplacement && existing.length > 0,
@@ -1316,7 +1349,8 @@ export class LevelUpRulesService {
       };
       candidate.rules ??= targetRules(document).join("|");
       candidate.uuid ??= option.uuid;
-      candidate.pendingSelectable = true;
+      // The Book of Shadows can take any cantrip, so its options are targets only once they are chosen.
+      candidate.pendingSelectable ||= option.pendingChannel !== TOME_CHANNEL;
       candidate.pendingSelected = selectedPending.has(option.identifier);
       candidate.pendingChannels = [...new Set([
         ...(candidate.pendingChannels ?? []),
@@ -1346,6 +1380,7 @@ export class LevelUpRulesService {
     add(item.getFlag(MODULE_ID, "pactOfTheTomeSelection")?.invocationItemId);
     add(item.getFlag(MODULE_ID, "featureGrantedSpell")?.featureItemId);
     add(item.getFlag(MODULE_ID, "featureAcquisition")?.featureItemId);
+    add(String(item.getFlag("dnd5e", "advancementOrigin") ?? "").split(".")[0]);
     for (const owner of item.getFlag(MODULE_ID, "featureSpellOwners") ?? []) {
       add(owner?.ownerItemId);
       add(owner?.featureItemId);
@@ -1354,7 +1389,7 @@ export class LevelUpRulesService {
   }
 
   static #spellClassIdentifier(item, draft, seen = new Set()) {
-    if (independentSource(item, draft)) return null;
+    if (isCastCopy(item) || independentSource(item, draft)) return null;
     const explicit = item.getFlag(MODULE_ID, "classSpellAccess")?.classIdentifier
       ?? item.getFlag(MODULE_ID, "classIdentifier")
       ?? item.getFlag(MODULE_ID, "levelUpSpell")?.classIdentifier
@@ -1482,7 +1517,7 @@ export class LevelUpRulesService {
   static #placedSpells(draft, classIdentifier, pool, { learned = false } = {}) {
     const listed = new Set(pool.map(option => option.identifier));
     return draft.items.filter(item => {
-      if (item.type !== "spell" || Number(item.system?.level ?? 0) < 1 || PreparedSpellLimitService.isExcludedGrant(item)) return false;
+      if (item.type !== "spell" || Number(item.system?.level ?? 0) < 1 || isCastCopy(item) || PreparedSpellLimitService.isExcludedGrant(item)) return false;
       if (["innate", "atwill"].includes(String(item.system?.method ?? ""))) return false;
       if (!learned && Number(item.system?.prepared ?? 0) !== SpellPreparationPolicyService.PREPARED) return false;
       const owner = this.#spellClassIdentifier(item, draft);
@@ -1834,7 +1869,9 @@ export class LevelUpRulesService {
         && this.#spellClassIdentifier(recorded, draft) === "warlock" ? recorded : null);
       return {
         id: item.id, name: item.name, img: item.img, identifier, requirement: requirements[identifier], stale: !current,
-        currentItemId: current?.id ?? "", currentIdentifier: current?.system?.identifier ?? "", currentName: current?.name ?? "",
+        currentItemId: current?.id ?? "", currentProviderItemIds: current ? this.#spellProviderItemIds(current) : [],
+        currentAcquisition: current ? WarlockProjectedCantripService.serializeAcquisitions([{ itemId: current.id, providerItemIds: this.#spellProviderItemIds(current) }]) : "",
+        currentIdentifier: current?.system?.identifier ?? "", currentName: current?.name ?? "",
         selected: saved[item.id] ?? "",
         options: targetCantrips.filter(cantrip => cantrip.rules?.split("|").includes(identifier))
       };
@@ -2015,7 +2052,7 @@ export class LevelUpRulesService {
     return created.map(item => item.id);
   }
 
-  static async #createInvocation(draft, cls, context, selection, state, registry) {
+  static async #createInvocation(draft, cls, context, selection, state, registry, laterCantrips = []) {
     const option = context.options.find(row => row.uuid === selection.uuid);
     if (!option) throw new Error("The selected Eldritch Invocation is no longer available.");
     const document = await fromUuid(option.uuid);
@@ -2053,7 +2090,8 @@ export class LevelUpRulesService {
     const target = option.targetCantrip
       ? draft.items.find(candidate => candidate.type === "spell" && candidate.system?.identifier === selection.targetIdentifier)
       : null;
-    if (option.targetCantrip && !target) {
+    // The cantrips of a new Pact of the Tome come after its Invocation, and the target is written then.
+    if (option.targetCantrip && !target && !laterCantrips.includes(selection.targetIdentifier)) {
       throw new Error(`The target cantrip for ${option.name} was not found after spell selections were applied.`);
     }
 

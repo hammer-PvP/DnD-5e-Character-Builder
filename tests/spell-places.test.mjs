@@ -16,6 +16,7 @@ const { SourceRegistry } = await import("../scripts/services/source-registry.mjs
 const { LevelUpRulesService: Rules } = await import("../scripts/services/level-up-rules-service.mjs");
 const { LevelUpDraftManager } = await import("../scripts/services/level-up-draft-manager.mjs");
 const { AdvancementChoiceAnnotationService: Badges } = await import("../scripts/services/advancement-choice-annotation-service.mjs");
+const { PreparedSpellLimitService: Limit } = await import("../scripts/services/prepared-spell-limit-service.mjs");
 const { targetRules } = await import("../scripts/services/invocation-targets.mjs");
 
 const NAMES = ["ash", "bog", "clay", "dew", "elm", "fog", "gale", "hail"];
@@ -28,7 +29,7 @@ Object.assign(registry, { spellListCandidates: () => LIST, preferOptions: rows =
 const sheet = (identifier, level, spells) => actor([item({ id: "class1", type: "class", name: identifier, system: { identifier, levels: level,
   spellcasting: { progression: "full", ability: "wis" },
   advancement: { scale: { _id: "scale", type: "ScaleValue", configuration: { identifier: "max-prepared", scale: { 1: { value: 2 }, 2: { value: 3 }, 3: { value: 4 } } } } } } }),
-...spells.map(([name, prepared, extra = {}]) => item({ id: name, type: "spell", name, effects: [],
+...spells.map(([name, prepared, extra = {}, flags = {}]) => item({ id: name, type: "spell", name, effects: [], flags,
   system: { identifier: name, level: 1, prepared, method: "spell", sourceItem: `class:${identifier}`, ...extra } }))]);
 const context = async (identifier, spells, state = {}) => {
   const original = LevelUpDraftManager.getState;
@@ -56,6 +57,40 @@ test("an Always Prepared spell holds no place, and a spell of an old sheet witho
   const [first, second, third, ...rest] = WHOLE_LIST(3);
   assert.equal((await context("cleric", [[first[0], 2], second, third, ...rest])).spellCount, 2);
   assert.equal((await context("cleric", [[first[0], 1, { sourceItem: "" }], second, third, ...rest])).spellCount, 1);
+});
+
+/** What D&D5e keeps on the Actor for a feature that casts a spell. */
+const castCopy = (name, identifier, prepared = 0) => [name, prepared, { sourceItem: "feat:old-gift", classIdentifier: identifier }, { dnd5e: { cachedFor: ".Item.gift.Activity.cast" } }];
+
+test("the hidden copy that a feature casts is not a spell of the class", async () => {
+  for (const identifier of ["bard", "warlock", "druid"]) {
+    const { spellCount, replacement } = await context(identifier, [...WHOLE_LIST(3).slice(0, 3), castCopy("hail", identifier)]);
+    assert.equal(spellCount, 1, identifier);
+    assert.ok(!replacement.existing.some(row => row.name === "hail"), identifier);
+  }
+  const { spellGroups } = await context("bard", [...WHOLE_LIST(3).slice(0, 3), castCopy("hail", "bard")]);
+  assert.equal(spellGroups.flatMap(group => group.items).find(option => option.identifier === "hail").disabled, false);
+  const druid = sheet("druid", 3, [castCopy("hail", "druid")]);
+  assert.deepEqual(Limit.ordinaryClassSpells(druid, druid.items[0]), []);
+});
+
+test("a learned spell that is off on the sheet becomes ready again, never above the limit", async () => {
+  const level = async (identifier, spells) => {
+    const [source, draft] = [sheet(identifier, 2, spells), sheet(identifier, 3, spells)];
+    draft.updateEmbeddedDocuments = async (_type, updates) => { for (const update of updates) draft.items.get(update._id).system.prepared = update["system.prepared"]; };
+    const original = [Rules.buildContext, LevelUpDraftManager.setState];
+    Rules.buildContext = async () => ({ noAdditionalWork: true });
+    LevelUpDraftManager.setState = async () => {};
+    try { await Rules.autoCompleteIfEmpty(source, draft, registry); }
+    finally { [Rules.buildContext, LevelUpDraftManager.setState] = original; }
+    return Rules.readiedSpells(source, draft).map(row => row.name);
+  };
+  for (const identifier of ["bard", "sorcerer", "warlock"]) {
+    assert.deepEqual(await level(identifier, [["ash", 1], ["bog", 0], castCopy("hail", identifier)]), ["bog"], identifier);
+    assert.deepEqual(await level(identifier, [["ash", 1], ["bog", 1], ["clay", 1], ["dew", 1], ["elm", 0]]), [], identifier);
+  }
+  // These classes choose what they prepare, so a spell that is off stays off.
+  for (const identifier of ["cleric", "druid", "wizard", "paladin"]) assert.deepEqual(await level(identifier, [["ash", 1], ["bog", 0]]), [], identifier);
 });
 
 test("only a class that prepares after a Long Rest may leave places empty", async () => {

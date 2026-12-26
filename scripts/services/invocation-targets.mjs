@@ -36,7 +36,10 @@ export function targetRules(item) {
 export function invocationRetargets(targetRows, formData, { removeInvocationId, removeCantripId, pendingCantripIdentifiers }) {
   const retargets = new Map();
   const rows = (targetRows ?? []).filter(row => row.id !== removeInvocationId);
-  const lost = rows.filter(row => row.stale || removeCantripId && row.currentItemId === removeCantripId);
+  // The cantrip leaves by its own swap, or together with the Invocation that brought it.
+  const lost = rows.filter(row => row.stale || !WarlockProjectedCantripService.acquisitionSurvives({
+    itemId: row.currentItemId, providerItemIds: row.currentProviderItemIds
+  }, { removeInvocationId, removeCantripId }));
   for (const row of lost) {
     const identifier = String(formData.get(`levelUp.invocationTarget.${row.id}`) ?? "");
     const taken = new Set(rows.filter(other => other !== row && other.identifier === row.identifier)

@@ -654,7 +654,7 @@
         </div>
       </article>
       {{/if}}
-      {{> "modules/dnd5e-character-builder/templates/partials/invocation-targets.hbs" targetRows=rules.invocations.targetRows}}
+      <div data-invocation-retarget-place="cantrip">{{> "modules/dnd5e-character-builder/templates/partials/invocation-targets.hbs" targetRows=rules.invocations.targetRows}}</div>
       {{#each rules.nativeChoices.cantripSwaps}}{{> "modules/dnd5e-character-builder/templates/partials/native-swap.hbs"}}{{/each}}
       </section>
       {{/if}}
@@ -1080,6 +1080,7 @@
             </select>
           </label>
         </div>
+        <div data-invocation-retarget-place="invocation">{{#unless rules.hasCantripSwap}}{{> "modules/dnd5e-character-builder/templates/partials/invocation-targets.hbs" targetRows=rules.invocations.targetRows}}{{/unless}}</div>
         <button type="button" class="cb-invocation-detail-card" data-action="open-document" data-invocation-detail disabled>
           <span data-invocation-detail-placeholder><i class="fa-solid fa-book-open"></i> Select an Invocation to view its source details.</span>
           <span class="cb-invocation-detail-content" data-invocation-detail-content hidden><img src="icons/svg/book.svg" alt=""><span><strong data-invocation-detail-name></strong><small data-invocation-detail-meta></small></span><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
@@ -1169,6 +1170,19 @@
                 {{#if normalSelectionReleased}}<small>Its previous normal spell choice was released.</small>{{/if}}
               </span>
             </article>
+            {{/each}}
+          </div>
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if review.readiedSpells.length}}
+      <section class="cb-review-diff">
+        <div>
+          <h3>Learned Spells Ready Again <span>{{review.readiedSpells.length}}</span></h3>
+          <div class="cb-review-item-list">
+            {{#each review.readiedSpells}}
+            <article><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>It was off on the sheet. A spell that {{className}} learned is always ready to cast.</small></span></article>
             {{/each}}
           </div>
         </div>

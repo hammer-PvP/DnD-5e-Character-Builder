@@ -166,6 +166,17 @@ test("an Invocation asks for a new target only when it loses its cantrip", () =>
   assert.deepEqual(read(rows, {}, { ...swap, removeInvocationId: "burn" }), []);
 });
 
+test("a cantrip that leaves with the Invocation that brought it also asks for a new target", () => {
+  const options = [{ identifier: "spark", acquisitions: [{ itemId: "item-spark", providerItemIds: ["book"] }] }, own("frost", "item-frost")];
+  const rows = [{ ...row("burn", "agonizing-blast", "spark", options), currentProviderItemIds: ["book"] }];
+  assert.deepEqual(read(rows, {}, { removeInvocationId: "other" }), []);
+  assert.throws(() => read(rows, {}, { removeInvocationId: "book" }), /Choose the cantrip that burn improves now/);
+  assert.throws(() => read(rows, { burn: "spark" }, { removeInvocationId: "book" }), /not an eligible/);
+  assert.deepEqual(read(rows, { burn: "frost" }, { removeInvocationId: "book" }), [["burn", "frost"]]);
+  const alone = [{ ...rows[0], options: options.slice(0, 1) }];
+  assert.deepEqual(read(alone, {}, { removeInvocationId: "book" }), [["burn", ""]]);
+});
+
 test("without another eligible cantrip the swap goes on, and a later level may give the target", () => {
   assert.deepEqual(read([row("burn", "agonizing-blast", "spark", [own("spark", "item-spark")])], {}, { removeCantripId: "item-spark" }), [["burn", ""]]);
   const stale = [row("burn", "agonizing-blast", null, [own("frost", "item-frost")])];
