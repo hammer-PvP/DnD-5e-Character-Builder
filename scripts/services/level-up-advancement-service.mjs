@@ -1,6 +1,6 @@
 import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
 import { validateHunterChoice, prepareHunterChoice, hunterGrant, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, invalidListGrant } from "./warcraft-progression-service.mjs";
-import { CreationChoiceSession } from "./creation-choice-service.mjs";
+import { CreationChoiceService, CreationChoiceSession } from "./creation-choice-service.mjs";
 import { CreationPlanService } from "./creation-plan-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -281,6 +281,7 @@ export class LevelUpAdvancementService {
     await AdvancementService.dedupe(draft, { beforeItemIds });
     const integrityResult = await ItemGrantIntegrityService.reconcile(draft, registry, { context: "levelUp", state, recoveryActor });
     await FeatureSpellOwnershipService.reconcile(draft, integrityResult, state);
+    await CreationChoiceService.alignSpellAbilities(draft, beforeItemIds);
     await NativeAdvancementSupportService.validate(draft, { state, beforeItemIds, workflow: "Class Progression", deferred });
     AdvancementCompletionGateService.assertItemPrerequisites(draft, baseline);
     await AdvancementChoiceAnnotationService.refresh(draft, { state: LevelUpDraftManager.getState(draft) });

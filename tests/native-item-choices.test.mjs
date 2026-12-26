@@ -254,7 +254,7 @@ test("an open spell choice of a feature reads its spell list", async () => {
 });
 
 test("a half-filled swap says what is missing", async () => {
-  const { swapReason } = await import("../scripts/utils/swap-reason.mjs");
+  const { swapReason } = await import("../scripts/utils/level-up-form.mjs");
   const none = { value: "", textContent: "No replacement" };
   assert.equal(swapReason(none, none), "");
   assert.equal(swapReason({ value: "a" }, { value: "b" }), "");

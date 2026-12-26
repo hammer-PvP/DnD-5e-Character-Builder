@@ -7,6 +7,10 @@
       <small role="status" aria-live="polite"></small>
     </div>
   {{/inline}}
+  {{!-- The title of a block: the picture of what gives the choice, and the text beside it. --}}
+  {{#*inline "cbBlockTitle"}}
+    <div class="cb-block-title">{{#if img}}<img src="{{img}}" alt="">{{/if}}<div>{{> @partial-block}}</div></div>
+  {{/inline}}
   {{#if commitDialog.open}}
   <div class="cb-commit-transaction-backdrop" aria-hidden="false">
     <section class="cb-commit-transaction-dialog {{commitDialog.mode}}" role="dialog" aria-modal="true" aria-labelledby="cb-commit-title" tabindex="-1">
@@ -194,7 +198,10 @@
       </div>
 
       <section class="cb-level-hp {{#if state.hpResult}}complete{{/if}}" aria-label="Hit Points">
-        <h3>Hit Points<small>{{#if state.hpResult}}{{hpSummary}}{{else}}Choose one{{/if}}</small></h3>
+        <header>
+          <div class="cb-block-title"><i class="fa-solid fa-heart-pulse"></i><div><h3>Hit Points</h3><p>Choose how this level adds to your maximum.</p></div></div>
+          <strong>{{#if state.hpResult}}<i class="fa-solid fa-circle-check"></i> {{hpSummary}}{{else}}Choose one{{/if}}</strong>
+        </header>
         {{#each hpMethods}}
         <button type="button" class="{{#if selected}}selected{{/if}}" data-action="resolve-hp" data-method="{{id}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if ../busy}}disabled{{/if}}>
           <i class="{{icon}}"></i>
@@ -254,7 +261,7 @@
       <div data-screen="features" {{#unless (dnd5eCharacterBuilderEq choices.screen "features")}}class="cb-off-screen"{{/unless}}>
       {{#if rules.invocations.count}}
       <section class="cb-choice-section cb-invocation-section" data-invocation-selection-section data-required="{{rules.invocations.count}}" data-target-class-level="{{rules.invocations.targetClassLevel}}">
-        <header class="cb-choice-section-header"><div><h3>Eldritch Invocations</h3><p>{{rules.invocations.note}}</p></div><strong data-invocation-count>0 / {{rules.invocations.count}}</strong></header>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.invocations.img}}<h3>Eldritch Invocations</h3><p>{{rules.invocations.note}}</p>{{/cbBlockTitle}}<strong data-invocation-count>0 / {{rules.invocations.count}}</strong></header>
         {{#each rules.invocations.slots}}
         <div class="cb-invocation-slot" data-invocation-slot="{{index}}">
           <div class="cb-invocation-control-grid">
@@ -298,7 +305,7 @@
 
       {{#if rules.invocations.replacement.available}}
       <section class="cb-choice-section cb-invocation-section" data-invocation-replacement data-target-class-level="{{rules.invocations.targetClassLevel}}">
-        <h3>Optional Invocation Replacement</h3>
+        {{#> cbBlockTitle img=rules.invocations.img}}<h3>Optional Invocation Replacement</h3>{{/cbBlockTitle}}
         <div class="cb-replacement-row invocation">
           <label>Replace
             <select name="levelUp.replaceInvocation.remove">
@@ -351,7 +358,7 @@
         {{/if}}
       {{#each rules.features.optionSections}}
       <section class="cb-choice-section cb-managed-select-section" data-managed-select-section>
-        <h3>{{title}}</h3><p>{{note}}</p>
+        {{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
         <label>{{title}}
           <select name="levelUp.featureOption.{{id}}" data-managed-required-select required>
             <option value="">Choose an option</option>
@@ -363,7 +370,7 @@
 
       {{#if rules.features.land.required}}
         <section class="cb-choice-section cb-managed-select-section cb-land-selection" data-managed-select-section data-land-selection>
-          <h3>Circle of the Land</h3><p>{{rules.features.land.note}}</p>
+          {{#> cbBlockTitle img=rules.features.land.img}}<h3>Circle of the Land</h3><p>{{rules.features.land.note}}</p>{{/cbBlockTitle}}
           <label>Land
             <select name="levelUp.land" data-managed-required-select data-land-select required>
               <option value="">Choose a land</option>
@@ -401,10 +408,7 @@
         data-target-level="{{rules.metamagic.targetLevel}}"
         data-required="{{rules.metamagic.count}}">
         <header class="cb-choice-section-header">
-          <div>
-            <h3>New Metamagic Options</h3>
-            <p>{{rules.metamagic.note}}</p>
-          </div>
+          {{#> cbBlockTitle img=rules.metamagic.img}}<h3>New Metamagic Options</h3><p>{{rules.metamagic.note}}</p>{{/cbBlockTitle}}
           <strong data-managed-selection-count>{{rules.metamagic.selectedCount}} / {{rules.metamagic.count}}</strong>
         </header>
         {{#each rules.metamagic.groups}}
@@ -447,8 +451,8 @@
         data-metamagic-replacement
         data-target-level="{{rules.metamagic.targetLevel}}"
         data-optional-pair>
-        <h3>Optional Metamagic Replacement</h3>
-        <p>Replace one Metamagic option you know with one you do not know. New choices made above are also excluded.</p>
+        {{#> cbBlockTitle img=rules.metamagic.img}}<h3>Optional Metamagic Replacement</h3>
+        <p>Replace one Metamagic option you know with one you do not know. New choices made above are also excluded.</p>{{/cbBlockTitle}}
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceMetamagic.remove" data-optional-pair-remove data-metamagic-replace-remove>
@@ -529,7 +533,7 @@
 
       {{#if rules.features.wildShape.count}}
       <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{rules.features.wildShape.count}}">
-        <header class="cb-choice-section-header"><div><h3>Known Wild Shape Forms</h3><p>{{rules.features.wildShape.note}}</p></div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.features.wildShape.img}}<h3>Known Wild Shape Forms</h3><p>{{rules.features.wildShape.note}}</p>{{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search Beast forms"}}
           <strong data-managed-selection-count>{{rules.features.wildShape.selectedCount}} / {{rules.features.wildShape.count}}</strong></header>
         {{#each rules.features.wildShape.groups}}
@@ -557,7 +561,7 @@
 
       {{#if choices.gained.length}}
       <section class="cb-choice-section">
-        <header class="cb-choice-section-header"><div><h3>You gained</h3><p>These spells came with the level. There is nothing to choose for them.</p></div></header>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.classImg}}<h3>You gained</h3><p>These spells came with the level. There is nothing to choose for them.</p>{{/cbBlockTitle}}</header>
         <div class="cb-gives-tiles">
           {{#each choices.gained}}<button type="button" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{text}}</small></span></button>{{/each}}
         </div>
@@ -566,7 +570,7 @@
       {{#if rules.features.land.required}}
       {{#each rules.features.land.gains}}
       <section class="cb-choice-section" data-land-gain="{{value}}" hidden>
-        <header class="cb-choice-section-header"><div><h3>You gained: {{label}} spells</h3><p>From the land that you chose in Class Features. They are always prepared.</p></div></header>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=../rules.features.land.img}}<h3>You gained: {{label}} spells</h3><p>From the land that you chose in Class Features. They are always prepared.</p>{{/cbBlockTitle}}</header>
         <div class="cb-gives-tiles">
           {{#each spells}}<button type="button" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}</small></span></button>{{/each}}
         </div>
@@ -581,7 +585,7 @@
         {{/if}}
       {{#if rules.invocations.advancementId}}
       <section class="cb-choice-section cb-invocation-section" data-invocation-targets hidden>
-        <h3>Invocation Cantrips</h3><p>Choose the Warlock cantrip that each Invocation improves. A cantrip that you gain in this Level Up can be chosen after you mark it below.</p>
+        {{#> cbBlockTitle img=rules.invocations.img}}<h3>Invocation Cantrips</h3><p>Choose the Warlock cantrip that each Invocation improves. A cantrip that you gain in this Level Up can be chosen after you mark it below.</p>{{/cbBlockTitle}}
         {{#each rules.invocations.slots}}
         <label class="cb-invocation-target" data-invocation-target-row="{{index}}" hidden><span>Which cantrip does <strong data-invocation-target-name></strong> improve?</span>
               <select name="levelUp.invocation.{{index}}.target" data-invocation-target-select>
@@ -640,7 +644,7 @@
 
       {{#if rules.cantripCount}}
       <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.cantripCount}}">
-        <header class="cb-choice-section-header"><div><h3>Choose {{rules.cantripCount}} Cantrip{{#unless (dnd5eCharacterBuilderEq rules.cantripCount 1)}}s{{/unless}}</h3><p>Cantrips are Spell Level 0.</p></div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}<h3>Choose {{rules.cantripCount}} Cantrip{{#unless (dnd5eCharacterBuilderEq rules.cantripCount 1)}}s{{/unless}}</h3><p>Cantrips are Spell Level 0.</p>{{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search cantrips"}}
           <strong data-selection-count>{{rules.selectedCantripCount}} / {{rules.cantripCount}}</strong></header>
         {{#each rules.cantripLevelGroups}}
@@ -670,7 +674,7 @@
 
       {{#if rules.hasSpellSelection}}
       <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}" {{#unless (dnd5eCharacterBuilderEq rules.model "spellbook")}}data-bonus-owner="{{rules.preparationBonus.ownerId}}" data-bonus-count="{{rules.preparationBonus.conditional}}"{{/unless}} {{#if rules.isFullListPreparationIncrease}}{{#if rules.placesAreOptional}}data-open-places-allowed{{/if}}{{/if}}>
-        <header class="cb-choice-section-header"><div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}
           <h3>{{#if rules.isFullListPreparationIncrease}}Prepare{{else if (dnd5eCharacterBuilderEq rules.model "spellbook")}}Add{{else}}Learn{{/if}} {{#if rules.spellCount}}{{rules.spellCount}} {{/if}}{{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.spellCount 1)}}s{{/unless}}{{#if (dnd5eCharacterBuilderEq rules.model "spellbook")}} to the Book{{/if}}</h3>
           <p>{{#if rules.isFullListPreparationIncrease}}Your sheet has the whole {{rules.className}} list. These are the free places among the spells that you prepare at this level{{#if rules.preparedLimit}} ({{rules.preparedLimit}} in all){{/if}}. Spells that you already prepared stay prepared.{{#if rules.placesAreOptional}} You can change them after a Long Rest.{{/if}}{{else if (dnd5eCharacterBuilderEq rules.model "spellbook")}}The new spells go into your spellbook. Each spell can fill only one choice during this Level Up.{{else}}A learned spell is always ready to cast. Each spell can fill only one choice during this Level Up.{{/if}}</p>
           {{#unless (dnd5eCharacterBuilderEq rules.model "spellbook")}}
@@ -678,7 +682,7 @@
           {{#if rules.preparationBonus.conditional}}<p>Choose {{rules.preparationBonus.conditional}} more if the feat's prepared-spell bonus goes to this class.</p>{{/if}}
           {{#if rules.releasedPreparedSpellCount}}<p>{{rules.releasedPreparedSpellCount}} spell{{#if (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}} is{{else}}s are{{/if}} now Always Prepared by a feature and no longer hold{{#if (dnd5eCharacterBuilderEq rules.releasedPreparedSpellCount 1)}}s{{/if}} a place.</p>{{/if}}
           {{/unless}}
-        </div>
+        {{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search spells"}}
           <strong data-selection-count>{{rules.selectedSpellCount}} / {{rules.spellCount}}</strong></header>
         {{#each rules.spellLevelGroups}}
@@ -708,7 +712,7 @@
 
       {{#if rules.savant.count}}
       <section data-choice-list class="cb-choice-section cb-savant-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.savant.count}}">
-        <header class="cb-choice-section-header"><div><h3>{{rules.savant.schoolName}} Savant</h3><p>{{rules.savant.note}}</p></div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.savant.img}}<h3>{{rules.savant.schoolName}} Savant</h3><p>{{rules.savant.note}}</p>{{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search Savant spells"}}
           <strong data-selection-count>{{rules.savant.selectedCount}} / {{rules.savant.count}}</strong></header>
         {{#each rules.savant.levelGroups}}
@@ -738,11 +742,11 @@
 
       {{#if rules.preparation.active}}
       <section data-choice-list class="cb-choice-section cb-spell-preparation-section" data-spell-preparation-section data-required="{{rules.preparation.places}}" data-bonus-owner="{{rules.preparationBonus.ownerId}}" data-bonus-count="{{rules.preparationBonus.conditional}}" data-open-places-allowed>
-        <header class="cb-choice-section-header"><div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}
           <h3>Prepare {{#if rules.preparation.places}}{{rules.preparation.places}} {{/if}}{{rules.className}} Spell{{#unless (dnd5eCharacterBuilderEq rules.preparation.places 1)}}s{{/unless}}</h3>
           <p>These are the free places among the spells that you prepare at this level{{#if rules.preparedLimit}} ({{rules.preparedLimit}} in all){{/if}}. Choose from your spellbook; a spell added above appears here too. Spells that you already prepared stay prepared. You can change them after a Long Rest.</p>
           {{#if rules.preparationBonus.conditional}}<p>Choose {{rules.preparationBonus.conditional}} more if the feat's prepared-spell bonus goes to this class.</p>{{/if}}
-        </div>
+        {{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search your spellbook"}}
           <strong data-selection-count>{{rules.preparation.selectedCount}} / {{rules.preparation.places}}</strong></header>
         {{#each rules.preparation.levelGroups}}
@@ -776,7 +780,7 @@
 
       {{#each rules.features.spellSections}}
       <section data-choice-list class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
-        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search spells"}}
           <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
         {{#each levelGroups}}
@@ -804,7 +808,7 @@
 
       {{#each rules.features.targetSpellSections}}
       <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
-        <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
           {{> cbLevelSearch placeholder="Search target spells"}}
           <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
         <div class="cb-choice-grid">
@@ -824,8 +828,8 @@
 
       {{#if rules.automaticCount}}
       <section class="cb-choice-section">
-        <h3>Automatic Class-List Access</h3>
-        <p>{{rules.automaticCount}} newly accessible leveled spell{{#unless (dnd5eCharacterBuilderEq rules.automaticCount 1)}}s{{/unless}} will be added without consuming a learned/prepared-spell choice.</p>
+        {{#> cbBlockTitle img=rules.spellImg}}<h3>Automatic Class-List Access</h3>
+        <p>{{rules.automaticCount}} newly accessible leveled spell{{#unless (dnd5eCharacterBuilderEq rules.automaticCount 1)}}s{{/unless}} will be added without consuming a learned/prepared-spell choice.</p>{{/cbBlockTitle}}
         <details data-choice-list>
           <summary>Show automatic spells</summary>
           {{> cbLevelSearch placeholder="Search automatic spells"}}
@@ -848,7 +852,7 @@
 
       {{#if rules.replacement.available}}
       <section class="cb-choice-section">
-        <h3>Optional Spell Replacement</h3>
+        {{#> cbBlockTitle img=rules.spellImg}}<h3>Optional Spell Replacement</h3>{{/cbBlockTitle}}
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceSpell.remove">
@@ -869,8 +873,8 @@
 
       {{#if rules.hasCantripSwap}}
       <section class="cb-choice-section cb-cantrip-swaps">
-        <h3>Swap Cantrips</h3>
-        <p>Optional. Each row names what allows the swap. Leave both lists blank to keep what you have.</p>
+        {{#> cbBlockTitle img=rules.classImg}}<h3>Swap Cantrips</h3>
+        <p>Optional. Each row names what allows the swap. Leave both lists blank to keep what you have.</p>{{/cbBlockTitle}}
       {{#if rules.cantripReplacement.available}}
       <article class="cb-cantrip-swap" data-optional-pair>
         <header><strong>{{rules.cantripReplacement.reason}}</strong><small>{{rules.cantripReplacement.note}}</small></header>
@@ -908,7 +912,7 @@
       {{#each rules.features.replacementSections}}
       {{#if available}}
       <section class="cb-choice-section" data-feature-replacement data-same-level="{{sameLevel}}">
-        <h3>{{title}}</h3><p>{{note}}</p>
+        {{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.featureReplace.{{id}}.remove" data-feature-replace-remove>

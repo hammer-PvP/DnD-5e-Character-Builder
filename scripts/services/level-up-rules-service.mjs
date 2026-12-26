@@ -375,6 +375,8 @@ export class LevelUpRulesService {
 
     const sourceFeats = await SourceFeatChoiceService.buildContext(draft, registry);
     const nativeChoices = await NativeItemChoiceService.buildContext(draft, cls, registry, newClassLevel);
+    this.#addBlockImages(draft, cls, [savant, invocations, metamagic, features.wildShape, features.land, ...features.spellSections,
+      ...features.targetSpellSections, ...features.replacementSections, ...features.optionSections]);
     const hasChoices = Boolean(spellListIssue) || sourceFeats.active || nativeChoices.active || cantripCount > 0 || spellCount > 0 || preparation.active || savant.count > 0 || invocations.count > 0
       || replacement.available || cantripReplacement.available || invocations.replacement.available || features.hasChoices
       || pactOfTheTome.visible || metamagic.active;
@@ -398,6 +400,8 @@ export class LevelUpRulesService {
 
     return {
       className: cls.name,
+      classImg: cls.img,
+      spellImg: preparationOwner.img,
       classIdentifier: identifier,
       oldClassLevel,
       newClassLevel,
@@ -2357,6 +2361,11 @@ export class LevelUpRulesService {
     }
     for (const key of keys) this.#flattenPlain(value[key], prefix ? `${prefix}.${key}` : key, output);
     return output;
+  }
+
+  /** The title of a block shows the item that gives its choice. Without one, it shows the class. */
+  static #addBlockImages(draft, cls, blocks) {
+    for (const block of blocks) block.img = (draft.items.get(block.featureItemId ?? block.advancementOwnerId) ?? cls).img;
   }
 
   static #emptySavantContext() {

@@ -211,7 +211,7 @@ export class NativeItemChoiceService {
       const count = row.asked || Object.keys(record.value?.added?.[ownLevel] ?? {}).length ? 0 : Number(choice.count ?? 0);
       if (count) {
         const available = options.filter(option => !option.reason).length;
-        context.sections.push({ key, title, count, kind, spell: configuration.type === "spell", items: options, field: `${FIELD}.add.${key}`,
+        context.sections.push({ key, title, img: owner.img, count, kind, spell: configuration.type === "spell", items: options, field: `${FIELD}.add.${key}`,
           note: `Choose ${plural(count, `new ${noun.toLowerCase()}`)} for level ${ownLevel}.`,
           error: available < count ? `The enabled sources offer only ${available} of the ${count} required.` : "" });
       }
@@ -220,7 +220,7 @@ export class NativeItemChoiceService {
       if (!existing.length || !options.length) continue;
       const shared = SHARED_SWAP.test(owner.system?.identifier ?? "");
       const id = shared ? "shared" : feat ? `${owner.id}.spells` : key;
-      const swap = swaps.get(id) ?? { id, kind: feat ? "Spell" : kind, spell: configuration.type === "spell", removeField: `${FIELD}.${id}.remove`, addField: `${FIELD}.${id}.with`,
+      const swap = swaps.get(id) ?? { id, img: owner.img, kind: feat ? "Spell" : kind, spell: configuration.type === "spell", removeField: `${FIELD}.${id}.remove`, addField: `${FIELD}.${id}.with`,
         cantrip: noun === "Cantrip" && !feat, reason: owner.name,
         title: shared ? "Optional Legacy Spell Swap" : feat ? `Optional Spell Swap — ${owner.name}` : `Optional ${noun} Swap${noun === title ? "" : ` — ${title}`}`,
         note: `Gaining ${ownLevel === level && !this.#isFeat(owner) ? `${cls.name} level ${level}` : `character level ${ownLevel}`} lets you swap ${shared ? "one Legacy spell for another of the same level" : feat ? "one spell of this feat for another of the same level, from the same list" : `one ${noun.toLowerCase()} for another`}. Leave it blank to keep what you have.`,

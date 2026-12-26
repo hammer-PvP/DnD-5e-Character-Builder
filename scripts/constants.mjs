@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-rc.11";
-export const MODULE_BUILD = "level-up-screens-rc11";
+export const MODULE_VERSION = "0.12.3-rc.12";
+export const MODULE_BUILD = "level-up-polish-rc12";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

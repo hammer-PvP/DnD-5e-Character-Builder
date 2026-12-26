@@ -306,6 +306,10 @@ export class CreationBuildService {
       }
     });
     if (!added) throw new Error(`${document.name} was not applied.`);
+    if (kind === "species") {
+      await CreationChoiceService.recordLaterAbilities(draft, { registry, sources: CreationPlanService.sources(state), answers: CreationPlanService.answers(state) });
+    }
+    await CreationChoiceService.alignSpellAbilities(draft);
   }
 
   static async #ensureCommon(draft) {

@@ -1,4 +1,4 @@
-# Character Builder 0.12.3-rc.11 — Complete Manual
+# Character Builder 0.12.3-rc.12 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -196,6 +196,8 @@ At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choi
 
 The shop looks for each eligible item in the enabled **Player’s Handbook (2024) → Equipment** compendium first. It falls back to **SRD 5.2 Modern → Equipment** for that item. If the PHB is unavailable, the SRD works on its own. The selected document supplies the icon, details, price and contents. Other compendiums, blueprints, magic items, healing potions and individual copies stored inside packs stay outside the shop. The shop keeps this order even if you move the SRD above the PHB in **Source Priority**.
 
+Each weapon and each container enters the inventory as an item of its own, from the shop and from the starting packages. Ammunition and other supplies stay in one stack, and so do thrown weapons that are not Light, such as a set of Javelins.
+
 If the shop is empty, ask the GM to check the two Equipment compendiums under **Configure Content Sources** and player access. You can still confirm your starting packages and keep the unspent gold. If an old cart contains a discontinued item or its price or bundle size changed, the shop flags the line. A completed purchase retains its original receipt. To submit a revised order, remove the flagged line and add the current offer if desired.
 
 The Draft receives the GM bonus immediately, adds Class and Background currency as those documents are selected, and keeps that currency even when the player does not open or purchase from the Shop.
@@ -311,7 +313,7 @@ When the cantrip that leaves is the target of **Agonizing Blast**, **Repelling B
 
 A cantrip or spell from another source can be chosen again, and the option says **Already known** with the origin. The two copies stay apart, each with its own spellcasting ability. The copy of a feat such as Fey-Touched keeps its free use. The same source never gives the same spell twice. Two classes prepare their spells separately, as the multiclass rules say.
 
-When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask. Any other feat, feature or lineage asks once, and later levels use the same answer.
+When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask. Any other feat, feature or lineage asks once, and later levels use the same answer. A lineage asks with the species, also when its data names the ability only for the spells of a later level, and a spell whose data leaves the ability out uses that answer. If Level Up still has to ask, the question is in **Spells** and names the spell. Spells that were already on the sheet are not changed.
 
 ### Subclass and its details
 

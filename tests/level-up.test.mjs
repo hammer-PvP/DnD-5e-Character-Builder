@@ -212,6 +212,12 @@ test("Class Progression asks for the feat or the scores and leaves the rest for 
     assert.deepEqual(chosen.questions.at(-1).selected, ["str"]);
     const view = await progressionView(chosen, registry);
     assert.deepEqual([view.browsers.length, view.abilities[0].left, view.complete], [1, 1, false]);
+    // A spell that the level brings asks for its ability beside the spells, so only the menu knows about it here.
+    const gift = { id: "gift", type: "ItemGrant", configuration: { items: [], spell: { ability: new Set(["dex", "wis"]) } } };
+    owner.advancement.byId.gift = { _source: gift };
+    LevelUpAdvancementService.createManager = async () => ({ manager: managerOf(clone, [gift]), classIdentifier: "lancer", hero: null });
+    const gained = await read([]);
+    assert.deepEqual([gained.questions.length, gained.screens.spells], [0, true]);
     assert.equal(listeners.size, 0);
   } finally {
     delete owner.advancement;

@@ -2344,7 +2344,9 @@
 .character-builder .cb-pact-tome-heading h3 { color: var(--cb-gold); }
 .character-builder .cb-pact-tome-heading p { margin-top: 4px; opacity: .78; }
 .character-builder .cb-pact-tome-list { margin-top: 14px; }
-.character-builder .cb-pact-tome-list > input[type="search"] { width: 100%; margin: 8px 0; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading { gap: 14px; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading h4 { margin: 0; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading > input[type="search"] { flex: 0 1 260px; margin: 0 0 0 auto; }
 .character-builder .cb-pact-tome-list .cb-spell-groups { max-height: 320px; }
 
 /* 0.9.4c — standard Character Builder commit mark */
@@ -2377,7 +2379,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 20px 24px 24px;
+  padding: 0 24px 24px;
   scrollbar-gutter: stable;
 }
 
@@ -2978,7 +2980,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px 20px 28px;
+  --cb-scroll-top: 18px;
+  padding: 0 20px 28px;
 }
 .character-builder .cb-keeper-section {
   display: flex;
@@ -3052,11 +3055,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.character-builder .cb-keeper-card-list.tall {
-  max-height: 455px;
-  overflow-y: auto;
-  padding-right: 3px;
 }
 /* Keeper selectable cards use two independent interaction zones.
    The compact left square changes selection; the full right panel opens the
@@ -4026,18 +4024,40 @@
   background: rgba(98,185,121,.08);
 }
 
-/* The active section counter remains visible while scrolling through the
-   section. The parent section bounds prevent one header from covering the next. */
-.character-builder .cb-level-up-choices-scroll > .cb-choice-section > .cb-choice-section-header {
+/* One rule for every block with a counter, in Level Up and in the Character Keeper: its
+   header stays at the top while its list scrolls, wherever the block is on the screen.
+   A sticky header stops below the padding of what scrolls, so the space above the first
+   block is an element that scrolls away and not padding. */
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll)::before { content: ""; display: block; height: var(--cb-scroll-top, 14px); }
+.character-builder .cb-level-up-choices-scroll .cb-choice-section > .cb-choice-section-header,
+.character-builder .cb-keeper-scroll .cb-keeper-section > .cb-choice-section-header,
+.character-builder .cb-keeper-scroll .cb-keeper-two-column > div > .cb-choice-section-header,
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll) .cb-pact-tome-list > .cb-inline-heading {
   position: sticky;
   top: 0;
   z-index: 5;
-  margin: -14px -14px 12px;
-  padding: 12px 14px 10px;
+  margin: 0 0 10px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--cb-border);
-  background: rgba(23,23,26,.98);
+  border-radius: 4px 4px 0 0;
+  background: rgb(23,23,26);
   box-shadow: 0 5px 10px rgba(0,0,0,.2);
 }
+.character-builder .cb-level-up-choices-scroll .cb-choice-section > .cb-choice-section-header { margin: -14px -14px 12px; padding: 12px 14px 10px; }
+/* The screen is the only thing that scrolls: these lists keep their whole height. */
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll) .cb-pact-tome-list .cb-spell-groups { max-height: none; overflow: visible; }
+.character-builder .cb-keeper-two-column .cb-choice-section-header { flex-wrap: wrap; gap: 8px; }
+.character-builder .cb-keeper-two-column .cb-choice-section-header > input[type="search"] { flex: 1 1 100%; margin: 0; }
+
+/* The title of a Level Up block: the picture of what gives the choice, and the text beside it. */
+.character-builder .cb-block-title { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.character-builder .cb-block-title > img { flex: none; width: 38px; height: 38px; border: 1px solid var(--cb-border); border-radius: 5px; object-fit: cover; }
+.character-builder .cb-block-title > div { flex: 1 1 auto; min-width: 0; align-self: center; }
+.character-builder .cb-block-title h3 { margin: 0; color: var(--cb-gold); }
+.character-builder .cb-block-title p { margin: 4px 0 0; opacity: .74; }
+.character-builder .cb-choice-section > .cb-block-title { margin-bottom: 10px; }
+.character-builder .cb-level-progression :is(.cb-level-browser-list > header, legend) .cb-block-title { align-items: center; }
+.character-builder .cb-level-progression :is(.cb-level-browser-list > header, legend) .cb-block-title > img { width: 28px; height: 28px; }
 .character-builder .cb-choice-section-header > strong,
 .character-builder [data-selection-count],
 .character-builder [data-managed-selection-count],
@@ -4124,18 +4144,6 @@
   border-color: rgba(98,185,121,.6);
   background: rgba(98,185,121,.08);
 }
-.character-builder .cb-keeper-scroll .cb-keeper-section > .cb-choice-section-header,
-.character-builder .cb-keeper-scroll .cb-keeper-two-column > div > .cb-choice-section-header {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  margin: 0 0 10px;
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--cb-border);
-  border-radius: 4px 4px 0 0;
-  background: rgba(23,23,26,.98);
-  box-shadow: 0 4px 9px rgba(0,0,0,.18);
-}
 
 /* Full grey-out means the whole unavailable card communicates one state. */
 .character-builder .cb-spell-option.duplicate-disabled,
@@ -4167,7 +4175,6 @@
 .character-builder .cb-level-up-choices-scroll,
 .character-builder .cb-keeper-actions,
 .character-builder .cb-keeper-scroll,
-.character-builder .cb-keeper-card-list.tall,
 .character-builder .cb-settings-body {
   scrollbar-color: rgba(209,176,107,.58) rgba(0,0,0,.2);
   scrollbar-width: thin;
@@ -4324,15 +4331,7 @@
 }
 .character-builder .cb-primary-confirm small { opacity: .9; }
 
-/* The fixed Level Up banner and the first sticky choice header meet with no exposed strip. */
-.character-builder .cb-level-up-choices-scroll {
-  padding-top: 14px;
-  background: #111113;
-}
-.character-builder .cb-level-up-choices-scroll > .cb-choice-section > .cb-choice-section-header {
-  top: -1px;
-  box-shadow: 0 -16px 0 rgba(23,23,26,.98), 0 5px 10px rgba(0,0,0,.2);
-}
+.character-builder .cb-level-up-choices-scroll { background: #111113; }
 
 /* Automatic native grants show complete category names and full values. */
 
@@ -5835,9 +5834,6 @@
 .character-builder .cb-prepare-spells-header-controls .cb-primary-confirm {
   min-width: 250px;
 }
-.character-builder .cb-keeper-scroll-prepare-spells {
-  padding-top: 10px;
-}
 .character-builder .cb-prepare-spells-context {
   margin-top: 0;
 }
@@ -5912,7 +5908,7 @@
   padding: 7px 11px;
   white-space: nowrap;
 }
-.character-builder .cb-keeper-scroll-prepare-spells { padding-top: 8px; }
+.character-builder .cb-keeper-scroll-prepare-spells { --cb-scroll-top: 8px; }
 .character-builder .cb-keeper-scroll-prepare-spells .cb-prepare-spells > input[type="search"] { margin-top: 0; }
 
 @media (max-width: 820px) {
@@ -7564,7 +7560,7 @@
   margin: 12px 0;
 }
 .character-builder .cb-level-browser-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.character-builder .cb-level-browser-list > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.character-builder .cb-level-browser-list > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .character-builder .cb-level-browser-list > header h3 { margin: 0; border: 0; }
 .character-builder .cb-level-browser-list > header span { color: var(--cb-gold); }
 .character-builder .cb-level-browser.complete .cb-level-browser-list > header span { color: #8fd99f; }
@@ -7711,17 +7707,21 @@
 .character-builder button.cb-level-up-step { width: 100%; height: auto; margin: 0; font: inherit; text-align: left; cursor: pointer; }
 .character-builder button.cb-level-up-step:hover { background: rgba(255,255,255,.07); }
 .character-builder .cb-level-up-step.nested { margin-left: 18px; width: calc(100% - 18px); border-left: 2px solid rgba(209,176,107,.4); }
-.character-builder .cb-level-hp { display: grid; grid-template-columns: minmax(130px, .7fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin: 0 0 10px; }
-.character-builder .cb-level-hp:not(:has(> button:nth-of-type(3))) { grid-template-columns: minmax(130px, .7fr) repeat(2, minmax(0, 1fr)); }
-.character-builder .cb-level-hp h3 { margin: 0; border: 0; align-self: center; font-size: 18px; }
-.character-builder .cb-level-hp h3 small { display: block; font-size: 13px; opacity: .8; }
-.character-builder .cb-level-hp.complete h3 small { color: #b7d9be; opacity: 1; }
-.character-builder .cb-level-hp > button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: center; height: auto; margin: 0; padding: 7px 11px; text-align: left; line-height: 1.25; white-space: normal; }
+.character-builder .cb-level-hp { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; padding: 0 12px 12px; border: 1px solid var(--cb-border); border-radius: 6px; background: rgba(209,176,107,.05); }
+.character-builder .cb-level-hp > header { flex: 0 0 calc(100% + 24px); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -12px; padding: 7px 12px; border-bottom: 1px solid var(--cb-border); background: rgba(23,23,26,.98); border-radius: 6px 6px 0 0; }
+.character-builder .cb-level-hp > header i { color: var(--cb-gold); font-size: 19px; }
+.character-builder .cb-level-hp > header .cb-block-title { align-items: center; }
+.character-builder .cb-level-hp > header .cb-block-title > div { display: flex; align-items: baseline; gap: 14px; }
+.character-builder .cb-level-hp > header p { margin: 0; }
+.character-builder .cb-level-hp > header > strong { flex: none; color: var(--cb-gold); }
+.character-builder .cb-level-hp.complete { border-color: rgba(98,185,121,.6); }
+.character-builder .cb-level-hp.complete > header > strong, .character-builder .cb-level-hp.complete > header > strong i { color: #8fd99f; }
+.character-builder .cb-level-hp > button { flex: 1 1 210px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: center; height: auto; margin: 0; padding: 7px 11px; text-align: left; line-height: 1.25; white-space: normal; }
 .character-builder .cb-level-hp > button.selected { border-color: var(--cb-gold); background: rgba(209,176,107,.16); }
 .character-builder .cb-level-hp > button i { color: var(--cb-gold); font-size: 19px; }
 .character-builder .cb-level-hp > button :is(strong, small) { display: block; }
 .character-builder .cb-level-hp > button small { opacity: .75; font-size: 13px; }
-.character-builder .cb-level-hp > .hint { grid-column: 1 / -1; margin: 0; }
+.character-builder .cb-level-hp > .hint { flex-basis: 100%; margin: 0; }
 .character-builder .cb-level-detail-header { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 10px; }
 .character-builder .cb-level-detail-header img { width: 52px; height: 52px; border: 0; border-radius: 6px; object-fit: cover; }
 .character-builder .cb-level-detail-header h2 { margin: 0 0 3px; border: 0; }

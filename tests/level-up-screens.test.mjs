@@ -142,3 +142,85 @@ test("a weapon that a feature gives is not a repeated choice, and a chosen one s
   assert.deepEqual((await check({ type: "ItemGrant", configuration: { items: [], optional: false } })).addedItemIds, ["own"]);
   await assert.rejects(check({ type: "ItemChoice", configuration: { choices: {} } }), /Bare Fist/);
 });
+
+/* ---------------- One spellcasting ability for a whole lineage ---------------- */
+
+test("a lineage that names its ability only at a later level is asked with the species, and all its spells follow", async () => {
+  const { CreationChoiceService, CreationChoiceSession } = await import("../scripts/services/creation-choice-service.mjs");
+  CONFIG.DND5E.abilities = { int: { label: "Intelligence" }, wis: { label: "Wisdom" } };
+  const grant = (id, level, ability) => ({ id, level, configuration: { items: [], spell: { ability: new Set(ability) } }, value: {} });
+  const build = later => {
+    const lineage = item({ id: "line", type: "feat", name: "Marsh Line", flags: { dnd5e: { advancementOrigin: "folk.pick", sourceId: "uuid.line" } } });
+    lineage.advancement = { byId: { first: grant("first", 1, []), third: grant("third", later, ["int", "wis"]) } };
+    for (const row of Object.values(lineage.advancement.byId)) row.item = lineage;
+    const spell = (id, ability = "", origin = "line.third") => item({ id, type: "spell", name: id, system: { ability }, flags: { dnd5e: { advancementOrigin: origin } } });
+    const draft = actor([item({ id: "folk", type: "race", name: "Marshfolk", flags: { dnd5e: { sourceId: "uuid.folk" } } }), lineage,
+      spell("old"), spell("blank"), spell("written", "cha"), spell("other", "", "folk.pick")]);
+    draft.updateEmbeddedDocuments = async (type, rows) => {
+      for (const row of rows) for (const [path, value] of Object.entries(row)) {
+        if (path === "_id") continue;
+        const target = draft.items.get(row._id), keys = path.split("."), last = keys.pop();
+        keys.reduce((object, key) => object[key] ??= {}, target)[last] = value;
+      }
+    };
+    return { draft, lineage };
+  };
+  const ask = (draft, answers) => { const session = new CreationChoiceSession({ clone: draft }, { kind: "class", dry: true, answers }); session.laterAbilities(); return [...session.questions.values()]; };
+  const { draft, lineage } = build(3);
+  const [question, ...rest] = ask(draft, new Map());
+  assert.deepEqual([question.kind, question.owners.map(row => row.name), rest.length], ["ability", ["Marshfolk", "Marsh Line"], 0]);
+  // D&D5e asks on its own for the first level, so nothing is asked twice.
+  assert.equal(ask(build(1).draft, new Map()).length, 0);
+
+  const answers = new Map([[question.key, ["wis"]]]);
+  await CreationChoiceService.recordLaterAbilities(draft, { answers });
+  assert.equal(lineage.getFlag(MODULE_ID, "chosenSpellAbility"), "wis");
+  await CreationChoiceService.alignSpellAbilities(draft, new Set(["old"]));
+  assert.deepEqual(["old", "blank", "written", "other"].map(id => draft.items.get(id).system.ability), ["", "wis", "cha", ""]);
+  // Level Up finds the answer and asks nothing.
+  assert.equal(ask(draft, new Map()).length, 0);
+});
+
+/* ---------------- Titles and fixed headers ---------------- */
+
+test("every block with a counter keeps its header in sight, and no list of the screen scrolls inside it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+  const [css, levelUp, keeper] = await Promise.all(["styles/character-builder.css", "templates/level-up.hbs", "templates/rest-management.hbs"].map(read));
+  const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector, body }));
+  const sticky = rules.filter(rule => /position:\s*sticky/.test(rule.body) && /cb-choice-section-header/.test(rule.selector));
+  assert.equal(sticky.length, 1);
+  // The two screens keep their blocks inside an element of their own.
+  assert.match(sticky[0].selector, /\.cb-level-up-choices-scroll \.cb-choice-section > \.cb-choice-section-header/);
+  assert.match(sticky[0].selector, /\.cb-keeper-scroll \.cb-keeper-two-column > div > \.cb-choice-section-header/);
+  // A sticky header stops below the padding, and what scrolls would show in that strip.
+  for (const rule of rules.filter(row => /\.cb-(keeper|level-up-choices)-scroll[\w-]*$/.test(row.selector.trim()))) {
+    assert.doesNotMatch(rule.body, /padding(-top)?:\s*[1-9]/, rule.selector);
+  }
+  assert.doesNotMatch(keeper, /cb-keeper-card-list tall/);
+  // One piece draws the titles of the Level Up blocks.
+  assert.equal(levelUp.match(/<div class="cb-block-title">\{\{#if img\}\}/g).length, 1);
+  assert.doesNotMatch(levelUp, /cb-choice-section-header">\s*<div>/);
+});
+
+test("the title of a block shows the item that gives its choice", async () => {
+  globalThis.dnd5e = { documents: { Trait: {} } };
+  const { progressionView } = await import("../scripts/utils/level-up-choice-view.mjs");
+  const owners = [{ name: "Lancer", img: "class.webp" }, { name: "Reed Stance", img: "stance.webp" }];
+  const question = { key: "k", kind: "decision", title: "Stance", owners, options: [], selected: [] };
+  const view = await progressionView({ questions: [question], items: [], traits: [], screens: {} }, {});
+  assert.deepEqual([view.decisions[0].img, view.classImg], ["stance.webp", "class.webp"]);
+});
+
+/* ---------------- What stacks ---------------- */
+
+test("a weapon is one item of its own, and only what is thrown and spent stays together", async () => {
+  const { inventoryCopies } = await import("../scripts/services/shop-service.mjs");
+  const copies = (type, properties, units) => inventoryCopies({ type, system: { properties: new Set(properties) } }, units);
+  assert.deepEqual(copies("weapon", ["fin", "lgt", "thr"], 2), [1, 1]);
+  assert.deepEqual(copies("weapon", ["ver"], 3), [1, 1, 1]);
+  assert.deepEqual(copies("weapon", ["thr"], 8), [8]);
+  assert.deepEqual(copies("weapon", ["thr", "ret"], 2), [1, 1]);
+  assert.deepEqual(copies("consumable", [], 20), [20]);
+  assert.deepEqual(copies("container", [], 2), [1, 1]);
+});

@@ -1,3 +1,24 @@
+## 0.12.3-rc.12 — One spellcasting ability, separate weapons and clearer screens (test channel build)
+
+### Rules
+
+- **Spellcasting ability of a lineage**: a lineage that lets the player choose the ability of its spells asks once, in character creation, also when its data names the ability only for the spells of a later level (Wood Elf, and any source with the same structure). Level Up remembers the answer.
+- If Level Up still has to ask, as with a character made before this build, the question is in **Spells** and names the spell. It was above the subclass, in Class Progression.
+- A new spell whose data leaves the ability out uses the answer of its lineage or feature. The ability that the source gives always wins, and spells that were already on the sheet are not changed.
+- **Weapons** enter the inventory one by one, from the shop and from the starting packages: two Daggers are two items. Thrown weapons that are not Light, such as Javelins, stay together, and so do ammunition and supplies. Containers of a starting package are also separate, as they already were in the shop. Prices and existing characters do not change. D&D5e has no property that says what stacks, so this rule reads the properties of the weapon.
+
+### Screens
+
+- **Fixed headers**: in Class Features, Spells and Character Keeper, the title, the counter and the search of a list stay at the top while the list scrolls. 0.12.3-rc.11 lost this. One rule covers every block, Pact of the Tome included.
+- **Hit Points** has a block of its own across Class Progression, with the look of a step. The roll lock is the same.
+- **Titles** of the Level Up blocks show the icon of the item that gives the choice, or of the class, with the text beside it.
+- **Character Keeper**, visual only: headers touch the top, so nothing shows behind them, and the screen has a single scroll bar.
+
+### Code
+
+- The Level Up block titles are one template piece, and two small Level Up helpers are one file. No file was added.
+- QA note: automated tests use stand-ins and invented data. The screens were also clicked through outside Foundry, with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data: every subclass from level 2 to 20, lineages with spells, multiclass combinations and characters exported from a real world. No live Foundry verification yet.
+
 ## 0.12.3-rc.11 — Fixes and the new Level Up screens (test channel build)
 
 ### Fixes

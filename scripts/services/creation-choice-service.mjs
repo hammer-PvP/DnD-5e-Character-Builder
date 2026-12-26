@@ -14,6 +14,14 @@ import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 const values = value => Array.from(value ?? []);
 /** `item.advancement` of D&D5e is a plain object with indexes, and not a list. */
 const advancementsOf = item => Object.values(item?.advancement?.byId ?? {});
+/** The abilities that one Advancement lets the player choose for its spells. One ability, or none, is no choice. */
+const spellAbilities = row => { const list = values(row.configuration?.spell?.ability); return list.length > 1 ? list : []; };
+const firstLevelOf = row => Number(row.level ?? Math.min(...Object.entries(row.configuration?.choices ?? {}).filter(([, step]) => Number(step?.count) > 0).map(([at]) => Number(at)))) || 0;
+/** Kept on a feature whose data asks for the ability only at a later level than the one that gives the feature. */
+const ABILITY_FLAG = "chosenSpellAbility";
+/** The spellcasting ability that the player chose for the spells of a feature. `accepts` can narrow the Advancements that count. */
+const chosenAbility = (item, accepts = () => true) => advancementsOf(item).find(row => spellAbilities(row).includes(row.value?.ability) && accepts(row))?.value.ability
+  ?? item?.getFlag?.(MODULE_ID, ABILITY_FLAG) ?? null;
 const tail = uuid => String(uuid ?? "").split(".").at(-1);
 const label = value => value ? game.i18n.localize(value) : "";
 /** A step that never answers must not leave the screen waiting forever. */
@@ -127,7 +135,8 @@ export class CreationChoiceSession {
     const asked = new Set(this.questions.keys());
     const abilities = new Map(this.#abilities);
     const result = await this[`_${type}`]?.({ advancement, level: flow.level, base });
-    const elsewhere = this.only && !this.only.has(type);
+    // The spellcasting ability is asked beside the spells, whatever the kind of Advancement.
+    const elsewhere = this.only && (!this.only.has(type) || [...this.questions.values()].some(question => question.kind === "ability" && !asked.has(question.key)));
     if (elsewhere && this.questions.size > asked.size) {
       for (const key of [...this.questions.keys()]) if (!asked.has(key)) this.questions.delete(key);
       this.#abilities = abilities;
@@ -281,7 +290,22 @@ export class CreationChoiceSession {
       .flatMap(row => Object.keys(row.value?.assignments ?? {}).filter(value => row.value.assignments[value] > 0));
   }
 
-  #ability({ advancement, level, base }) {
+  /**
+   * A species feature may offer its spellcasting ability only in the data of a later level, although it is one
+   * choice for all of its spells. Ask for it with the species. Returns what was chosen: [item, ability] rows.
+   */
+  laterAbilities() {
+    const rows = [];
+    for (const item of this.manager.clone.items) {
+      if (this.chain(item)[0].type !== ROOT_TYPES.species) continue;
+      const [first] = advancementsOf(item).filter(row => spellAbilities(row).length).sort((left, right) => firstLevelOf(left) - firstLevelOf(right));
+      const level = first ? firstLevelOf(first) : 0;
+      if (level > 1) rows.push([item, this.#ability({ advancement: first, level, base: `${this.#path(item)}/${first.id}/${level}` })]);
+    }
+    return rows.filter(([, ability]) => ability);
+  }
+
+  #ability({ advancement, level, base, hint = "" }) {
     const abilities = values(advancement.configuration.spell?.ability);
     const { item } = advancement;
     if (abilities.length < 2) return (abilities.length && statedSpellAbility(item)) || abilities[0];
@@ -289,9 +313,8 @@ export class CreationChoiceSession {
     const shared = `${this.#path(item)}|${[...abilities].sort().join()}`;
     if (this.#abilities.has(shared)) return this.#abilities.get(shared);
     // Answered at an earlier level, or for another spell of the same feature.
-    const same = row => values(row.configuration?.spell?.ability).sort().join() === [...abilities].sort().join();
-    const known = advancementsOf(item).find(row => same(row) && abilities.includes(row.value?.ability))?.value.ability;
-    if (known) return known;
+    const known = chosenAbility(item, row => spellAbilities(row).sort().join() === [...abilities].sort().join());
+    if (abilities.includes(known)) return known;
     const raised = this.#raised(item).filter(value => abilities.includes(value));
     // "The ability increased by this feat" is no second question: the data only lacks the link.
     if (usesRaisedAbility(item)) {
@@ -299,7 +322,7 @@ export class CreationChoiceSession {
       if ([...this.questions.values()].some(row => row.kind === "asi" && !row.complete && row.owners.at(-1).id === item.id)) return undefined;
     }
     // Any other feat that raises an ability and grants spells usually ties both together: suggest that ability.
-    const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability",
+    const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability", hint,
       preset: raised.length === 1 ? raised : [],
       options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
     this.#abilities.set(shared, question.selected[0]);
@@ -366,7 +389,10 @@ export class CreationChoiceSession {
         preset: free.filter(item => !item.optional).map(item => item.uuid) });
       selected = selected.filter(uuid => !free.some(item => item.uuid === uuid) || question.selected.includes(uuid));
     }
-    return { selected, ability: this.#ability({ advancement, level, base }) };
+    // On Level Up the spell itself arrives with the answer, so the question names it.
+    const names = this.settings && spellAbilities(advancement).length
+      ? (await Promise.all(selected.map(uuid => fromUuid(uuid)))).filter(document => document?.type === "spell").map(document => document.name) : [];
+    return { selected, ability: this.#ability({ advancement, level, base, hint: names.length ? `You gain ${names.join(", ")}.` : "" }) };
   }
 
   async _AbilityScoreImprovement({ advancement, level, base }) {
@@ -468,20 +494,39 @@ export class CreationChoiceService {
   static async readFirstLevel(actor, { registry, answers, sources }) {
     const data = { name: "Level 1", type: "class", system: { identifier: "character-builder-first-level", levels: 1, advancement: {} } };
     const owned = new Set(actor.items.map(item => item.id));
-    const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources });
+    const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources, later: true });
     return { questions, traits, items: granted.filter(row => !owned.has(row.id)) };
   }
 
-  static async #run(actor, data, kind, { registry, answers, sources, species = null }) {
+  static async #run(actor, data, kind, { registry, answers, sources, species = null, later = false }) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
     if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
     const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, dry: true });
     if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
+    if (later) session.laterAbilities();
     const root = manager.clone.items.find(item => item.type === ROOT_TYPES[kind]);
     const granted = this.granted(manager.clone, session);
     return { kind, actor: manager.clone, root, questions: [...session.questions.values()], traits: session.traits,
       fixedAbilities: session.fixedAbilities ?? {}, granted, items: granted.filter(row => row.owners[0].id === root?.id) };
+  }
+
+  /** Keep the answers of `laterAbilities` on the features that will ask for them. */
+  static async recordLaterAbilities(draft, options) {
+    const rows = new CreationChoiceSession({ clone: draft }, { kind: "species", dry: true, ...options }).laterAbilities();
+    if (rows.length) await draft.updateEmbeddedDocuments("Item", rows.map(([item, ability]) => ({ _id: item.id, [`flags.${MODULE_ID}.${ABILITY_FLAG}`]: ability })));
+  }
+
+  /**
+   * All spells of one feature use the ability that the player chose for it. The data of a spell can leave the
+   * ability out; what the data gives is never changed, and neither are spells from before this change.
+   */
+  static async alignSpellAbilities(draft, beforeItemIds = new Set()) {
+    const updates = draft.items.filter(item => item.type === "spell" && !item.system.ability && !beforeItemIds.has(item.id)).flatMap(item => {
+      const ability = chosenAbility(draft.items.get(String(item.getFlag("dnd5e", "advancementOrigin") ?? "").split(".")[0]));
+      return ability ? [{ _id: item.id, "system.ability": ability }] : [];
+    });
+    if (updates.length) await draft.updateEmbeddedDocuments("Item", updates);
   }
 
   /** Items that a background, species or class gave, and where each one came from. */

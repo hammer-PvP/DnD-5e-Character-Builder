@@ -1,4 +1,4 @@
-# Character Builder 0.12.3-rc.11
+# Character Builder 0.12.3-rc.12
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 
@@ -363,6 +363,8 @@ GM settings offer an optional Dungeon Dudes suggested Custom Array (17, 15, 13, 
 4. Choose **Checkout** to apply the order to the Draft. **Return to Equipment** keeps pending edits for review. If you change your order, check out again before confirming equipment. To return an item, reduce its quantity and check out the revised cart.
 
 The shop looks for each eligible item in the enabled **Player’s Handbook (2024) → Equipment** compendium first. It falls back to **SRD 5.2 Modern → Equipment** for that item. If the PHB is unavailable, the SRD works on its own. The selected document supplies the icon, details, price and contents. Other compendiums, blueprints, magic items, healing potions and individual copies stored inside packs stay outside the shop. The shop keeps this order even if you move the SRD above the PHB in **Source Priority**.
+
+Each weapon and each container enters the inventory as an item of its own, from the shop and from the starting packages. Ammunition and other supplies stay in one stack, and so do thrown weapons that are not Light, such as a set of Javelins.
 
 If the shop is empty, ask the GM to check the two Equipment compendiums under **Configure Content Sources** and player access. You can still confirm your starting packages and keep the unspent gold. If an old cart contains a discontinued item or its price or bundle size changed, the shop flags the line. A completed purchase retains its original receipt. To submit a revised order, remove the flagged line and add the current offer if desired.
 

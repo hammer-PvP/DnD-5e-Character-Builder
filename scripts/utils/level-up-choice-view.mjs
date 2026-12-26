@@ -56,14 +56,14 @@ export async function progressionView(reading, registry, previews = new Map(), l
     const value = previews.get(question.key) ?? selected ?? null;
     const option = question.options.find(row => row.value === value) ?? null;
     const preview = option?.uuid ? { ...await registry.enrichDocument(option.uuid), advancements: [] } : null;
-    return { key: question.key, title: question.itemType === "subclass" ? "Subclass" : question.title, itemType: question.itemType,
+    return { key: question.key, title: question.itemType === "subclass" ? "Subclass" : question.title, img: question.owners.at(-1).img, itemType: question.itemType,
       groups: listGroups(question, value), complete: question.complete, error: question.error,
       selectedName: question.options.find(row => row.value === selected)?.label ?? "",
       option: option && { ...option, chosen: option.value === selected },
       preview, later: question.itemType === "subclass" && preview ? await laterLevels(preview.document, level) : [] };
   }));
   const abilities = questions.filter(question => question.kind === "asi").map(abilityBlock);
-  const decisions = questions.filter(question => question.kind === "decision").map(question => ({ key: question.key, title: question.title,
+  const decisions = questions.filter(question => question.kind === "decision").map(question => ({ key: question.key, title: question.title, img: question.owners.at(-1).img,
     hint: question.hint, complete: question.complete,
     options: question.options.map(option => ({ ...option, selected: question.selected.includes(option.value) })) }));
   const fields = await Promise.all(questions.filter(question => !isBrowser(question) && !["asi", "decision"].includes(question.kind)).map(choiceField));
@@ -72,7 +72,7 @@ export async function progressionView(reading, registry, previews = new Map(), l
     text: item.type === "spell" ? `${item.owners.at(-2).name} — Spell` : item.owners.at(-2).name }));
   const open = left(questions);
   return { browsers, abilities, decisions, fields, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
-    empty: !questions.length, level };
+    empty: !questions.length, level, classImg: questions[0]?.owners[0].img };
 }
 
 /** The questions that D&D5e asks on Class Features or on Spells, in groups. */

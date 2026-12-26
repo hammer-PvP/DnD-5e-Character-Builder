@@ -2,7 +2,7 @@
 {{#with progression}}
 {{#each decisions}}
 <fieldset class="cb-identity-options cb-level-decision" {{#if @root.busy}}disabled{{/if}}>
-  <legend>{{title}}</legend>
+  <legend>{{#> cbBlockTitle img=img}}{{title}}{{/cbBlockTitle}}</legend>
   {{#if hint}}<p>{{hint}}</p>{{/if}}
   {{#each options}}
   <label>
@@ -19,7 +19,7 @@
 <section class="cb-level-browser {{#if complete}}complete{{/if}}" data-level-browser="{{key}}">
   <div class="cb-level-browser-list" data-choice-list>
     <header>
-      <h3>{{title}}</h3>
+      {{#> cbBlockTitle img=img}}<h3>{{title}}</h3>{{/cbBlockTitle}}
       <span>{{#if selectedName}}<i class="fa-solid fa-circle-check"></i> {{selectedName}}{{else}}Choose one{{/if}}</span>
     </header>
     <div class="cb-choice-search">
@@ -70,7 +70,7 @@
 {{#*inline "cbLevelFields"}}
 {{#if fields.length}}
 <section class="cb-choice-section cb-level-fields">
-  <h3>Choices of This Level</h3>
+  {{#> cbBlockTitle img=classImg}}<h3>Choices of This Level</h3>{{/cbBlockTitle}}
   <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
 </section>
 {{/if}}

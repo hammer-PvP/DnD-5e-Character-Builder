@@ -11,7 +11,7 @@ import { LevelUpAdvancementService } from "../services/level-up-advancement-serv
 import { LevelUpChoiceReader, assertAnswered, storeAnswer } from "../services/level-up-choice-service.mjs";
 import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { abilityRows, pendingView, progressionView } from "../utils/level-up-choice-view.mjs";
-import { captureForm, formSource, restoreForm } from "../utils/level-up-form.mjs";
+import { captureForm, formSource, restoreForm, swapReason } from "../utils/level-up-form.mjs";
 import { isSpellQuestion, LevelUpStageService } from "../services/level-up-stage-service.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
 import { LevelUpCommitService } from "../services/level-up-commit-service.mjs";
@@ -23,7 +23,6 @@ import { ProtectedTransactionDialogService } from "../services/protected-transac
 import { SourceFullDetailsApp } from "./source-full-details-app.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
 import { bindSourceFeatChoices, refreshSourceFeatChoices } from "../utils/source-feat-choice-view.mjs";
-import { swapReason } from "../utils/swap-reason.mjs";
 import { LevelUpFeatureService } from "../services/level-up-feature-service.mjs";
 import { itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites } from "../utils/advancement-utils.mjs";
 

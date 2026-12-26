@@ -1,6 +1,6 @@
 {{#each nativeChoices.sections}}
 <section data-choice-list class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
-  <header class="cb-choice-section-header"><div><h3>{{title}}</h3><p>{{note}}</p></div>
+  <header class="cb-choice-section-header">{{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
     {{> cbLevelSearch placeholder="Search options"}}
     <strong data-managed-selection-count>0 / {{count}}</strong></header>
   {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
