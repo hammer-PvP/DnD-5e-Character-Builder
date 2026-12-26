@@ -1,0 +1,119 @@
+import { CreationChoiceService } from "./creation-choice-service.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
+import { DECISIONS, LevelUpAdvancementService, PROGRESSION_TYPES } from "./level-up-advancement-service.mjs";
+import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
+import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
+import { hunterDecision, legacyKnight } from "./warcraft-progression-service.mjs";
+
+const FEAT_SETTINGS = Object.freeze(["enableFeats", "enableAbilityScoreImprovement", "enableEpicBoons"]);
+
+/** A decision of CB itself, in the shape of the questions that D&D5e asks. */
+function decision({ key, title, hint, options, answers, item, level }) {
+  const rows = options.map(option => ({ group: "", reason: "", uuid: null, ...option }));
+  const selected = (answers.get(key) ?? []).filter(value => rows.some(row => row.value === value)).slice(0, 1);
+  return { base: key, key, kind: "decision", level, count: 1, optional: false, options: rows, selected, title, hint, error: "",
+    advancementId: null, complete: selected.length === 1,
+    owners: [{ id: item.id, type: item.type, name: item.name, img: item.img, uuid: null, via: null }] };
+}
+
+/**
+ * Reads the questions of a level on an actor in memory, for the two screens that
+ * show them. One reader per open window; a reading is reused until an answer changes.
+ */
+export class LevelUpChoiceReader {
+  #cache = new Map();
+
+  async #read(name, key, read) {
+    const text = JSON.stringify(key);
+    const cached = this.#cache.get(name);
+    if (cached?.text === text) return cached.result;
+    const result = read();
+    this.#cache.set(name, { text, result });
+    result.catch(() => { if (this.#cache.get(name)?.result === result) this.#cache.delete(name); });
+    return result;
+  }
+
+  clear() {
+    this.#cache.clear();
+  }
+
+  /** Subclass, feat or ability scores, and what else Class Progression decides. */
+  async progression(draft, registry, state, identity) {
+    if (state.nativeComplete || !state.hpResult) return null;
+    const settings = NativeFeatChoiceGuard.settings();
+    const key = [draft.id, state.transactionId, state.selectedClassId, state.selectedClassSourceUuid, state.targetClassLevel, identity ?? null,
+      state.choiceAnswers ?? [], FEAT_SETTINGS.map(name => settings[name])];
+    return this.#read("progression", key, async () => {
+      const { manager, classIdentifier, hero } = await LevelUpAdvancementService.createManager(draft, registry, state, identity);
+      const owned = new Set(draft.items.map(item => item.id));
+      const session = LevelUpAdvancementService.createSession(manager, registry, state, { dry: true, only: PROGRESSION_TYPES, hero });
+      try {
+        if (manager.steps.length) await CreationChoiceService.drain(manager, session, classIdentifier, "levelUp");
+      } finally {
+        hero?.dispose();
+      }
+      const answers = CreationPlanService.answers(state);
+      const questions = [...session.questions.values()];
+      const cls = state.multiclass ? null : draft.items.get(state.selectedClassId);
+      if (cls) questions.push(...await this.#decisions(draft, cls, registry, state, answers, hero, questions));
+      // Roving is not a gift of the level while the player still decides between it and Pet Specialization.
+      const deciding = questions.some(question => question.key === DECISIONS.hunter);
+      const items = CreationChoiceService.granted(manager.clone, session).filter(row => !owned.has(row.id)
+        && !(deciding && manager.clone.items.get(row.id)?.system?.identifier === "roving"));
+      return { questions, items, traits: session.traits, laterCount: session.deferred.length };
+    });
+  }
+
+  async #decisions(draft, cls, registry, state, answers, hero, questions) {
+    const rows = [];
+    const level = Number(state.targetClassLevel);
+    const [subclass] = questions.find(question => question.itemType === "subclass")?.selected ?? [];
+    const shared = subclass ? hero?.shared(subclass) : null;
+    if (shared) {
+      rows.push(decision({ key: DECISIONS.hero, title: "Class Identity", answers, item: cls, level,
+        hint: "Both the base class and this Warcraft identity use this subclass.",
+        options: [{ value: "standard", label: cls.name }, { value: shared.identifier, label: game.i18n.localize(shared.name), img: shared.img }] }));
+    }
+    const hunter = hunterDecision(draft, cls, level, registry);
+    if (hunter) {
+      const pet = await fromUuid(hunter.petUuid);
+      rows.push(decision({ key: DECISIONS.hunter, title: "Beast Master · Ranger Level 6", answers, item: cls, level,
+        hint: "World of Warcraft lets a Beast Master take Pet Specialization instead of Roving.",
+        options: [{ value: "keep", label: hunter.owned ? "Keep Roving" : "Gain Roving" },
+          { value: "pet", label: hunter.owned ? `Replace Roving with ${pet?.name}` : `Gain ${pet?.name}`, uuid: hunter.petUuid, img: pet?.img }] }));
+    }
+    const legacy = legacyKnight(draft, cls, level, registry);
+    if (legacy) {
+      rows.push(decision({ key: DECISIONS.legacy, title: "Oath of the Ebon Blade Progression", answers, item: cls, level,
+        hint: "This character took the oath before its class identity was tracked. The answer is kept.",
+        options: [{ value: "standard", label: "Keep current class features" },
+          { value: legacy.identifier, label: `Apply ${game.i18n.localize(legacy.name)} progression`, img: legacy.img }] }));
+    }
+    return rows;
+  }
+
+  /** What Class Progression left out: skills, tools, masteries, styles, spells of a feat, and so on. */
+  async features(draft, registry, state) {
+    if (!state.nativeComplete || !state.pendingAdvancements?.length) return null;
+    const key = [draft.id, state.transactionId, state.pendingAdvancements, state.choiceAnswers ?? []];
+    return this.#read("features", key, async () => {
+      const manager = LevelUpAdvancementService.createFeatureManager(draft, state);
+      const session = LevelUpAdvancementService.createSession(manager, registry, state, { dry: true });
+      await CreationChoiceService.drain(manager, session, state.selectedClassIdentifier, "levelUp");
+      return { questions: [...session.questions.values()], traits: session.traits };
+    });
+  }
+}
+
+export const unanswered = reading => (reading?.questions ?? []).filter(question => !question.complete);
+
+export function assertAnswered(reading) {
+  const [open] = unanswered(reading);
+  if (open) throw new Error(open.error || `Complete this choice: ${open.owners.at(-1).name} — ${open.title}.`);
+}
+
+/** Store one answer. An empty selection clears it. */
+export async function storeAnswer(draft, key, selected) {
+  const state = LevelUpDraftManager.getState(draft);
+  return LevelUpDraftManager.setState(draft, { choiceAnswers: CreationPlanService.withAnswer(state, key, selected) });
+}

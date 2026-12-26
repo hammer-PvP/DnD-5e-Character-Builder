@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { ArchcasterPreparationService } from "./archcaster-preparation-service.mjs";
+import { MixtureLockService } from "./mixture-lock-service.mjs";
 import { SharedAncestryService } from "./shared-ancestry-service.mjs";
 
 /**
@@ -9,7 +10,7 @@ import { SharedAncestryService } from "./shared-ancestry-service.mjs";
  */
 export class SourceFeatChoiceService {
   static async ready() {
-    await Promise.all([SharedAncestryService.ready(), ArchcasterPreparationService.ready()]);
+    await Promise.all([SharedAncestryService.ready(), ArchcasterPreparationService.ready(), MixtureLockService.ready()]);
   }
 
   /** preCreateItem: runs for native Advancements, direct creation and draft rollbacks alike. */

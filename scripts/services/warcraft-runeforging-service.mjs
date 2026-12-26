@@ -1,4 +1,4 @@
-import { activeWarcraft, sourceOf } from "./warcraft-progression-service.mjs";
+import { activeWarcraft, retireGrantTree, sourceOf } from "./warcraft-progression-service.mjs";
 import { WarBondManagementService } from "./war-bond-management-service.mjs";
 
 const CLASS_PACK = "Compendium.dnd-world-warcraft.classes.Item.";
@@ -27,6 +27,14 @@ export async function removeRuneInscriptions(actor, runes) {
       for (const { effect } of WarBondManagementService.appliedEnchantments(actor, activity)) await effect.delete();
     }
   }
+}
+
+/** After an Advancement: clean up what the runes that it removed had granted and inscribed. */
+export async function retireReplacedRunes(actor, previousRunes) {
+  const retired = previousRunes.filter(item => !actor.items.get(item.id));
+  if (!retired.length) return;
+  await retireGrantTree(actor, retired.map(item => item.id));
+  await removeRuneInscriptions(actor, retired);
 }
 
 export async function bloodRuneRest(actor, context = runeContext(actor)) {

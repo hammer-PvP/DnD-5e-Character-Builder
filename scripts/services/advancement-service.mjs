@@ -3,73 +3,38 @@ import { MODULE_ID } from "../constants.mjs";
 import { HitPointService } from "./hit-point-service.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { ItemGrantIntegrityService } from "./item-grant-integrity-service.mjs";
-import { NativeAdvancementBusyError, NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
+import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { RulesCompatibilityService } from "./rules-compatibility-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 
 export class AdvancementService {
-  static async replacePrimaryDocument(draft, document, type, onComplete, options = {}) {
-    const reservationToken = NativeAdvancementModalGuard.reserve(`Replace ${type}`);
-    const rollbackSnapshot = this.snapshotDraft(draft);
-    let removedCurrent = false;
-    try {
-      const current = draft.items.find(item => item.type === type);
-      if (current) {
-        const removed = await this.removeItem(draft, current, { reservationToken });
-        if (!removed) return null;
-        removedCurrent = true;
-      }
-      const added = await this.addItem(draft, document, type, onComplete, {
-        ...options,
-        reservationToken
-      });
-      if (!added) await this.restoreDraft(draft, rollbackSnapshot);
-      return added;
-    } catch (error) {
-      // A rejected operation that never changed this Draft must not restore a
-      // snapshot over a legitimate manager still in flight. A reserved sequence
-      // cannot be interrupted between remove/add, but retain the ownership check
-      // as a defensive fallback if an external caller bypasses the reservation.
-      if (!NativeAdvancementBusyError.is(error) || removedCurrent) {
-        await this.restoreDraft(draft, rollbackSnapshot);
-      }
-      throw error;
-    } finally {
-      NativeAdvancementModalGuard.releaseReservation(reservationToken);
+  /** The exact data that enters the native manager, also when CB only reads its questions. */
+  static async prepareItemData(document, type, { preparedClass = null, registry = null } = {}) {
+    let data = document.toObject();
+    if (type === "class") {
+      data = preparedClass ? foundry.utils.deepClone(preparedClass) : await selectWarcraftClass(data, registry);
+      if (!data) return null;
+      data = RulesCompatibilityService.prepareClassData(data, { sourceUuid: document.uuid ?? null });
     }
+    delete data._id;
+    return registry ? SourceResolver.filterAdvancementPools(data, registry) : data;
   }
 
+  /** `prepareManager` may answer steps before the native window would ask; it returns a cleanup. */
   static async addItem(draft, document, type, onComplete, {
-    abilityAssignments = null,
     preparedClass = null,
     registry = null,
-    reservationToken = null
+    reservationToken = null,
+    prepareManager = null
   } = {}) {
     NativeAdvancementModalGuard.assertAvailable(reservationToken);
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
     if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     const beforeItemIds = new Set(draft.items.map(item => item.id));
 
-    let data = document.toObject();
-    if (type === "class") {
-      data = preparedClass ?? await selectWarcraftClass(data, registry);
-      if (!data) return null;
-      data = RulesCompatibilityService.prepareClassData(data, { sourceUuid: document.uuid ?? null });
-    }
-    delete data._id;
-
-    if (abilityAssignments && type === "background") {
-      for (const advancement of Object.values(data.system?.advancement ?? {})) {
-        if (advancement.type !== "AbilityScoreImprovement") continue;
-        advancement.value = {
-          type: "asi",
-          assignments: foundry.utils.deepClone(abilityAssignments)
-        };
-      }
-    }
-
-    if (registry) data = SourceResolver.filterAdvancementPools(data, registry);
+    const data = await this.prepareItemData(document, type, { preparedClass, registry });
+    if (!data) return null;
 
     let recoveryActor = null;
     let completedBackground = null;
@@ -116,6 +81,7 @@ export class AdvancementService {
         classIdentifier: String(data.system?.identifier ?? "")
       })
       : null;
+    const cleanup = prepareManager?.(manager);
     let result;
     try {
       result = await NativeAdvancementModalGuard.run(manager, {
@@ -126,6 +92,7 @@ export class AdvancementService {
         reservationToken
       });
     } finally {
+      cleanup?.();
       ManagedFeatureAdvancementBridge.end(managed);
     }
     if (!result.completed) return null;
@@ -170,40 +137,6 @@ export class AdvancementService {
       items: draft.items.map(item => foundry.utils.deepClone(item._source ?? item.toObject())),
       effects: draft.effects.map(effect => foundry.utils.deepClone(effect._source ?? effect.toObject()))
     };
-  }
-
-  static async restoreDraft(draft, snapshot) {
-    if (!snapshot) return;
-    await draft.update(this.#flatten({ system: snapshot.system, flags: snapshot.flags }), {
-      characterBuilderNativeAdvancementRollback: true
-    });
-
-    const itemIds = draft.items.map(item => item.id);
-    if (itemIds.length) {
-      await draft.deleteEmbeddedDocuments("Item", itemIds, {
-        deleteContents: true,
-        characterBuilderNativeAdvancementRollback: true
-      });
-    }
-    if (snapshot.items.length) {
-      await draft.createEmbeddedDocuments("Item", foundry.utils.deepClone(snapshot.items), {
-        keepId: true,
-        characterBuilderNativeAdvancementRollback: true
-      });
-    }
-
-    const effectIds = draft.effects.map(effect => effect.id);
-    if (effectIds.length) {
-      await draft.deleteEmbeddedDocuments("ActiveEffect", effectIds, {
-        characterBuilderNativeAdvancementRollback: true
-      });
-    }
-    if (snapshot.effects.length) {
-      await draft.createEmbeddedDocuments("ActiveEffect", foundry.utils.deepClone(snapshot.effects), {
-        keepId: true,
-        characterBuilderNativeAdvancementRollback: true
-      });
-    }
   }
 
   static async #postProcessPrimary(draft, document, type, { beforeItemIds = null } = {}) {
@@ -433,20 +366,6 @@ export class AdvancementService {
       if (changed) updates.push({ _id: item.id, "system.advancement": advancement });
     }
     if (updates.length) await actor.updateEmbeddedDocuments("Item", updates, { diff: false, recursive: false });
-  }
-
-  static #flatten(value, prefix = "", output = {}) {
-    if (Array.isArray(value) || value === null || typeof value !== "object") {
-      if (prefix) output[prefix] = foundry.utils.deepClone(value);
-      return output;
-    }
-    const keys = Object.keys(value);
-    if (!keys.length) {
-      if (prefix) output[prefix] = {};
-      return output;
-    }
-    for (const key of keys) this.#flatten(value[key], prefix ? `${prefix}.${key}` : key, output);
-    return output;
   }
 
   static #originFor(item) {

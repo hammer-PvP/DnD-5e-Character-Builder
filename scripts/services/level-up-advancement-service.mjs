@@ -1,5 +1,8 @@
-import { isWarcraftRune, removeRuneInscriptions } from "./warcraft-runeforging-service.mjs";
-import { validateHunterChoice, prepareHunterChoice, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, retireGrantTree, invalidListGrant, activeWarcraft } from "./warcraft-progression-service.mjs";
+import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
+import { validateHunterChoice, prepareHunterChoice, hunterGrant, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, invalidListGrant } from "./warcraft-progression-service.mjs";
+import { CreationChoiceSession } from "./creation-choice-service.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
+import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { HitPointAdvancementService } from "./hit-point-advancement-service.mjs";
@@ -17,121 +20,150 @@ import { RulesCompatibilityService } from "./rules-compatibility-service.mjs";
 import { normalizedAdvancementName, repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 
+/** Decisions of CB itself, stored with the answers. */
+export const DECISIONS = Object.freeze({ hero: "decision/identity", hunter: "decision/ranger-6", legacy: "decision/ebon-blade" });
+/** Class Progression asks these. The rest of the level's questions belong to Spells & Features. */
+export const PROGRESSION_TYPES = Object.freeze(["Subclass", "AbilityScoreImprovement", "ItemGrant"]);
+/** Records on the draft: before Class Progression, and before the feature choices. */
+const BASE = "levelUpBase";
+const FEATURES = "levelUpFeatures";
+/** Always spread into a new object: Foundry writes into the options that it receives. */
+const ROLLBACK = Object.freeze({ characterBuilderLevelUpRollback: true });
+const clone = value => foundry.utils.deepClone(value);
+
+/**
+ * Level Up in two passes over D&D5e's own Advancements. Class Progression applies
+ * the level with the answers to its questions, and leaves the other questions out.
+ * Spells & Features then runs exactly those Advancements. D&D5e applies every
+ * answer, so the Items, the values and the history are the native ones.
+ */
 export class LevelUpAdvancementService {
+  /**
+   * The manager for the level that is being gained, without the Advancements that
+   * CB resolves elsewhere. The same one reads the questions and applies the answers.
+   */
+  static async createManager(draft, registry, state, identity) {
+    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
+    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    const options = { automaticApplication: true, showVisualizer: false };
+    const hpValue = HitPointAdvancementService.advancementValue(state.hpResult);
+    let classIdentifier = state.selectedClassIdentifier;
+    let manager;
+    let hero = null;
+
+    if (state.multiclass) {
+      const document = await fromUuid(state.selectedClassSourceUuid);
+      if (!document) throw new Error("The selected multiclass source document could not be loaded.");
+      let data = await selectWarcraftClass(document.toObject(), registry, identity);
+      data = SourceResolver.filterAdvancementPools(data, registry);
+      data = RulesCompatibilityService.prepareClassData(data, { sourceUuid: document.uuid ?? state.selectedClassSourceUuid });
+      delete data._id;
+      data.system ??= {};
+      data.system.levels = 1;
+      this.#setHitPointValue(data, 1, hpValue);
+      manager = Manager.forNewItem(draft, data, options);
+      classIdentifier = data.system.identifier;
+    } else {
+      const classItem = draft.items.get(state.selectedClassId);
+      if (!classItem) throw new Error("The selected Class no longer exists on the Level Up draft.");
+      await RulesCompatibilityService.ensureClassItemPolicy(classItem);
+      manager = Manager.forLevelChange(draft, classItem.id, 1, options);
+      hero = nativeHeroChoice(manager, classItem, state.targetClassLevel, registry);
+      const cloneClass = manager.clone.items.get(classItem.id);
+      if (!cloneClass) throw new Error("The native Advancement clone did not contain the selected Class.");
+      const source = cloneClass.toObject();
+      this.#setHitPointValue(source, state.targetClassLevel, hpValue);
+      cloneClass.updateSource({ "system.advancement": source.system.advancement });
+    }
+
+    // Reconcile any stale native ItemChoice replacement records on the
+    // manager clone before D&D5e instantiates or renders its flow.
+    await ItemChoiceReplacementIntegrityService.reconcile(manager.clone);
+
+    // HP is resolved by the module so it can enforce the configured lock and
+    // minimum-average policy. Warlock invocation choices are handled after
+    // the native flow so repeatable, cantrip-targeted instances remain distinct.
+    manager.steps = manager.steps.filter(step => !this.#isManagedStep(step, classIdentifier));
+    return { manager, classIdentifier, hero };
+  }
+
+  /** The questions of one pass, for a manager in memory (`dry`) or on the draft. */
+  static createSession(manager, registry, state, { dry = false, only = null, hero = null } = {}) {
+    const answers = new Map(state.choiceAnswers ?? []);
+    const decision = key => answers.get(key)?.[0] ?? null;
+    return new CreationChoiceSession(manager, { kind: null, registry, answers, dry, only,
+      settings: NativeFeatChoiceGuard.settings(), level: Number(state.targetCharacterLevel),
+      onSubclass: hero ? uuid => hero.answer(uuid, decision(DECISIONS.hero)) : null,
+      onGrant: dry ? null : uuids => hunterGrant(uuids, decision(DECISIONS.hunter)) });
+  }
+
+  /** The manager for the Advancements that Class Progression left out. */
+  static createFeatureManager(draft, state) {
+    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
+    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    const manager = new Manager(draft, { automaticApplication: true, showVisualizer: false });
+    for (const { itemId, advancementId, level } of state.pendingAdvancements ?? []) {
+      const flow = Manager.flowsForLevel(manager.clone.items.get(itemId), level).find(row => row.advancement?.id === advancementId);
+      if (!flow) throw new Error("D&D5e did not prepare a choice of this level.");
+      manager.steps.push({ type: "forward", flow, level: Number(state.targetCharacterLevel) });
+    }
+    return manager;
+  }
+
+  static async #run(manager, registry, state, { only = null, hero = null, deferred = [], classIdentifier = null, draft = null } = {}) {
+    const session = this.createSession(manager, registry, state, { only, hero }).attach();
+    const managed = classIdentifier === null ? null
+      : ManagedFeatureAdvancementBridge.begin(manager, { workflow: "levelUp", classIdentifier });
+    try {
+      const result = await NativeAdvancementModalGuard.run(manager);
+      if (result.completed && managed) await ManagedFeatureAdvancementBridge.restore(draft, managed);
+      deferred.push(...session.deferred);
+      return result;
+    } finally {
+      session.detach();
+      hero?.dispose();
+      ManagedFeatureAdvancementBridge.end(managed);
+    }
+  }
+
   static async apply(draft, registry, identity) {
     const state = LevelUpDraftManager.getState(draft);
     if (state.nativeComplete) return { completed: true, classItem: draft.items.get(state.selectedClassId) };
     if (!state.hpResult) throw new Error("Resolve Hit Points before confirming Class Progression.");
 
-    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     const rollbackSnapshot = this.#snapshot(draft);
     const beforeItemIds = new Set(draft.items.map(item => item.id));
+    const answers = new Map(state.choiceAnswers ?? []);
+    const decision = key => answers.get(key)?.[0] ?? null;
 
     try {
+      await CreationPlanService.setRecord(draft, BASE, { ...rollbackSnapshot, flags: undefined, state });
       await repairAdvancementRecords(draft);
-      let manager;
-      let progressionChanged = false;
-      let subclassChoice;
-      const previousRunes = activeWarcraft() ? draft.items.filter(isWarcraftRune) : [];
-      let classIdentifier = state.selectedClassIdentifier;
-      const hpValue = HitPointAdvancementService.advancementValue(state.hpResult);
+      const deferred = [];
+      // A feature that a Warcraft identity replaces can bring questions of its own.
+      const runManager = manager => this.#run(manager, registry, state, { only: PROGRESSION_TYPES, deferred });
+      const previousRunes = draft.items.filter(isWarcraftRune);
 
-      if (state.multiclass) {
-        const document = await fromUuid(state.selectedClassSourceUuid);
-        if (!document) throw new Error("The selected multiclass source document could not be loaded.");
-        let data = await selectWarcraftClass(document.toObject(), registry, identity);
-        if (!data) return { completed: false };
-        data = SourceResolver.filterAdvancementPools(data, registry);
-        data = RulesCompatibilityService.prepareClassData(data, { sourceUuid: document.uuid ?? state.selectedClassSourceUuid });
-        delete data._id;
-        data.system ??= {};
-        data.system.levels = 1;
-        this.#setHitPointValue(data, 1, hpValue);
-        manager = Manager.forNewItem(draft, data, {
-          automaticApplication: true,
-          showVisualizer: false
-        });
-        classIdentifier = data.system.identifier;
-      } else {
+      if (!state.multiclass) {
         const classItem = draft.items.get(state.selectedClassId);
         if (!classItem) throw new Error("The selected Class no longer exists on the Level Up draft.");
-        const progression = await resolveHeroProgression(draft, classItem, state.targetClassLevel, registry, identity);
-        if (!progression) return { completed: false };
-        progressionChanged = progression.changed;
-        const hunter = await prepareHunterChoice(draft, classItem, state.targetClassLevel, registry);
-        if (hunter === "cancelled") {
-          if (progressionChanged) await this.#restore(draft, rollbackSnapshot);
-          return { completed: false };
-        }
-        progressionChanged ||= hunter === "changed";
-        await RulesCompatibilityService.ensureClassItemPolicy(classItem);
-        manager = Manager.forLevelChange(draft, classItem.id, 1, {
-          automaticApplication: true,
-          showVisualizer: false
-        });
-        subclassChoice = nativeHeroChoice(manager, classItem, state.targetClassLevel, registry);
-        const cloneClass = manager.clone.items.get(classItem.id);
-        if (!cloneClass) throw new Error("The native Advancement clone did not contain the selected Class.");
-        const source = cloneClass.toObject();
-        this.#setHitPointValue(source, state.targetClassLevel, hpValue);
-        cloneClass.updateSource({ "system.advancement": source.system.advancement });
+        await resolveHeroProgression(draft, classItem, state.targetClassLevel, registry, identity,
+          { legacyChoice: decision(DECISIONS.legacy), runManager });
+        await prepareHunterChoice(draft, classItem, state.targetClassLevel, registry, decision(DECISIONS.hunter));
       }
-
-      // Reconcile any stale native ItemChoice replacement records on the
-      // manager clone before D&D5e instantiates or renders its flow.
-      await ItemChoiceReplacementIntegrityService.reconcile(manager.clone);
-
-      // HP is resolved by the module so it can enforce the configured lock and
-      // minimum-average policy. Warlock invocation choices are handled after
-      // the native flow so repeatable, cantrip-targeted instances remain distinct.
-      manager.steps = manager.steps.filter(step => !this.#isManagedStep(step, classIdentifier));
+      const { manager, classIdentifier, hero } = await this.createManager(draft, registry, state, identity);
       await LevelUpDraftManager.setState(draft, { nativeRunning: true });
-
-      const managed = ManagedFeatureAdvancementBridge.begin(manager, { workflow: "levelUp", classIdentifier });
-      let result;
-      const renderHook = subclassChoice ? Hooks.on("renderSubclassFlow", subclassChoice.renderSharedChoice) : null;
-      try {
-        result = await NativeAdvancementModalGuard.run(manager, { beforeForward: subclassChoice?.beforeForward });
-        if (result.completed) await ManagedFeatureAdvancementBridge.restore(draft, managed);
-      } finally {
-        if (renderHook !== null) Hooks.off("renderSubclassFlow", renderHook);
-        ManagedFeatureAdvancementBridge.end(managed);
-      }
+      const result = await this.#run(manager, registry, state, { only: PROGRESSION_TYPES, hero, deferred, classIdentifier, draft });
       if (!result.completed) {
-        if (progressionChanged) await this.#restore(draft, rollbackSnapshot);
+        await this.#restore(draft, rollbackSnapshot);
         await LevelUpDraftManager.setState(draft, { nativeRunning: false });
         return result;
       }
 
-      await subclassChoice?.finish(draft);
+      await hero?.finish(draft, runManager);
       if (!state.multiclass) validateHunterChoice(draft, draft.items.get(state.selectedClassId), state.targetClassLevel);
-      await SourceResolver.enforceAllowedSources(draft, registry, {
-        beforeItemIds,
-        context: "current Level Up"
-      });
-      await ItemChoiceReplacementIntegrityService.reconcile(draft);
-      const retiredRunes = previousRunes.filter(item => !draft.items.has(item.id));
-      if (retiredRunes.length) {
-        await retireGrantTree(draft, retiredRunes.map(item => item.id));
-        await removeRuneInscriptions(draft, retiredRunes);
-      }
-      const invalid = draft.items.filter(item => invalidListGrant(draft, item));
-      if (invalid.length) await draft.deleteEmbeddedDocuments("Item", invalid.map(item => item.id));
-      await AdvancementService.dedupe(draft, { beforeItemIds });
-      const integrityResult = await ItemGrantIntegrityService.reconcile(draft, registry, {
-        context: "levelUp",
-        state,
-        recoveryActor: manager.clone
-      });
-      await FeatureSpellOwnershipService.reconcile(draft, integrityResult, state);
-      await NativeAdvancementSupportService.validate(draft, {
-        state,
-        beforeItemIds,
-        workflow: "Class Progression"
-      });
-      AdvancementCompletionGateService.assertItemPrerequisites(draft, rollbackSnapshot.items);
-      await AdvancementChoiceAnnotationService.refresh(draft, { state: LevelUpDraftManager.getState(draft) });
+      await this.#settle(draft, registry, { state, beforeItemIds, previousRunes, deferred, recoveryActor: manager.clone,
+        baseline: rollbackSnapshot.items });
 
       const classItem = state.multiclass
         ? draft.items.find(item => item.type === "class" && item.system?.identifier === classIdentifier)
@@ -167,6 +199,8 @@ export class LevelUpAdvancementService {
         targetClassLevel: Number(classItem.system?.levels ?? 1),
         nativeRunning: false,
         nativeComplete: true,
+        pendingAdvancements: this.#open(draft, deferred),
+        featuresApplied: false,
         subclassReviewRequired,
         subclassReviewComplete: !subclassReviewRequired,
         subclassReviewItemId: newSubclass?.id ?? null,
@@ -174,21 +208,92 @@ export class LevelUpAdvancementService {
       });
       return { completed: true, classItem };
     } catch (error) {
-      try {
-        await this.#restore(draft, rollbackSnapshot);
-      } catch (rollbackError) {
-        console.error(`${MODULE_ID} | Native Level Up rollback failed.`, rollbackError);
+      await this.#failed(draft, rollbackSnapshot, error, "advancements");
+    }
+  }
+
+  /** Spells & Features, first part: run what Class Progression left out, with its answers. */
+  static async applyFeatures(draft, registry) {
+    const state = LevelUpDraftManager.getState(draft);
+    if (!state.nativeComplete || !state.pendingAdvancements?.length) return { completed: true };
+    const snapshot = this.#snapshot(draft);
+    const base = CreationPlanService.record(draft, BASE);
+    const baseline = base?.items ?? snapshot.items;
+
+    try {
+      await CreationPlanService.setRecord(draft, FEATURES, { ...snapshot, flags: undefined, state });
+      const previousRunes = draft.items.filter(isWarcraftRune);
+      const manager = this.createFeatureManager(draft, state);
+      const result = await this.#run(manager, registry, state, { classIdentifier: state.selectedClassIdentifier, draft });
+      if (!result.completed) {
+        await this.#restore(draft, snapshot);
+        return result;
       }
-      if (error?.structuralLevelUp) throw error;
-      const message = String(error?.message ?? error ?? "");
-      if (/must not have taken|prerequisite|not eligible|cannot be selected|advancement/i.test(message)) {
-        throw new StructuralLevelUpError("A native Advancement choice could not be applied safely.", {
-          reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected native option is invalid.",
-          diagnostic: message
-        });
-      }
+      await this.#settle(draft, registry, { state, beforeItemIds: new Set(baseline.map(item => item._id)), previousRunes,
+        recoveryActor: manager.clone, baseline });
+      await LevelUpDraftManager.setState(draft, { pendingAdvancements: [], featuresApplied: true });
+      return { completed: true };
+    } catch (error) {
+      await this.#failed(draft, snapshot, error, "choices");
+    }
+  }
+
+  /** Back to the screen before Class Progression or before the feature choices. The answers and the Hit Die stay. */
+  static async reopen(draft, stage) {
+    const record = CreationPlanService.record(draft, stage === "features" ? FEATURES : BASE);
+    if (!record) throw new Error("There is nothing to go back to. Use Restart Class Selection instead.");
+    const { choiceAnswers, hpMethod, hpResult } = LevelUpDraftManager.getState(draft);
+    const before = this.#snapshot(draft);
+    try {
+      await this.#replace(draft, record);
+      await draft.update({ [`flags.${MODULE_ID}.levelUpState`]: foundry.data.operators.ForcedReplacement.create({
+        ...record.state, choiceAnswers: choiceAnswers ?? [], hpMethod, hpResult
+      }) });
+    } catch (error) {
+      await this.#restore(draft, before);
       throw error;
     }
+  }
+
+  /** Checks and repairs after each pass, on the draft. */
+  static async #settle(draft, registry, { state, beforeItemIds, previousRunes, recoveryActor, baseline, deferred = [] }) {
+    await SourceResolver.enforceAllowedSources(draft, registry, { beforeItemIds, context: "current Level Up" });
+    await ItemChoiceReplacementIntegrityService.reconcile(draft);
+    await retireReplacedRunes(draft, previousRunes);
+    const invalid = draft.items.filter(item => invalidListGrant(draft, item));
+    if (invalid.length) await draft.deleteEmbeddedDocuments("Item", invalid.map(item => item.id));
+    await AdvancementService.dedupe(draft, { beforeItemIds });
+    const integrityResult = await ItemGrantIntegrityService.reconcile(draft, registry, { context: "levelUp", state, recoveryActor });
+    await FeatureSpellOwnershipService.reconcile(draft, integrityResult, state);
+    await NativeAdvancementSupportService.validate(draft, { state, beforeItemIds, workflow: "Class Progression", deferred });
+    AdvancementCompletionGateService.assertItemPrerequisites(draft, baseline);
+    await AdvancementChoiceAnnotationService.refresh(draft, { state: LevelUpDraftManager.getState(draft) });
+  }
+
+  /** What was left out and is still on the draft after the checks. */
+  static #open(draft, deferred) {
+    return deferred.filter(({ itemId, advancementId }) => draft.items.get(itemId)?.advancement?.byId?.[advancementId]);
+  }
+
+  static async #failed(draft, snapshot, error, returnStep) {
+    try {
+      await this.#restore(draft, snapshot);
+    } catch (rollbackError) {
+      console.error(`${MODULE_ID} | Native Level Up rollback failed.`, rollbackError);
+    }
+    if (error?.structuralLevelUp) {
+      error.returnStep = returnStep;
+      throw error;
+    }
+    const message = String(error?.message ?? error ?? "");
+    if (/must not have taken|prerequisite|not eligible|cannot be selected|advancement/i.test(message)) {
+      throw new StructuralLevelUpError("A native Advancement choice could not be applied safely.", {
+        reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected native option is invalid.",
+        diagnostic: message,
+        returnStep
+      });
+    }
+    throw error;
   }
 
   static #setHitPointValue(itemData, targetClassLevel, value) {
@@ -217,42 +322,21 @@ export class LevelUpAdvancementService {
 
   static #snapshot(draft) {
     return {
-      system: foundry.utils.deepClone(draft._source?.system ?? draft.toObject().system ?? {}),
-      flags: foundry.utils.deepClone(draft._source?.flags ?? draft.toObject().flags ?? {}),
-      items: draft.items.map(item => foundry.utils.deepClone(item._source ?? item.toObject()))
+      system: clone(draft._source?.system ?? draft.toObject().system ?? {}),
+      flags: clone(draft._source?.flags ?? draft.toObject().flags ?? {}),
+      items: draft.items.map(item => clone(item._source ?? item.toObject()))
     };
   }
 
-  static async #restore(draft, snapshot) {
-    await draft.update(this.#flatten({ system: snapshot.system, flags: snapshot.flags }), {
-      characterBuilderLevelUpRollback: true
-    });
+  /** Replace, not merge: a merge would keep fields that the attempt had added. */
+  static async #replace(draft, record, extra = {}) {
+    await draft.update({ system: clone(record.system), ...extra }, { ...ROLLBACK, diff: false, recursive: false });
     const ids = draft.items.map(item => item.id);
-    if (ids.length) {
-      await draft.deleteEmbeddedDocuments("Item", ids, {
-        deleteContents: true,
-        characterBuilderLevelUpRollback: true
-      });
-    }
-    if (snapshot.items.length) {
-      await draft.createEmbeddedDocuments("Item", foundry.utils.deepClone(snapshot.items), {
-        keepId: true,
-        characterBuilderLevelUpRollback: true
-      });
-    }
+    if (ids.length) await draft.deleteEmbeddedDocuments("Item", ids, { ...ROLLBACK, deleteContents: true });
+    if (record.items.length) await draft.createEmbeddedDocuments("Item", clone(record.items), { ...ROLLBACK, keepId: true });
   }
 
-  static #flatten(value, prefix = "", output = {}) {
-    if (Array.isArray(value) || value === null || typeof value !== "object") {
-      if (prefix) output[prefix] = foundry.utils.deepClone(value);
-      return output;
-    }
-    const keys = Object.keys(value);
-    if (!keys.length) {
-      if (prefix) output[prefix] = {};
-      return output;
-    }
-    for (const key of keys) this.#flatten(value[key], prefix ? `${prefix}.${key}` : key, output);
-    return output;
+  static async #restore(draft, snapshot) {
+    await this.#replace(draft, snapshot, { flags: clone(snapshot.flags) });
   }
 }

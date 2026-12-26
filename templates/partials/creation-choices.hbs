@@ -1,0 +1,43 @@
+{{!-- One column of Origin Features or Class Features. --}}
+{{#with column}}
+<header class="cb-features-source">
+  <img src="{{img}}" alt="">
+  <div><h3>{{name}}</h3>
+    {{#if left}}<p>{{left}} choice{{#unless (dnd5eCharacterBuilderEq left 1)}}s{{/unless}} left</p>
+    {{else if groups.length}}<p class="done"><i class="fa-solid fa-circle-check"></i> Everything is chosen</p>
+    {{else}}<p>Nothing to choose here</p>{{/if}}</div>
+</header>
+{{#each groups}}
+<details class="cb-feature-group {{#if complete}}complete{{/if}}" data-choice-group="{{id}}" {{#unless closed}}open{{/unless}}>
+  <summary>
+    <img src="{{img}}" alt="">
+    <span><strong>{{title}}</strong><small>{{summary}}</small></span>
+    {{#if total}}<b>{{done}} / {{total}}</b>{{else}}<b></b>{{/if}}
+    <i class="fa-solid fa-chevron-down"></i>
+  </summary>
+  <div class="cb-feature-body">
+    {{#if text}}
+    <p class="cb-feature-text">{{text}} <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button></p>
+    {{/if}}
+    <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.stepBrowseOnly}}{{/each}}</div>
+    {{> cbCreationDetails details=details}}
+    {{#if nested.length}}
+    <div class="cb-choice-nested"><h4>From {{nestedTitle}}</h4>
+      <div class="cb-choice-fields">{{#each nested}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.stepBrowseOnly}}{{/each}}</div>
+      {{> cbCreationDetails details=nestedDetails}}</div>
+    {{/if}}
+  </div>
+</details>
+{{/each}}
+{{/with}}
+
+{{#*inline "cbCreationDetails"}}
+{{#if details.length}}
+<div class="cb-choice-details">{{#each details}}
+  <article class="cb-choice-detail">
+    <img src="{{img}}" alt="">
+    <p><strong>{{name}}{{#if text}}.{{/if}}</strong> {{text}} <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button></p>
+  </article>
+{{/each}}</div>
+{{/if}}
+{{/inline}}

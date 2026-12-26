@@ -1,4 +1,4 @@
-import { targetRules, bindings } from "./invocation-targets.mjs";
+import { targetRules, bindings, manualTarget, requirements, invocationRetargets } from "./invocation-targets.mjs";
 import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
 import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { invocationLevels } from "./invocation-acquisition.mjs";
@@ -8,7 +8,7 @@ import { SubclassCantripReconciliationService } from "./subclass-cantrip-reconci
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
-import { MODULE_ID, SPELL_ACCESS_MODELS, WIZARD_SCHOOLS } from "../constants.mjs";
+import { MODULE_ID, WIZARD_SCHOOLS } from "../constants.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
@@ -22,19 +22,23 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { MetamagicService } from "./metamagic-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { WarlockProjectedCantripService } from "./warlock-projected-cantrip-service.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
+import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
+import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
 import { AlwaysPreparedSpellReconciliationService } from "./always-prepared-spell-reconciliation-service.mjs";
 import { NativeFeatureCompatibilityService } from "./native-feature-compatibility-service.mjs";
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { ArchcasterPreparationService } from "./archcaster-preparation-service.mjs";
-import { NativeSpellChoiceService } from "./native-spell-choice-service.mjs";
+import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import {
   advancementName, itemPrerequisiteIndex, itemPrerequisiteKeys, itemPrerequisiteLabel, itemPrerequisites,
   meetsItemPrerequisites, orderItemPrerequisites
 } from "../utils/advancement-utils.mjs";
+import { independentSource, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
 
 export class LevelUpRulesService {
   static async buildContext(sourceActor, draft, registry) {
@@ -106,6 +110,10 @@ export class LevelUpRulesService {
       if (!spellIdentifier || this.#spellClassIdentifier(spell, draft) !== identifier) continue;
       unavailableChoiceInfo.set(spellIdentifier, this.#spellUnavailableReason(draft, spell));
     }
+    // Another source may bring the same spell: the player sees that, and still may choose it.
+    const knownNotes = knownSpellNotes(draft, { exclude: item => Boolean(state.transactionId)
+      && item.getFlag?.(MODULE_ID, "levelUpSpell")?.transactionId === state.transactionId });
+    for (const option of [...cantripPool, ...leveledPool]) option.knownNote = knownNotes.get(option.identifier) ?? "";
     const stateChoices = state.additionalChoices ?? {};
     const storedPreparedReconciliations = state.alwaysPreparedSpellReconciliation?.items ?? [];
     const preparedReconciliationPlans = state.additionalComplete
@@ -115,8 +123,11 @@ export class LevelUpRulesService {
         state,
         classItem: cls
       });
+    // Classes that prepare from their whole list fill their places here too, so a spell
+    // that a feature now keeps Always Prepared frees its place in the same way.
     const releasedPreparedSpells = preparedReconciliationPlans
-      .filter(row => row.normalSelectionReleased);
+      .filter(row => row.normalSelectionReleased || SpellPreparationCadenceService.allowsLongRest(cls)
+        && row.classIdentifier === identifier && Number(row.previousPrepared) === SpellPreparationPolicyService.PREPARED);
     const releasedPreparedSpellItemIds = new Set(
       releasedPreparedSpells.map(row => row.spellItemId ?? row.canonicalItemId).filter(Boolean)
     );
@@ -149,16 +160,20 @@ export class LevelUpRulesService {
     const cantripOptions = cantripPool
       .map(option => {
         const decorated=this.#decorateSpellOption(option,selectedCantripSet,knownCantrips,unavailableChoiceInfo);
-        return knownCantrips.has(option.identifier)?{...decorated,checked:false,disabled:true,disabledReason:"Already known."}:decorated;
+        return knownCantrips.has(option.identifier)?{...decorated,checked:false,disabled:true,disabledReason:unavailableChoiceInfo.get(option.identifier)??"Already known."}:decorated;
       });
 
     let spellCount = 0;
     let automaticSpells = [];
     let rangerPreparationIncrease = 0;
     const additionalPreparedList = AdditionalNativeSpellProgressionService.hasPreparedClassList(cls);
-    const needsPreparationIncrease = identifier === "ranger" || additionalPreparedList;
+    const replacesOneAtLongRest = SpellPreparationCadenceService.replacesOneAtLongRest(cls);
+    // A class that changes its spells after a Long Rest may leave places empty. Any other class learns them all now.
+    const preparesAtLongRest = !subclassCaster && ["fullList", "spellbook"].includes(model)
+      && SpellPreparationCadenceService.allowsLongRest(cls);
+    const needsPreparationIncrease = preparesAtLongRest || additionalPreparedList;
     const preparationOwner = subclassCaster?.subclass ?? cls;
-    const preparationBonus = model === "limited" || model === "fullList" && needsPreparationIncrease
+    const preparationBonus = model === "limited" || needsPreparationIncrease
       ? ArchcasterPreparationService.preparedIncrease(sourceActor.items.find(item => item.type === preparationOwner.type
         && item.system?.identifier === preparationOwner.system?.identifier), sourceActor, preparationOwner, draft)
       : { count: 0, conditional: 0 };
@@ -167,7 +182,8 @@ export class LevelUpRulesService {
       if (needsPreparationIncrease) {
         const oldPrepared = this.#scaleValue(cls, oldClassLevel, { identifier: "max-prepared", title: "max prepared" });
         const newPrepared = this.#scaleValue(cls, newClassLevel, { identifier: "max-prepared", title: "max prepared" });
-        rangerPreparationIncrease = Math.max(0, newPrepared - oldPrepared) + preparationBonus.count;
+        rangerPreparationIncrease = Math.max(0, newPrepared - oldPrepared) + preparationBonus.count
+          + (preparesAtLongRest ? releasedPreparedSpellCount : 0);
         spellCount = rangerPreparationIncrease;
       }
     } else if (model === "limited") {
@@ -183,14 +199,28 @@ export class LevelUpRulesService {
     }
     if (model === "limited") spellCount += releasedPreparedSpellCount + preparationBonus.count;
 
-    const rangerAlwaysPreparedIdentifiers = identifier === "ranger" && model === "fullList"
+    // The new level gives as many choices as there are free places, so a sheet that was left with
+    // empty places is filled now, and one above its limit keeps its spells and gains no place.
+    const placeLimit = model === "limited" || preparesAtLongRest
+      ? this.#preparedLimit(draft, cls, subclassCaster, newClassLevel) : 0;
+    const placed = new Set(this.#placedSpells(draft, identifier, leveledPool, { learned: model === "limited" })
+      .filter(item => !releasedPreparedSpellItemIds.has(item.id)).map(item => String(item.system?.identifier || item.id)));
+    const freePlaces = Math.max(0, placeLimit - placed.size);
+    // Once the choices are on the draft they hold their places, so the number asked is the saved one.
+    const askedPlaces = state.additionalComplete ? stateChoices.spellPlaces ?? spellCount : null;
+    if (placeLimit && model !== "spellbook") {
+      spellCount = askedPlaces ?? freePlaces;
+      if (model === "fullList") rangerPreparationIncrease = spellCount;
+    }
+
+    const rangerAlwaysPreparedIdentifiers = preparesAtLongRest && model === "fullList"
       ? new Set(existingSpells.filter(spell =>
         this.#spellClassIdentifier(spell, draft) === identifier
         && (Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.ALWAYS_PREPARED
           || (spell.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner?.alwaysPrepared)))
         .map(spell => String(spell.system?.identifier ?? "")).filter(Boolean))
       : new Set();
-    if (identifier === "ranger" && model === "fullList") {
+    if (preparesAtLongRest && model === "fullList") {
       for (const spellIdentifier of rangerAlwaysPreparedIdentifiers) selectedSpellSet.delete(spellIdentifier);
     }
     const spellOptions = needsPreparationIncrease && model === "fullList"
@@ -207,9 +237,9 @@ export class LevelUpRulesService {
           checked,
           disabled: !checked && disabled,
           disabledReason: featureAlwaysPrepared
-            ? "Always Prepared by a Ranger class or subclass feature; it does not consume an ordinary preparation slot."
+            ? `Always Prepared by a ${cls.name} class or subclass feature; it does not consume an ordinary preparation slot.`
             : alreadyPrepared
-              ? "Already prepared; choose an ordinary unprepared Ranger spell for the new preparation slot."
+              ? `Already prepared; choose an ordinary unprepared ${cls.name} spell for the new preparation slot.`
               : "",
           levelLabel: this.#levelLabel(option.system?.level),
           school: option.system?.school ?? ""
@@ -221,6 +251,12 @@ export class LevelUpRulesService {
         new Set([...selectedSavantSet, ...replacementSet]),
         unavailableChoiceInfo
       ));
+
+    // The enabled sources can have fewer spells than places. Never ask for more than there is.
+    if (placeLimit && model !== "spellbook" && askedPlaces === null) {
+      spellCount = Math.min(spellCount, spellOptions.filter(option => option.checked || !option.disabled).length);
+      if (model === "fullList") rangerPreparationIncrease = spellCount;
+    }
 
     const savant = await this.#wizardSavantContext(draft, cls, spellPool, existingIdentifiers, registry, {
       oldClassLevel,
@@ -238,14 +274,25 @@ export class LevelUpRulesService {
     }
     savant.levelGroups = this.#groupSpellsByLevel(savant.groups.flatMap(group => group.items), registry);
 
+    const preparation = preparesAtLongRest && model === "spellbook"
+      ? this.#spellbookPreparation(draft, cls, registry, {
+        places: state.additionalComplete ? stateChoices.spellPlaces ?? 0 : freePlaces, conditional: preparationBonus.conditional,
+        newSpells: [...spellOptions, ...savant.groups.flatMap(group => group.items)],
+        selected: new Set(stateChoices.preparedSpells ?? [])
+      })
+      : { active: false, places: 0, selectedCount: 0, levelGroups: [] };
+
+    // The class text decides. The table covers a copied class whose text says it in another way.
     const cantripReplacementClasses = new Set(["bard", "sorcerer", "warlock"]);
-    const cantripReplacement = oldClassLevel > 0 && (cantripReplacementClasses.has(identifier) || subclassCaster)
+    const cantripReplacement = oldClassLevel > 0 && (cantripReplacementClasses.has(identifier) || subclassCaster || SpellcastingRulesService.swapsCantrip(cls))
       ? this.#cantripReplacementContext(draft, identifier, cantripPool, stateChoices, new Set(selectedCantripSet), {
         excludedIdentifiers: subclassCaster?.identifier === "arcane-trickster" ? new Set(["mage-hand"]) : new Set(),
         unavailableChoiceInfo
       })
       : { available: false, existing: [], options: [], removeId: "", addIdentifier: "" };
     const fixedCantripConflicts=CantripAcquisitionService.fixedConflicts(draft,cls);
+    cantripReplacement.reason = subclassCaster?.subclass.name ?? cls.name;
+    cantripReplacement.note = `Gaining ${cls.name} level ${newClassLevel} lets you swap one cantrip for another.`;
     cantripReplacement.conflictNote=cantripReplacement.available&&fixedCantripConflicts.length
       ? `A mandatory feature also grants ${fixedCantripConflicts.join(", ")}. If replacing an earlier elective cantrip is allowed, use the replacement below; mandatory grants are protected.` : "";
 
@@ -326,8 +373,8 @@ export class LevelUpRulesService {
     })));
 
     const sourceFeats = await SourceFeatChoiceService.buildContext(draft, registry);
-    const nativeSpells = await NativeSpellChoiceService.buildContext(draft, cls, registry, newClassLevel);
-    const hasChoices = Boolean(spellListIssue) || sourceFeats.active || nativeSpells.active || cantripCount > 0 || spellCount > 0 || savant.count > 0 || invocations.count > 0
+    const nativeChoices = await NativeItemChoiceService.buildContext(draft, cls, registry, newClassLevel);
+    const hasChoices = Boolean(spellListIssue) || sourceFeats.active || nativeChoices.active || cantripCount > 0 || spellCount > 0 || preparation.active || savant.count > 0 || invocations.count > 0
       || replacement.available || cantripReplacement.available || invocations.replacement.available || features.hasChoices
       || pactOfTheTome.visible || metamagic.active;
     const hasAutomatic = automaticSpells.length > 0 || automaticItemGrants.length > 0
@@ -342,7 +389,8 @@ export class LevelUpRulesService {
       ...(selectedReplacementIdentifier ? [selectedReplacementIdentifier] : []),
       ...(stateChoices.cantripReplacement?.addIdentifier ? [stateChoices.cantripReplacement.addIdentifier] : [])
     ]);
-    const baseSelectionComplete = selectedSpellSelections === requiredSpellSelections && duplicateSelectionCount === 0;
+    const openPlaces = preparesAtLongRest && model === "fullList" ? Math.max(0, spellCount - selectedSpellSet.size) : 0;
+    const baseSelectionComplete = selectedSpellSelections === requiredSpellSelections - openPlaces && duplicateSelectionCount === 0;
     const tomeSelectionComplete = !pactOfTheTome.visible || pactOfTheTome.complete;
     const spellReplacementComplete = Boolean(replacement.removeId) === Boolean(replacement.addIdentifier);
     const cantripReplacementComplete = Boolean(cantripReplacement.removeId) === Boolean(cantripReplacement.addIdentifier);
@@ -361,10 +409,13 @@ export class LevelUpRulesService {
       cantripCount,
       spellCount,
       rangerPreparationIncrease,
-      isRangerPreparationIncrease: identifier === "ranger" && model === "fullList" && rangerPreparationIncrease > 0,
+      placesAreOptional: preparesAtLongRest,
+      preparedLimit: placeLimit,
+      preparation,
+      isRangerPreparationIncrease: replacesOneAtLongRest && model === "fullList" && rangerPreparationIncrease > 0,
       isFullListPreparationIncrease: needsPreparationIncrease && model === "fullList"
         && rangerPreparationIncrease + preparationBonus.conditional > 0,
-      hasSpellSelection: spellCount + preparationBonus.conditional > 0,
+      hasSpellSelection: spellCount + (model === "spellbook" ? 0 : preparationBonus.conditional) > 0,
       preparationBonus: { ...preparationBonus, ownerId: preparationOwner.id },
       releasedPreparedSpellCount,
       releasedPreparedSpells,
@@ -374,7 +425,7 @@ export class LevelUpRulesService {
       requiredSpellSelections,
       selectedSpellSelections,
       spellSelectionComplete: !spellListIssue && baseSelectionComplete && spellReplacementComplete && cantripReplacementComplete
-        && features.complete && tomeSelectionComplete && metamagic.complete && !sourceFeats.active && nativeSpells.complete,
+        && features.complete && tomeSelectionComplete && metamagic.complete && !sourceFeats.active && nativeChoices.complete,
       duplicateSelectionCount,
       cantripGroups: registry.groupOptions(cantripOptions),
       cantripLevelGroups: this.#groupSpellsByLevel(cantripOptions, registry),
@@ -394,7 +445,8 @@ export class LevelUpRulesService {
       }))),
       pactOfTheTome,
       sourceFeats,
-      nativeSpells,
+      nativeChoices,
+      hasCantripSwap: cantripReplacement.available || invocations.targetRows.some(row => row.stale) || nativeChoices.cantripSwaps.length > 0,
       replacement,
       cantripReplacement,
       features,
@@ -419,7 +471,7 @@ export class LevelUpRulesService {
         threshold: this.#cantripScalingThreshold(Number(state.targetCharacterLevel)),
         note: `Cantrip damage scaling is validated against total character level ${state.targetCharacterLevel}, not ${cls.name} level ${newClassLevel}.`
       },
-      note: this.#ruleNote(model, cls.name, spellCount, automaticSpells.length, identifier)
+      note: [this.#ruleNote(model, cls.name, spellCount, automaticSpells.length, subclassCaster ? null : cls), subclassCaster ? "" : SpellcastingRulesService.notice(cls)].filter(Boolean).join(" ")
     };
   }
 
@@ -442,8 +494,17 @@ export class LevelUpRulesService {
     this.#validateExact(selectedCantrips, context.cantripCount, context.cantripGroups, "cantrip");
     const conditionalSpells = String(formData.get(context.sourceFeats.archcaster?.field) ?? "") === context.preparationBonus.ownerId
       ? context.preparationBonus.conditional : 0;
-    this.#validateExact(selectedSpells, context.spellCount + conditionalSpells, context.spellGroups, "spell");
+    const spellMinimum = context.placesAreOptional && context.model === "fullList" ? 0 : null;
+    this.#validateExact(selectedSpells, context.spellCount + (context.model === "spellbook" ? 0 : conditionalSpells),
+      context.spellGroups, "spell", { minimum: spellMinimum });
     this.#validateExact(selectedSavant, context.savant.count, context.savant.groups, `${context.savant.schoolName || "Savant"} spell`);
+    const selectedPrepared = context.preparation.active
+      ? [...new Set(formData.getAll("levelUp.preparedSpells").map(String))] : [];
+    this.#validateExact(selectedPrepared, context.preparation.places + conditionalSpells, [{ items: context.preparation.options ?? [] }],
+      "prepared spell", { minimum: 0 });
+    const notInBook = selectedPrepared.map(identifier => context.preparation.options.find(option => option.identifier === identifier))
+      .find(option => option.pending && !selectedSpells.includes(option.identifier) && !selectedSavant.includes(option.identifier));
+    if (notInBook) throw new Error(`Add ${notInBook.name} to the spellbook before you prepare it.`);
 
     const removeSpellId = String(formData.get("levelUp.replaceSpell.remove") ?? "");
     const addReplacementIdentifier = String(formData.get("levelUp.replaceSpell.add") ?? "");
@@ -533,7 +594,10 @@ export class LevelUpRulesService {
     }
     const allInvocationSelections = invocationReplacementSelection
       ? [...invocationSelections, invocationReplacementSelection] : invocationSelections;
-    this.#validateInvocations(context.invocations, allInvocationSelections,replaceInvocationId);
+    const retargets = invocationRetargets(context.invocations.targetRows, formData, {
+      removeInvocationId: replaceInvocationId, removeCantripId, pendingCantripIdentifiers: pendingInvocationCantrips
+    });
+    this.#validateInvocations(context.invocations, allInvocationSelections, replaceInvocationId, retargets);
     this.#validatePendingInvocationTargets(context.invocations, allInvocationSelections, pendingInvocationCantrips);
     this.#validateInvocationTargetSurvival(
       context.invocations,
@@ -648,8 +712,9 @@ export class LevelUpRulesService {
         createdSpellIds, selectedCantrips, original: draft.items.get(removeCantripId), addCantripIdentifier
       });
     }
-    if (context.isFullListPreparationIncrease && selectedSpells.length) {
-      const selectedSet = new Set(selectedSpells);
+    const preparedNow = context.isFullListPreparationIncrease ? selectedSpells : selectedPrepared;
+    if (preparedNow.length) {
+      const selectedSet = new Set(preparedNow);
       const updates = draft.items
         .filter(item => item.type === "spell"
           && this.#isNormalClassSpell(item, cls)
@@ -698,7 +763,8 @@ export class LevelUpRulesService {
     }
 
     const createdInvocationIds = [];
-    const createdInvocationTargetBindings = [];
+    const createdInvocationTargetBindings = [...retargets].filter(([, targetIdentifier]) => targetIdentifier)
+      .map(([invocationItemId, targetIdentifier]) => ({ invocationItemId, targetIdentifier }));
     for (const selection of orderedInvocations) {
       const item = await this.#createInvocation(draft, cls, context.invocations, selection, state, registry);
       createdInvocationIds.push(item.id);
@@ -739,8 +805,8 @@ export class LevelUpRulesService {
       preferredCantripItemIds: createdSpellIds,
       transactionId: state.transactionId
     });
-    const nativeSpellResult = await NativeSpellChoiceService.apply(draft, cls, registry, formData, Number(state.targetClassLevel));
-    deleted += nativeSpellResult.deleted;
+    const nativeChoiceResult = await NativeItemChoiceService.apply(draft, cls, registry, formData, Number(state.targetClassLevel));
+    deleted += nativeChoiceResult.deleted;
     // After the spells and features above, so that a trait never satisfies one of
     // their prerequisites, and before the audits below, which cover its grants.
     const sourceFeatItemIds = await SourceFeatChoiceService.apply(draft, registry, formData);
@@ -779,14 +845,17 @@ export class LevelUpRulesService {
     const choices = {
       cantrips: selectedCantrips,
       spells: selectedSpells,
+      preparedSpells: selectedPrepared,
+      spellPlaces: context.model === "spellbook" ? context.preparation.places : context.spellCount,
       savantSpells: selectedSavant,
       invocationSelections,
+      invocationTargets: Object.fromEntries([...retargets].filter(([, target]) => target)),
       metamagicSelections: metamagicResult.choices.selections,
       metamagicReplacement: metamagicResult.choices.replacement,
       spellReplacement: removeSpellId ? { removeId: removeSpellId, addIdentifier: addReplacementIdentifier } : null,
       cantripReplacement: removeCantripId ? { removeId: removeCantripId, addIdentifier: addCantripIdentifier } : null,
       features: featureResult.featureChoices,
-      nativeSpells: nativeSpellResult.choices,
+      nativeChoices: nativeChoiceResult.choices,
       pactOfTheTome: (tomeSelectedNow || tomeNeedsInitialConfiguration) ? {
         cantrips: selectedTomeCantrips,
         rituals: selectedTomeRituals
@@ -807,7 +876,7 @@ export class LevelUpRulesService {
         ...createdInvocationIds,
         ...featureResult.createdItemIds,
         ...sourceFeatItemIds,
-        ...nativeSpellResult.createdItemIds,
+        ...nativeChoiceResult.createdItemIds,
         ...(metamagicResult.createdItemIds ?? [])
       ])].filter(id => !reconciledRemovedSpellIds.has(id)),
       step: "review"
@@ -815,7 +884,7 @@ export class LevelUpRulesService {
 
     return {
       created: createdSpellIds.length + createdInvocationIds.length + featureResult.createdItemIds.length
-        + nativeSpellResult.createdItemIds.length
+        + nativeChoiceResult.createdItemIds.length
         + Number(metamagicResult.createdItemIds?.length ?? 0),
       deleted
     };
@@ -854,10 +923,8 @@ export class LevelUpRulesService {
   }
 
   static #modelFor(cls) {
-    const identifier = cls.system?.identifier;
-    if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
-    if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
-    if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    const access = SpellcastingRulesService.forClass(cls)?.access;
+    if (access) return access;
     if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system?.spellcasting?.progression === "none" ? "none" : "limited";
   }
@@ -1117,6 +1184,7 @@ export class LevelUpRulesService {
       levelGroups: this.#groupInvocationOptions(options),
       slots,
       targetCantrips,
+      targetRows: this.#invocationTargetRows(draft, existing, targetCantrips, stateChoices.invocationTargets ?? {}),
       targetClassLevel: Number(state.targetClassLevel),
       replacement: {
         available: allowReplacement && existing.length > 0,
@@ -1286,6 +1354,7 @@ export class LevelUpRulesService {
   }
 
   static #spellClassIdentifier(item, draft, seen = new Set()) {
+    if (independentSource(item, draft)) return null;
     const explicit = item.getFlag(MODULE_ID, "classSpellAccess")?.classIdentifier
       ?? item.getFlag(MODULE_ID, "classIdentifier")
       ?? item.getFlag(MODULE_ID, "levelUpSpell")?.classIdentifier
@@ -1365,17 +1434,17 @@ export class LevelUpRulesService {
     const owner = owners[0] ?? null;
     if (owner) {
       const subclass = owner.subclassItemId ? draft.items.get(owner.subclassItemId) : null;
-      const ownerLabel = subclass?.name ?? owner.label ?? "another Warlock feature";
-      return `Already granted by ${ownerLabel}${owner.alwaysPrepared ? " — Always Prepared" : ""}.`;
+      const ownerLabel = subclass?.name ?? owner.label ?? "another feature";
+      return `Already known: ${ownerLabel}${owner.alwaysPrepared ? " — Always Prepared" : ""}.`;
     }
     const sourceItem = String(spell.system?.sourceItem ?? "");
     if (sourceItem.startsWith("subclass:")) {
       const identifier = sourceItem.slice("subclass:".length);
       const subclass = draft.items.find(item => item.type === "subclass" && item.system?.identifier === identifier);
-      return `Already granted by ${subclass?.name ?? "the selected Patron"} — Always Prepared.`;
+      return `Already known: ${subclass?.name ?? "the selected Patron"} — Always Prepared.`;
     }
-    if (spell.getFlag(MODULE_ID, "featureGrantedSpell")) return "Already granted by another Warlock feature.";
-    return "Already known through Pact Magic.";
+    if (spell.getFlag(MODULE_ID, "featureGrantedSpell")) return `Already known: ${spellSourceLabel(spell, draft) || "another feature"}.`;
+    return `Already known: ${spellSourceLabel(spell, draft) || "this class"}.`;
   }
 
   static #isNormalClassSpell(item, cls) {
@@ -1392,6 +1461,65 @@ export class LevelUpRulesService {
     if (owners.length) return false;
     return String(item.system?.sourceItem ?? "") === `class:${cls.system?.identifier}`
       && this.#spellClassIdentifier(item, cls.actor) === cls.system?.identifier;
+  }
+
+  /** How many ordinary spells the class or subclass prepares at this level, with the bonus that a feat still adds. */
+  static #preparedLimit(draft, cls, subclassCaster, level) {
+    const owner = subclassCaster?.subclass ?? cls;
+    const scale = subclassCaster ? SubclassSpellcastingService.scaleValue(subclassCaster, level, "prepared")
+      : this.#scaleValue(cls, level, { identifier: "max-prepared", title: "max prepared" });
+    const recorded = Number(scale ?? 0) && Number(scale) + ArchcasterPreparationService.bonus(owner, draft);
+    // D&D5e evaluates the formula of the class, also when it is no scale or an effect changes it.
+    const native = Number(owner?.system?.spellcasting?.preparation?.max);
+    const limit = Math.max(recorded, Number.isFinite(native) ? Math.trunc(native) : 0);
+    return limit && limit + ArchcasterPreparationService.pendingBonus(owner, draft);
+  }
+
+  /**
+   * Ordinary spells of level 1+ that hold a place. Spells that a feature grants or keeps Always
+   * Prepared hold none. A class that learns its spells counts all of them; the others, the prepared ones.
+   */
+  static #placedSpells(draft, classIdentifier, pool, { learned = false } = {}) {
+    const listed = new Set(pool.map(option => option.identifier));
+    return draft.items.filter(item => {
+      if (item.type !== "spell" || Number(item.system?.level ?? 0) < 1 || PreparedSpellLimitService.isExcludedGrant(item)) return false;
+      if (["innate", "atwill"].includes(String(item.system?.method ?? ""))) return false;
+      if (!learned && Number(item.system?.prepared ?? 0) !== SpellPreparationPolicyService.PREPARED) return false;
+      const owner = this.#spellClassIdentifier(item, draft);
+      if (owner) return owner === classIdentifier;
+      // Sheets from before Character Builder can hold class spells without a class.
+      return !independentSource(item, draft) && listed.has(String(item.system?.identifier ?? ""));
+    });
+  }
+
+  /** The spells of the book that can be prepared now, including the ones that this level adds to it. */
+  static #spellbookPreparation(draft, cls, registry, { places, conditional = 0, newSpells, selected }) {
+    const inBook = draft.items.filter(item => item.type === "spell" && Number(item.system?.level ?? 0) > 0
+      && this.#isNormalClassSpell(item, cls));
+    const owned = new Set(inBook.map(item => String(item.system?.identifier ?? "")));
+    const covered = new Set(draft.items.filter(item => item.type === "spell"
+      && Number(item.system?.prepared ?? 0) !== SpellPreparationPolicyService.UNPREPARED
+      && this.#spellClassIdentifier(item, draft) === String(cls.system?.identifier ?? ""))
+      .map(item => String(item.system?.identifier ?? "")));
+    const options = new Map();
+    const add = (option, pending) => {
+      if (!option.identifier || options.has(option.identifier)) return;
+      const checked = selected.has(option.identifier);
+      if (covered.has(option.identifier) && !checked) return;
+      options.set(option.identifier, { ...option, pending, checked, disabled: false, disabledReason: "",
+        levelLabel: this.#levelLabel(option.system?.level) });
+    };
+    for (const item of inBook) {
+      const uuid = item.getFlag("dnd5e", "sourceId") ?? item._stats?.compendiumSource ?? item.uuid;
+      const source = registry.findOption?.(uuid);
+      add({ ...source, uuid, name: item.name, img: item.img, identifier: String(item.system?.identifier ?? ""),
+        system: { level: item.system?.level, school: item.system?.school } }, false);
+    }
+    for (const option of newSpells) if (!owned.has(option.identifier)) add(option, true);
+    const rows = [...options.values()].sort((a, b) => Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0)
+      || a.name.localeCompare(b.name, game.i18n.lang));
+    return { active: places + conditional > 0 && rows.length > 0, places, options: rows, selectedCount: rows.filter(row => row.checked).length,
+      levelGroups: this.#groupSpellsByLevel(rows, registry) };
   }
 
   static #spellReplacementContext(
@@ -1417,6 +1545,7 @@ export class LevelUpRulesService {
         ...option,
         levelLabel: this.#levelLabel(option.system?.level),
         displayName: option.magicalSecretsEligible ? `${option.name} — Magical Secrets` : option.name,
+        knownNote: option.knownNote,
         disabled: Boolean(selectedElsewhere || unavailableReason),
         disabledReason: unavailableReason || (selectedElsewhere ? "Already selected as a new spell during this Level Up." : "")
       };
@@ -1469,7 +1598,7 @@ export class LevelUpRulesService {
         projectableOwnership: ownershipBlocked,
         acquisitions,
         acquisitionBindingsString: WarlockProjectedCantripService.serializeAcquisitions(acquisitions),
-        displayLabel: option.name
+        displayLabel: option.knownNote && !disabledReason ? `${option.name} — ${option.knownNote}` : option.name
       };
     });
     return {
@@ -1685,20 +1814,39 @@ export class LevelUpRulesService {
     }
   }
 
-  static #validateExact(selected, expected, groups, label) {
-    if (selected.length !== expected) {
-      throw new Error(`Choose exactly ${expected} ${label}${expected === 1 ? "" : "s"}.`);
+  static #validateExact(selected, expected, groups, label, { minimum = null } = {}) {
+    if (selected.length > expected || selected.length < (minimum ?? expected)) {
+      throw new Error(`Choose ${minimum === null ? "exactly" : "at most"} ${expected} ${label}${expected === 1 ? "" : "s"}.`);
     }
     const valid = new Set((groups ?? []).flatMap(group => group.items).filter(item => !item.disabled || item.checked).map(item => item.identifier));
     const invalid = selected.find(identifier => !valid.has(identifier));
     if (invalid) throw new Error(`A selected ${label} is not available from the enabled prioritized source list.`);
   }
 
-  static #validateInvocations(context, selections,removed) {
+  /** A valid row keeps its target. The others lost it, or never had one, and may get one at any level. */
+  static #invocationTargetRows(draft, existing, targetCantrips, saved) {
+    return existing.filter(item => bindings.has(String(item.system?.identifier ?? ""))).map(item => {
+      const { identifier } = item.system;
+      const instance = item.getFlag(MODULE_ID, "invocationInstance") ?? {};
+      const byHand = manualTarget(draft, item);
+      const recorded = draft.items.get(instance.targetCantripItemId);
+      const current = byHand ?? (recorded && targetRules(recorded).includes(identifier)
+        && this.#spellClassIdentifier(recorded, draft) === "warlock" ? recorded : null);
+      return {
+        id: item.id, name: item.name, img: item.img, identifier, requirement: requirements[identifier], stale: !current,
+        currentItemId: current?.id ?? "", currentIdentifier: current?.system?.identifier ?? "", currentName: current?.name ?? "",
+        selected: saved[item.id] ?? "",
+        options: targetCantrips.filter(cantrip => cantrip.rules?.split("|").includes(identifier))
+      };
+    });
+  }
+
+  static #validateInvocations(context, selections, removed, retargets = new Map()) {
     const byUuid = new Map(context.options.map(option => [option.uuid, option]));
     const seen = new Map();
-    const targets = new Set((context.replacement?.existing ?? []).filter(r=>r.id!==removed && r.targetIdentifier)
-      .map(r=>r.identifier+":"+r.targetIdentifier));
+    const targets = new Set((context.replacement?.existing ?? []).filter(row => row.id !== removed)
+      .map(row => ({ identifier: row.identifier, target: retargets.get(row.id) ?? row.targetIdentifier }))
+      .filter(row => row.target).map(row => `${row.identifier}:${row.target}`));
     for (const selection of selections) {
       const option = byUuid.get(selection.uuid);
       if (!option) throw new Error("A selected Eldritch Invocation is not available from the enabled sources.");
@@ -2122,14 +2270,14 @@ export class LevelUpRulesService {
     return value === 0 ? "Cantrip" : `Level ${value}`;
   }
 
-  static #ruleNote(model, className, spellCount, automaticCount, classIdentifier = "") {
-    if (model === "fullList" && classIdentifier === "ranger") {
-      const preparation = spellCount > 0 ? ` Prepare ${spellCount} additional spell${spellCount === 1 ? "" : "s"} because the Ranger prepared-spell limit increased.` : " The prepared-spell limit did not increase at this Ranger level.";
+  static #ruleNote(model, className, spellCount, automaticCount, cls = null) {
+    if (model === "fullList" && SpellPreparationCadenceService.allowsLongRest(cls)) {
+      const preparation = spellCount > 0 ? ` Prepare up to ${spellCount} more spell${spellCount === 1 ? "" : "s"} to fill the ${className} prepared list.` : ` The ${className} prepared list has no free place.`;
       return `${className} automatically receives ${automaticCount} newly accessible class-list spell${automaticCount === 1 ? "" : "s"}.${preparation}`;
     }
     if (model === "fullList") return `${className} automatically receives ${automaticCount} newly accessible class-list spells.${spellCount > 0 ? ` Choose ${spellCount} additional ordinary spell${spellCount === 1 ? "" : "s"} to prepare from the class list.` : " Only unresolved cantrip choices require input."}`;
-    if (model === "spellbook") return `${className} adds ${spellCount} Wizard spellbook spells at this class level, before any Savant bonus.`;
-    if (model === "limited") return `${className} gains ${spellCount} new prepared spell${spellCount === 1 ? "" : "s"} from the class list at this class level.`;
+    if (model === "spellbook") return `${className} adds ${spellCount} Wizard spellbook spells at this class level, before any Savant bonus, and prepares from the book.`;
+    if (model === "limited") return `${className} learns ${spellCount} new spell${spellCount === 1 ? "" : "s"} from the class list at this class level. Learned spells are always ready to cast.`;
     return "No class spell selection is required.";
   }
 
@@ -2185,6 +2333,7 @@ export class LevelUpRulesService {
       options: [],
       slots: [],
       targetCantrips: [],
+      targetRows: [],
       targetClassLevel: 0,
       replacement: { available: false, existing: [], options: [] },
       note: ""
@@ -2221,7 +2370,7 @@ export class LevelUpRulesService {
       invocations: this.#emptyInvocationContext(),
       metamagic: MetamagicService.emptyContext(),
       sourceFeats: { active: false },
-      nativeSpells: { active: false, complete: true, sections: [], swaps: [] },
+      nativeChoices: { active: false, complete: true, sections: [], swaps: [] },
       replacement: { available: false, existing: [], options: [] },
       cantripReplacement: { available: false, existing: [], options: [] },
       features: {

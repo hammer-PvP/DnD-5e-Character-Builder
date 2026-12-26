@@ -1,3 +1,87 @@
+## 0.12.3-rc.10 — Prepared spells on Level Up, and what the character already chose (test channel build)
+
+- **Prepared spells on Level Up**: **Cleric**, **Druid** and **Wizard** now prepare their spells during Level Up, also when the class is taken as a multiclass, and the sheet is saved with them prepared. Paladin and Ranger already did. A Wizard first adds the two new spells to the book and then prepares from the book, with the new ones in it.
+- **Free places**: a level offers every free place of the prepared list and not only the ones that the level adds, for all spellcasting classes. An older character with nothing prepared can fill the whole list on the next level. A character above the limit keeps every spell and gains no place. Always Prepared spells take no place.
+- **Empty places**: Cleric, Druid, Wizard, Paladin and Ranger can leave places empty. Confirm says how many are left, with **Keep choosing** and **Continue anyway**. Bard, Sorcerer, Warlock, Eldritch Knight and Arcane Trickster learn their spells now, so all of them are required. Cantrips and the new spells of the Wizard's book are always required.
+- **Spellcasting ability** is remembered. Feats and features that give more spells on later levels, such as Ritual Caster and Arcane Warrior, no longer ask for it again, and neither do the lineages of Elf, Tiefling and others at levels 3 and 5. Fey-Touched, Shadow-Touched, Telekinetic and Telepathic use the ability that the feat increases. 0.12.3-rc.9 announced this, and it did not work with real D&D5e data.
+- **Agonizing Blast, Repelling Blast and Eldritch Spear**: Confirm Spells opens as soon as the new target is chosen. It used to stay locked until something else on the screen changed.
+- **Badges**: these Invocations show one badge, **Target**, with the cantrip that they improve now, or **Missing Target**. The badge with the first target is gone. **Pact of the Tome** has one badge with its current spells, and the choices of a feat no longer repeat on each level. Older characters are shown the right way without a new Level Up.
+- **Repelling Blast** accepts Green-Flame Blade and other cantrips whose text asks for an attack with a weapon.
+- **Origin feats that require a species**, such as Arathi Heritage and Child of the Sea, can come from the Background when the chosen species allows them. If the species changes, the choice opens again.
+- **Confirm Features** has the same width as the other Confirm buttons.
+- Known limit: the place that **Spell Mastery** or **Signature Spells** frees when it takes a prepared spell is offered on the next Level Up or Long Rest.
+- The new Level Up menu and screens are not in this build.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry, with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data: every class from level 2 to 20, eight multiclass combinations and characters exported from a real world. No live Foundry verification yet.
+
+## 0.12.3-rc.9 — Spell origins, cantrip swaps and Class Progression (test channel build)
+
+- **Already known**: a cantrip or spell from another source can be chosen again, in creation and Level Up, with a notice that names the origin. The two copies stay apart, so **Fey-Touched** keeps the free use of Misty Step when the class or subclass also gives the spell. Only the same source refuses a repeated spell. Two classes can prepare the same spell, each with its own ability.
+- **Swap Cantrips**: every optional cantrip swap of a level is in one section, one row per reason (Bard, Eldritch Knight, Void Warrior and others). The swaps of **Blessed Warrior** and **Druidic Warrior**, which had disappeared, are back.
+- **Druidic Warrior** cantrips use Wisdom, as its text says. The data of the book gives Charisma. An existing character is corrected on its next Level Up.
+- **Spellcasting ability** is asked once per feat, and not at all when the text ties it to the ability that the feat increases: Fey-Touched, Shadow-Touched, Telekinetic, Telepathic, Ritual Caster and others with the same wording.
+- **Agonizing Blast, Repelling Blast and Eldritch Spear**: swapping the cantrip that they improve shows a field for the new target below the swap, in place of the old warning window. The incoming cantrip counts. Without an eligible cantrip a notice appears, and the field returns on later Warlock levels, also for characters that already lost their target.
+- **Death Knight**: a Paladin who converts loses Paladin's Smite and its free cast. Divine Smite becomes an ordinary class spell and stays prepared only if it already was and its place is still open. Characters that already converted are not changed.
+- **Class Progression** fits the window, and only the list and the text scroll. Each ability score has its own cell, the choices of a feat stay beside it, and the subclass review has its summary across the full width. The class selection screen scrolls the same way.
+- **Lists with a level requirement**, such as Eldritch Invocations, come by level and then by name.
+- Correction to the 0.12.3-rc.8 notes: an Invocation with its own choices, such as *Lessons of the First Ones*, still opens the D&D5e window on Level Up.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data, and the results compared with 0.12.3-rc.8. The native enchantment of a new Invocation target could not be checked there. No live Foundry verification yet.
+
+## 0.12.3-rc.8 — Level Up in one layout (test channel build)
+
+Level Up no longer opens native Advancement windows. Character Builder reads the choices of the level from the enabled sources and shows them on its own screens, and D&D5e applies the answers to the draft. The character still changes only in the final commit.
+
+- **Class Progression**: choose the subclass, the Warcraft identity (Death Knight, Evoker, Shaman), the feat or the ability scores, and Pet Specialization or Roving for a Beast Master. The options are on the left and their text on the right. The screen also lists what the level gives.
+- **Spells & Features**: skills, Expertise, tools, languages, masteries, fighting styles, feat spells and the other choices come first, in collapsible groups. Spells, invocations, Metamagic and swaps follow as before.
+- **No repeated options**: what the character already has is marked and refused, also in Magical Discoveries, Mystic Arcanum and Always Prepared spells. An option that its source marks as repeatable stays open.
+- **Going back**: *Back to Class Progression* and *Change Features* keep the Hit Die and the answers.
+- **Cantrip swap**: **Cleric** and **Druid** can replace one cantrip on each new level, as their text says. The other classes already could.
+- **Metamagic**: options of other enabled books join the list of the Sorcerer.
+- **Multiclass**: the required ability comes from the class itself. A class that the old table did not know now has its requirement checked, such as Wisdom 13 for the **Xamã**. Nothing changes when *Enforce Multiclass Requirements* is off.
+- **Prepared spells**: whether a class receives its whole list, and when it swaps, is read from its own text. New setting **Prepared Spells by Class** lets the GM choose another rule per class. The Xamã keeps the rules of its module.
+- **Spell slots**: slots gained with a level enter ready to use, and spent slots stay spent. New characters start with all their slots.
+- Fix the final commit taking back Hit Points, spell slots, coins and Experience Points that had changed on the sheet while the Level Up was open.
+- A kind of choice that Character Builder does not know still opens in the D&D5e window, and only that one.
+- A Level Up that was already open in an earlier version should be restarted with *Restart Class Selection*.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data, and the results compared with 0.12.3-rc.7. No live Foundry verification yet.
+
+## 0.12.3-rc.7 — Fix Confirm in Origin Features (test channel build)
+
+Corrections to 0.12.3-rc.6 only. Screens, rules and Level Up are unchanged.
+
+- Fix **Confirm** in Origin Features stopping with *Cannot add property parent, object is not extensible*. It happened when another module had put a condition on the draft: DAS marks the draft Unconscious and Prone, because a character without a class has 0 Hit Points. The same error could also stop Confirm in Class Features and a change of Background, Species or Class.
+- Conditions on the draft are no longer stored with its stages. The finished character never receives them.
+- Read the choices of a source without starting the D&D5e save. The console no longer shows *AdvancementManager completion was prevented* after each choice.
+- A draft stopped by this error can be opened and confirmed again.
+- QA note: the error was reproduced and corrected outside Foundry, with the D&D5e 6.1.2 Advancement code and a stand-in for the conditions that the other module adds. No live Foundry verification yet.
+
+## 0.12.3-rc.6 — Character Creation in one layout (test channel build)
+
+Character Creation no longer opens native Advancement windows. Character Builder reads the choices from the native data of the enabled sources, shows them in its own screens, and D&D5e applies the answers to the draft on **Confirm**. Level Up is unchanged.
+
+- **Side bar**: two new stages. **Origin Features** sits inside Species, and **Class Features** inside Class.
+- **Ability Scores & Background**: assign the Background bonus with + and − next to each eligible Ability. Tiles show what the Background gives.
+- **Species** and **Class**: only select and confirm. Their choices come in the next stage. Warcraft identities stay inside their base class.
+- **Origin Features**: choices of the Background on the left and of the Species on the right, in collapsible groups with drop-down lists. **Ancestralidade Compartilhada** moved here from Species.
+- **Class Features**: level 1 choices of the class on the left, and what the class gives on the right.
+- **Spell Selection**: three cards explain which spells go to the sheet, how many start prepared, and when they change. **Cleric**, **Druid** and **Wizard** now choose their prepared spells as the other classes do. If the class data does not state its preparation rule, a notice says which default is used.
+- **Going back**: changing the Background, Species or Class no longer restarts creation. A message lists what stays and what goes, and everything that is still valid returns by itself.
+- **Browse only** stages show their choices before the previous stages are complete, without saving anything.
+- Fix **Finish Character** for sources that grant a damage type unknown to D&D5e. Pandaren could not be completed because of *Bouncy*.
+- Fix the page header covering the first lines of each creation screen.
+- Drafts from earlier versions keep ability scores, Background, Species and Class. Their other choices are asked again.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data. No live Foundry verification yet.
+
+## 0.12.3-rc.5 — Optional swaps in one screen (test channel build)
+
+- Show the optional swaps of **Fighting Style**, **maneuvers**, Ebon Blade **runes**, Alquimista das Sombras **mixtures** and Void Warrior cantrips in Spells & Features during Level Up, next to the Xamã swaps of rc.4. Blank swaps change nothing, and none of them opens a native page.
+- When one of these choices also gives new options at a level, such as maneuvers at Fighter 3, 7, 10 and 15 or mixtures at Rogue 3 and 13, choose them in the same screen.
+- Recognize them by their data, as in rc.4: a class or subclass choice with a swap on later levels, whose options come from a closed list, from a feature category or from a spell list. Open lists show the documents of the enabled sources. D&D5e's own Advancement still applies the answer to the draft. Invocations, Metamagic, Mystic Arcanum and the other existing screens keep their own flow.
+- Show what each side of a swap does, and keep options with an unmet prerequisite visible with the reason. The level that superior mixtures require is read from the installed Phantyr code.
+- Say next to a half-filled swap what is missing. This covers every optional swap of the step, including spells, cantrips, Metamagic and invocations.
+- **Paladin** now follows the 2024 Player's Handbook: one prepared spell can be replaced per Long Rest, as for the Ranger. Character Builder therefore asks for the prepared spells at creation and for the new ones on Level Up.
+- Paladins and Rangers with open places in their prepared list can fill them at a Long Rest, still replacing at most one spell. A prepared spell that becomes Always Prepared on Level Up gives its place back.
+- QA note: automated tests use stand-ins and invented data, and the screen was checked in a browser outside Foundry. No live Foundry verification yet.
+
 ## 0.12.3-rc.4 — Optional spell swaps inside Character Builder (test channel build)
 
 - Show the Xamã's class cantrips, **Legado ancestral** spells and their optional swaps in Spells & Features during Level Up. Each swap states its reason, and leaving it blank keeps the current spells. These choices no longer open a native page per level.

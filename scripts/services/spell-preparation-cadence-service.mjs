@@ -1,14 +1,12 @@
-import {
-  SPELL_PREPARATION_CADENCE_BY_CLASS,
-  SPELL_PREPARATION_CADENCES
-} from "../constants.mjs";
+import { SPELL_PREPARATION_CADENCES } from "../constants.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 
 /**
  * Rules timing for replacing ordinary prepared spells.
  *
  * This deliberately does not describe how a class gains spell access. Access
- * model and preparation cadence are independent: Ranger is the canonical
- * example (full-list access, one-for-one replacement at Long Rest), while
+ * model and preparation cadence are independent: Paladin and Ranger have
+ * full-list access and a one-for-one replacement at Long Rest, while
  * Wizard uses a spellbook and refreshes its ordinary prepared list at Long Rest.
  */
 export class SpellPreparationCadenceService {
@@ -18,10 +16,7 @@ export class SpellPreparationCadenceService {
   static SPECIAL = SPELL_PREPARATION_CADENCES.special;
 
   static forClass(clsOrIdentifier) {
-    const identifier = typeof clsOrIdentifier === "string"
-      ? clsOrIdentifier
-      : clsOrIdentifier?.system?.identifier;
-    return SPELL_PREPARATION_CADENCE_BY_CLASS[String(identifier ?? "").trim().toLowerCase()] ?? null;
+    return SpellcastingRulesService.forClass(clsOrIdentifier)?.cadence ?? null;
   }
 
   static allowsLongRest(clsOrIdentifier) {

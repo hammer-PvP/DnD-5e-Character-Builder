@@ -1,9 +1,7 @@
 import { classVariants, warcraftClassPreview } from "../services/warcraft-class-preview.mjs";
-import { selectWarcraftClass } from "../services/warcraft-progression-service.mjs";
 import {
   MODULE_ID, ABILITIES, STANDARD_ARRAY, CUSTOM_ARRAY_SLOT_COUNT, POINT_BUY_COSTS, POINT_BUY_BUDGET, defaultSettings
 } from "../constants.mjs";
-import { advancementName } from "../utils/advancement-utils.mjs";
 import { SourceRegistry } from "../services/source-registry.mjs";
 import { DraftManager } from "../services/draft-manager.mjs";
 import { AdvancementService } from "../services/advancement-service.mjs";
@@ -11,7 +9,6 @@ import { EquipmentService } from "../services/equipment-service.mjs";
 import { ShopService } from "../services/shop-service.mjs";
 import { EquipmentShopApp } from "./equipment-shop-app.mjs";
 import { SpellAccessService } from "../services/spell-access-service.mjs";
-import { HitPointService } from "../services/hit-point-service.mjs";
 import { ValidationService } from "../services/validation-service.mjs";
 import { SourceResolver } from "../services/source-resolver.mjs";
 import { CustomBackgroundService, CUSTOM_BACKGROUND_UUID } from "../services/custom-background-service.mjs";
@@ -26,9 +23,12 @@ import { NativeAdvancementBusyError, NativeAdvancementModalGuard } from "../serv
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
 import { SourceFeatChoiceService } from "../services/source-feat-choice-service.mjs";
-import { SharedAncestryService } from "../services/shared-ancestry-service.mjs";
 import { bindSourceFeatChoices, sourceFeatFormData } from "../utils/source-feat-choice-view.mjs";
 import { CreationStepGateService } from "../services/creation-step-gate-service.mjs";
+import { CreationPlanService } from "../services/creation-plan-service.mjs";
+import { CreationBuildService, CreationReader } from "../services/creation-build-service.mjs";
+import { CreationChoiceService } from "../services/creation-choice-service.mjs";
+import { backgroundTiles, choiceColumn } from "../utils/creation-choice-view.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
@@ -60,6 +60,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.previewKind = null;
     this.pendingClassIdentity = "standard";
     this.classSearch = "";
+    this.reader = new CreationReader();
+    this.closedGroups = new Set();
+    this.pendingFocus = null;
     this.pendingPrimaryUuid = { species: null, class: null };
     this.pendingCharacterName = null;
     this.primarySelectionBusy = false;
@@ -115,6 +118,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     this.draft ??= await DraftManager.getOrCreate(this.actor);
     await this.registry.load();
+    this.draft = await CreationBuildService.prepare(this.actor, this.draft);
 
     let state = DraftManager.getBuildState(this.draft);
     const migratedStep = this.#normalizeStep(state.step);
@@ -128,30 +132,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
 
     const settings = this.#settings();
-    await EquipmentService.synchronizeDraftBudget(this.draft, this.registry, settings);
+    // The budget comes from the class and the background, so it waits for both.
+    if (CreationPlanService.classApplied(this.draft, state)) {
+      await EquipmentService.synchronizeDraftBudget(this.draft, this.registry, settings);
+    }
+    await this.#dropDisabledSelections();
     state = DraftManager.getBuildState(this.draft);
     const step = state.step ?? "abilitiesBackground";
-    const species = this.draft.items.find(item => item.type === "race") ?? null;
     const background = this.draft.items.find(item => item.type === "background") ?? null;
     const characterClass = this.draft.items.find(item => item.type === "class") ?? null;
 
-    let selectedBackgroundUuid = state.selectedBackgroundUuid
-      ?? background?.getFlag(MODULE_ID, "sourceSnapshot")?.uuid
-      ?? (background?.getFlag(MODULE_ID, "customBackground") ? CUSTOM_BACKGROUND_UUID : null)
-      ?? background?._stats?.compendiumSource
-      ?? background?.getFlag("dnd5e", "sourceId")
-      ?? null;
-    if (selectedBackgroundUuid && !CustomBackgroundService.isCustom(selectedBackgroundUuid) &&
-        !this.registry.isUuidAllowed(selectedBackgroundUuid)) {
-      selectedBackgroundUuid = null;
-    }
-    if (selectedBackgroundUuid !== state.selectedBackgroundUuid) {
-      await DraftManager.setBuildState(this.draft, {
-        selectedBackgroundUuid,
-        abilitiesSaved: selectedBackgroundUuid ? state.abilitiesSaved : false
-      });
-      state = DraftManager.getBuildState(this.draft);
-    }
+    const selectedBackgroundUuid = state.selectedBackgroundUuid ?? null;
 
     let preview = null;
     const primaryStep = ["species", "class"].includes(step) ? step : null;
@@ -165,8 +156,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     if (this.previewUuid) preview = await this.registry.enrichDocument(this.previewUuid);
     if (!preview && primaryStep) {
-      const fallback = primaryStep === "class" ? characterClass : species;
-      const fallbackUuid = this.#primarySourceUuid(fallback);
+      const fallbackUuid = CreationPlanService.uuid(state, primaryStep);
       if (fallbackUuid) preview = await this.registry.enrichDocument(fallbackUuid);
     }
 
@@ -215,8 +205,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const baseAbilities = usesArrayMethod
       ? CreationEditService.baseAbilitiesFromArraySlots(methodArraySlots)
       : this.#methodBaseAbilities(effectiveMethod, state);
-    const backgroundApplied = Boolean(background && state.abilitiesSaved);
     const pointBuy = this.#pointBuySummary(baseAbilities);
+    const choices = await this.#choiceContext(step, state);
+    const bonusQuestion = choices.background?.questions.find(question => question.kind === "asi" && question.owners.length === 1) ?? null;
+    const bonusPoints = bonusQuestion ? bonusQuestion.count - bonusQuestion.selected.length : 0;
 
     const abilities = ABILITIES.map(ability => {
       const selectedSlot = methodArraySlots.find(slot => slot.assignedAbility === ability.key) ?? null;
@@ -225,14 +217,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const base = selectedSlot ? selectedSlot.value : rawBase;
       const hasAssignedSlot = Boolean(selectedSlot);
       const nextCost = base < 15 ? POINT_BUY_COSTS[base + 1] - POINT_BUY_COSTS[base] : Infinity;
-      const final = backgroundApplied
-        ? Number(this.draft.system.abilities?.[ability.key]?.value ?? base)
-        : base;
+      const chosenBonus = bonusQuestion?.selected.filter(value => value === ability.key).length ?? 0;
+      const bonus = chosenBonus + Number(bonusQuestion?.fixed?.[ability.key] ?? choices.background?.fixedAbilities?.[ability.key] ?? 0);
+      const offered = bonusQuestion?.options.some(option => option.value === ability.key && !option.reason) ?? false;
+      const final = base + bonus;
       const usesSelect = ["standardArray", "customArray", "roll"].includes(effectiveMethod);
       return {
         ...ability,
         base: usesSelect && !hasAssignedSlot ? null : base,
-        bonus: usesSelect && !hasAssignedSlot ? null : final - base,
+        bonus, offered,
+        canRemoveBonus: chosenBonus > 0,
+        canAddBonus: offered && bonusPoints > 0 && chosenBonus < bonusQuestion.cap && final < bonusQuestion.maximum[ability.key],
         final: usesSelect && !hasAssignedSlot ? null : final,
         pointBuy: effectiveMethod === "pointBuy",
         usesSelect,
@@ -267,16 +262,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         relativeTo: backgroundSource,
         secrets: true
       });
-      const advancementSummary = this.#advancementData(backgroundSource).map(entry => ({
-        title: advancementName(entry, entry.type),
-        hint: entry.hint || ""
-      }));
       backgroundSelection = {
         uuid: selectedBackgroundUuid,
         name: backgroundSource.name,
         img: backgroundSource.img,
         description,
-        advancementSummary,
+        tiles: backgroundTiles(choices.background),
         sourceLabel: CustomBackgroundService.isCustom(selectedBackgroundUuid)
           ? "CUSTOM"
           : this.registry.findOption(selectedBackgroundUuid)?.sourceLabel ?? "Enabled Source"
@@ -293,10 +284,15 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const spellAccess = await SpellAccessService.buildContext(this.draft, this.registry);
 
     const steps = CreationStepGateService.decorateSteps(this.draft, state, step);
+    if (spellAccess.noSpellcasting && CreationPlanService.classApplied(this.draft, state)) {
+      steps.find(entry => entry.id === "spells").statusLabel = "Not Needed";
+    }
+    const complete = CreationStepGateService.completion(this.draft, state);
+    const canCommit = stage => CreationStepGateService.canCommit(this.draft, state, stage);
     const activeStepGate = steps.find(entry => entry.id === step) ?? steps[0];
 
-    const selectedSpeciesUuid = this.#primarySourceUuid(species);
-    const selectedClassUuid = this.#primarySourceUuid(characterClass);
+    const selectedSpeciesUuid = CreationPlanService.uuid(state, "species");
+    const selectedClassUuid = CreationPlanService.uuid(state, "class");
     const pendingSpeciesUuid = this.pendingPrimaryUuid.species;
     const pendingClassUuid = this.pendingPrimaryUuid.class;
     const effectiveSpeciesUuid = pendingSpeciesUuid ?? selectedSpeciesUuid;
@@ -311,7 +307,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       }))
     }));
 
-    const committedIdentity = characterClass?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard";
+    const committedIdentity = state.selectedClassIdentity ?? "standard";
     const identity = pendingClassUuid ? this.pendingClassIdentity : committedIdentity;
     const classGroups = decoratePrimaryGroups(this.registry.optionsByType("class"), selectedClassUuid, pendingClassUuid, effectiveClassUuid);
     if (step === "class") {
@@ -332,13 +328,14 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (preview?.uuid === effectiveClassUuid) preview = await warcraftClassPreview(preview, identity, this.registry);
     }
 
-    // The species defines which traits are eligible, so the choice sits below it.
-    const sourceFeats = step === "species" && species && !pendingSpeciesUuid && !editingStages.species
-      ? await SourceFeatChoiceService.buildContext(this.draft, this.registry) : { active: false };
-
     return this.lastCreationContext = {
-      sourceFeats,
-      sharedAncestryConfigured: sourceFeats.active ? null : SharedAncestryService.configured(this.draft),
+      choices, bonusPoints,
+      bonusTotal: bonusQuestion?.count ?? 0,
+      sourceFeats: choices.sourceFeats ?? { active: false },
+      originFeaturesConfirmed: complete.originFeatures,
+      originFeaturesConfirmDisabled: this.primarySelectionBusy || complete.originFeatures || !canCommit("originFeatures") || choices.left > 0 || !choices.complete,
+      classFeaturesConfirmed: complete.classFeatures,
+      classFeaturesConfirmDisabled: this.primarySelectionBusy || complete.classFeatures || !canCommit("classFeatures") || choices.left > 0 || !choices.complete,
       actor: this.actor,
       draft: this.draft,
       state,
@@ -349,39 +346,33 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       stepBrowseOnly: activeStepGate?.browseOnly === true,
       stepCurrent: activeStepGate?.current === true,
       stepMissingPrerequisites: activeStepGate?.missingLabels ?? [],
-      species,
-      background,
+      build: this.#buildNames(state),
       characterClass,
       preview,
       previewKind: this.previewKind ?? ({ race: "species", class: "class" }[preview?.type] ?? null),
       speciesGroups: decoratePrimaryGroups(
         this.registry.optionsByType("race"), selectedSpeciesUuid, pendingSpeciesUuid, effectiveSpeciesUuid
       ),
-      speciesConfirmed: Boolean(selectedSpeciesUuid && !pendingSpeciesUuid && !editingStages.species),
-      speciesConfirmDisabled: this.primarySelectionBusy || !effectiveSpeciesUuid
-        || !CreationStepGateService.canCommit(this.draft, state, "species")
-        || (effectiveSpeciesUuid === selectedSpeciesUuid && !editingStages.species),
-      speciesCanContinue: Boolean(selectedSpeciesUuid && !pendingSpeciesUuid && !editingStages.species && !sourceFeats.active
-        && CreationStepGateService.canCommit(this.draft, state, "species")),
+      speciesConfirmed: complete.species && !pendingSpeciesUuid,
+      speciesConfirmDisabled: this.primarySelectionBusy || !effectiveSpeciesUuid || !canCommit("species")
+        || (complete.species && !pendingSpeciesUuid),
+      speciesCanContinue: complete.species && !pendingSpeciesUuid && canCommit("species"),
       backgroundGroups,
       selectedBackgroundUuid,
       selectedBackgroundOption,
       backgroundSelection,
       classGroups,
       classSearch: this.classSearch,
-      classConfirmed: Boolean(selectedClassUuid && !pendingClassUuid && !editingStages.class),
-      classConfirmDisabled: this.primarySelectionBusy || !effectiveClassUuid
-        || !CreationStepGateService.canCommit(this.draft, state, "class")
-        || (effectiveClassUuid === selectedClassUuid && identity === committedIdentity && !editingStages.class),
-      classCanContinue: Boolean(selectedClassUuid && !pendingClassUuid && !editingStages.class
-        && CreationStepGateService.canCommit(this.draft, state, "class")),
+      classConfirmed: complete.class && !pendingClassUuid,
+      classConfirmDisabled: this.primarySelectionBusy || !effectiveClassUuid || !canCommit("class")
+        || (complete.class && !pendingClassUuid),
+      classCanContinue: complete.class && !pendingClassUuid && canCommit("class"),
       abilities,
       abilityMethod: effectiveMethod,
-      abilityAssignmentHint: ["standardArray", "customArray", "roll"].includes(effectiveMethod),
-      abilityBackgroundConfirmed: Boolean(background && state.abilitiesSaved && !editingStages.abilitiesBackground),
+      abilityBackgroundConfirmed: complete.abilitiesBackground,
       abilityBackgroundConfirmDisabled: this.abilityBackgroundBusy || this.arrayAssignmentBusy || !selectedBackgroundUuid
-        || Boolean(background && state.abilitiesSaved && !editingStages.abilitiesBackground),
-      abilityBackgroundCanContinue: Boolean(background && state.abilitiesSaved && !editingStages.abilitiesBackground),
+        || Boolean(choices.background && bonusPoints) || complete.abilitiesBackground,
+      abilityBackgroundCanContinue: complete.abilitiesBackground,
       spellConfirmed: Boolean(state.spellAccessSaved && !editingStages.spells),
       spellConfirmDisabled: this.spellAccessBusy || !characterClass
         || !CreationStepGateService.canCommit(this.draft, state, "spells")
@@ -418,8 +409,70 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     };
   }
 
+  /** What the visible stage asks, read from the selected sources. */
+  async #choiceContext(step, state) {
+    const read = async kind => this.reader[kind](this.draft, state, this.registry);
+    const result = { left: 0, complete: false, columns: [], error: "" };
+    try {
+      if (step === "abilitiesBackground") {
+        result.background = await read("background");
+      } else if (step === "originFeatures") {
+        const [background, species] = [await read("background"), await read("species")];
+        const sourceFeats = species ? await SourceFeatChoiceService.buildContext(species.actor, this.registry) : { active: false };
+        const names = this.#buildNames(state);
+        result.columns = [
+          { column: await choiceColumn(background, { extra: species?.firstLevel, name: names.background }), empty: "Confirm a Background first." },
+          { column: await choiceColumn(species, { name: names.species }), empty: "Confirm a Species first." }
+        ];
+        result.sourceFeats = sourceFeats;
+        result.nothing = !sourceFeats.active && result.columns.every(row => row.column && !row.column.groups.length);
+      } else if (step === "classFeatures") {
+        const reading = await read("class");
+        const names = this.#buildNames(state);
+        result.column = await choiceColumn(reading, { name: names.class, img: names.classImg });
+        result.columns = [{ column: result.column }];
+        result.nothing = Boolean(result.column && !result.column.groups.length);
+      }
+      const columns = result.columns.map(row => row.column);
+      for (const group of columns.flatMap(column => column?.groups ?? [])) group.closed = this.closedGroups.has(group.id);
+      result.left = columns.reduce((sum, column) => sum + (column?.left ?? 0), 0);
+      result.complete = columns.length > 0 && columns.every(column => column?.complete);
+    } catch (error) {
+      CreationChoiceService.warn(error);
+      result.error = error.message;
+    }
+    return result;
+  }
+
+  /** A source that the GM disabled after it was selected cannot stay selected. */
+  async #dropDisabledSelections() {
+    const state = DraftManager.getBuildState(this.draft);
+    const changes = {};
+    for (const [kind, field, saved] of [["background", "selectedBackgroundUuid", "abilitiesSaved"],
+      ["species", "selectedSpeciesUuid", "speciesSaved"], ["class", "selectedClassUuid", "classSaved"]]) {
+      const uuid = CreationPlanService.uuid(state, kind);
+      if (!uuid || CustomBackgroundService.isCustom(uuid) || uuid.startsWith("Actor.") || this.registry.isUuidAllowed(uuid)) continue;
+      Object.assign(changes, { [field]: null, [saved]: false });
+    }
+    if (Object.keys(changes).length) await DraftManager.setBuildState(this.draft, changes);
+  }
+
+  #buildNames(state) {
+    const name = kind => {
+      const uuid = CreationPlanService.uuid(state, kind);
+      if (!uuid) return "";
+      if (CustomBackgroundService.isCustom(uuid)) return "Custom Background";
+      return this.registry.findOption(uuid)?.name ?? fromUuidSync(uuid)?.name ?? "";
+    };
+    const option = this.registry.findOption(CreationPlanService.uuid(state, "class"));
+    const variant = option && state.selectedClassIdentity !== "standard"
+      ? classVariants(option, this.registry).find(row => row.id === state.selectedClassIdentity) : null;
+    return { background: name("background"), species: name("species"), class: variant?.name ?? name("class"), classImg: variant?.img ?? null };
+  }
+
   _onRender() {
     const root = this.element;
+    this.#bindChoices(root);
 
     const characterNameInput = root.querySelector('[name="characterName"]');
     characterNameInput?.addEventListener("input", event => {
@@ -465,10 +518,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
         if (isSelect) return this.#storeAbilitySlotAssignment(abilityKey, selectedId);
 
-        const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-          choiceLabel: "Ability Scores"
-        });
-        if (!allowed) return this.render({ force: true });
         await this.#storeVisibleBaseAbilities();
       });
     });
@@ -488,6 +537,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         });
         if (!allowed) return this.render({ force: true });
         await this.#storeVisibleSpellSelections();
+        // The prepared spells of a spellbook are picked among the ones in the book.
+        if (input.name === "spellAccess.spells" && this.lastCreationContext?.spellAccess?.model === "spellbook") return this.render({ force: true });
         this.#updateSpellCounters();
         const proceed = this.element.querySelector('.spells-step [data-action="continue"]');
         if (proceed) proceed.disabled = true;
@@ -495,11 +546,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     });
     this.#updateSpellCounters();
     this.#bindSpellCardDetails(root);
-    bindSourceFeatChoices(root, complete => {
-      const confirm = root.querySelector('[data-action="save-source-feats"]');
-      if (confirm) confirm.disabled = !complete || !CreationStepGateService.canCommit(this.draft, DraftManager.getBuildState(this.draft), "species");
-    });
-
     root.querySelectorAll('[name^="equipment."]').forEach(input => {
       input.addEventListener("change", async () => {
         if (this.equipmentBusy) return this.render({ force: true });
@@ -517,6 +563,72 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (classFilter) this.#filterOptions({ currentTarget: classFilter });
     this.#restorePrimaryListScroll();
     this.#restoreStepScroll();
+  }
+
+  #bindChoices(root) {
+    for (const select of root.querySelectorAll("select[data-choice-key]")) {
+      select.addEventListener("change", () => this.#storeChoice(select));
+    }
+    for (const box of root.querySelectorAll("input[data-choice-key]")) {
+      box.addEventListener("change", () => this.#storeChoice(box));
+    }
+    for (const group of root.querySelectorAll("details[data-choice-group]")) {
+      group.addEventListener("toggle", () => this.closedGroups[group.open ? "delete" : "add"](group.dataset.choiceGroup));
+    }
+    if (this.pendingFocus) {
+      const { key, index } = this.pendingFocus;
+      this.pendingFocus = null;
+      [...root.querySelectorAll("select[data-choice-key]")].find(row => row.dataset.choiceKey === key && row.dataset.index === index)?.focus();
+    }
+
+    // A feat whose module asks for its choices in a window of its own: CB shows the same choices here.
+    if (!root.querySelector("[data-source-feat-section]")) return;
+    const saved = new Map(DraftManager.getBuildState(this.draft).sourceFeatAnswers ?? []);
+    for (const select of root.querySelectorAll('select[name^="sourceFeat."]')) {
+      const value = saved.get(select.name);
+      if (value && [...select.options].some(option => option.value === value && !option.disabled)) select.value = value;
+      select.disabled ||= Boolean(root.querySelector(".cb-browse-only-notice"));
+    }
+    const confirm = root.querySelector('[data-action="save-origin-features"]');
+    let ready = false;
+    bindSourceFeatChoices(root, async complete => {
+      if (confirm) confirm.disabled ||= !complete;
+      if (!ready) return;
+      await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+      this.render({ force: true });
+    });
+    ready = true;
+  }
+
+  #sourceFeatAnswers() {
+    return [...sourceFeatFormData(this.element)].filter(([, value]) => value);
+  }
+
+  /** One dropdown changed. The answer is saved, and the questions are read again. */
+  async #storeChoice(control) {
+    const { choiceKey: key, index } = control.dataset;
+    const stage = DraftManager.getBuildState(this.draft).step;
+    if (this.primarySelectionBusy || !this.#allowStageCommit(stage)) return this.render({ force: true });
+    const controls = [...this.element.querySelectorAll("[data-choice-key]")].filter(row => row.dataset.choiceKey === key);
+    const selected = controls.filter(row => row.type !== "checkbox" || row.checked).map(row => row.value).filter(Boolean);
+    const state = DraftManager.getBuildState(this.draft);
+    await DraftManager.setBuildState(this.draft, { choiceAnswers: CreationPlanService.withAnswer(state, key, [...new Set(selected)]) });
+    if (control.tagName === "SELECT") this.pendingFocus = { key, index };
+    this.render({ force: true });
+  }
+
+  async #adjustBonus(ability, delta) {
+    const state = DraftManager.getBuildState(this.draft);
+    const reading = await this.reader.background(this.draft, state, this.registry);
+    const question = reading?.questions.find(row => row.kind === "asi" && row.owners.length === 1);
+    if (!question) return;
+    const selected = [...question.selected];
+    if (delta > 0) selected.push(ability);
+    else if (selected.includes(ability)) selected.splice(selected.indexOf(ability), 1);
+    else return;
+    await DraftManager.setBuildState(this.draft, { abilitiesSaved: false,
+      choiceAnswers: CreationPlanService.withAnswer(state, question.key, selected.slice(0, question.count)) });
+    this.render({ force: true });
   }
 
   #bindSpellCardDetails(root) {
@@ -569,10 +681,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "confirm-primary": {
         const kind = target.dataset.kind;
         this.#rememberPrimaryListScroll(kind);
-        const committed = kind === "species"
-          ? this.draft.items.find(item => item.type === "race")
-          : this.draft.items.find(item => item.type === "class");
-        const uuid = this.pendingPrimaryUuid[kind] ?? this.#primarySourceUuid(committed);
+        const uuid = this.pendingPrimaryUuid[kind] ?? CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
         target.disabled = true;
         await this.#configurePreview(uuid, kind);
         break;
@@ -598,11 +707,15 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "save-abilities-background":
         await this.#saveAbilitiesAndBackground({ advance: false });
         break;
-      case "save-source-feats":
-        await this.#updateSourceFeats(options => SourceFeatChoiceService.apply(this.draft, this.registry, sourceFeatFormData(this.element), options));
+      case "bonus-adjust":
+        await this.#adjustBonus(target.dataset.ability, Number(target.dataset.delta));
         break;
-      case "reset-shared-ancestry":
-        await this.#updateSourceFeats(options => SharedAncestryService.reset(this.draft, options));
+      case "save-origin-features":
+        await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+        await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader));
+        break;
+      case "save-class-features":
+        await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader));
         break;
       case "save-spell-access":
         await this.#saveSpellAccess({ advance: false });
@@ -654,11 +767,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const state = DraftManager.getBuildState(this.draft);
     if (method === String(state.abilityMethod ?? "pointBuy")) return;
 
-    const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-      choiceLabel: "Ability Score method"
-    });
-    if (!allowed) return this.render({ force: true });
-
     const settings = this.#settings();
     const usesArrayMethod = ["standardArray", "customArray", "roll"].includes(method);
     const arraySlots = usesArrayMethod ? this.#arraySlotsForMethod(method, settings, state) : [];
@@ -686,15 +794,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const requested = String(uuid ?? "");
     if (requested === current) return;
 
-    const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-      choiceLabel: "Background"
-    });
-    if (!allowed) return this.render({ force: true });
-
     await DraftManager.setBuildState(this.draft, {
       selectedBackgroundUuid: requested || null,
-      abilitiesSaved: false,
-      equipmentSaved: false
+      abilitiesSaved: false
     });
     this.render({ force: true });
   }
@@ -702,11 +804,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   async #selectRollSet(index) {
     const state = DraftManager.getBuildState(this.draft);
     if (state.selectedRollSet != null && Number(state.selectedRollSet) === Number(index)) return;
-
-    const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-      choiceLabel: "rolled Ability Score set"
-    });
-    if (!allowed) return this.render({ force: true });
 
     const nextState = { ...state, selectedRollSet: Number(index) };
     const definitions = this.#abilitySlots("roll", this.#settings(), nextState);
@@ -731,9 +828,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (!option || option.type !== "class") return;
     const variants = classVariants(option, this.registry);
     if (requested !== "standard" && !variants.some(row => row.id === requested)) return;
-    const current = this.draft.items.find(item => item.type === "class");
-    const baseUuid = this.#primarySourceUuid(current);
-    const currentIdentity = current?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard";
+    const state = DraftManager.getBuildState(this.draft);
+    const baseUuid = CreationPlanService.uuid(state, "class");
+    const currentIdentity = state.selectedClassIdentity ?? "standard";
     const picked = this.pendingPrimaryUuid.class ? this.pendingClassIdentity : currentIdentity;
     const selected = this.pendingPrimaryUuid.class ?? baseUuid;
     const identity = requested !== "standard" && selected === uuid && picked === requested ? "standard" : requested;
@@ -747,13 +844,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.pendingClassIdentity = currentIdentity;
       this.previewUuid = baseUuid;
       this.previewKind = baseUuid ? "class" : null;
-      if (baseUuid) await this.#setStageEditing("class", false);
       this.render({ force: true });
       return;
     }
     const unchanged = baseUuid === uuid && identity === currentIdentity;
-    if (!unchanged && !await this.#authorizeConfirmedStageChange("class", { choiceLabel: "Class" })) return;
-    if (unchanged) await this.#setStageEditing("class", false);
     this.#rememberPrimaryListScroll("class");
     this.pendingPrimaryUuid.class = unchanged ? null : uuid;
     this.pendingClassIdentity = identity;
@@ -770,16 +864,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (!this.#allowStageCommit(kind)) return this.render({ force: true });
 
     this.#rememberPrimaryListScroll(kind);
-    const type = kind === "species" ? "race" : "class";
-    const committed = this.draft.items.find(item => item.type === type) ?? null;
-    const committedUuid = this.#primarySourceUuid(committed);
+    const committedUuid = CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
     const pendingUuid = this.pendingPrimaryUuid[kind];
 
     if (pendingUuid === uuid) {
       this.pendingPrimaryUuid[kind] = null;
       this.previewUuid = committedUuid;
       this.previewKind = committedUuid ? kind : null;
-      if (committedUuid) await this.#setStageEditing(kind, false);
       this.render({ force: true });
       return;
     }
@@ -788,15 +879,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.pendingPrimaryUuid[kind] = null;
       this.previewUuid = uuid;
       this.previewKind = kind;
-      await this.#setStageEditing(kind, false);
       this.render({ force: true });
       return;
     }
-
-    const allowed = await this.#authorizeConfirmedStageChange(kind, {
-      choiceLabel: kind === "species" ? "Species" : "Class"
-    });
-    if (!allowed) return this.render({ force: true });
 
     if (kind === "class") this.pendingClassIdentity = "standard";
     this.pendingPrimaryUuid[kind] = uuid;
@@ -813,9 +898,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return this.#authorizeConfirmedStageChange(stage, options);
   }
 
-  async #authorizeConfirmedStageChange(stage, { choiceLabel = "choice", committing = false } = {}) {
+  async #authorizeConfirmedStageChange(stage, { choiceLabel = "choice" } = {}) {
     if (!this.#allowStageCommit(stage)) return false;
-    if ((!committing && (this.abilityBackgroundBusy || this.primarySelectionBusy)) || this.spellAccessBusy || this.equipmentBusy || this.rollBusy) {
+    if (this.abilityBackgroundBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy || this.rollBusy) {
       NativeAdvancementModalGuard.focusActive();
       return false;
     }
@@ -824,28 +909,22 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       return false;
     }
     const state = DraftManager.getBuildState(this.draft);
-    const restart = ["abilitiesBackground","species","class"].includes(stage);
-    if (!restart && CreationEditService.isEditing(state, stage)) return true;
+    if (CreationEditService.isEditing(state, stage)) return true;
     if (!this.#stageConfirmed(stage, state)) return true;
 
     if (this.editConfirmationBusy) return false;
     this.editConfirmationBusy = true;
     try {
       const stageLabel = {
-        abilitiesBackground: "Ability Scores & Background",
-        species: "Species",
-        class: "Class",
         spells: "Spell Selection",
         equipment: "Starting Equipment"
       }[stage] ?? "Character Creation";
       const escapedStage = foundry.utils.escapeHTML(stageLabel);
       const escapedChoice = foundry.utils.escapeHTML(choiceLabel);
-      const content = restart ? `<p>Changing ${escapedChoice} starts character creation over in a fresh draft.</p>
-        <p>Only your rolled sets and used attempts carry over. All assignments, choices and purchases in this draft will be discarded.</p>` : `
+      const content = `
         <section class="cb-stage-edit-confirmation">
           <p><strong>${escapedStage}</strong> has already been confirmed.</p>
-          <p>Do you really want to discard the confirmed ${escapedChoice} choice and edit this stage?</p>
-          <p>Character Builder will invalidate only dependent choices that must be selected or confirmed again. Unrelated confirmed choices are preserved.</p>
+          <p>Do you want to change the confirmed ${escapedChoice} choice? You will need to confirm this stage again. The other stages stay as they are.</p>
         </section>`;
       const confirmed = await ProtectedTransactionDialogService.confirm({
         key: `creation-stage-edit:${this.actor.id}:${stage}`,
@@ -859,7 +938,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           ],
           window: { title: "Change Confirmed Choice", modal: true },
           content,
-          yes: { label: restart ? "Restart Creation" : "Discard and Edit", icon: "fa-solid fa-rotate-left" },
+          yes: { label: "Change It", icon: "fa-solid fa-rotate-left" },
           no: { label: "Keep Confirmed Choice", icon: "fa-solid fa-xmark" }
         },
         fallback: () => Dialog.confirm({
@@ -869,18 +948,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         })
       });
       if (!confirmed) return false;
-      if (restart) {
-        this.draft = await DraftManager.restart(this.actor, this.draft);
-        this.pendingPrimaryUuid = {species:null,class:null};
-        this.pendingClassIdentity = "standard";
-        this.classSearch = "";
-        this.primaryListScroll = {species:0,class:0};
-        this.previewUuid = this.previewKind = this.pendingCharacterName = this.pendingStepScroll = null;
-        await this.render({force:true});
-        return false;
-      }
       await this.#setStageEditing(stage, true);
-      await this.#invalidateDependentStageConfirmations(stage);
       return true;
     } finally {
       this.editConfirmationBusy = false;
@@ -894,29 +962,73 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return false;
   }
 
-  async #invalidateDependentStageConfirmations(stage) {
+  /**
+   * A changed background, species or class says what stays and what goes before
+   * anything is removed. Returns true when nothing would be lost.
+   */
+  async #confirmSourceChange(kind, nextName) {
+    const type = { background: "background", species: "race", class: "class" }[kind];
+    const current = this.draft.items.find(item => item.type === type);
+    if (!current) return true;
     const state = DraftManager.getBuildState(this.draft);
-    const dependents = CreationStepGateService.dependentStages(stage);
-    if (!dependents.length) return;
-    const editingStages = CreationEditService.editingStages(state);
-    let changed = false;
-    for (const dependent of dependents) {
-      if (!this.#stageConfirmed(dependent, state)) continue;
-      if (!editingStages[dependent]) {
-        editingStages[dependent] = true;
-        changed = true;
-      }
+    const cls = this.draft.items.find(item => item.type === "class");
+    const lose = [`The choices of ${current.name} and what it gave`];
+    const keep = [];
+    if (kind !== "class") {
+      keep.push("Your Ability Scores", kind === "background" ? "The species and its choices" : "The background, its bonus and its choices");
+      if (cls) keep.push(`${cls.name}, its choices${state.spellAccessSaved ? " and its spells" : ""}`);
+    } else {
+      keep.push("Ability Scores, background, species and their choices");
+      if (state.spellAccessSaved) lose.push("The spells you selected");
     }
-    if (!changed) return;
-    await DraftManager.setBuildState(this.draft, { editingStages });
+    if (cls && kind !== "species" && state.equipmentSaved) lose.push("Starting equipment and Shop purchases");
+    else if (cls && state.equipmentSaved) keep.push("Starting equipment and Shop purchases");
+    const escape = foundry.utils.escapeHTML;
+    const list = rows => `<ul>${rows.map(row => `<li>${escape(row)}</li>`).join("")}</ul>`;
+    const content = `<section class="cb-change-impact">
+      <p>${escape(current.name)} will be replaced by <strong>${escape(nextName)}</strong>.</p>
+      <div><article class="keep"><h3><i class="fa-solid fa-circle-check"></i> You keep</h3>${list(keep)}</article>
+      <article class="lose"><h3><i class="fa-solid fa-circle-xmark"></i> You lose</h3>${list(lose)}</article></div>
+      <p>A kept choice that is no longer allowed opens again for you to review.</p></section>`;
+    const title = "Change Confirmed Choice";
+    return ProtectedTransactionDialogService.confirm({
+      key: `creation-source-change:${this.actor.id}:${kind}`,
+      matchClass: "cb-creation-stage-edit-dialog",
+      dialogOptions: {
+        classes: ["dnd5e-character-builder", "character-builder", "cb-protected-transaction-dialog", "cb-creation-stage-edit-dialog"],
+        position: { width: 620 },
+        window: { title, modal: true },
+        content,
+        yes: { label: "Change It", icon: "fa-solid fa-check" },
+        no: { label: "Go Back", icon: "fa-solid fa-xmark" }
+      },
+      fallback: () => Dialog.confirm({ title, content, defaultYes: false })
+    });
+  }
+
+  /** Apply the choices of a Features stage: everything is saved, or the draft stays as it was. */
+  async #applyFeatures(label, apply) {
+    if (this.primarySelectionBusy) return;
+    this.primarySelectionBusy = true;
+    const confirm = this.element.querySelector(".cb-primary-confirm");
+    if (confirm) confirm.disabled = true;
+    try {
+      const { review } = await apply();
+      if (review) {
+        const stage = CreationStepGateService.LABELS[review];
+        ui.notifications.warn(`${label} confirmed. ${stage} needs another look: a previous choice is no longer available.`);
+      } else ui.notifications.info(`${label} confirmed.`);
+    } catch (error) {
+      if (NativeAdvancementBusyError.is(error)) NativeAdvancementModalGuard.focusActive();
+      console.error(`${MODULE_ID} | ${label} could not be applied.`, error);
+      ui.notifications.error(error.message);
+    } finally {
+      this.primarySelectionBusy = false;
+      this.render({ force: true });
+    }
   }
 
   #stageConfirmed(stage, state = DraftManager.getBuildState(this.draft)) {
-    if (stage === "abilitiesBackground") {
-      return Boolean(state.abilitiesSaved && this.draft.items.some(item => item.type === "background"));
-    }
-    if (stage === "species") return this.draft.items.some(item => item.type === "race");
-    if (stage === "class") return this.draft.items.some(item => item.type === "class");
     if (stage === "spells") return Boolean(state.spellAccessSaved);
     if (stage === "equipment") return Boolean(state.equipmentSaved);
     return false;
@@ -950,86 +1062,28 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const document = await fromUuid(uuid);
       if (!document) return ui.notifications.error("The selected source document could not be loaded.");
 
-      const type = { species: "race", class: "class" }[kind];
-      if (!type) return;
-
-      const current = this.draft.items.find(item => item.type === type);
-      const identity = this.pendingPrimaryUuid.class ? this.pendingClassIdentity : (current?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard");
-      if (this.#primarySourceUuid(current) === uuid && (type !== "class" || identity === (current?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard"))) {
-        this.pendingPrimaryUuid[kind] = null;
-        await this.#setStageEditing(kind, false);
-        return;
-      }
-
-      if (current && !await this.#authorizeConfirmedStageChange(kind,{choiceLabel:kind==="class"?"Class":"Species", committing:true})) return;
-      NativeAdvancementModalGuard.assertAvailable();
-      const preparedClass = type === "class"
-        ? await selectWarcraftClass(document.toObject(), this.registry, identity) : null;
-      if (type === "class" && !preparedClass) return;
-      ui.notifications.info(`Selecting ${document.name} with the native D&D5e Advancement flow.`);
-
-      const selected = await AdvancementService.replacePrimaryDocument(this.draft, document, type, async () => {
-        this.previewUuid = document.uuid;
-        const changes = {};
-        if (type === "class") {
-          await SpellAccessService.invalidate(this.draft);
-          await EquipmentService.invalidate(this.draft);
-          changes.spellAccess = {};
-          changes.spellAccessSaved = false;
-          changes.equipment = {};
-          changes.equipmentSaved = false;
-          await HitPointService.enforceFirstLevelMaximum(this.draft);
-        }
-        if (Object.keys(changes).length) await DraftManager.setBuildState(this.draft, changes);
-        await SourceResolver.enforceAllowedSources(this.draft, this.registry);
-      }, { registry: this.registry, preparedClass });
-      if (!selected) {
-        this.pendingPrimaryUuid[kind] = null;
-        await this.#setStageEditing(kind, false);
-        ui.notifications.info(`${document.name} Advancement was cancelled.`);
-        return;
-      }
+      const state = DraftManager.getBuildState(this.draft);
+      const identity = this.pendingPrimaryUuid.class ? this.pendingClassIdentity : state.selectedClassIdentity ?? "standard";
+      const applied = this.draft.items.find(item => item.type === { species: "race", class: "class" }[kind]);
+      const appliedIdentity = applied?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard";
+      const changed = Boolean(applied) && (this.#primarySourceUuid(applied) !== uuid || (kind === "class" && appliedIdentity !== identity));
+      const variant = kind === "class" && identity !== "standard"
+        ? classVariants(this.registry.findOption(uuid), this.registry).find(row => row.id === identity) : null;
+      if (changed && !await this.#confirmSourceChange(kind, variant?.name ?? document.name)) return;
+      if (changed) await CreationBuildService[kind === "class" ? "clearClass" : "clearOrigin"](this.draft);
+      await DraftManager.setBuildState(this.draft, kind === "class"
+        ? { selectedClassUuid: uuid, selectedClassIdentity: identity, classSaved: true }
+        : { selectedSpeciesUuid: uuid, speciesSaved: true });
       this.pendingPrimaryUuid[kind] = null;
-      await this.#setStageEditing(kind, false);
-      // A trait of the previous species may now be the character's own species.
-      if (kind === "species" && SharedAncestryService.configured(this.draft)) {
-        await SharedAncestryService.reset(this.draft);
-        ui.notifications.info("The species changed. Choose Shared Ancestry again.");
-      }
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) {
         NativeAdvancementModalGuard.focusActive();
         ui.notifications.warn(error.message);
         return;
       }
-      this.pendingPrimaryUuid[kind] = null;
-      await this.#setStageEditing(kind, false);
       console.error(`${MODULE_ID} | ${kind} selection failed.`, error);
       ui.notifications.error(`Character Builder could not select that ${kind}: ${error.message}`);
     } finally {
-      this.primarySelectionBusy = false;
-      this.render({ force: true });
-    }
-  }
-
-  /** One protected draft change: either every choice is saved or the draft returns to its previous state. */
-  async #updateSourceFeats(change) {
-    if (!this.#allowStageCommit("species")) return;
-    this.primarySelectionBusy = true;
-    const snapshot = AdvancementService.snapshotDraft(this.draft);
-    let reservationToken = null;
-    try {
-      reservationToken = NativeAdvancementModalGuard.reserve("Shared Ancestry");
-      await change({ reservationToken });
-      await SourceResolver.enforceAllowedSources(this.draft, this.registry);
-      await ItemGrantIntegrityService.reconcile(this.draft, this.registry, { context: "creation" });
-    } catch (error) {
-      if (NativeAdvancementBusyError.is(error)) NativeAdvancementModalGuard.focusActive();
-      else await AdvancementService.restoreDraft(this.draft, snapshot);
-      console.error(`${MODULE_ID} | Shared Ancestry could not be updated.`, error);
-      ui.notifications.error(error.message);
-    } finally {
-      if (reservationToken) NativeAdvancementModalGuard.releaseReservation(reservationToken);
       this.primarySelectionBusy = false;
       this.render({ force: true });
     }
@@ -1079,7 +1133,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       return this.#saveEquipment({ advance: true });
     }
 
-    const order = ["abilitiesBackground", "species", "class", "spells", "equipment", "review"];
+    const order = CreationStepGateService.ORDER;
     const current = order.indexOf(step);
     const error = this.#stepValidation(step);
     if (error) return ui.notifications.warn(error);
@@ -1088,7 +1142,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #back() {
     const state = DraftManager.getBuildState(this.draft);
-    const order = ["abilitiesBackground", "species", "class", "spells", "equipment", "review"];
+    const order = CreationStepGateService.ORDER;
     const current = order.indexOf(state.step ?? "abilitiesBackground");
     await this.#navigateToStep(order[Math.max(current - 1, 0)]);
   }
@@ -1110,29 +1164,20 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   }
 
   #stepValidation(step) {
-    const state = DraftManager.getBuildState(this.draft);
-    const editingStages = CreationEditService.editingStages(state);
-    if (step === "abilitiesBackground") {
-      if (!this.draft.items.some(item => item.type === "background")) return "Select and confirm a Background.";
-      if (!state.abilitiesSaved || editingStages.abilitiesBackground) return "Confirm valid Ability Scores and Background bonuses before continuing.";
-    }
-    if (step === "species" && (!this.draft.items.some(item => item.type === "race") || editingStages.species)) return "Confirm the Species before continuing.";
-    if (step === "species") {
-      const [issue] = SourceFeatChoiceService.issues(this.draft);
-      if (issue) return `Complete this choice before continuing: ${issue.title}.`;
-    }
-    if (step === "class" && (!this.draft.items.some(item => item.type === "class") || editingStages.class)) return "Confirm the Class before continuing.";
-    if (step === "spells" && (!state.spellAccessSaved || editingStages.spells)) return "Complete and confirm the Class spell access selections before continuing.";
-    if (step === "equipment" && (!state.equipmentSaved || editingStages.equipment)) return "Save and confirm Starting Equipment before continuing.";
-    return null;
+    if (CreationStepGateService.completion(this.draft, DraftManager.getBuildState(this.draft))[step]) return null;
+    return {
+      abilitiesBackground: "Confirm the Ability Scores, the Background and its bonus before continuing.",
+      species: "Confirm the Species before continuing.",
+      originFeatures: "Confirm Origin Features before continuing.",
+      class: "Confirm the Class before continuing.",
+      classFeatures: "Confirm Class Features before continuing.",
+      spells: "Complete and confirm the Class spell access selections before continuing.",
+      equipment: "Save and confirm Starting Equipment before continuing."
+    }[step] ?? null;
   }
 
   async #rollSet() {
     if (this.rollBusy) return;
-    const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-      choiceLabel: "rolled Ability Score set"
-    });
-    if (!allowed) return this.render({ force: true });
     const settings = this.#settings();
     const state = DraftManager.getBuildState(this.draft);
     const rollSets = foundry.utils.deepClone(state.rollSets ?? []);
@@ -1172,10 +1217,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #adjustAbility(key, delta) {
     if (!ABILITIES.some(ability => ability.key === key) || ![-1, 1].includes(delta)) return;
-    const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-      choiceLabel: "Ability Scores"
-    });
-    if (!allowed) return this.render({ force: true });
     const state = DraftManager.getBuildState(this.draft);
     if ((state.abilityMethod ?? "pointBuy") !== "pointBuy") return;
 
@@ -1222,11 +1263,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.arrayAssignmentBusy = true;
     this.#setAbilitySelectsDisabled(true);
     try {
-      const allowed = await this.#authorizeConfirmedStageChange("abilitiesBackground", {
-        choiceLabel: "Ability Scores"
-      });
-      if (!allowed) return;
-
       this.#reflectAbilitySlotIntention(abilityKey, String(selectedId ?? ""));
       const settings = this.#settings();
       await DraftManager.mutateAbilityArrayState(this.draft, currentState => {
@@ -1287,9 +1323,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
 
     this.abilityBackgroundBusy = true;
-    let nativeRollbackSnapshot = null;
-    let draftMutationStarted = false;
-    let advancementReservation = null;
     try {
       const form = new FormData(this.element);
       const method = String(form.get("abilityMethod") ?? "pointBuy");
@@ -1321,64 +1354,16 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const source = await this.#resolveBackgroundDocument(backgroundUuid);
       if (!source) return ui.notifications.error("The selected Background could not be loaded.");
 
-      const fingerprint = JSON.stringify({
-        method,
-        base,
-        arraySlots: selectMethod ? slots.map(slot => ({ id: slot.id, assignedAbility: slot.assignedAbility })) : [],
-        backgroundUuid
-      });
-      const existing = this.draft.items.find(item => item.type === "background");
-      if (state.abilityBackgroundFingerprint === fingerprint && existing) {
-        await this.#setStageEditing("abilitiesBackground", false);
-        await DraftManager.setBuildState(this.draft, {
-          abilitiesSaved: true,
-          ...(advance ? { step: "species" } : {})
-        });
-        return;
+      const reading = await this.reader.background(this.draft, { ...state, baseAbilities: base, selectedBackgroundUuid: backgroundUuid }, this.registry);
+      const bonus = reading.questions.find(question => question.kind === "asi" && question.owners.length === 1);
+      if (bonus && !bonus.complete) return ui.notifications.error(`Assign the ${bonus.count} Background bonus points.`);
+
+      const applied = this.draft.items.find(item => item.type === "background");
+      const changed = Boolean(applied) && this.#primarySourceUuid(applied) !== backgroundUuid;
+      if (changed) {
+        if (!await this.#confirmSourceChange("background", source.name)) return;
+        await CreationBuildService.clearOrigin(this.draft);
       }
-
-      if (existing && state.abilitiesSaved && !await this.#authorizeConfirmedStageChange("abilitiesBackground",
-        {choiceLabel:"Ability Scores & Background",committing:true})) return;
-      advancementReservation = NativeAdvancementModalGuard.reserve("Replace Character Creation Background");
-      nativeRollbackSnapshot = AdvancementService.snapshotDraft(this.draft);
-
-      // Remove the previous Background first so its native Advancement changes,
-      // including Ability Score bonuses, are fully reversed by D&D5e.
-      if (existing) {
-        const removed = await AdvancementService.removeItem(this.draft, existing, {
-          reservationToken: advancementReservation
-        });
-        if (!removed) {
-          await this.#setStageEditing("abilitiesBackground", false);
-          ui.notifications.info("Background Advancement was cancelled.");
-          return;
-        }
-        draftMutationStarted = true;
-      }
-
-      const baseUpdate = {};
-      for (const ability of ABILITIES) baseUpdate[`system.abilities.${ability.key}.value`] = base[ability.key];
-      await this.draft.update(baseUpdate);
-      draftMutationStarted = true;
-
-      // The Background is passed to the native D&D5e AdvancementManager intact.
-      // Its Ability Score Improvement is selected exactly once in the system UI,
-      // alongside any other choices provided by the Background.
-      const addedBackground = await AdvancementService.addItem(this.draft, source, "background", null, {
-        registry: this.registry,
-        reservationToken: advancementReservation
-      });
-      if (!addedBackground) {
-        await AdvancementService.restoreDraft(this.draft, nativeRollbackSnapshot);
-        await this.#setStageEditing("abilitiesBackground", false);
-        ui.notifications.info("Background Advancement was cancelled.");
-        return;
-      }
-
-      if (CustomBackgroundService.isCustom(backgroundUuid)) {
-        await this.#ensureCustomBackgroundCommon();
-      }
-      await HitPointService.enforceFirstLevelMaximum(this.draft);
       const abilityMethodValues = foundry.utils.deepClone(state.abilityMethodValues ?? {});
       if (["pointBuy", "manual"].includes(method)) abilityMethodValues[method] = foundry.utils.deepClone(base);
       const abilityArraySlots = foundry.utils.deepClone(state.abilityArraySlots ?? {});
@@ -1394,28 +1379,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         abilityArraySlots,
         abilitySlotAssignments,
         selectedBackgroundUuid: backgroundUuid,
-        backgroundAbilityAssignments: {},
-        abilityBackgroundFingerprint: fingerprint,
         abilitiesSaved: true,
-        editingStages: CreationEditService.withEditing(state, "abilitiesBackground", false),
-        equipmentSaved: false,
         ...(advance ? { step: "species" } : {})
       });
+      // Only the scores changed: what was already configured follows the new values.
+      const next = DraftManager.getBuildState(this.draft);
+      if (next.appliedOrigin && next.speciesSaved && !CreationPlanService.originApplied(this.draft, next)) {
+        const { review } = await CreationBuildService.applyOrigin(this.draft, this.registry, this.reader);
+        if (review) ui.notifications.warn(`${CreationStepGateService.LABELS[review]} needs another look: a previous choice is no longer available.`);
+      }
       ui.notifications.info("Ability Scores and Background confirmed.");
     } catch (error) {
-      if (NativeAdvancementBusyError.is(error) && !draftMutationStarted) {
-        NativeAdvancementModalGuard.focusActive();
-        ui.notifications.warn(error.message);
-        return;
-      }
-      if (nativeRollbackSnapshot) {
-        try {
-          await AdvancementService.restoreDraft(this.draft, nativeRollbackSnapshot);
-          await this.#setStageEditing("abilitiesBackground", false);
-        } catch (rollbackError) {
-          console.error(`${MODULE_ID} | Background Advancement rollback failed.`, rollbackError);
-        }
-      }
       if (NativeAdvancementBusyError.is(error)) {
         NativeAdvancementModalGuard.focusActive();
         ui.notifications.warn(error.message);
@@ -1424,7 +1398,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       console.error(`${MODULE_ID} | Ability Scores and Background failure`, error);
       ui.notifications.error(error.message);
     } finally {
-      NativeAdvancementModalGuard.releaseReservation(advancementReservation);
       this.abilityBackgroundBusy = false;
       this.render({ force: true });
     }
@@ -1557,7 +1530,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.#focusCommitDialog();
       return;
     }
-    const error = ["abilitiesBackground", "species", "class", "spells", "equipment"]
+    const error = CreationStepGateService.ORDER.slice(0, -1)
       .map(step => this.#stepValidation(step)).find(Boolean);
     if (error) return ui.notifications.error(error);
 
@@ -1778,13 +1751,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.close();
   }
 
-  #advancementData(item) {
-    const collection = item?.advancement;
-    if (collection?.contents) return collection.contents.map(row => row.toObject ? row.toObject() : foundry.utils.deepClone(row));
-    if (collection?.values) return [...collection.values()].map(row => row.toObject ? row.toObject() : foundry.utils.deepClone(row));
-    return Object.values(item?.toObject?.().system?.advancement ?? item?.system?.advancement ?? {});
-  }
-
   async #resolveBackgroundDocument(uuid) {
     if (CustomBackgroundService.isCustom(uuid)) return CustomBackgroundService.document(this.registry);
     return fromUuid(uuid);
@@ -1843,17 +1809,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       state.abilityArraySlots?.[method] ?? [],
       state.abilitySlotAssignments?.[method] ?? {}
     );
-  }
-
-  #baseAbilitiesFromAssignments(assignments, slots, fallback = {}) {
-    const slotById = new Map(slots.map(slot => [slot.id, slot]));
-    const base = {};
-    for (const ability of ABILITIES) {
-      const slot = slotById.get(assignments?.[ability.key]);
-      if (slot) base[ability.key] = Number(slot.value);
-      else if (Number.isFinite(Number(fallback?.[ability.key]))) base[ability.key] = Number(fallback[ability.key]);
-    }
-    return base;
   }
 
   #rollConfiguration(settings) {
@@ -2023,7 +1978,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   #updateSpellCounters() {
     const all = [...this.element.querySelectorAll('[data-spell-selection] input[type="checkbox"][data-spell-identifier]')];
     const selectedByIdentifier = new Map();
-    for (const input of all.filter(input => input.checked)) {
+    for (const input of all.filter(input => input.checked && !input.closest("[data-from-spellbook]"))) {
       const identifier = input.dataset.spellIdentifier;
       const rows = selectedByIdentifier.get(identifier) ?? [];
       rows.push(input);
@@ -2034,11 +1989,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.element.querySelectorAll("[data-spell-selection]").forEach(section => {
       const maximum = Number(section.dataset.maximum ?? 0);
       const inputs = [...section.querySelectorAll('input[type="checkbox"]')];
+      const fromBook = Object.hasOwn(section.dataset, "fromSpellbook");
       const selected = inputs.filter(input => input.checked).length;
       section.querySelector("[data-selection-count]")?.replaceChildren(document.createTextNode(`${selected} / ${maximum}`));
       for (const input of inputs) {
         const baseDisabled = input.dataset.baseDisabled === "true";
-        const duplicate = !input.checked && (selectedByIdentifier.get(input.dataset.spellIdentifier) ?? []).length > 0;
+        // Preparing a spell from the book is not a second copy of it.
+        const duplicate = !fromBook && !input.checked && (selectedByIdentifier.get(input.dataset.spellIdentifier) ?? []).length > 0;
         const atMaximum = !input.checked && selected >= maximum;
         input.disabled = baseDisabled || duplicate || atMaximum;
         const card = input.closest("[data-spell-option], .cb-spell-option");
@@ -2080,8 +2037,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         pactOfTheTomeCantrips: [...new Set(form.getAll("spellAccess.pactOfTheTome.cantrips").map(String))],
         pactOfTheTomeRituals: [...new Set(form.getAll("spellAccess.pactOfTheTome.rituals").map(String))]
       },
-      spellAccessSaved: false,
-      equipmentSaved: false
+      spellAccessSaved: false
     });
   }
 
@@ -2102,14 +2058,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       ?? item?._stats?.compendiumSource
       ?? item?.getFlag("dnd5e", "sourceId")
       ?? null;
-  }
-
-  async #ensureCustomBackgroundCommon() {
-    const source = this.draft.toObject();
-    const current = foundry.utils.getProperty(source, "system.traits.languages.value") ?? [];
-    const languages = Array.isArray(current) ? [...current] : Array.from(current ?? []);
-    if (languages.includes("common")) return;
-    await this.draft.update({ "system.traits.languages.value": ["common", ...languages] });
   }
 
   #normalizeStep(step) {

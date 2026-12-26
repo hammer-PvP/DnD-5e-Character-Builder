@@ -1,3 +1,4 @@
+import { plainSummary } from "../utils/creation-choice-view.mjs";
 import { mundaneStock } from "./starting-shop-catalog.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
@@ -15,6 +16,8 @@ const INDEX_FIELDS = [
   "system.type.baseItem",
   "system.mastery",
   "system.classIdentifier",
+  "system.primaryAbility",
+  "system.spellcasting",
   "system.level",
   "system.school",
   "system.prerequisites.level",
@@ -259,7 +262,7 @@ export class SourceRegistry {
         id: advancement.id ?? advancement._id,
         type: advancement.constructor?.typeName ?? advancement.type,
         title: advancementName(advancement, advancement._defaultTitle || advancement.constructor?.metadata?.title || advancement.type),
-        hint: advancement.hint || "",
+        hint: plainSummary(advancement.hint),
         level: advancement.level ?? advancement.levels?.[0] ?? 0
       }))
     };

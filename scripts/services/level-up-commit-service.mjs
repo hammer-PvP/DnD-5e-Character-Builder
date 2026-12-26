@@ -2,6 +2,7 @@ import { prepareFamiliars } from "./warcraft-familiars.mjs";
 import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { activeWarcraft } from "./warcraft-progression-service.mjs";
 import { documentFingerprint, fieldChanges, reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
+import { gainedSlotUpdate, spellSlots, withoutLiveValues } from "../utils/live-actor-values.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
@@ -122,12 +123,12 @@ export class LevelUpCommitService {
       const createdItems = itemData.filter(item => !sourceItemIds.has(item._id));
       attemptedItemIds = new Set(createdItems.map(row => row._id));
       const deletedItems = actor.items.filter(item => !managedIds.has(item.id) && !draft.items.get(item.id) && (!originalIds || originalIds.has(item.id)));
-      const baseUpdate = this.#flattenForUpdate({
+      const baseUpdate = withoutLiveValues(this.#flattenForUpdate({
         system: draftData.system,
         prototypeToken: draftData.prototypeToken,
         img: draftData.img,
         name: actor.name
-      });
+      }));
 
       if (advancementMode === "free") {
         const threshold = CONFIG.DND5E.CHARACTER_EXP_LEVELS?.[currentLevel] ?? actor.system?.details?.xp?.max;
@@ -138,6 +139,10 @@ export class LevelUpCommitService {
       stage = "Applying Class and Subclass Progression";
       await progress(28, stage, "Applying the validated class, subclass, and Actor source data.");
       this.#assertToken(actor, token);
+      const liveHp = actor.system?.attributes?.hp ?? {};
+      const oldMaximum = Number(liveHp.effectiveMax ?? liveHp.max ?? state.sourceHpMaximum ?? 0);
+      const oldValue = Number(liveHp.value ?? state.sourceHpValue ?? 0);
+      const oldSlots = spellSlots(actor);
       actorMutationStarted = true;
       await actor.update(baseUpdate, {
         render: false,
@@ -166,7 +171,7 @@ export class LevelUpCommitService {
       }
 
       stage = "Updating Actor Data";
-      await progress(63, stage, "Restoring class identity and synchronizing current Hit Points.");
+      await progress(63, stage, "Restoring class identity and synchronizing current Hit Points and new spell slots.");
       this.#assertToken(actor, token);
       // D&D5e automatically reassigns originalClass while the original Class
       // Item is temporarily absent. Restore the exact authoritative ID.
@@ -181,15 +186,13 @@ export class LevelUpCommitService {
 
       const hp = actor.system?.attributes?.hp ?? {};
       const newMaximum = Number(hp.effectiveMax ?? hp.max ?? state.sourceHpMaximum ?? 0);
-      const oldMaximum = Number(state.sourceHpMaximum ?? 0);
-      const oldValue = Number(state.sourceHpValue ?? 0);
       const maximumIncrease = Number.isFinite(newMaximum) && Number.isFinite(oldMaximum)
         ? Math.max(0, newMaximum - oldMaximum)
         : Number(state.hpResult?.applied ?? 0);
       const newValue = Number.isFinite(newMaximum)
         ? Math.max(0, Math.min(newMaximum, oldValue + maximumIncrease))
         : Math.max(0, oldValue + maximumIncrease);
-      await actor.update({ "system.attributes.hp.value": newValue }, {
+      await actor.update({ "system.attributes.hp.value": newValue, ...gainedSlotUpdate(actor, oldSlots) }, {
         render: false,
         characterBuilderLevelUp: true,
         characterBuilderTransactionToken: token

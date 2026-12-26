@@ -113,7 +113,7 @@ export class ManagedItemChoiceLedgerService {
       for (const [id, advancement] of Object.entries(advancements)) {
         const descriptor = ManagedAdvancementRegistry.descriptor(advancement, { owner, ...options });
         if (advancement.configuration?.type !== "spell" || !descriptor
-          || ["pact-of-the-tome", "native-spell-choice"].includes(descriptor.handler)) continue;
+          || ["pact-of-the-tome", "native-item-choice"].includes(descriptor.handler)) continue;
         const restriction = advancement.configuration.restriction?.level;
         for (const [key, row] of Object.entries(advancement.configuration.choices ?? {})) {
           const count = Number(row.count ?? 0);

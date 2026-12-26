@@ -17,7 +17,6 @@ const SOURCE_MODULE = "phantyr-mecanicas";
 const SETUP_FLAG = "ancestrySetup";
 const FIELD = "sourceFeat.ancestry";
 const SPELL_ABILITIES = ["int", "wis", "cha"];
-const REFERENCE = /<p>@UUID\[[^\]]+\]\{[^}]*\}[^<]*<\/p>$/;
 
 const values = value => Array.isArray(value) ? value : value instanceof Set ? [...value] : Object.values(value ?? {});
 const localize = value => value ? game.i18n.localize(value) : "";
@@ -372,30 +371,5 @@ export class SharedAncestryService {
       return answer.values.every(row => saved.includes(row));
     });
     if (!complete) throw new Error("The Shared Ancestry choices were not saved completely.");
-  }
-
-  /** Undo a finished setup on a creation draft, so that the choice opens again. */
-  static async reset(draft, { reservationToken = null } = {}) {
-    const feat = this.#feats(draft).find(item => item.flags?.[SOURCE_MODULE]?.[SETUP_FLAG]);
-    if (!feat || !this.#source) return false;
-    const setup = feat.flags[SOURCE_MODULE][SETUP_FLAG];
-    const Manager = globalThis.dnd5e.applications.advancement.AdvancementManager;
-    for (const id of [...setup.advancementIds].reverse()) {
-      const manager = Manager.forDeletedAdvancement(draft, feat.id, id, { automaticApplication: true, showVisualizer: false });
-      if (manager.steps.length) await this.#run(manager, null, reservationToken);
-    }
-    const effectIds = (setup.fieldEffectIds ?? []).filter(id => feat.effects.has(id));
-    if (effectIds.length) await feat.deleteEmbeddedDocuments("ActiveEffect", effectIds);
-    await writeAdvancementRecords(feat, this.#placeholder(), { render: false });
-    await feat.update({
-      "system.description.value": String(feat.system.description?.value ?? "").replace(REFERENCE, ""),
-      [`flags.${SOURCE_MODULE}.${SETUP_FLAG}`]: new foundry.data.operators.ForcedDeletion()
-    });
-    return true;
-  }
-
-  static configured(draft) {
-    const feat = this.#feats(draft).find(item => item.flags?.[SOURCE_MODULE]?.[SETUP_FLAG]);
-    return feat ? { name: feat.name, img: feat.img } : null;
   }
 }

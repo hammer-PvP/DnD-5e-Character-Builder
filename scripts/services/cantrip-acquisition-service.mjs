@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { independentSource } from "../utils/spell-source.mjs";
 
 /** Semantic identity is identifier, while entitlement coverage requires actual
  * native receipts or explicit CB ownership. Never infer identity from a name. */
@@ -12,6 +13,7 @@ export class CantripAcquisitionService {
   static classFor(actor,item,seen=new Set()) {
     if (!item || seen.has(item.id)) return null;
     seen.add(item.id);
+    if (independentSource(item,actor)) return null;
     if (item.type==="class") return item.system?.identifier ?? null;
     if (item.type==="subclass") return item.system?.classIdentifier ?? null;
     const explicit=item.getFlag?.(MODULE_ID,"classIdentifier") ?? item.getFlag?.(MODULE_ID,"levelUpSpell")?.classIdentifier;
@@ -26,7 +28,8 @@ export class CantripAcquisitionService {
   }
 
   static conflicts(actor, cls, spell) {
-    if(!this.identifier(spell))return false;
+    // A feat, species or background brings its own copy, and the class may still learn the cantrip.
+    if(!this.identifier(spell)||independentSource(spell,actor))return false;
     const sourceClass=this.classFor(actor,spell);
     // Separate class progressions are legitimate. Unknown origins default to
     // known rather than offering an accidental duplicate.
