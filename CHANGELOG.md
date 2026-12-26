@@ -1,3 +1,18 @@
+## 0.12.3-rc.10 — Prepared spells on Level Up, and what the character already chose (test channel build)
+
+- **Prepared spells on Level Up**: **Cleric**, **Druid** and **Wizard** now prepare their spells during Level Up, also when the class is taken as a multiclass, and the sheet is saved with them prepared. Paladin and Ranger already did. A Wizard first adds the two new spells to the book and then prepares from the book, with the new ones in it.
+- **Free places**: a level offers every free place of the prepared list and not only the ones that the level adds, for all spellcasting classes. An older character with nothing prepared can fill the whole list on the next level. A character above the limit keeps every spell and gains no place. Always Prepared spells take no place.
+- **Empty places**: Cleric, Druid, Wizard, Paladin and Ranger can leave places empty. Confirm says how many are left, with **Keep choosing** and **Continue anyway**. Bard, Sorcerer, Warlock, Eldritch Knight and Arcane Trickster learn their spells now, so all of them are required. Cantrips and the new spells of the Wizard's book are always required.
+- **Spellcasting ability** is remembered. Feats and features that give more spells on later levels, such as Ritual Caster and Arcane Warrior, no longer ask for it again, and neither do the lineages of Elf, Tiefling and others at levels 3 and 5. Fey-Touched, Shadow-Touched, Telekinetic and Telepathic use the ability that the feat increases. 0.12.3-rc.9 announced this, and it did not work with real D&D5e data.
+- **Agonizing Blast, Repelling Blast and Eldritch Spear**: Confirm Spells opens as soon as the new target is chosen. It used to stay locked until something else on the screen changed.
+- **Badges**: these Invocations show one badge, **Target**, with the cantrip that they improve now, or **Missing Target**. The badge with the first target is gone. **Pact of the Tome** has one badge with its current spells, and the choices of a feat no longer repeat on each level. Older characters are shown the right way without a new Level Up.
+- **Repelling Blast** accepts Green-Flame Blade and other cantrips whose text asks for an attack with a weapon.
+- **Origin feats that require a species**, such as Arathi Heritage and Child of the Sea, can come from the Background when the chosen species allows them. If the species changes, the choice opens again.
+- **Confirm Features** has the same width as the other Confirm buttons.
+- Known limit: the place that **Spell Mastery** or **Signature Spells** frees when it takes a prepared spell is offered on the next Level Up or Long Rest.
+- The new Level Up menu and screens are not in this build.
+- QA note: automated tests use stand-ins and invented data. The real screens were also clicked through outside Foundry, with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data: every class from level 2 to 20, eight multiclass combinations and characters exported from a real world. No live Foundry verification yet.
+
 ## 0.12.3-rc.9 — Spell origins, cantrip swaps and Class Progression (test channel build)
 
 - **Already known**: a cantrip or spell from another source can be chosen again, in creation and Level Up, with a notice that names the origin. The two copies stay apart, so **Fey-Touched** keeps the free use of Misty Step when the class or subclass also gives the spell. Only the same source refuses a repeated spell. Two classes can prepare the same spell, each with its own ability.

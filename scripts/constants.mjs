@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.12.3-rc.9";
-export const MODULE_BUILD = "spell-sources-and-swaps-rc9";
+export const MODULE_VERSION = "0.12.3-rc.10";
+export const MODULE_BUILD = "prepared-spells-and-badges-rc10";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

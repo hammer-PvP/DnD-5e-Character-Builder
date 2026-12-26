@@ -1,6 +1,6 @@
 # Character Builder — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.9.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+> **User guide — Character Builder 0.12.3-rc.10.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
 
 ## Character Keeper 2.0 — GM guide
 
@@ -171,7 +171,7 @@ Character creation includes:
 - Review;
 - protected Finish Character transaction.
 
-The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. They stay in the plan until **Confirm**; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. They stay in the plan until **Confirm**; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. A Background feat that requires a species checks the chosen one. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
 
 **Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
@@ -279,17 +279,24 @@ Some class and subclass features let the player swap one earlier choice when the
 
 When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason.
 
+### Prepared spells on Level Up
+
+**Spells & Features** offers every free place of the prepared list at the new class level. Spells that are already prepared stay prepared, and Always Prepared spells take no place. A character above the limit keeps every spell and gains no place.
+
+- **Cleric, Druid, Paladin and Ranger** prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: **Confirm Spells** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
+- **Bard, Sorcerer, Warlock** and the spellcasting subclasses learn their spells now, already prepared, so every place has to be filled.
+
 ### Cantrip swaps
 
 **Swap Cantrips** in **Spells & Features** is the only place for every optional cantrip swap of a level. Each row names what allows it: the class, a subclass such as Eldritch Knight, or a feature such as Blessed Warrior or Druidic Warrior. The swap is read from the data of the feature, or from its text when the data does not have it.
 
-When the cantrip that leaves is the target of **Agonizing Blast**, **Repelling Blast** or **Eldritch Spear**, a field for each of those Invocations appears below the swap. It lists the eligible Warlock cantrips, including one chosen in the same Level Up. If there is no other eligible cantrip, a notice says so and the swap can still be confirmed: the Invocation stays known without a target, and the field returns on each later Warlock level. A cantrip that the player enchanted with the Invocation's own activity counts as its target.
+When the cantrip that leaves is the target of **Agonizing Blast**, **Repelling Blast** or **Eldritch Spear**, a field for each of those Invocations appears below the swap. It lists the eligible Warlock cantrips, including one chosen in the same Level Up. If there is no other eligible cantrip, a notice says so and the swap can still be confirmed: the Invocation stays known without a target, and the field returns on each later Warlock level. A cantrip that the player enchanted with the Invocation's own activity counts as its target. On the sheet, the **Target** badge of the Invocation names the cantrip that it improves now, or says **Missing Target**.
 
 ### Spells that the character already knows
 
 A cantrip or spell from another source can be chosen again, and the option says **Already known** with the origin. The two copies stay apart, each with its own spellcasting ability. The copy of a feat such as Fey-Touched keeps its free use. The same source never gives the same spell twice. Two classes prepare their spells separately, as the multiclass rules say.
 
-When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask.
+When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask. Any other feat, feature or lineage asks once, and later levels use the same answer.
 
 ### Subclass review before continuing
 
@@ -358,7 +365,7 @@ Each class is isolated on a multiclass Actor. Cleric, Druid, Paladin, and Ranger
 
 Character Builder reads both from the spellcasting feature of each class: whether it receives its whole list, and when a prepared spell can be changed. A class whose text it cannot read works like a Bard and shows a notice. The GM can choose another rule per class under **Prepared Spells by Class** in the settings. Classes that register their own spell progression, such as the Xamã, keep the rules of their module.
 
-Spell access and preparation timing are separate policies. **Paladin** and **Ranger** keep the full-list access model but have their own preparation cadence: creation selects the initial ordinary prepared list, eligible Level Ups add only the newly unlocked preparation capacity, and a Long Rest offers an optional **Replace <Class> Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
+Spell access and preparation timing are separate policies. **Paladin** and **Ranger** keep the full-list access model but have their own preparation cadence: creation selects the initial ordinary prepared list, a Level Up fills the free places, and a Long Rest offers an optional **Replace <Class> Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
 
 
 ### Runtime Feature Maintenance
@@ -460,7 +467,7 @@ Post-roll providers can coordinate through `game.modules.get("dnd5e-character-bu
 
 Mage Armor is applied automatically to one eligible target after a successful use. The target cannot be wearing equipped light, medium, or heavy body armor; clothing and shields do not block the effect. A repeated cast refreshes the existing native effect instead of stacking another copy, and equipping body armor ends Mage Armor. Armor of Shadows always resolves to the Warlock using the Invocation.
 
-Enable **Warlock Cantrip Native Binding** to maintain Agonizing Blast, Repelling Blast and Eldritch Spear on eligible Warlock cantrips. Choose a damaging cantrip for Agonizing Blast, an attack cantrip for Repelling Blast, or a damaging cantrip with at least 10 feet of range for Eldritch Spear. Different invocations can share one cantrip. Repeating one invocation requires a different cantrip. Combat movement depends on your automation setup.
+Enable **Warlock Cantrip Native Binding** to maintain Agonizing Blast, Repelling Blast and Eldritch Spear on eligible Warlock cantrips. Choose a damaging cantrip for Agonizing Blast, a cantrip with an attack for Repelling Blast, or a damaging cantrip with at least 10 feet of range for Eldritch Spear. Different invocations can share one cantrip. Repeating one invocation requires a different cantrip. Combat movement depends on your automation setup.
 
 With Pact of the Legion, open Find Familiar and use Summon Fel Imp or, with Call of the Void, Summon Voidwalker. These Warcraft summons use a Magic action without a spell slot and use the Fiend creature type. The ordinary summon keeps its own choices.
 
