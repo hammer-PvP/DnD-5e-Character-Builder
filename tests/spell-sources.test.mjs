@@ -133,7 +133,7 @@ test("a feat that ties its spells to the raised ability does not ask for it", as
   const read = async (words, assignments) => {
     const gift = feat("feat", "general");
     gift.system.description = { value: words };
-    gift.advancement = [{ id: "asi", type: "AbilityScoreImprovement", value: { assignments } }];
+    gift.advancement = { byId: { asi: { id: "asi", type: "AbilityScoreImprovement", value: { assignments } } }, byLevel: {}, byType: {} };
     const clone = actor([cls(), gift]);
     const session = new CreationChoiceSession({ clone, step: {} }, { kind: null, registry: registry(documents), dry: true, answers: new Map() });
     const configuration = { type: "spell", pool: [{ uuid: "Mist" }], choices: { 4: { count: 1 } }, restriction: {}, allowDrops: false, spell: { ability: ["int", "wis", "cha"] } };

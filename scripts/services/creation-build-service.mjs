@@ -34,6 +34,9 @@ export async function sourceDocument(state, kind, registry) {
   return document?.parent?.documentName === "Actor" ? detached(document) : document;
 }
 
+/** What the background may already count on. The Species stage itself reports a species that cannot be loaded. */
+const chosenSpecies = (state, registry) => sourceDocument(state, "species", registry).catch(() => null);
+
 /** An Item that exists only on the character: the same source without its old answers. */
 function detached(document) {
   const data = document.toObject();
@@ -79,11 +82,13 @@ export class CreationReader {
     const uuid = CreationPlanService.uuid(state, "background");
     if (!uuid) return null;
     const abilities = CreationPlanService.baseAbilities(state);
-    return this.#segment("background", [abilities, uuid, CreationPlanService.segment(state, "background")], async () => {
+    // A feat of the background can require the chosen species, so another species is another question.
+    const key = [abilities, uuid, CreationPlanService.segment(state, "background"), CreationPlanService.uuid(state, "species")];
+    return this.#segment("background", key, async () => {
       const document = await sourceDocument(state, "background", registry);
       if (!document) throw new Error("The selected Background could not be loaded.");
       return CreationChoiceService.read(this.#memory(draft, CreationPlanService.record(draft, BASELINE), abilities), document, "background",
-        { registry, answers: CreationPlanService.answers(state), sources: CreationPlanService.sources(state) });
+        { registry, answers: CreationPlanService.answers(state), sources: CreationPlanService.sources(state), species: await chosenSpecies(state, registry) });
     });
   }
 
@@ -290,11 +295,12 @@ export class CreationBuildService {
   static async #add(draft, state, registry, kind, reservationToken) {
     const document = await sourceDocument(state, kind, registry);
     if (!document) throw new Error("A selected source document could not be loaded.");
+    const species = kind === "background" ? await chosenSpecies(state, registry) : null;
     const added = await AdvancementService.addItem(draft, document, TYPES[kind], null, {
       registry, reservationToken,
       preparedClass: kind === "class" ? await preparedClass(state, document, registry) : null,
       prepareManager: manager => {
-        const session = new CreationChoiceSession(manager, { kind, registry,
+        const session = new CreationChoiceSession(manager, { kind, registry, species,
           sources: CreationPlanService.sources(state), answers: CreationPlanService.answers(state) }).attach();
         return () => session.detach();
       }

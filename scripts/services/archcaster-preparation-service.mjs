@@ -83,6 +83,12 @@ export class ArchcasterPreparationService {
     };
   }
 
+  /** The bonus that a class certainly gets when this Level Up is applied, and does not have yet. */
+  static pendingBonus(owner, draft) {
+    const pending = this.#pending(draft);
+    return pending?.targets.length === 1 && pending.targets[0].id === owner?.id ? Number(draft.system?.attributes?.prof ?? 0) : 0;
+  }
+
   static issue(draft) {
     const pending = this.#pending(draft);
     return pending ? { ownerId: pending.feat.id, title: `${pending.feat.name} — class for the prepared-spell bonus` } : null;

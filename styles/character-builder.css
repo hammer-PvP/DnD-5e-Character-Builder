@@ -1958,6 +1958,7 @@
 
 /* 0.9.0 Beta — consistent Level Up confirmations, collapsible spell circles, invocation prerequisites, and review deltas */
 .cb-confirm-progression,
+.cb-confirm-features,
 .cb-confirm-spells,
 .cb-commit-level-up {
   flex: 0 0 315px;
@@ -1965,6 +1966,7 @@
   min-height: 58px;
 }
 .cb-confirm-progression small,
+.cb-confirm-features small,
 .cb-confirm-spells small,
 .cb-commit-level-up small {
   white-space: normal;
@@ -2093,6 +2095,7 @@
 
 @media (max-width: 760px) {
   .cb-confirm-progression,
+  .cb-confirm-features,
   .cb-confirm-spells,
   .cb-commit-level-up {
     min-width: 0;
@@ -2193,6 +2196,11 @@
   font-weight: 700;
   line-height: 1.2;
   white-space: normal;
+}
+.cb-advancement-choice-badge.missing {
+  border-color: rgba(214,140,70,.7);
+  background: rgba(140,80,30,.25);
+  color: #f3cda2;
 }
 .cb-advancement-choice-badge i,
 .cb-review-choice-badges > span i { flex: 0 0 auto; }
@@ -7907,3 +7915,23 @@
 .character-builder .cb-spellcasting-rule { display: grid; grid-template-columns: 26px minmax(70px, 1fr) minmax(0, 2.4fr); gap: 8px; align-items: center; margin: 5px 0; }
 .character-builder .cb-spellcasting-rule img { width: 26px; height: 26px; border: 0; border-radius: 4px; }
 .character-builder .cb-spellcasting-rule select { width: 100%; }
+
+/* 0.12.3 — prepared spells on Level Up */
+.character-builder .cb-preparation-option { display: contents; }
+.character-builder .cb-preparation-empty { display: none; }
+.character-builder .cb-open-places {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(219,177,76,.7);
+  border-radius: 6px;
+  background: rgba(219,177,76,.12);
+  color: #f4dfad;
+}
+.character-builder .cb-open-places[hidden] { display: none; }
+.character-builder .cb-open-places > i { color: var(--cb-gold); }
+.character-builder .cb-open-places > span { flex: 1; }
+.character-builder .cb-open-places > button { flex: 0 0 auto; width: auto; min-height: 32px; padding: 4px 14px; }

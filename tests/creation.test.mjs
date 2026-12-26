@@ -15,8 +15,8 @@ globalThis.dnd5e = { documents: { Trait: { keyLabel: key => key.split(":").at(-1
 
 const { CreationPlanService: Plan } = await import("../scripts/services/creation-plan-service.mjs");
 const { CreationStepGateService: Gate } = await import("../scripts/services/creation-step-gate-service.mjs");
-const { CreationBuildService: Build } = await import("../scripts/services/creation-build-service.mjs");
-const { CreationChoiceService: Choices } = await import("../scripts/services/creation-choice-service.mjs");
+const { CreationBuildService: Build, CreationReader } = await import("../scripts/services/creation-build-service.mjs");
+const { CreationChoiceService: Choices, CreationChoiceSession: Session } = await import("../scripts/services/creation-choice-service.mjs");
 const { AdvancementService } = await import("../scripts/services/advancement-service.mjs");
 const { AdvancementCompletionProjectionService: Projection } = await import("../scripts/services/advancement-completion-projection-service.mjs");
 const { DraftManager } = await import("../scripts/services/draft-manager.mjs");
@@ -257,6 +257,45 @@ test("reading the choices of a source never reaches the point where D&D5e saves"
     globalThis.Hooks = hooksBefore;
     delete globalThis.dnd5e.applications;
   }
+});
+
+test("a background may count on the chosen species, only while it is read", () => {
+  class Identified extends Map {
+    get(key) { return super.get(String(key).split(":").at(-1)); }
+    set(key, value) { return super.set(key, (super.get(key) ?? new Set()).add(value)); }
+  }
+  const species = { type: "race", system: { identifier: "moss" } };
+  const has = document => Boolean(document.identifiedItems.get("race:moss")?.size);
+  const run = kind => {
+    const document = { identifiedItems: new Identified() };
+    const session = new Session({ clone: document, steps: [] }, { kind, registry, species }).attach();
+    const before = has(document);
+    // D&D5e makes a new map each time that it prepares the actor.
+    document.identifiedItems = new Identified();
+    const prepared = has(document);
+    session.detach();
+    const after = has(document);
+    document.identifiedItems = new Identified();
+    return [before, prepared, after, has(document)];
+  };
+  assert.deepEqual(run("background"), [true, true, false, false]);
+  assert.deepEqual(run("species"), [false, false, false, false]);
+});
+
+test("another species reads the background again", async () => {
+  const read = Choices.read;
+  const seen = [];
+  Choices.read = async (_actor, _document, kind, options) => { seen.push([kind, options.species?.name ?? null]); return { questions: [], actor: null }; };
+  class Memory extends Draft { constructor(data) { super(); Object.assign(this._source.system, { abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map(key => [key, { value: 10 }])) }, clone(data?.system)); } }
+  const draft = new Memory();
+  try {
+    const plan = { baseAbilities: { str: 8 }, selectedBackgroundUuid: uuid("baker"), selectedSpeciesUuid: uuid("rock") };
+    const real = new CreationReader();
+    await real.background(draft, plan, registry);
+    await real.background(draft, plan, registry);
+    await real.background(draft, { ...plan, selectedSpeciesUuid: uuid("moss") }, registry);
+    assert.deepEqual(seen, [["background", "Rockfolk"], ["background", "Mossfolk"]]);
+  } finally { Choices.read = read; }
 });
 
 /* ---------------- Screen ---------------- */

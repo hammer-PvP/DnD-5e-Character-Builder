@@ -844,15 +844,15 @@ function injectCantripAugmentAnnotations(actor, root) {
 
 function injectInvocationTargetAnnotations(actor, root) {
   for (const item of actor.items) {
-    const data = item.getFlag(MODULE_ID, "invocationInstance");
-    if (!data?.targetCantripName) continue;
+    const target = AdvancementChoiceAnnotationService.invocationTarget(actor, item);
+    if (!target) continue;
     const escapedId = globalThis.CSS?.escape ? CSS.escape(item.id) : item.id;
     const row = root.querySelector?.(`[data-item-id="${escapedId}"]`);
     if (!row || row.querySelector(".cb-invocation-target-badge")) continue;
     const badge = document.createElement("span");
-    badge.className = "cb-invocation-target-badge cb-advancement-choice-badge";
-    badge.dataset.tooltip = `${item.name} target: ${data.targetCantripName}`;
-    badge.innerHTML = `<i class="fa-solid fa-bullseye" inert></i> Target: ${foundry.utils.escapeHTML(data.targetCantripName)}`;
+    badge.className = `cb-invocation-target-badge cb-advancement-choice-badge${target.missing ? " missing" : ""}`;
+    badge.dataset.tooltip = target.tooltip;
+    badge.innerHTML = `<i class="fa-solid ${target.missing ? "fa-triangle-exclamation" : "fa-bullseye"}" inert></i> ${foundry.utils.escapeHTML(target.label)}`;
     const destination = row.querySelector(".item-name, .name, .item-summary") ?? row;
     destination.append(badge);
   }

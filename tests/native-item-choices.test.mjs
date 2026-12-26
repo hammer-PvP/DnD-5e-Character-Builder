@@ -380,7 +380,7 @@ test("the Level Up screen counts the bonus and keeps the swaps optional", async 
   } finally { LevelUpDraftManager.getState = original; }
 });
 
-test("Paladin and Ranger get back the place of a spell that became Always Prepared", async () => {
+test("classes that prepare from their whole list get back the place of a spell that became Always Prepared", async () => {
   const { LevelUpRulesService } = await import("../scripts/services/level-up-rules-service.mjs");
   const { LevelUpDraftManager } = await import("../scripts/services/level-up-draft-manager.mjs");
   dnd5e.registry = { spellLists: { ready: true, forType: () => ({ indexes: [] }) } };
@@ -394,10 +394,9 @@ test("Paladin and Ranger get back the place of a spell that became Always Prepar
     return (await LevelUpRulesService.buildContext(character(1), character(2), new SourceRegistry())).spellCount;
   };
   try {
-    for (const identifier of ["paladin", "ranger"]) {
+    for (const identifier of ["paladin", "ranger", "cleric"]) {
       assert.equal(await count(identifier, 0), 1, identifier);
       assert.equal(await count(identifier, 1), 2, identifier);
     }
-    assert.equal(await count("cleric", 1), 0);
   } finally { LevelUpDraftManager.getState = original; }
 });

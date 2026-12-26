@@ -12,12 +12,37 @@ import { NativeAdvancementSupportService } from "./native-advancement-support-se
 import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 
 const values = value => Array.from(value ?? []);
+/** `item.advancement` of D&D5e is a plain object with indexes, and not a list. */
+const advancementsOf = item => Object.values(item?.advancement?.byId ?? {});
 const tail = uuid => String(uuid ?? "").split(".").at(-1);
 const label = value => value ? game.i18n.localize(value) : "";
 /** A step that never answers must not leave the screen waiting forever. */
 const STALL_MS = 20000;
 
 const ROOT_TYPES = Object.freeze({ background: "background", species: "race", class: "class" });
+
+/**
+ * The background is applied before the species, so that the species sees what the background
+ * gave. A feat of the background can still require the species that the player has already
+ * chosen. D&D5e looks for prerequisites in the actor's `identifiedItems`: while the background
+ * is read or applied, the chosen species is listed there. Nothing is added to the actor.
+ */
+function expectSpecies(actor, species) {
+  const identifier = species?.system?.identifier;
+  if (!identifier || !actor.identifiedItems) return () => {};
+  const list = items => {
+    if (!items.get(`race:${identifier}`)?.size) items.set(identifier, species);
+    return items;
+  };
+  let current = list(actor.identifiedItems);
+  // D&D5e assigns a new map whenever it prepares the actor again.
+  Object.defineProperty(actor, "identifiedItems", { configurable: true, enumerable: true,
+    get: () => current, set: items => { current = list(items); } });
+  return () => {
+    current.get(identifier)?.delete(species);
+    Object.defineProperty(actor, "identifiedItems", { configurable: true, enumerable: true, writable: true, value: current });
+  };
+}
 
 /**
  * Reads what a D&D5e AdvancementManager asks and answers it with the player's
@@ -37,10 +62,11 @@ export class CreationChoiceSession {
   #patched = new WeakSet();
   #abilities = new Map();
   #end = null;
+  #forgetSpecies = null;
 
   constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false, only = null, settings = null, level = null,
-    onSubclass = null, onGrant = null }) {
-    Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, only: only && new Set(only) });
+    onSubclass = null, onGrant = null, species = null }) {
+    Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, species, only: only && new Set(only) });
     this.deferred = [];
     this.answers = answers instanceof Map ? answers : new Map(answers);
     this.questions = new Map();
@@ -51,6 +77,7 @@ export class CreationChoiceSession {
   }
 
   attach() {
+    if (this.kind === "background") this.#forgetSpecies = expectSpecies(this.manager.clone, this.species);
     // A dry run stops at a step of its own after the last real one, so D&D5e never starts to save it.
     if (this.dry) this.manager.steps.push(this.#end = { type: "forward", flow: null });
     this.#hook = Hooks.on("dnd5e.preAdvancementManagerRender", manager => {
@@ -80,6 +107,8 @@ export class CreationChoiceSession {
   detach() {
     if (this.#hook !== null) Hooks.off("dnd5e.preAdvancementManagerRender", this.#hook);
     this.#hook = null;
+    this.#forgetSpecies?.();
+    this.#forgetSpecies = null;
   }
 
   async #answer(step, native) {
@@ -246,7 +275,7 @@ export class CreationChoiceSession {
 
   /** Abilities that the same feat has just raised. */
   #raised(item) {
-    return values(item.advancement).filter(row => row.type === "AbilityScoreImprovement")
+    return advancementsOf(item).filter(row => row.type === "AbilityScoreImprovement")
       .flatMap(row => Object.keys(row.value?.assignments ?? {}).filter(value => row.value.assignments[value] > 0));
   }
 
@@ -259,7 +288,7 @@ export class CreationChoiceSession {
     if (this.#abilities.has(shared)) return this.#abilities.get(shared);
     // Answered at an earlier level, or for another spell of the same feature.
     const same = row => values(row.configuration?.spell?.ability).sort().join() === [...abilities].sort().join();
-    const known = values(item.advancement).find(row => same(row) && abilities.includes(row.value?.ability))?.value.ability;
+    const known = advancementsOf(item).find(row => same(row) && abilities.includes(row.value?.ability))?.value.ability;
     if (known) return known;
     const raised = this.#raised(item).filter(value => abilities.includes(value));
     // "The ability increased by this feat" is no second question: the data only lacks the link.
@@ -424,9 +453,9 @@ export class CreationChoiceService {
    * Run one background, species or class on an actor in memory.
    * Nothing is saved: the returned actor is the starting point of the next one.
    */
-  static async read(actor, document, kind, { registry, answers, sources, preparedClass = null }) {
+  static async read(actor, document, kind, { registry, answers, sources, preparedClass = null, species = null }) {
     const data = await AdvancementService.prepareItemData(document, ROOT_TYPES[kind], { registry, preparedClass });
-    return this.#run(actor, data, kind, { registry, answers, sources });
+    return this.#run(actor, data, kind, { registry, answers, sources, species });
   }
 
   /**
@@ -441,11 +470,11 @@ export class CreationChoiceService {
     return { questions, traits, items: granted.filter(row => !owned.has(row.id)) };
   }
 
-  static async #run(actor, data, kind, { registry, answers, sources }) {
+  static async #run(actor, data, kind, { registry, answers, sources, species = null }) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
     if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
-    const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, dry: true });
+    const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, dry: true });
     if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
     const root = manager.clone.items.find(item => item.type === ROOT_TYPES[kind]);
     const granted = this.granted(manager.clone, session);

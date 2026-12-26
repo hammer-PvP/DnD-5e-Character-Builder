@@ -338,13 +338,13 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     root.querySelectorAll("[data-action]").forEach(element => {
       element.addEventListener("click", event => this.#onAction(event));
     });
-    root.querySelectorAll('[name^="levelUp.invocation."], [name^="levelUp.replaceInvocation."]').forEach(input => {
+    root.querySelectorAll('[name^="levelUp.invocation."], [name^="levelUp.replaceInvocation."], [name^="levelUp.invocationTarget."]').forEach(input => {
       input.addEventListener("change", () => {
         this.#clearInvalidInvocationDependents(input);
         this.#refreshSpellSelectionState();
       });
     });
-    root.querySelectorAll("[data-spell-selection-control], [data-managed-selection-control]").forEach(input => {
+    root.querySelectorAll("[data-spell-selection-control], [data-managed-selection-control], [data-prepare-control]").forEach(input => {
       input.addEventListener("change", () => this.#refreshSpellSelectionState());
     });
     root.querySelectorAll("[data-filter-target]").forEach(input => {
@@ -453,7 +453,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         }
         case "save-additional":
-          await this.#saveAdditionalRules();
+          if (!this.#askAboutOpenPlaces()) await this.#saveAdditionalRules();
+          break;
+        case "keep-choosing":
+          this.#hideOpenPlaces();
+          this.element.querySelector("[data-open-places-allowed]:not(.complete)")?.scrollIntoView({ block: "start" });
+          break;
+        case "continue-open-places":
+          if (!this.element.querySelector('[data-action="save-additional"]')?.disabled) await this.#saveAdditionalRules();
           break;
         case "commit":
           await this.#commit();
@@ -673,6 +680,54 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     await this.#enterChoices();
     this.render({ force: true });
+  }
+
+  /** Places that the player may leave empty: the class can fill them after a Long Rest. */
+  #openPlaces() {
+    return [...this.element.querySelectorAll("[data-open-places-allowed]")]
+      .reduce((sum, section) => sum + Number(section.dataset.openPlaces ?? 0), 0);
+  }
+
+  #hideOpenPlaces() {
+    const notice = this.element.querySelector("[data-open-places]");
+    if (notice) notice.hidden = true;
+  }
+
+  /** Says in the screen itself that more spells can be prepared. True while the player has to answer. */
+  #askAboutOpenPlaces() {
+    const notice = this.element.querySelector("[data-open-places]");
+    const count = this.#openPlaces();
+    if (!notice || !count) return false;
+    notice.querySelector("[data-open-places-text]").textContent = `You can still prepare ${count} more spell${count === 1 ? "" : "s"}. An empty place can also be filled after a Long Rest.`;
+    notice.hidden = false;
+    notice.querySelector("button")?.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** The Wizard prepares from the book, and a spell enters this list once it is picked for the book above. */
+  #refreshPreparation(selectionRoot, added, bonusOwner) {
+    const section = selectionRoot.querySelector("[data-spell-preparation-section]");
+    if (!section) return true;
+    for (const option of section.querySelectorAll("[data-preparation-option][data-pending]")) {
+      const control = option.querySelector("[data-prepare-control]");
+      option.hidden = !added.has(control.value);
+      if (option.hidden) control.checked = false;
+    }
+    for (const group of section.querySelectorAll("[data-preparation-group]")) {
+      // The search of the list uses `hidden`, so an empty group has its own class.
+      group.classList.toggle("cb-preparation-empty", !group.querySelector("[data-preparation-option]:not([hidden])"));
+    }
+    const bonus = bonusOwner && section.dataset.bonusOwner === bonusOwner ? Number(section.dataset.bonusCount ?? 0) : 0;
+    const controls = [...section.querySelectorAll("[data-prepare-control]")];
+    const visible = controls.filter(control => !control.closest("[data-preparation-option]").hidden);
+    const expected = Number(section.dataset.required ?? 0) + bonus;
+    const selected = controls.filter(control => control.checked).length;
+    for (const control of controls) control.disabled = !control.checked && selected >= expected;
+    section.querySelectorAll("[data-selection-count]").forEach(node => { node.textContent = `${selected} / ${expected}`; });
+    section.dataset.openPlaces = Math.max(0, Math.min(expected, visible.length) - selected);
+    section.classList.toggle("complete", selected === expected);
+    section.classList.toggle("invalid", selected > expected);
+    return selected <= expected;
   }
 
   async #saveAdditionalRules() {
@@ -1475,6 +1530,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const selectionRoot = root.querySelector("[data-spell-selection-root]");
     if (!selectionRoot) return;
 
+    this.#hideOpenPlaces();
     this.#refreshCantripReplacementProjection();
     this.#refreshInvocationSelectionState();
     this.#refreshPactOfTheTomeVisibility();
@@ -1530,6 +1586,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     let everySectionComplete = true;
     let conditionalSpells = 0;
+    let openSpells = 0;
     const bonusOwner = selectionRoot.querySelector('[name="sourceFeat.archcaster.class"]')?.value;
     for (const section of selectionRoot.querySelectorAll("[data-spell-selection-section]")) {
       const bonus = bonusOwner && section.dataset.bonusOwner === bonusOwner ? Number(section.dataset.bonusCount ?? 0) : 0;
@@ -1540,9 +1597,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         node.textContent = `${selected} / ${expected}`;
       });
       const complete = selected === expected;
+      const open = section.matches("[data-open-places-allowed]") ? Math.max(0, expected - selected) : 0;
+      if (section.matches("[data-open-places-allowed]")) section.dataset.openPlaces = open;
+      openSpells += open;
       section.classList.toggle("complete", complete);
       section.classList.toggle("invalid", selected > expected);
-      everySectionComplete &&= complete;
+      everySectionComplete &&= complete || open > 0;
     }
 
     const pendingSpellIdentifiers = new Set(selectedControls.map(control => control.dataset.spellIdentifier).filter(Boolean));
@@ -1554,6 +1614,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       card?.classList.toggle("duplicate-disabled", !eligible);
       if (card) card.title = eligible ? "Selected during this Level Up." : "Select this spell in the Wizard spellbook choices above first.";
     }
+
+    const preparationComplete = this.#refreshPreparation(selectionRoot, pendingSpellIdentifiers, bonusOwner);
 
     let managedSectionsComplete = true;
     for (const section of selectionRoot.querySelectorAll("[data-managed-selection-section]")) {
@@ -1613,7 +1675,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#refreshSwapDetails(section, remove, add);
     }
 
-    const expectedTotal = Number(selectionRoot.dataset.required ?? 0) + conditionalSpells;
+    const expectedTotal = Number(selectionRoot.dataset.required ?? 0) + conditionalSpells - openSpells;
     const selectedTotal = selectedControls.length;
     const spellReplacementComplete = !replacement && !replacementRemove
       || Boolean(replacement?.value) === Boolean(replacementRemove?.value);
@@ -1655,6 +1717,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const complete = refreshSourceFeatChoices(selectionRoot)
       && everySectionComplete
+      && preparationComplete
       && managedSectionsComplete
       && managedSelectsComplete
       && optionalPairsComplete

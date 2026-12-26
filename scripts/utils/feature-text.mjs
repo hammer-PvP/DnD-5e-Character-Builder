@@ -25,3 +25,8 @@ export function usesRaisedAbility(item) {
 export function cantripSwapClass(item) {
   return /whenever you gain an? ([^.,]+?) level, you can replace one of these cantrips with another\b/i.exec(plainText(item))?.[1] ?? null;
 }
+
+/** "Make a melee attack with it against one creature." A condition such as "if you make an attack roll" does not count. */
+export function asksForAttack(item) {
+  return /(?<!\b(?:if|when|whenever|until|before|after) you )\bmake (?:a|an|one)(?: (?:melee|ranged|single|weapon|spell|unarmed|or))* attack\b/i.test(plainText(item));
+}
