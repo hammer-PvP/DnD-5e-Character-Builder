@@ -65,8 +65,8 @@ export class CreationChoiceSession {
   #forgetSpecies = null;
 
   constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false, only = null, settings = null, level = null,
-    onSubclass = null, onGrant = null, species = null }) {
-    Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, species, only: only && new Set(only) });
+    onSubclass = null, onGrant = null, species = null, root = null }) {
+    Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, species, root, only: only && new Set(only) });
     this.deferred = [];
     this.answers = answers instanceof Map ? answers : new Map(answers);
     this.questions = new Map();
@@ -169,6 +169,8 @@ export class CreationChoiceSession {
   #path(item) {
     const origin = this.#parent(item);
     if (!origin) {
+      // A caller that adds one Item names it, so that the same Item can be added twice.
+      if (this.root) return this.root;
       // A class level also asks what the species or the background grants at character level 1.
       const kind = Object.keys(ROOT_TYPES).find(key => ROOT_TYPES[key] === item.type);
       return `${kind ?? item.type}:${this.sources[kind] ?? tail(item.getFlag?.("dnd5e", "sourceId"))}`;
@@ -509,6 +511,8 @@ export class CreationChoiceService {
       clearTimeout(timer);
       session.detach();
       ManagedFeatureAdvancementBridge.end(managed);
+      // Choices of new Items that Character Builder asks on its own screens.
+      session.managed = [...managed?.removed.values() ?? []].flatMap(rows => Object.values(rows));
       for (const { flow } of manager.steps) if (flow?.rendered) flow.close?.();
     });
   }

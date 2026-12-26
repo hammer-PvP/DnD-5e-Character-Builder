@@ -400,3 +400,31 @@ test("classes that prepare from their whole list get back the place of a spell t
     }
   } finally { LevelUpDraftManager.getState = original; }
 });
+
+test("a swap that only the text gives comes back on every later level", async () => {
+  const words = "Whenever you gain a Seer level, you can replace one of these cantrips with another Seer cantrip.";
+  const elm = known("elm", 0, "style00000000000.gift");
+  // The data of level 2 is what Character Builder wrote when it applied the swap of that level.
+  const gift = { ...choice("gift", CANTRIPS, 0, { 1: { count: 1 }, 2: { count: null, replacement: true } }, { added: { 1: { elm0000000000000: uuid("elm") } } }) };
+  const style = { _id: "style00000000000", type: "feat", name: "Seer Style", flags: { dnd5e: { advancementOrigin: "seerClass0000000.grant" } },
+    system: { identifier: "seer-style", type: { value: "feat", subtype: "fightingStyle" }, description: { value: words }, advancement: { gift } } };
+  assert.deepEqual((await build(new FakeActor([seer(), style, elm]), 3)).cantripSwaps.map(row => row.reason), ["Seer Style"]);
+});
+
+test("a feat whose text allows one spell swap per level has a single swap for all of its spells", async () => {
+  const words = "Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.";
+  const own = (id, level) => known(id, level, `sage000000000000.${level ? "spell" : "cantrip"}`);
+  const [ashes, foggy] = [own("ash", 0), own("fog", 7)];
+  const feat = text => ({ _id: "sage000000000000", type: "feat", name: "Road Sage", flags: {},
+    system: { identifier: "road-sage", type: { value: "feat", subtype: "origin" }, description: { value: text }, advancement: {
+      cantrip: choice("cantrip", CANTRIPS, 0, { 0: { count: 1, replacement: true } }, { added: { 0: { [ashes._id]: uuid("ash") } } }),
+      spell: choice("spell", SEVENTH, 7, { 0: { count: 1, replacement: true } }, { added: { 0: { [foggy._id]: uuid("fog") } } }) } } });
+  const draft = new FakeActor([seer(), feat(words), ashes, foggy]);
+  const { otherSwaps } = await build(draft, 2);
+  assert.deepEqual(otherSwaps.map(row => [row.reason, row.spell, row.existing.map(entry => [entry.name, entry.level])]), [["Road Sage", true, [["ash", 0], ["fog", 7]]]]);
+  const [swap] = otherSwaps;
+  await assert.rejects(apply(draft, 2, { [swap.removeField]: `sage000000000000.spell|${foggy._id}`, [swap.addField]: `sage000000000000.cantrip|${uuid("bog")}` }), /do not match/);
+  await apply(draft, 2, { [swap.removeField]: `sage000000000000.spell|${foggy._id}`, [swap.addField]: `sage000000000000.spell|${uuid("gale")}` });
+  assert.deepEqual(draft.items.filter(row => row.type === "spell").map(row => row.name).sort(), ["ash", "gale"]);
+  assert.deepEqual((await build(new FakeActor([seer(), feat("Nothing to swap."), ashes, foggy]), 2)).otherSwaps, []);
+});

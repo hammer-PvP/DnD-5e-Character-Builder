@@ -1,3 +1,5 @@
+import { SourceResolver } from "../services/source-resolver.mjs";
+import { advancementName } from "./advancement-utils.mjs";
 import { choiceField, choiceGroups, traitRows } from "./creation-choice-view.mjs";
 
 /** Long lists with their text beside them. Every other question is a dropdown, a stepper or two cards. */
@@ -32,18 +34,33 @@ function abilityBlock(question) {
     left: question.count - question.selected.length, count: question.count, complete: question.complete, rows: abilityRows(question) };
 }
 
+/** What a subclass brings at the class levels that are still ahead. */
+async function laterLevels(document, level) {
+  const rows = new Map();
+  for (const advancement of Object.values(document?.toObject().system?.advancement ?? {})) {
+    if (Number(advancement.level) > level) (rows.get(advancement.level) ?? rows.set(advancement.level, []).get(advancement.level)).push(advancement);
+  }
+  return Promise.all([...rows].sort(([left], [right]) => left - right).map(async ([at, list]) => ({ level: at,
+    entries: await Promise.all(list.map(async advancement => ({ title: advancementName(advancement, advancement.type),
+      items: (await Promise.all(Object.values(advancement.type === "ItemGrant" ? advancement.configuration?.items ?? {} : {}).map(async row => {
+        const item = await SourceResolver.linkedDocument(String(row?.uuid ?? row), document).catch(() => null);
+        return item && { uuid: item.uuid, name: item.name, img: item.img };
+      }))).filter(Boolean) }))) })));
+}
+
 /** Class Progression: what the player decides, and what the level brings on its own. */
-export async function progressionView(reading, registry, previews = new Map()) {
+export async function progressionView(reading, registry, previews = new Map(), level = 0) {
   const { questions } = reading;
   const browsers = await Promise.all(questions.filter(isBrowser).map(async question => {
     const [selected] = question.selected;
     const value = previews.get(question.key) ?? selected ?? null;
     const option = question.options.find(row => row.value === value) ?? null;
+    const preview = option?.uuid ? { ...await registry.enrichDocument(option.uuid), advancements: [] } : null;
     return { key: question.key, title: question.itemType === "subclass" ? "Subclass" : question.title, itemType: question.itemType,
       groups: listGroups(question, value), complete: question.complete, error: question.error,
       selectedName: question.options.find(row => row.value === selected)?.label ?? "",
       option: option && { ...option, chosen: option.value === selected },
-      preview: option?.uuid ? { ...await registry.enrichDocument(option.uuid), advancements: [] } : null };
+      preview, later: question.itemType === "subclass" && preview ? await laterLevels(preview.document, level) : [] };
   }));
   const abilities = questions.filter(question => question.kind === "asi").map(abilityBlock);
   const decisions = questions.filter(question => question.kind === "decision").map(question => ({ key: question.key, title: question.title,
@@ -54,13 +71,12 @@ export async function progressionView(reading, registry, previews = new Map()) {
   const gives = reading.items.filter(item => !chosen.has(item.uuid)).map(item => ({ uuid: item.uuid, name: item.name, img: item.img,
     text: item.type === "spell" ? `${item.owners.at(-2).name} — Spell` : item.owners.at(-2).name }));
   const open = left(questions);
-  return { browsers, abilities, decisions, fields, gives, traits: traitRows(reading.traits), later: reading.laterCount, left: open, complete: !open,
-    empty: !questions.length };
+  return { browsers, abilities, decisions, fields, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
+    empty: !questions.length, level };
 }
 
-/** Spells & Features, first part: the groups of everything else that the level asks. */
-export async function featuresView(reading) {
-  const groups = await choiceGroups(null, reading.questions);
-  const open = left(reading.questions);
-  return { groups, traits: traitRows(reading.traits), left: open, complete: !open };
+/** The questions that D&D5e asks on Class Features or on Spells, in groups. */
+export async function pendingView(questions) {
+  const groups = await choiceGroups(null, questions);
+  return { groups, left: left(questions), complete: !left(questions) };
 }

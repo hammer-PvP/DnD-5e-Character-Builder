@@ -1,5 +1,7 @@
 import { CreationChoiceService } from "./creation-choice-service.mjs";
 import { CreationPlanService } from "./creation-plan-service.mjs";
+import { InvocationChoiceService } from "./invocation-choice-service.mjs";
+import { isSpellQuestion, LevelUpStageService } from "./level-up-stage-service.mjs";
 import { DECISIONS, LevelUpAdvancementService, PROGRESSION_TYPES } from "./level-up-advancement-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
@@ -39,12 +41,14 @@ export class LevelUpChoiceReader {
 
   /** Subclass, feat or ability scores, and what else Class Progression decides. */
   async progression(draft, registry, state, identity) {
-    if (state.nativeComplete || !state.hpResult) return null;
+    if (state.nativeComplete) return null;
+    // The Hit Points are on the same screen, and may still be open.
+    const known = { ...state, hpResult: state.hpResult ?? { method: "average" } };
     const settings = NativeFeatChoiceGuard.settings();
     const key = [draft.id, state.transactionId, state.selectedClassId, state.selectedClassSourceUuid, state.targetClassLevel, identity ?? null,
       state.choiceAnswers ?? [], FEAT_SETTINGS.map(name => settings[name])];
     return this.#read("progression", key, async () => {
-      const { manager, classIdentifier, hero } = await LevelUpAdvancementService.createManager(draft, registry, state, identity);
+      const { manager, classIdentifier, hero } = await LevelUpAdvancementService.createManager(draft, registry, known, identity);
       const owned = new Set(draft.items.map(item => item.id));
       const session = LevelUpAdvancementService.createSession(manager, registry, state, { dry: true, only: PROGRESSION_TYPES, hero });
       try {
@@ -60,7 +64,14 @@ export class LevelUpChoiceReader {
       const deciding = questions.some(question => question.key === DECISIONS.hunter);
       const items = CreationChoiceService.granted(manager.clone, session).filter(row => !owned.has(row.id)
         && !(deciding && manager.clone.items.get(row.id)?.system?.identifier === "roving"));
-      return { questions, items, traits: session.traits, laterCount: session.deferred.length };
+      const later = session.deferred.map(({ itemId, advancementId }) => manager.clone.items.get(itemId)?.advancement?.byId?.[advancementId]?._source)
+        .filter(row => row && row.type !== "Subclass")
+        .concat(session.managed.filter(row => Number(row.configuration?.choices?.[state.targetClassLevel]?.count) > 0))
+        .map(row => ({ spell: row.type === "ItemGrant" || row.configuration?.type === "spell" }));
+      const advanced = manager.clone.items.find(item => item.type === "class" && (cls ? item.id === cls.id : item.system?.identifier === classIdentifier));
+      return { questions, items, traits: session.traits,
+        screens: LevelUpStageService.upcoming(manager.clone, advanced, Number(state.targetClassLevel),
+          [...later, ...items.filter(row => row.type === "spell").map(() => ({ spell: true }))], owned) };
     });
   }
 
@@ -93,15 +104,30 @@ export class LevelUpChoiceReader {
   }
 
   /** What Class Progression left out: skills, tools, masteries, styles, spells of a feat, and so on. */
-  async features(draft, registry, state) {
+  async features(draft, registry, state, name = "features") {
     if (!state.nativeComplete || !state.pendingAdvancements?.length) return null;
     const key = [draft.id, state.transactionId, state.pendingAdvancements, state.choiceAnswers ?? []];
-    return this.#read("features", key, async () => {
+    return this.#read(name, key, async () => {
       const manager = LevelUpAdvancementService.createFeatureManager(draft, state);
       const session = LevelUpAdvancementService.createSession(manager, registry, state, { dry: true });
       await CreationChoiceService.drain(manager, session, state.selectedClassIdentifier, "levelUp");
       return { questions: [...session.questions.values()], traits: session.traits };
     });
+  }
+
+  /** The questions of the Eldritch Invocations that are selected on the screen. */
+  async invocations(draft, registry, state, picks) {
+    if (!picks.length) return [];
+    const key = [draft.id, state.transactionId, picks, state.choiceAnswers ?? []];
+    return this.#read("invocations", key, () => InvocationChoiceService.read(draft, registry, state, picks));
+  }
+
+  /** The Advancements that wait for Spells, because one of their questions belongs there. */
+  async later(draft, registry, state) {
+    const rows = state.pendingAdvancements ?? [];
+    const readings = [];
+    for (const row of rows) readings.push(await this.features(draft, registry, { ...state, pendingAdvancements: [row] }, `one:${row.itemId}.${row.advancementId}`));
+    return rows.filter((row, index) => readings[index]?.questions.some(isSpellQuestion));
   }
 }
 

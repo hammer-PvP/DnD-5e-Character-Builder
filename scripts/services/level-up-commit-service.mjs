@@ -479,7 +479,7 @@ export class LevelUpCommitService {
         && (!acquisition.subclassItemId || acquisition.subclassItemId === caster.subclass.id);
     });
     if (invalid) {
-      throw new Error(`${invalid.name} is a level ${invalid.system?.level} spell, but ${caster.subclass.name} level ${level} can learn spells only through level ${maximum}. Return to Spells & Features and select an eligible spell.`);
+      throw new Error(`${invalid.name} is a level ${invalid.system?.level} spell, but ${caster.subclass.name} level ${level} can learn spells only through level ${maximum}. Return to Spells and select an eligible spell.`);
     }
   }
 

@@ -724,7 +724,8 @@ export class LevelUpFeatureService {
     const landState = RuntimeFeatureService.landState(draft);
     const current = landState.land;
     const required = !current || (!landState.choiceId && oldClassLevel < 3 && newClassLevel >= 3);
-    const resolved = selected || current;
+    // A land that the source brings by default is not the choice of the player.
+    const resolved = required ? selected : selected || current;
     const previews = [];
     for (const value of Object.keys(LAND_SPELLS)) {
       previews.push({
@@ -750,6 +751,8 @@ export class LevelUpFeatureService {
       selectedLabel: this.#humanize(resolved),
       options: previews.map(({ value, label, selected }) => ({ value, label, selected })),
       previews,
+      gains: previews.map(({ value, label, levels }) => ({ value, label,
+        spells: levels.filter(row => oldClassLevel < row.level && newClassLevel >= row.level).flatMap(row => row.spells) })),
       newSpells,
       hasAutomatic: newSpells.some(row => row.spells.length),
       note: "Choose the land whose Circle Spells are always prepared. Later Long Rest changes belong to Runtime Character Management."

@@ -1,3 +1,33 @@
+## 0.12.3-rc.11 — Fixes and the new Level Up screens (test channel build)
+
+### Fixes
+
+- **Learned spells**: the hidden copies that D&D5e keeps for features that cast a spell no longer count as learned, for all spellcasting classes. A character with one of them was offered one spell less than its class allows. They also left the **Replace** lists.
+- **Learned spells that were off**: when a spell that a Bard, Sorcerer or Warlock learned is on the sheet but not ready, Level Up makes it ready again if the class still has a place. Review lists it under **Learned Spells Ready Again**.
+- **Pact of the Tome and other Invocation swaps**: when the cantrip of Agonizing Blast, Repelling Blast or Eldritch Spear leaves with the swap, the field for the new target appears below it on the same Level Up. Without an eligible cantrip a notice appears and Review repeats it. The cantrips of a Tome taken at this level can be the target.
+- **Fighting style cantrips**: the swap of **Blessed Warrior** and **Druidic Warrior** was offered only once. It now returns on every level.
+- **College of Dance and a Monk multiclass** no longer stop with *Unarmed Strike cannot be applied safely*. Sheets start with a common Unarmed Strike, and the one of the class was refused as a repeated choice.
+
+### New Level Up screens
+
+- **Menu**: Class, Class Progression, **Class Features** inside it, **Spells** and Review. Only the steps that the level has are shown. This replaces Hit Points, Class Progression and Spells & Features.
+- **Confirm opens the next step**, and its note names that step or says how many choices are left. Character creation does the same.
+- **Class Progression** holds the Hit Points. The subclass has one screen: list, text, its choices, what it gives now and what comes later. The second review screen is gone.
+- **Class Features** holds skills, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms, the land of the Druid and the other swaps. **Spells** holds cantrips, spells, preparation, spell swaps and the spellcasting ability of what the level gave.
+- **Going back** keeps what is marked on every screen.
+- **Lessons of the First Ones** and other Invocations with their own choices ask for them on these screens. The D&D5e window no longer opens for them.
+- **Spell filters** by level and by school, beside the search. They apply to each list.
+- **Magic Initiate**: as its text allows, one spell of the feat can be replaced at every new level. The optional swap appears in Spells for every character with the feat.
+- **Lineages**: the spellcasting ability is beside the lineage in character creation.
+- **Circle of the Land**: the player chooses the first land. The land of the source used to come already selected.
+- The beast forms are recorded in the same way as before, and the synchronization with DAS and Character Keeper did not change.
+- A Level Up that was open in 0.12.3-rc.10 continues on the new screens.
+
+### Documentation
+
+- The README is now a guide: what is needed, the Game Master's part, the players' part, and a reference.
+- QA note: automated tests use stand-ins and invented data. The new screens were also clicked through outside Foundry, with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data: every subclass from level 2 to 20, multiclass combinations and characters exported from a real world. No live Foundry verification yet.
+
 ## 0.12.3-rc.10 — Prepared spells on Level Up, and what the character already chose (test channel build)
 
 - **Prepared spells on Level Up**: **Cleric**, **Druid** and **Wizard** now prepare their spells during Level Up, also when the class is taken as a multiclass, and the sheet is saved with them prepared. Paladin and Ranger already did. A Wizard first adds the two new spells to the book and then prepares from the book, with the new ones in it.

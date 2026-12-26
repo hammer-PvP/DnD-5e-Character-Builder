@@ -32,7 +32,8 @@ test("the version is the same everywhere", async () => {
   assert.equal(MODULE_ID, manifest.id);
   assert.equal(MODULE_VERSION, manifest.version);
   for (const file of ["README.md", "docs/Character-Builder-Manual.md"]) {
-    assert.ok(read(file).split("\n").slice(0, 5).join("\n").includes(`Character Builder ${manifest.version}.`), file);
+    const [title] = read(file).split("\n");
+    assert.equal(title.split(" — ")[0], `# Character Builder ${manifest.version}`, file);
   }
   assert.ok(read("CHANGELOG.md").startsWith(`## ${manifest.version} `));
 });

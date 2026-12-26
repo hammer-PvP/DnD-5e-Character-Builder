@@ -47,7 +47,8 @@
     {{#if option.reason}}<p class="cb-notice"><i class="fa-solid fa-lock"></i> {{option.label}}: {{option.reason}}.</p>{{/if}}
     {{#if (dnd5eCharacterBuilderEq itemType "feat")}}{{#each ../abilities}}{{> cbLevelAbilities}}{{/each}}{{/if}}
     {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelFields}}{{/with}}{{/if}}
-    {{#if preview}}
+    {{#if (dnd5eCharacterBuilderEq itemType "subclass")}}{{#if preview}}{{> cbLevelSubclass}}{{else}}<p class="cb-multiclass-placeholder">Select a subclass to read what it does and what it brings at each level.</p>{{/if}}
+    {{else if preview}}
       {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
     {{else if option}}
       <p class="cb-multiclass-placeholder"><strong>{{option.label}}.</strong> Place the points beside each ability score.</p>
@@ -55,6 +56,7 @@
       <p class="cb-multiclass-placeholder">Select an option to read what it does.</p>
     {{/if}}
     {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelGives}}{{/with}}{{/if}}
+    {{#if later.length}}{{> cbLevelLater}}{{/if}}
   </div>
 </section>
 {{else}}
@@ -63,7 +65,6 @@
 
 {{!-- Beside the option that asks for them when there is one list, and below everything otherwise. --}}
 {{#unless (dnd5eCharacterBuilderEq browsers.length 1)}}{{> cbLevelFields}}{{> cbLevelGives}}{{/unless}}
-{{#if later}}<p class="cb-next-hint"><i class="fa-solid fa-arrow-right"></i> The other choices of this level, such as proficiencies, styles and spells, come next in Spells & Features.</p>{{/if}}
 {{/with}}
 
 {{#*inline "cbLevelFields"}}
@@ -78,7 +79,7 @@
 {{#*inline "cbLevelGives"}}
 {{#if (dnd5eCharacterBuilderGt gives.length 0)}}
 <section class="cb-level-gives">
-  <h3 class="cb-gives-title">This level also gives you</h3>
+  <div class="cb-subclass-section-title"><div><span class="cb-kicker">Gained Now</span><h4>Class Level {{level}}</h4></div><strong>{{gives.length}}</strong></div>
   {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=this}}
 </section>
 {{/if}}
@@ -97,6 +98,38 @@
         <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="1" {{#unless canAdd}}disabled{{/unless}} aria-label="Add a point to {{label}}">+</button>
       </div>
     </div>
+    {{/each}}
+  </div>
+</section>
+{{/inline}}
+
+{{#*inline "cbLevelSubclass"}}
+<header class="cb-level-detail-header">
+  <img src="{{preview.img}}" alt="">
+  <div><h2>{{preview.name}}</h2><span class="cb-badge">{{preview.sourceLabel}}</span></div>
+  <nav>
+    <button type="button" data-action="open-subclass-source" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-book-open"></i> Full Details</button>
+    <button type="button" data-action="open-preview" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open Source Document</button>
+  </nav>
+</header>
+<div class="cb-source-description">{{{preview.description}}}</div>
+{{/inline}}
+
+{{#*inline "cbLevelLater"}}
+<section class="cb-subclass-progression">
+  <div class="cb-subclass-section-title"><div><span class="cb-kicker">Subclass Progression</span><h4>What comes later</h4></div></div>
+  <div class="cb-subclass-level-list">
+    {{#each later}}
+    <article class="cb-subclass-level-row">
+      <div class="cb-subclass-level-number"><span>Level</span><strong>{{level}}</strong></div>
+      <div class="cb-subclass-level-content">
+        {{#each entries}}
+        {{#if items.length}}
+        <div class="cb-subclass-advancement-items">{{#each items}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}}"><img src="{{img}}" alt=""><span>{{name}}</span></button>{{/each}}</div>
+        {{else}}<div class="cb-subclass-advancement-entry"><strong>{{title}}</strong></div>{{/if}}
+        {{/each}}
+      </div>
+    </article>
     {{/each}}
   </div>
 </section>

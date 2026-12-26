@@ -38,6 +38,7 @@ import {
   advancementName, itemPrerequisiteIndex, itemPrerequisiteKeys, itemPrerequisiteLabel, itemPrerequisites,
   meetsItemPrerequisites, orderItemPrerequisites
 } from "../utils/advancement-utils.mjs";
+import { InvocationChoiceService } from "./invocation-choice-service.mjs";
 import { independentSource, isCastCopy, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
 
 const TOME_CHANNEL = "pact-of-the-tome";
@@ -555,7 +556,7 @@ export class LevelUpRulesService {
       const uuid = String(formData.get(`levelUp.invocation.${index}.uuid`) ?? "");
       const targetIdentifier = String(formData.get(`levelUp.invocation.${index}.target`) ?? "");
       if (!uuid) throw new Error(`Choose Eldritch Invocation ${index + 1}.`);
-      invocationSelections.push({ uuid, targetIdentifier });
+      invocationSelections.push({ slot: String(index), uuid, targetIdentifier });
     }
     const replaceInvocationId = String(formData.get("levelUp.replaceInvocation.remove") ?? "");
     const replaceInvocationUuid = String(formData.get("levelUp.replaceInvocation.add") ?? "");
@@ -592,7 +593,7 @@ export class LevelUpRulesService {
 
     let invocationReplacementSelection = null;
     if (replaceInvocationUuid) {
-      invocationReplacementSelection = { uuid: replaceInvocationUuid, targetIdentifier: replaceInvocationTarget };
+      invocationReplacementSelection = { slot: "replacement", uuid: replaceInvocationUuid, targetIdentifier: replaceInvocationTarget };
     }
     const allInvocationSelections = invocationReplacementSelection
       ? [...invocationSelections, invocationReplacementSelection] : invocationSelections;
@@ -834,7 +835,7 @@ export class LevelUpRulesService {
     await NativeAdvancementSupportService.validate(draft, {
       state,
       beforeItemIds: new Set(rollbackSnapshot.items.map(item => item._id)),
-      workflow: "Spells & Features"
+      workflow: "Class Features and Spells"
     });
     AdvancementCompletionGateService.assertItemPrerequisites(draft, rollbackSnapshot.items);
     await AdvancementCompletionGateService.assertComplete(draft, {
@@ -851,7 +852,7 @@ export class LevelUpRulesService {
       preparedSpells: selectedPrepared,
       spellPlaces: context.model === "spellbook" ? context.preparation.places : context.spellCount,
       savantSpells: selectedSavant,
-      invocationSelections,
+      invocationSelections: invocationSelections.map(({ uuid, targetIdentifier }) => ({ uuid, targetIdentifier })),
       invocationTargets: Object.fromEntries([...retargets].filter(([, target]) => target)),
       metamagicSelections: metamagicResult.choices.selections,
       metamagicReplacement: metamagicResult.choices.replacement,
@@ -1144,6 +1145,7 @@ export class LevelUpRulesService {
         identifier,
         repeatable,
         targetCantrip,
+        asks: InvocationChoiceService.asks(document),
         minimumLevel,
         prerequisiteKeys,
         prerequisiteKeysString: prerequisiteKeys.join("|"),
@@ -2066,20 +2068,18 @@ export class LevelUpRulesService {
       throwError: true
     });
     const before = new Set(draft.items.map(item => item.id));
-    let data = SourceResolver.filterAdvancementPools(document.toObject(), registry);
-    delete data._id;
-    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
     // Existing CB handler owns some nested Feature ItemChoices (notably the
     // Pact of the Tome spells). Preserve the source Advancements on the final
     // Item, but keep them out of this native acquisition queue.
-    const { removed } = ManagedFeatureAdvancementBridge.suppressData(data, {
-      workflow: "levelUp", classIdentifier: String(cls.system?.identifier ?? "")
-    });
-    const manager = Manager.forNewItem(draft, data, { automaticApplication: true, showVisualizer: false });
+    const { manager, data, removed } = InvocationChoiceService.createManager(draft, document, cls.system?.identifier, registry);
     if (manager.steps.length) {
-      const result = await this.#runManager(manager);
-      if (!result.completed) throw new Error(`${option.name} Advancement was cancelled.`);
+      const session = InvocationChoiceService.createSession(manager, registry, state, InvocationChoiceService.root(selection.slot, option.uuid)).attach();
+      try {
+        const result = await this.#runManager(manager);
+        if (!result.completed) throw new Error(`${option.name} Advancement was cancelled.`);
+      } finally {
+        session.detach();
+      }
     } else await draft.createEmbeddedDocuments("Item", [data]);
     const item = draft.items.find(candidate => !before.has(candidate.id)
       && candidate.type === document.type

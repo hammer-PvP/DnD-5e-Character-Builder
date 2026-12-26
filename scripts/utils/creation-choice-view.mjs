@@ -68,7 +68,10 @@ export async function choiceGroups(kind, questions, rootName) {
   return Promise.all([...map.values()].map(async group => {
     const fields = await Promise.all(group.questions.map(choiceField));
     // Questions that only exist because of an answer above them.
-    const nested = index => group.holder ? group.questions[index] !== group.holder : group.questions[index].owners.length > 2;
+    const below = question => group.holder ? question !== group.holder : question.owners.length > 2;
+    // A lineage that only asks for its spellcasting ability shows it on the same line.
+    const inline = group.questions.some(below) && group.questions.filter(below).every(question => question.kind === "ability");
+    const nested = index => !inline && below(group.questions[index]);
     const total = group.questions.reduce((sum, question) => sum + (question.optional ? 0 : question.count), 0);
     const done = group.questions.reduce((sum, question) => sum + (question.optional ? 0 : question.selected.length), 0);
     const details = group.feature ? await describe(group.feature.uuid) : null;
@@ -77,6 +80,7 @@ export async function choiceGroups(kind, questions, rootName) {
     // Lists are a third of the width. Short questions share one line; one with its own text uses a whole line.
     for (const row of fields) {
       row.span = row.hint || row.optional || row.count > 2 ? 6 : row.count === 2 ? 4 : 2;
+      if (inline && fields.length > 1) row.span = row === fields[0] && fields.length === 2 ? 4 : 2;
       row.columns = row.span / 2;
     }
     const detailsOf = inside => fields.filter((row, index) => nested(index) === inside).flatMap(row => row.details);

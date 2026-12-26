@@ -22,11 +22,12 @@ import { AdvancementCompletionGateService } from "./advancement-completion-gate-
 
 /** Decisions of CB itself, stored with the answers. */
 export const DECISIONS = Object.freeze({ hero: "decision/identity", hunter: "decision/ranger-6", legacy: "decision/ebon-blade" });
-/** Class Progression asks these. The rest of the level's questions belong to Spells & Features. */
+/** Class Progression asks these. The rest of the level's questions belong to Class Features and Spells. */
 export const PROGRESSION_TYPES = Object.freeze(["Subclass", "AbilityScoreImprovement", "ItemGrant"]);
-/** Records on the draft: before Class Progression, and before the feature choices. */
+/** Records on the draft: before Class Progression, before the feature choices and before the spells. */
 const BASE = "levelUpBase";
 const FEATURES = "levelUpFeatures";
+const SPELLS = "levelUpSpells";
 /** Always spread into a new object: Foundry writes into the options that it receives. */
 const ROLLBACK = Object.freeze({ characterBuilderLevelUpRollback: true });
 const clone = value => foundry.utils.deepClone(value);
@@ -34,7 +35,7 @@ const clone = value => foundry.utils.deepClone(value);
 /**
  * Level Up in two passes over D&D5e's own Advancements. Class Progression applies
  * the level with the answers to its questions, and leaves the other questions out.
- * Spells & Features then runs exactly those Advancements. D&D5e applies every
+ * Class Features and Spells then run exactly those Advancements. D&D5e applies every
  * answer, so the Items, the values and the history are the native ones.
  */
 export class LevelUpAdvancementService {
@@ -186,10 +187,6 @@ export class LevelUpAdvancementService {
       }
 
       const resolvedClassIdentifier = classItem.system?.identifier ?? classIdentifier;
-      const newSubclass = draft.items.find(item => item.type === "subclass"
-        && !beforeItemIds.has(item.id)
-        && (!item.system?.classIdentifier || item.system.classIdentifier === resolvedClassIdentifier));
-      const subclassReviewRequired = Boolean(newSubclass);
 
       await LevelUpDraftManager.setState(draft, {
         selectedClassId: classItem.id,
@@ -201,10 +198,9 @@ export class LevelUpAdvancementService {
         nativeComplete: true,
         pendingAdvancements: this.#open(draft, deferred),
         featuresApplied: false,
-        subclassReviewRequired,
-        subclassReviewComplete: !subclassReviewRequired,
-        subclassReviewItemId: newSubclass?.id ?? null,
-        step: subclassReviewRequired ? "advancements" : "choices"
+        spellsRecorded: false,
+        screen: null,
+        step: "choices"
       });
       return { completed: true, classItem };
     } catch (error) {
@@ -212,16 +208,21 @@ export class LevelUpAdvancementService {
     }
   }
 
-  /** Spells & Features, first part: run what Class Progression left out, with its answers. */
-  static async applyFeatures(draft, registry) {
-    const state = LevelUpDraftManager.getState(draft);
-    if (!state.nativeComplete || !state.pendingAdvancements?.length) return { completed: true };
+  /**
+   * Run what Class Progression left out, with its answers. Class Features runs its own part and names
+   * in `later` the Advancements that wait for Spells.
+   */
+  static async applyFeatures(draft, registry, { later = [] } = {}) {
+    const current = LevelUpDraftManager.getState(draft);
+    const waits = row => later.some(other => other.itemId === row.itemId && other.advancementId === row.advancementId);
+    const state = { ...current, pendingAdvancements: (current.pendingAdvancements ?? []).filter(row => !waits(row)) };
+    if (!state.nativeComplete || !state.pendingAdvancements.length) return { completed: true };
     const snapshot = this.#snapshot(draft);
     const base = CreationPlanService.record(draft, BASE);
     const baseline = base?.items ?? snapshot.items;
 
     try {
-      await CreationPlanService.setRecord(draft, FEATURES, { ...snapshot, flags: undefined, state });
+      if (!current.featuresApplied) await CreationPlanService.setRecord(draft, FEATURES, { ...snapshot, flags: undefined, state: current });
       const previousRunes = draft.items.filter(isWarcraftRune);
       const manager = this.createFeatureManager(draft, state);
       const result = await this.#run(manager, registry, state, { classIdentifier: state.selectedClassIdentifier, draft });
@@ -231,23 +232,38 @@ export class LevelUpAdvancementService {
       }
       await this.#settle(draft, registry, { state, beforeItemIds: new Set(baseline.map(item => item._id)), previousRunes,
         recoveryActor: manager.clone, baseline });
-      await LevelUpDraftManager.setState(draft, { pendingAdvancements: [], featuresApplied: true });
+      await LevelUpDraftManager.setState(draft, { pendingAdvancements: this.#open(draft, later), featuresApplied: true });
       return { completed: true };
     } catch (error) {
       await this.#failed(draft, snapshot, error, "choices");
     }
   }
 
-  /** Back to the screen before Class Progression or before the feature choices. The answers and the Hit Die stay. */
+  /** The draft as it is before Spells changes it, so that the player can come back from Review. */
+  static async recordSpells(draft) {
+    const state = LevelUpDraftManager.getState(draft);
+    await CreationPlanService.setRecord(draft, SPELLS, { ...this.#snapshot(draft), flags: undefined, state });
+    await LevelUpDraftManager.setState(draft, { spellsRecorded: true });
+  }
+
+  /** Back to Class Progression, Class Features or Spells. The answers, what was marked and the Hit Die stay. */
   static async reopen(draft, stage) {
-    const record = CreationPlanService.record(draft, stage === "features" ? FEATURES : BASE);
+    const state = LevelUpDraftManager.getState(draft);
+    const { choiceAnswers, choiceForm, menu, hpMethod, hpResult } = state;
+    // Nothing of the later screen is on the draft yet.
+    if (stage !== "progression" && state.step === "choices" && !state.spellsRecorded && (stage === "spells" || !state.featuresApplied)) {
+      await LevelUpDraftManager.setState(draft, { screen: stage });
+      return;
+    }
+    const name = stage === "progression" ? BASE : stage === "features" && state.featuresApplied ? FEATURES : SPELLS;
+    const record = CreationPlanService.record(draft, name);
     if (!record) throw new Error("There is nothing to go back to. Use Restart Class Selection instead.");
-    const { choiceAnswers, hpMethod, hpResult } = LevelUpDraftManager.getState(draft);
     const before = this.#snapshot(draft);
     try {
       await this.#replace(draft, record);
       await draft.update({ [`flags.${MODULE_ID}.levelUpState`]: foundry.data.operators.ForcedReplacement.create({
-        ...record.state, choiceAnswers: choiceAnswers ?? [], hpMethod, hpResult
+        ...record.state, choiceAnswers: choiceAnswers ?? [], choiceForm: choiceForm ?? [], hpMethod, hpResult,
+        ...(stage === "progression" ? {} : { screen: stage, menu, spellsRecorded: false })
       }) });
     } catch (error) {
       await this.#restore(draft, before);

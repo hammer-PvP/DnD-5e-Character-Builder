@@ -6,7 +6,7 @@
   {{#if error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{error}}</p>{{/if}}
   <div class="cb-choice-grid">
     {{#each items}}
-    <article data-choice-name="{{name}}" class="cb-choice-card cb-spell-choice-card {{#if reason}}duplicate-disabled{{/if}}" data-spell-option title="{{reason}}">
+    <article data-choice-name="{{name}}" data-level="{{document.system.level}}" data-school="{{document.system.school}}" class="cb-choice-card cb-spell-choice-card {{#if reason}}duplicate-disabled{{/if}}" data-spell-option title="{{reason}}">
       <label class="cb-choice-toggle" title="Select {{name}}">
         <input type="checkbox" name="{{../field}}" value="{{uuid}}" data-managed-selection-control data-native-choice-pick data-spell-identifier="{{pick}}" data-base-disabled="{{#if reason}}true{{else}}false{{/if}}" {{#if reason}}disabled{{/if}}>
       </label>

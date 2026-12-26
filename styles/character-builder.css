@@ -1620,25 +1620,7 @@
   font-size: 12px;
   text-transform: uppercase;
 }
-.cb-hp-method-grid { display: grid; grid-template-columns: repeat(3, minmax(190px, 1fr)); gap: 12px; }
-.cb-hp-method {
-  min-height: 145px;
-  display: grid;
-  place-items: center;
-  gap: 8px;
-  align-content: center;
-  padding: 16px;
-  text-align: center;
-  border: 1px solid var(--cb-border);
-  border-radius: 7px;
-  background: rgba(255,255,255,.035);
-}
-.cb-hp-method:hover:not(:disabled) { background: rgba(209,176,107,.1); }
-.cb-hp-method > i { color: var(--cb-gold); font-size: 31px; }
-.cb-hp-method strong { font-size: 19px; }
-.cb-hp-method small { opacity: .68; line-height: 1.35; }
-.cb-notice,
-.cb-success-notice {
+.cb-notice {
   display: flex;
   gap: 9px;
   align-items: flex-start;
@@ -1648,7 +1630,6 @@
   background: rgba(209,176,107,.08);
   line-height: 1.4;
 }
-.cb-success-notice { border-left-color: #62b979; background: rgba(98,185,121,.08); }
 .cb-summary-card {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1774,7 +1755,6 @@
 
 @media (max-width: 980px) {
   .cb-level-up-shell { grid-template-columns: 220px minmax(0, 1fr); }
-  .cb-hp-method-grid,
   .cb-review-level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cb-review-diff { grid-template-columns: 1fr; }
 }
@@ -1798,32 +1778,6 @@
   min-height: 58px;
 }
 .cb-level-up-confirm-heading { align-items: center; }
-.cb-confirm-hit-dice {
-  flex: 0 0 285px;
-  min-width: 285px;
-  min-height: 58px;
-}
-.cb-hp-method.selected {
-  border-color: rgba(98,185,121,.65);
-  background: rgba(98,185,121,.08);
-  box-shadow: inset 0 0 0 1px rgba(98,185,121,.15);
-}
-.cb-hp-result {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 9px;
-  align-items: center;
-  margin: 16px 0;
-  padding: 11px 13px;
-  border: 1px solid rgba(98,185,121,.6);
-  border-radius: 6px;
-  background: rgba(98,185,121,.08);
-  color: #b7e6c1;
-}
-.cb-hp-result i { color: #62b979; font-size: 20px; }
-.cb-hp-result strong,
-.cb-hp-result span { display: block; }
-.cb-hp-result span { margin-top: 2px; opacity: .78; }
 .cb-spell-choice-heading { align-items: center; }
 .cb-selection-counter {
   flex: 0 0 auto;
@@ -1943,7 +1897,6 @@
 .cb-spell-choice-card.duplicate-disabled .cb-spell-choice-preview { cursor: help; }
 @media (max-width: 760px) {
   .cb-level-up-confirm-heading { display: grid; grid-template-columns: 1fr; }
-  .cb-confirm-hit-dice { min-width: 0; width: 100%; }
   .cb-spell-choice-heading { display: grid; grid-template-columns: 1fr; }
   .cb-selection-counter { width: 100%; box-sizing: border-box; }
 }
@@ -1953,8 +1906,7 @@
   min-height: 42px;
   padding: 3px 5px;
 }
-.cb-class-advance-button small,
-.cb-confirm-hit-dice small { white-space: normal; }
+.cb-class-advance-button small { white-space: normal; }
 
 /* 0.9.0 Beta — consistent Level Up confirmations, collapsible spell circles, invocation prerequisites, and review deltas */
 .cb-confirm-progression,
@@ -2105,27 +2057,6 @@
 }
 
 /* 0.9.1 Beta — native ItemGrant reconciliation and acquisition-safe resource identity */
-.cb-automatic-grant-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.cb-automatic-grant-card {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid rgba(98,185,121,.5);
-  border-radius: 5px;
-  background: rgba(98,185,121,.08);
-}
-.cb-automatic-grant-card > i {
-  color: #73c98c;
-  font-size: 17px;
-  text-align: center;
-}
 .cb-automatic-grant-preview {
   width: 100%;
   min-width: 0;
@@ -2153,24 +2084,6 @@
   white-space: nowrap;
 }
 .cb-automatic-grant-preview small { opacity: .68; }
-.cb-automatic-grant-tags {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.cb-automatic-grant-tags span {
-  padding: 2px 6px;
-  border: 1px solid rgba(255,255,255,.11);
-  border-radius: 999px;
-  background: rgba(0,0,0,.18);
-  font-size: 11px;
-  opacity: .82;
-}
-.cb-automatic-grant-card.repaired {
-  border-color: rgba(219,177,76,.7);
-  background: rgba(219,177,76,.09);
-}
 
 /* 0.9.2 Beta — native Advancement choice badges */
 .cb-advancement-choice-badges,
@@ -2223,10 +2136,6 @@
 }
 .cb-review-level-grid article .cb-review-choice-badges {
   justify-content: center;
-}
-.cb-automatic-grant-card .cb-automatic-choice-badges {
-  grid-column: 2;
-  margin: 2px 0 0;
 }
 
 /* 0.9.4b — protected Commit Level Up transaction */
@@ -2332,8 +2241,7 @@
   border-radius: 6px;
   opacity: 0.82;
 }
-.character-builder .cb-land-preview,
-.character-builder .cb-land-new-spells {
+.character-builder .cb-land-preview {
   margin-top: 0.85rem;
   padding-top: 0.75rem;
   border-top: 1px solid rgba(0, 0, 0, 0.18);
@@ -2356,13 +2264,8 @@
   font-weight: 700;
   background: rgba(0, 0, 0, 0.045);
 }
-.character-builder .cb-land-level .cb-choice-grid,
-.character-builder .cb-land-level-summary .cb-choice-grid {
+.character-builder .cb-land-level .cb-choice-grid {
   padding: 0.65rem;
-}
-.character-builder .cb-land-level-summary > strong {
-  display: block;
-  margin: 0.65rem 0 0.2rem;
 }
 .character-builder .cb-eligibility-badge {
   font-style: normal;
@@ -4432,29 +4335,6 @@
 }
 
 /* Automatic native grants show complete category names and full values. */
-.character-builder .cb-automatic-advancement-card {
-  align-items: start;
-  min-width: 0;
-}
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview {
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 0;
-  align-items: start;
-}
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview span,
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview strong,
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview small {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-  line-height: 1.25;
-}
-.character-builder .cb-automatic-advancement-card > .hint {
-  grid-column: 2;
-  margin: 0 5px 4px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
 
 /* Ability Score settings added in 0.9.8. */
 .character-builder .cb-settings-subsection {
@@ -4586,31 +4466,6 @@
 }
 
 /* Native deterministic progression is an informational result, not a link. */
-.character-builder .cb-automatic-advancement-card {
-  grid-template-columns: 22px minmax(0, 1fr);
-  align-items: center;
-}
-.character-builder .cb-automatic-advancement-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-  padding: 5px 6px;
-  line-height: 1.25;
-}
-.character-builder .cb-automatic-advancement-copy strong,
-.character-builder .cb-automatic-advancement-copy span,
-.character-builder .cb-automatic-advancement-copy small {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.character-builder .cb-automatic-advancement-copy span {
-  color: var(--color-text-light-primary, #f2f3f4);
-}
-.character-builder .cb-automatic-advancement-copy small {
-  opacity: .62;
-}
 
 /* Circle of the Land keeps character-level grouping. Druid level 3 receives a
    stable Cantrip / spell-circle hierarchy; every card keeps a canonical width
@@ -5379,52 +5234,6 @@
 
 /* Subclass choice stays on Class Progression and uses the formerly empty
    canvas as a rich review surface before Spells & Features. */
-.cb-progression-review-bar { display: flex; flex: 0 0 auto; gap: 12px; align-items: center; margin: 0 0 12px; }
-.cb-progression-review-bar .cb-notice { flex: 1; margin: 0; }
-.character-builder .cb-progression-review-bar button { flex: 0 0 auto; width: auto; }
-.cb-subclass-review-panel {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px;
-  border: 1px solid rgba(209,176,107,.28);
-  border-radius: 7px;
-  background: linear-gradient(145deg, rgba(34,31,27,.94), rgba(18,18,19,.98));
-}
-.cb-subclass-review-header {
-  display: grid;
-  grid-template-columns: 58px minmax(0,1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255,255,255,.09);
-}
-.cb-subclass-review-header > img {
-  width: 56px;
-  height: 56px;
-  object-fit: cover;
-  border: 1px solid rgba(209,176,107,.45);
-  border-radius: 6px;
-}
-.cb-subclass-review-header h3 {
-  margin: 2px 0 0;
-  font-family: var(--dnd5e-font-roboto-slab, serif);
-  font-size: 22px;
-}
-.cb-subclass-review-header p {
-  margin: 3px 0 0;
-  opacity: .68;
-}
-.cb-subclass-description {
-  margin: 12px 0;
-  padding: 11px 12px;
-  border-left: 3px solid var(--cb-gold);
-  background: rgba(255,255,255,.025);
-  line-height: 1.45;
-}
-.cb-subclass-description > :first-child { margin-top: 0; }
-.cb-subclass-description > :last-child { margin-bottom: 0; }
 .cb-subclass-section-title {
   display: flex;
   align-items: end;
@@ -5438,41 +5247,6 @@
 .cb-subclass-section-title > strong {
   color: var(--cb-gold);
   font-size: 18px;
-}
-.cb-subclass-now-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 7px;
-}
-.cb-subclass-feature-card {
-  display: grid;
-  grid-template-columns: 38px minmax(0,1fr) auto;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  padding: 7px;
-  border: 1px solid rgba(255,255,255,.09);
-  border-radius: 5px;
-  background: rgba(255,255,255,.03);
-}
-.cb-subclass-feature-card img {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.cb-subclass-feature-card strong,
-.cb-subclass-feature-card small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cb-subclass-feature-card small { margin-top: 2px; opacity: .6; }
-.cb-subclass-feature-badge {
-  white-space: nowrap;
-  font-size: 10px;
-  color: #8bd594;
 }
 .cb-subclass-level-list {
   display: grid;
@@ -5539,9 +5313,6 @@
   white-space: nowrap;
 }
 @media (max-width: 620px) {
-  .cb-subclass-review-header { grid-template-columns: 48px minmax(0,1fr); }
-  .cb-subclass-review-header > button { grid-column: 1 / -1; }
-  .cb-subclass-now-grid { grid-template-columns: 1fr; }
 }
 
 /* Source-native Full Details viewer -------------------------------------- */
@@ -7873,7 +7644,6 @@
 .character-builder .cb-level-fit > .cb-section-heading { margin-bottom: 12px; }
 .character-builder .cb-level-fit > .cb-summary-card { margin: 0 0 10px; }
 .character-builder .cb-level-fit > .cb-level-browser { flex: 1 1 0; height: auto; min-height: 240px; margin: 6px 0; }
-.character-builder .cb-level-fit > .cb-subclass-review-panel { flex: 1 1 0; }
 .character-builder .cb-level-fit > .cb-multiclass-section { display: flex; flex: 1 0 auto; flex-direction: column; }
 .character-builder .cb-level-fit > :is(.cb-notice, .cb-next-hint) { margin: 6px 0 0; }
 .character-builder .cb-level-browser-detail > * { flex: 0 0 auto; margin-block: 0; }
@@ -7935,3 +7705,32 @@
 .character-builder .cb-open-places > i { color: var(--cb-gold); }
 .character-builder .cb-open-places > span { flex: 1; }
 .character-builder .cb-open-places > button { flex: 0 0 auto; width: auto; min-height: 32px; padding: 4px 14px; }
+
+/* Level Up: the steps of the menu, Hit Points and the two choice screens. */
+.character-builder .cb-off-screen { display: none; }
+.character-builder button.cb-level-up-step { width: 100%; height: auto; margin: 0; font: inherit; text-align: left; cursor: pointer; }
+.character-builder button.cb-level-up-step:hover { background: rgba(255,255,255,.07); }
+.character-builder .cb-level-up-step.nested { margin-left: 18px; width: calc(100% - 18px); border-left: 2px solid rgba(209,176,107,.4); }
+.character-builder .cb-level-hp { display: grid; grid-template-columns: minmax(130px, .7fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; margin: 0 0 10px; }
+.character-builder .cb-level-hp:not(:has(> button:nth-of-type(3))) { grid-template-columns: minmax(130px, .7fr) repeat(2, minmax(0, 1fr)); }
+.character-builder .cb-level-hp h3 { margin: 0; border: 0; align-self: center; font-size: 18px; }
+.character-builder .cb-level-hp h3 small { display: block; font-size: 13px; opacity: .8; }
+.character-builder .cb-level-hp.complete h3 small { color: #b7d9be; opacity: 1; }
+.character-builder .cb-level-hp > button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: center; height: auto; margin: 0; padding: 7px 11px; text-align: left; line-height: 1.25; white-space: normal; }
+.character-builder .cb-level-hp > button.selected { border-color: var(--cb-gold); background: rgba(209,176,107,.16); }
+.character-builder .cb-level-hp > button i { color: var(--cb-gold); font-size: 19px; }
+.character-builder .cb-level-hp > button :is(strong, small) { display: block; }
+.character-builder .cb-level-hp > button small { opacity: .75; font-size: 13px; }
+.character-builder .cb-level-hp > .hint { grid-column: 1 / -1; margin: 0; }
+.character-builder .cb-level-detail-header { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 10px; }
+.character-builder .cb-level-detail-header img { width: 52px; height: 52px; border: 0; border-radius: 6px; object-fit: cover; }
+.character-builder .cb-level-detail-header h2 { margin: 0 0 3px; border: 0; }
+.character-builder .cb-level-detail-header nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.character-builder .cb-level-detail-header nav button { width: auto; margin: 0; }
+.character-builder .cb-level-pending > .cb-features-source { display: none; }
+.character-builder .cb-invocation-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; margin: 8px 0; }
+.character-builder .cb-invocation-target[hidden] { display: none; }
+.character-builder .cb-choice-search > select { width: auto; max-width: 130px; margin: 0; }
+.character-builder .cb-choice-search > select[hidden], .character-builder .cb-next-hint[hidden], .character-builder [data-land-gain][hidden],
+.character-builder .cb-invocation-detail-card [hidden] { display: none; }
+.character-builder .cb-level-up-step { border-top: 0; border-right: 0; border-bottom: 0; }

@@ -176,7 +176,7 @@ function managerOf(clone, steps) {
   async close() {} };
 }
 
-test("Class Progression asks for the feat or the scores and leaves the rest for Spells & Features", async () => {
+test("Class Progression asks for the feat or the scores and leaves the rest for the next screens", async () => {
   FEATS.clear(); feat("Nimble Cook");
   const { Hooks: before } = globalThis;
   const { createManager } = LevelUpAdvancementService;
@@ -186,6 +186,7 @@ test("Class Progression asks for the feat or the scores and leaves the rest for 
     call: (name, ...args) => [...listeners.values()].filter(row => row.name === name).every(row => row.call(...args) !== false) };
   settings = { enableFeats: true, enableAbilityScoreImprovement: true };
   const clone = Object.assign(hero([owner]), { system: { abilities: { str: { value: 19, max: 20 }, dex: { value: 14, max: 20 }, con: { value: 20, max: 20 }, wis: { value: 10, max: 20 } } } });
+  owner.advancement = { byId: { skills: { _source: { type: "Trait" } } } };
   const improvement = { id: "asi", type: "AbilityScoreImprovement", allowFeat: true, isEpicBoon: false, canImprove: () => true,
     configuration: { points: 2, cap: 2, fixed: {}, locked: [] } };
   LevelUpAdvancementService.createManager = async () => ({ manager: managerOf(clone, [improvement, { id: "skills", type: "Oddity" }]), classIdentifier: "lancer", hero: null });
@@ -195,7 +196,8 @@ test("Class Progression asks for the feat or the scores and leaves the rest for 
     const read = choiceAnswers => reader.progression(clone, registry, { ...state, choiceAnswers }, null);
     const open = await read([]);
     assert.deepEqual(open.questions.map(row => row.itemType), ["feat"]);
-    assert.equal(open.laterCount, 1);
+    // The menu already names the screen of the choice that waits.
+    assert.deepEqual(open.screens, { features: true, spells: false });
     assert.throws(() => assertAnswered(open), /Complete this choice/);
     const [question] = open.questions;
     assert.deepEqual((await read([[question.key, ["Nimble Cook"]]])).questions.map(row => row.complete), [true]);
@@ -212,6 +214,7 @@ test("Class Progression asks for the feat or the scores and leaves the rest for 
     assert.deepEqual([view.browsers.length, view.abilities[0].left, view.complete], [1, 1, false]);
     assert.equal(listeners.size, 0);
   } finally {
+    delete owner.advancement;
     LevelUpAdvancementService.createManager = createManager;
     globalThis.Hooks = before;
     settings = {};

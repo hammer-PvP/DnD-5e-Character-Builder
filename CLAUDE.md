@@ -19,11 +19,11 @@ Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handleb
 - `scripts/main.mjs`: hooks and service wiring. `scripts/constants.mjs`: ids, version, defaults.
 - `scripts/apps/`: windows. `scripts/services/`: rules and logic. `templates/`, `styles/`, `lang/en.json`: UI.
 - Creation: `draft-manager`, `actor-commit-service`. `creation-choice-service` turns native Advancements into questions, `creation-plan-service` keeps the answers in the draft state, and `creation-build-service` applies them and rebuilds the draft when something earlier changes. `utils/creation-choice-view` prepares the Features screens.
-- Level Up: `level-up-draft-manager`, `level-up-rules-service`, `level-up-commit-service`. `level-up-choice-service` reads the questions of a level with the same reader as creation, and `level-up-advancement-service` applies the answers in two passes: Class Progression, then Spells & Features. `utils/level-up-choice-view` prepares the screens.
+- Level Up: `level-up-draft-manager`, `level-up-rules-service`, `level-up-commit-service`. `level-up-choice-service` reads the questions of a level with the same reader as creation, and `level-up-advancement-service` applies the answers of each screen: Class Progression, Class Features, then Spells. `level-up-stage-service` decides which of these screens a level has, `invocation-choice-service` asks the choices of an Eldritch Invocation, and `utils/level-up-choice-view` and `utils/level-up-form` prepare the screens and keep what is marked.
 - Choices are made on a draft Actor. The live Actor changes only in the commit services, behind a safety snapshot.
 - Spells: `spellcasting-rules-service` (list and swap rules read from the class text, with the GM's choice first), `spell-access-service`, `additional-native-spell-progression-service`, `prepared-spell-limit-service`.
 - Player protection: `player-sheet-integrity-service`. Rests: `rest-execution-handoff-service`, `global-rest-service`.
-- `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
+- `README.md`: the guide for the GM and the players, not a list of news. `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
 
 Nine files in the repository are not imported from `main.mjs` and are absent from the v0.12.2-rc.1 and v0.12.3-phantyr-rc.1 packages. `tools/build-package.mjs` lists them. Do not extend them by mistake: `apps/character-validation-app`, and in `services/`: `ammunition-assistance-service`, `character-validation-service`, `character-validation-build-projection-service`, `character-validation-progression-service`, `fey-touched-choice-service`, `long-rest-lifecycle-service`, `native-advancement-validation-service`, `spell-progression-service`. The template `character-validation.hbs` is also absent from the package.
 
@@ -52,7 +52,7 @@ npm run package:public   # writes dist/public/, publishes nothing
 
 ## Releases
 
-- A version change touches `module.json` (`version`, `download`, `changelog`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the version line in `README.md` and in the manual, and a new entry at the top of `CHANGELOG.md`.
+- A version change touches `module.json` (`version`, `download`, `changelog`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the title of `README.md` and of the manual, `docs/Phantyr-Compatibility-QA.md`, and a new entry at the top of `CHANGELOG.md`.
 - A release has two assets: `dnd5e-character-builder.zip` (with `module.json` at the root of the ZIP) and `module.json`. The two `module.json` files must be identical.
 - `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module.
 - Users install from `releases/latest`. Any full release reaches everyone who updates.

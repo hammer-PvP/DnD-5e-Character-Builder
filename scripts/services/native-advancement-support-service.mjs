@@ -179,6 +179,8 @@ export class NativeAdvancementSupportService {
       // Spell documents are acquisition records, not non-repeatable feature
       // options. Independent native grants must remain able to coexist.
       if (item.type === "spell" || NativeFeatChoiceGuard.isRepeatable(item)) continue;
+      // Every sheet starts with the common Unarmed Strike, and a class or subclass can grant its own.
+      if (item.type !== "feat" && this.#isRequiredGrant(draft, item)) continue;
 
       const sourceUuid = NativeFeatChoiceGuard.sourceUuid(item);
       const identifier = String(item.system?.identifier ?? "").trim();
@@ -211,6 +213,13 @@ export class NativeAdvancementSupportService {
     }
   }
 
+
+  /** Nobody chose an item of a required ItemGrant, so it is not a repeated choice. */
+  static #isRequiredGrant(draft, item) {
+    const [ownerId, advancementId] = String(item.getFlag?.("dnd5e", "advancementOrigin") ?? "").split(".");
+    const record = ownerId && advancementId ? readAdvancementRecords(draft.items.get(ownerId))[advancementId] : null;
+    return record?.type === "ItemGrant" && !record.configuration?.optional;
+  }
 
   static #isIndependentMulticlassFeature(draft, item, other) {
     if (item.type !== "feat" || other.type !== "feat") return false;

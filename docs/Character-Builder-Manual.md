@@ -1,6 +1,6 @@
-# Character Builder — Complete Manual
+# Character Builder 0.12.3-rc.11 — Complete Manual
 
-> **User guide — Character Builder 0.12.3-rc.10.** For Foundry VTT 14 and D&D5e 6.x. Back up your world before installing or updating any module.
+This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
 ## Character Keeper 2.0 — GM guide
 
@@ -212,20 +212,33 @@ Character Builder changes only the Advancement schedule required by the selected
 
 ## Level Up and Multiclass
 
-The choices of a level are made in two screens of Character Builder. A native Advancement window opens only for an Invocation that has its own choices, such as *Lessons of the First Ones*, and for a kind of choice that Character Builder does not know.
+The menu on the left shows only the steps that the new level has:
 
-- **Class Progression** asks for the subclass, the Warcraft identity, the feat or the ability scores. A list on the left shows the options of the enabled sources, and the text of the selected one is beside it. A feat that the character already has, or cannot take, stays visible with its reason. The ability scores of a feat, the other choices that it brings to this screen and what the level gives are beside the list, with the text. Only the list and the text scroll.
-- **Spells & Features** asks for everything else. Its first part holds skills, Expertise, tools, languages, masteries, fighting styles, and the choices of a new feat or subclass. The second part holds spells, invocations, Metamagic and swaps. An option that the character already has cannot be chosen again, unless its source marks it as repeatable.
+| Step | What you choose |
+| --- | --- |
+| **Class** | The class to advance, or a new class when multiclassing is allowed |
+| **Class Progression** | Hit Points, the subclass, and the feat or the ability scores |
+| **Class Features**, inside Class Progression | Skills, Expertise, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms and their swaps |
+| **Spells** | New cantrips and spells, prepared spells, cantrip and spell swaps, and the spellcasting ability of what the level gave you |
+| **Review** | Everything that will change on the sheet, before **Commit Level Up** |
 
-**Back to Class Progression** and **Change Features** return to the previous screen and keep the Hit Die and the answers.
+Each **Confirm** opens the next step, and the note on the button names it or says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
+
+- **Hit Points.** Take the average, or roll when the GM allows it. A roll is locked: restarting the Level Up keeps the number.
+- **Spell slots.** The bar at the top shows what changes at this level. With more than one spellcasting class, the shared slots can be higher than the spells that this class can learn. Pact Magic has its own slots.
+- **Subclass.** The list is on the left. Beside it are the text of the subclass, the choices that it asks for, what it gives now and what comes later. **Full Details** opens the page of the book when the module has one.
+- **Feat or ability scores.** The ability increase of a feat is on the same screen, beside its text.
+- **Spells.** Search by name and filter by spell level and school. **You gained** shows what came without a choice, with its origin. Clerics, Druids, Paladins and Rangers prepare from the class list, and Wizards from the spellbook. Bards, Sorcerers and Warlocks learn spells that are always ready.
+- **Empty places.** If you can still prepare spells, a message says so, and you can continue anyway.
+- **An improved cantrip that leaves.** When you swap a cantrip that Agonizing Blast, Repelling Blast or Eldritch Spear improves, a field below the swap asks for the new one. The same happens when you swap Pact of the Tome.
+
+An Invocation with choices of its own, such as *Lessons of the First Ones*, asks for them on the same screens. A D&D5e window opens only for a kind of choice that Character Builder does not know.
 
 Spell slots gained with the level enter ready to use, and spent slots stay spent. Hit Points, slots, coins and Experience Points that change on the sheet while the Level Up is open are kept.
 
-In **Class Progression**, check the highest spell level for the class and any change in spell slots. Shared multiclass slots can exceed the level of spells you can learn in that class. Pact Magic has separate slots.
-
 For **Weapon Mastery**, search by name and combine Melee or Ranged with Simple or Martial. Select a weapon again to remove it. Clear resets the filters and keeps your choices.
 
-In **Spells & Features**, type part of a name in the search field beside a choice count. Each cantrip, spell, Savant, feature, target and **Known Wild Shape Forms** list has its own search. Expand **Show automatic spells** to search those entries. Searches ignore capitalization and accents. Clear the field to see the full list and restore collapsed spell levels.
+In **Class Features** and **Spells**, type part of a name in the search field beside a choice count. Each cantrip, spell, Savant, feature, target and **Known Wild Shape Forms** list has its own search. Expand **Show automatic spells** to search those entries. Searches ignore capitalization and accents. Lists with more than one spell level or school also have a filter for each. Clear the field to see the full list and restore collapsed spell levels.
 
 For example, search for **Wolf**, check it, then search for **Cat**. Wolf still counts toward your selection even when hidden. Clearing the search shows both choices. Wild Shape keeps its CR groups and source labels, and previously known spells stay unavailable where the rules require it.
 
@@ -269,26 +282,28 @@ At Paladin level 5, open the **Find Steed** spell granted by Warcraft **Faithful
 
 ### Phantyr feats with their own choices
 
-**Ancestralidade Compartilhada** and **Arquiconjurador** are completed inside Character Builder, in **Spells & Features** during Level Up. When a Background grants Ancestralidade Compartilhada, the choice appears in **Origin Features**. The options come from the installed Phantyr module. The choices are saved on the draft and reach the character with the final commit. If another Species no longer allows the chosen trait, the choice opens again. A character that already has the feat without a completed choice is asked for it at the next Level Up.
+**Ancestralidade Compartilhada** and **Arquiconjurador** are completed inside Character Builder, in **Class Features** during Level Up. When a Background grants Ancestralidade Compartilhada, the choice appears in **Origin Features**. The options come from the installed Phantyr module. The choices are saved on the draft and reach the character with the final commit. If another Species no longer allows the chosen trait, the choice opens again. A character that already has the feat without a completed choice is asked for it at the next Level Up.
 
-The prepared spells that **Arquiconjurador** adds are chosen on the same screen when the feat is taken, and again when the proficiency bonus increases on a level of the chosen class. If the increase comes from a level of another class, or the character already had the feat before this version, prepare the remaining spells on the character sheet.
+The prepared spells that **Arquiconjurador** adds are chosen in **Spells** when the feat is taken, and again when the proficiency bonus increases on a level of the chosen class. If the increase comes from a level of another class, or the character already had the feat before this version, prepare the remaining spells on the character sheet.
 
 ### Class choices with an optional swap
 
-Some class and subclass features let the player swap one earlier choice when the class gains a level: a **Fighting Style**, a **maneuver**, an Ebon Blade **rune**, an Alquimista das Sombras **mixture**, or the Xamã's cantrips and **Legado ancestral** spells. During Level Up these swaps appear in **Spells & Features**, with the current choice on the left and the new one on the right. Leave both sides blank to keep what you have. A swap with only one side filled blocks the confirmation, and the screen says what is missing.
+Some class and subclass features let the player swap one earlier choice when the class gains a level: a **Fighting Style**, a **maneuver**, an Ebon Blade **rune**, an Alquimista das Sombras **mixture**, or the Xamã's cantrips and **Legado ancestral** spells. During Level Up these swaps appear in **Class Features**, or in **Spells** when they swap a spell, with the current choice on the left and the new one on the right. Leave both sides blank to keep what you have. A swap with only one side filled blocks the confirmation, and the screen says what is missing.
 
 When the same feature also gives new options at that level, such as the maneuvers of a Fighter at levels 3, 7, 10 and 15, they are chosen on the same screen. Options come from the enabled sources, and one with an unmet prerequisite stays visible with its reason.
 
 ### Prepared spells on Level Up
 
-**Spells & Features** offers every free place of the prepared list at the new class level. Spells that are already prepared stay prepared, and Always Prepared spells take no place. A character above the limit keeps every spell and gains no place.
+**Spells** offers every free place of the prepared list at the new class level. Spells that are already prepared stay prepared, and Always Prepared spells take no place. A character above the limit keeps every spell and gains no place.
 
 - **Cleric, Druid, Paladin and Ranger** prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: **Confirm Spells** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
 - **Bard, Sorcerer, Warlock** and the spellcasting subclasses learn their spells now, already prepared, so every place has to be filled.
 
 ### Cantrip swaps
 
-**Swap Cantrips** in **Spells & Features** is the only place for every optional cantrip swap of a level. Each row names what allows it: the class, a subclass such as Eldritch Knight, or a feature such as Blessed Warrior or Druidic Warrior. The swap is read from the data of the feature, or from its text when the data does not have it.
+**Swap Cantrips** in **Spells** is the only place for every optional cantrip swap of a level. Each row names what allows it: the class, a subclass such as Eldritch Knight, or a feature such as Blessed Warrior or Druidic Warrior. The swap is read from the data of the feature, or from its text when the data does not have it.
+
+**Magic Initiate** lets the character replace one of the spells of the feat at every new level, a cantrip or the level 1 spell, with another of the same level from the same list. The swap appears in **Spells**. The new spell keeps the ability and the free use of the feat.
 
 When the cantrip that leaves is the target of **Agonizing Blast**, **Repelling Blast** or **Eldritch Spear**, a field for each of those Invocations appears below the swap. It lists the eligible Warlock cantrips, including one chosen in the same Level Up. If there is no other eligible cantrip, a notice says so and the swap can still be confirmed: the Invocation stays known without a target, and the field returns on each later Warlock level. A cantrip that the player enchanted with the Invocation's own activity counts as its target. On the sheet, the **Target** badge of the Invocation names the cantrip that it improves now, or says **Missing Target**.
 
@@ -298,11 +313,11 @@ A cantrip or spell from another source can be chosen again, and the option says 
 
 When the text of a feat ties its spells to the ability that it increases, Character Builder fills in the spellcasting ability and does not ask. Any other feat, feature or lineage asks once, and later levels use the same answer.
 
-### Subclass review before continuing
+### Subclass and its details
 
-When a new subclass is confirmed during Level Up, Character Builder deliberately remains on **Class Progression**. The selected subclass's own document supplies a richer review panel with its description, the features granted at the current Class level, and the source-authored Advancement progression at later Class levels. The player explicitly chooses **Continue Level Up** after reviewing the package; normal levels with no new subclass continue through the existing flow unchanged.
+The subclass has one screen, inside **Class Progression**. The list of the enabled sources is on the left. Beside it are the text of the selected subclass, the choices that it asks for, what it gives at this level, and **What comes later**, with the features of the next levels. **Confirm Class Progression** opens the next step.
 
-The review's **Full Details** button resolves the subclass's original content package and displays its dedicated source Journal page inside a Character Builder viewer when the source provides one. D&D5e's native subclass Journal rendering remains authoritative, including source art, editorial text, progression tables, and feature descriptions. Character Builder does not copy the book page into the module; it reads the active source at runtime. If no dedicated Journal page exists, Full Details falls back to the source Item description.
+The **Full Details** button resolves the subclass's original content package and displays its dedicated source Journal page inside a Character Builder viewer when the source provides one. D&D5e's native subclass Journal rendering remains authoritative, including source art, editorial text, progression tables, and feature descriptions. Character Builder does not copy the book page into the module; it reads the active source at runtime. If no dedicated Journal page exists, Full Details falls back to the source Item description.
 
 ### Feat and ASI +2 policy
 
@@ -1125,7 +1140,7 @@ A stack frame from a generated `Bundle.js` should include the package or browser
 
 When a noncasting parent Class gains spellcasting through its selected Subclass, Level Up reads the Subclass's native D&D5e spellcasting progression and class-level `ScaleValue` entitlements. Registered subclass spell lists take priority. If the subclass does not register a dedicated list, an unambiguous spell-list reference in its granted Spellcasting Feature can select a registered class list (e.g., a Wizard list) without identifying the subclass by name. A registered parent-class list is a secondary fallback.
 
-If no usable list can be resolved, the Spells & Features step displays an explicit diagnostic and cannot be confirmed. Generic parsing of arbitrary prose is deliberately not attempted: only a uniquely named class spell list verified in D&D5e's native registry qualifies. Native ScaleValues remain authoritative over contradictory descriptive prose.
+If no usable list can be resolved, the Spells step displays an explicit diagnostic and cannot be confirmed. Generic parsing of arbitrary prose is deliberately not attempted: only a uniquely named class spell list verified in D&D5e's native registry qualifies. Native ScaleValues remain authoritative over contradictory descriptive prose.
 
 Existing official third-caster subclass compatibility and fixed Feature grants remain intact; Character Builder does not modify the source module's Items or replace native D&D5e Advancement.
 

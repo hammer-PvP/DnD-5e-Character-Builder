@@ -683,7 +683,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#rememberPrimaryListScroll(kind);
         const uuid = this.pendingPrimaryUuid[kind] ?? CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
         target.disabled = true;
-        await this.#configurePreview(uuid, kind);
+        if (await this.#configurePreview(uuid, kind)) await this.#continue();
         break;
       }
       case "select-background":
@@ -705,20 +705,20 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#adjustAbility(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-abilities-background":
-        await this.#saveAbilitiesAndBackground({ advance: false });
+        if (await this.#saveAbilitiesAndBackground()) await this.#continue();
         break;
       case "bonus-adjust":
         await this.#adjustBonus(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-origin-features":
         await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
-        await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader));
+        if (await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader))) await this.#continue();
         break;
       case "save-class-features":
-        await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader));
+        if (await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader))) await this.#continue();
         break;
       case "save-spell-access":
-        await this.#saveSpellAccess({ advance: false });
+        if (await this.#saveSpellAccess()) await this.#continue();
         break;
       case "open-shop":
         await this.#openShop();
@@ -1007,6 +1007,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   }
 
   /** Apply the choices of a Features stage: everything is saved, or the draft stays as it was. */
+  /** True when the step is confirmed and nothing before it needs another look: the next step opens. */
   async #applyFeatures(label, apply) {
     if (this.primarySelectionBusy) return;
     this.primarySelectionBusy = true;
@@ -1018,6 +1019,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         const stage = CreationStepGateService.LABELS[review];
         ui.notifications.warn(`${label} confirmed. ${stage} needs another look: a previous choice is no longer available.`);
       } else ui.notifications.info(`${label} confirmed.`);
+      return !review;
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) NativeAdvancementModalGuard.focusActive();
       console.error(`${MODULE_ID} | ${label} could not be applied.`, error);
@@ -1075,6 +1077,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         ? { selectedClassUuid: uuid, selectedClassIdentity: identity, classSaved: true }
         : { selectedSpeciesUuid: uuid, speciesSaved: true });
       this.pendingPrimaryUuid[kind] = null;
+      return true;
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) {
         NativeAdvancementModalGuard.focusActive();
@@ -1312,7 +1315,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
 
 
-  async #saveAbilitiesAndBackground({ advance = false } = {}) {
+  async #saveAbilitiesAndBackground() {
     if (this.abilityBackgroundBusy) {
       NativeAdvancementModalGuard.focusActive();
       return;
@@ -1379,16 +1382,18 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         abilityArraySlots,
         abilitySlotAssignments,
         selectedBackgroundUuid: backgroundUuid,
-        abilitiesSaved: true,
-        ...(advance ? { step: "species" } : {})
+        abilitiesSaved: true
       });
       // Only the scores changed: what was already configured follows the new values.
       const next = DraftManager.getBuildState(this.draft);
+      let settled = true;
       if (next.appliedOrigin && next.speciesSaved && !CreationPlanService.originApplied(this.draft, next)) {
         const { review } = await CreationBuildService.applyOrigin(this.draft, this.registry, this.reader);
         if (review) ui.notifications.warn(`${CreationStepGateService.LABELS[review]} needs another look: a previous choice is no longer available.`);
+        settled = !review;
       }
       ui.notifications.info("Ability Scores and Background confirmed.");
+      return settled;
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) {
         NativeAdvancementModalGuard.focusActive();
@@ -1436,7 +1441,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return null;
   }
 
-  async #saveSpellAccess({ advance = false } = {}) {
+  async #saveSpellAccess() {
     if (this.spellAccessBusy) return;
     if (!this.#allowStageCommit("spells")) return;
     this.spellAccessBusy = true;
@@ -1444,8 +1449,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const form = new FormData(this.element);
       const result = await SpellAccessService.save(this.draft, this.registry, form);
       await this.#setStageEditing("spells", false);
-      if (advance) await this.#navigateToStep("equipment");
       ui.notifications.info(`Class spell access saved (${result.created} Spell Items added).`);
+      return true;
     } catch (error) {
       console.error(`${MODULE_ID} | Spell access failure`, error);
       ui.notifications.error(error.message);
