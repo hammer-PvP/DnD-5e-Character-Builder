@@ -1,4 +1,4 @@
-# Character Builder 0.13.0 — Complete Manual
+# Character Builder 0.13.1 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -292,6 +292,10 @@ At Paladin level 5, open the **Find Steed** spell granted by Warcraft **Faithful
 **Ancestralidade Compartilhada** and **Arquiconjurador** are completed inside Character Builder, in **Class Features** during Level Up. When a Background grants Ancestralidade Compartilhada, the choice appears in **Origin Features**. The options come from the installed Phantyr module. The choices are saved on the draft and reach the character with the final commit. If another Species no longer allows the chosen trait, the choice opens again. A character that already has the feat without a completed choice is asked for it at the next Level Up.
 
 The prepared spells that **Arquiconjurador** adds are chosen in **Spells** when the feat is taken, and again when the proficiency bonus increases on a level of the chosen class. If the increase comes from a level of another class, or the character already had the feat before this version, prepare the remaining spells on the character sheet.
+
+### Classes with their own casting resource
+
+Some classes cast with a resource instead of spell slots, such as the Xamã with *Essência espiritual*. When the character has no other spellcasting class, the spells from its species, Background and feats use the same resource, and keep their free use. This is set when character creation or Level Up finishes. A spell of a higher level than the resource reaches keeps asking for a spell slot until the class gets there. If the character later gains a class with spell slots, these spells use the slots again.
 
 ### Class choices with an optional swap
 

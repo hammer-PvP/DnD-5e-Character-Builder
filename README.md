@@ -1,4 +1,4 @@
-# Character Builder 0.13.0
+# Character Builder 0.13.1
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 
@@ -323,6 +323,7 @@ Game Masters also receive **Show Splash Tutorial to Everyone Once**. This one-ti
 - **Swaps** have two lists: what leaves on the left and what enters on the right. Leave both empty to keep what you have.
 - **Already known** marks a spell that you have from another source. You can still take it, because each source has its own copy.
 - Search fields ignore capitals and accents. Hidden options stay selected.
+- A small notice with a bar means that the window is working. Wait for the next screen; other clicks do nothing until then.
 
 ### Guided Character Creation
 

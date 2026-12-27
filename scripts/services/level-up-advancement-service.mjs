@@ -127,7 +127,7 @@ export class LevelUpAdvancementService {
     }
   }
 
-  static async apply(draft, registry, identity) {
+  static async apply(draft, registry, identity, { onStep = () => {} } = {}) {
     const state = LevelUpDraftManager.getState(draft);
     if (state.nativeComplete) return { completed: true, classItem: draft.items.get(state.selectedClassId) };
     if (!state.hpResult) throw new Error("Resolve Hit Points before confirming Class Progression.");
@@ -153,6 +153,7 @@ export class LevelUpAdvancementService {
         await prepareHunterChoice(draft, classItem, state.targetClassLevel, registry, decision(DECISIONS.hunter));
       }
       const { manager, classIdentifier, hero } = await this.createManager(draft, registry, state, identity);
+      onStep(25, "Applying the level");
       await LevelUpDraftManager.setState(draft, { nativeRunning: true });
       const result = await this.#run(manager, registry, state, { only: PROGRESSION_TYPES, hero, deferred, classIdentifier, draft });
       if (!result.completed) {
@@ -161,6 +162,7 @@ export class LevelUpAdvancementService {
         return result;
       }
 
+      onStep(45, "Checking what the level gave");
       await hero?.finish(draft, runManager);
       if (!state.multiclass) validateHunterChoice(draft, draft.items.get(state.selectedClassId), state.targetClassLevel);
       await this.#settle(draft, registry, { state, beforeItemIds, previousRunes, deferred, recoveryActor: manager.clone,
@@ -212,7 +214,7 @@ export class LevelUpAdvancementService {
    * Run what Class Progression left out, with its answers. Class Features runs its own part and names
    * in `later` the Advancements that wait for Spells.
    */
-  static async applyFeatures(draft, registry, { later = [] } = {}) {
+  static async applyFeatures(draft, registry, { later = [], onStep = () => {} } = {}) {
     const current = LevelUpDraftManager.getState(draft);
     const waits = row => later.some(other => other.itemId === row.itemId && other.advancementId === row.advancementId);
     const state = { ...current, pendingAdvancements: (current.pendingAdvancements ?? []).filter(row => !waits(row)) };
@@ -225,11 +227,13 @@ export class LevelUpAdvancementService {
       if (!current.featuresApplied) await CreationPlanService.setRecord(draft, FEATURES, { ...snapshot, flags: undefined, state: current });
       const previousRunes = draft.items.filter(isWarcraftRune);
       const manager = this.createFeatureManager(draft, state);
+      onStep(30, "Applying your choices");
       const result = await this.#run(manager, registry, state, { classIdentifier: state.selectedClassIdentifier, draft });
       if (!result.completed) {
         await this.#restore(draft, snapshot);
         return result;
       }
+      onStep(50, "Checking what the choices gave");
       await this.#settle(draft, registry, { state, beforeItemIds: new Set(baseline.map(item => item._id)), previousRunes,
         recoveryActor: manager.clone, baseline });
       await LevelUpDraftManager.setState(draft, { pendingAdvancements: this.#open(draft, later), featuresApplied: true });

@@ -272,7 +272,7 @@ export class CreationBuildService {
    * Apply ability scores, background, species and their choices. A class that was
    * already applied returns with its spells and equipment.
    */
-  static async applyOrigin(draft, registry, reader) {
+  static async applyOrigin(draft, registry, reader, { onStep = () => {} } = {}) {
     const state = DraftManager.getBuildState(draft);
     const readings = [await reader.background(draft, state, registry), await reader.species(draft, state, registry)];
     this.#assertComplete(readings);
@@ -281,7 +281,10 @@ export class CreationBuildService {
       await this.#replace(draft, CreationPlanService.record(draft, BASELINE));
       const abilities = CreationPlanService.baseAbilities(state);
       await draft.update(Object.fromEntries(ABILITIES.map(({ key }, index) => [`system.abilities.${key}.value`, abilities[index]])));
-      for (const kind of ["background", "species"]) await this.#add(draft, state, registry, kind, reservationToken);
+      onStep(25, "Applying the background");
+      await this.#add(draft, state, registry, "background", reservationToken);
+      onStep(40, "Applying the species");
+      await this.#add(draft, state, registry, "species", reservationToken);
       if (CustomBackgroundService.isCustom(state.selectedBackgroundUuid)) await this.#ensureCommon(draft);
       const feats = await SourceFeatChoiceService.buildContext(draft, registry);
       if (feats.active) {
@@ -298,24 +301,26 @@ export class CreationBuildService {
       if (!parked || !state.classSaved || parked.classUuid !== state.selectedClassUuid) return {};
       const next = DraftManager.getBuildState(draft);
       if (incomplete(await reader.class(draft, next, registry)).length) return { review: "classFeatures" };
-      return this.#applyClass(draft, registry, next, reservationToken);
+      return this.#applyClass(draft, registry, next, reservationToken, onStep);
     });
   }
 
-  static async applyClass(draft, registry, reader) {
+  static async applyClass(draft, registry, reader, { onStep = () => {} } = {}) {
     const state = DraftManager.getBuildState(draft);
     if (!CreationPlanService.originApplied(draft, state)) throw new Error("Confirm Origin Features first.");
     this.#assertComplete([await reader.class(draft, state, registry)]);
     return this.#protected(draft, "Apply Class Features", async reservationToken => {
       await this.#park(draft);
       if (draft.items.some(item => item.type === "class")) await this.#replace(draft, CreationPlanService.record(draft, ORIGIN));
-      return this.#applyClass(draft, registry, state, reservationToken);
+      return this.#applyClass(draft, registry, state, reservationToken, onStep);
     });
   }
 
-  static async #applyClass(draft, registry, state, reservationToken) {
+  static async #applyClass(draft, registry, state, reservationToken, onStep) {
+    onStep(55, "Applying the class");
     await this.#add(draft, state, registry, "class", reservationToken);
     await DraftManager.setBuildState(draft, { featureSpells: true, appliedClass: CreationPlanService.classSignature(state) });
+    onStep(68, "Checking spells and equipment");
     const result = await this.#unpark(draft, registry);
     // Nothing to pick: the Spells stage does not ask for a confirmation.
     if ((await SpellAccessService.buildContext(draft, registry)).noSpellcasting) {

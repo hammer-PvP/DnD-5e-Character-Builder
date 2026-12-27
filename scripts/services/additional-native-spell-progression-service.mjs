@@ -1,3 +1,6 @@
+import { MODULE_ID } from "../constants.mjs";
+import { independentSource, isCastCopy } from "../utils/spell-source.mjs";
+
 /**
  * Class-local access for additional, D&D5e-registered spellcasting progressions.
  * No third-party/module/class identifiers are hard-coded here. The registered
@@ -74,6 +77,51 @@ export class AdditionalNativeSpellProgressionService {
       .filter(([tier, amount]) => Number.isInteger(Number(tier)) && Number(tier) >= 1
         && Number(tier) <= 9 && Number(amount) > 0)
       .map(([tier]) => Number(tier)).sort((a, b) => a - b);
+  }
+
+  /**
+   * The one casting resource of a character whose classes have no spell slots, or null.
+   * A character with any slot progression pays for these spells with the slots.
+   */
+  static #soleResource(actor, casters) {
+    const registrations = casters.map(item => this.registration(item.system.spellcasting.progression));
+    const [first] = registrations;
+    if (!first || registrations.some(row => row?.method?.slots !== false || row.methodKey !== first.methodKey)) return null;
+    if (typeof first.method.getAvailableLevels !== "function") return null;
+    const levels = casters.flatMap((item, index) => this.availableSpellLevels(registrations[index].key,
+      item.system.levels ?? actor.items.find(row => row.type === "class" && row.system?.identifier === item.system.classIdentifier)?.system.levels, actor));
+    return { methodKey: first.methodKey, levels: new Set(levels) };
+  }
+
+  /**
+   * LIMITATION (books and D&D5e): a species, background or feat grants its spells for spell slots,
+   * whatever the class uses. With a class that has a resource instead of slots, nothing can pay for them.
+   * The commit moves them to that resource, on `itemData` only. It cannot happen when the spell is
+   * granted: D&D5e adds the free casting only for a method with slots, and the species comes before the class.
+   * A spell above the levels that the resource reaches keeps its method, or it would cost nothing.
+   */
+  static assignGrantedSpells(actor, itemData) {
+    const casters = actor.items.filter(item => ["class", "subclass"].includes(item.type)
+      && !["", "none"].includes(String(item.system?.spellcasting?.progression ?? "").trim()));
+    const resource = this.#soleResource(actor, casters);
+    const slots = method => Boolean(globalThis.CONFIG?.DND5E?.spellcasting?.[method]?.slots);
+    const hasSlots = casters.some(item => slots(this.spellMethod(item.system.spellcasting.progression)));
+    for (const row of itemData) {
+      if (row.type !== "spell" || !(Number(row.system?.level) > 0)) continue;
+      const flags = row.flags?.[MODULE_ID] ?? {};
+      if (flags.slotMethod && hasSlots) {
+        // A slot class came later. The spell returns to what its source gave.
+        row.system.method = flags.slotMethod;
+        flags.slotMethod = null;
+        continue;
+      }
+      const item = actor.items.get(row._id);
+      if (!resource?.levels.has(Number(row.system.level)) || !slots(row.system.method) || !item
+        || isCastCopy(item) || !independentSource(item, actor)) continue;
+      row.flags ??= {};
+      row.flags[MODULE_ID] = { ...flags, slotMethod: row.system.method };
+      row.system.method = resource.methodKey;
+    }
   }
 
   static maximumSpellLevel(progression, classLevel, actor = null) {
