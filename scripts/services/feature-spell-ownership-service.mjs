@@ -1,4 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
+import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { statedSpellAbility } from "../utils/feature-text.mjs";
 
 /**
  * Adds acquisition ownership metadata to spells created by native ItemGrant
@@ -38,7 +40,7 @@ export class FeatureSpellOwnershipService {
         [`flags.${MODULE_ID}.featureSpellOwners`]: owners
       });
     }
-    updates.push(...this.#nestedFeatureSpellUpdates(draft, state));
+    updates.push(...this.#statedAbilityUpdates(draft));
     const merged = new Map();
     for (const update of updates) merged.set(update._id, { ...(merged.get(update._id) ?? {}), ...update });
     const rows = [...merged.values()];
@@ -51,50 +53,20 @@ export class FeatureSpellOwnershipService {
   }
 
 
-  static #nestedFeatureSpellUpdates(draft, state) {
-    const configurations = {
-      "blessed-warrior": { classIdentifier: "paladin", ability: "cha", label: "Blessed Warrior" },
-      "druidic-warrior": { classIdentifier: "ranger", ability: "wis", label: "Druidic Warrior" }
-    };
+  /**
+   * LIMITATION (Player's Handbook 3.0.0 and SRD 2024): the data of Druidic Warrior gives
+   * Charisma to its cantrips, and its text says Wisdom. The text wins, unless the ability
+   * was changed by hand. It does nothing once the data agrees with the text.
+   */
+  static #statedAbilityUpdates(draft) {
     const updates = [];
     for (const spell of draft.items.filter(item => item.type === "spell")) {
-      const root = String(spell.getFlag("dnd5e", "advancementRoot")
-        ?? spell.getFlag("dnd5e", "advancementOrigin") ?? "");
-      const [ownerId, advancementId] = root.split(".");
+      const [ownerId, advancementId] = String(spell.getFlag("dnd5e", "advancementOrigin") ?? "").split(".");
       const owner = draft.items.get(ownerId);
-      const identifier = String(owner?.system?.identifier ?? "");
-      const config = configurations[identifier];
-      if (!owner || !config) continue;
-
-      const classItem = draft.items.find(item => item.type === "class"
-        && item.system?.identifier === config.classIdentifier);
-      const record = {
-        category: identifier,
-        label: config.label,
-        classIdentifier: config.classIdentifier,
-        classItemId: classItem?.id ?? null,
-        subclassItemId: null,
-        featureItemId: owner.id,
-        ownerItemId: owner.id,
-        advancementId: advancementId || null,
-        transactionId: state?.transactionId ?? null,
-        acquiredAtCharacterLevel: Number(state?.targetCharacterLevel ?? 0),
-        acquiredAtClassLevel: Number(state?.targetClassLevel ?? 0),
-        sourceUuid: spell.getFlag("dnd5e", "sourceId") ?? spell._stats?.compendiumSource ?? null,
-        spellLevel: Number(spell.system?.level ?? 0),
-        alwaysPrepared: true,
-        nativeGrant: true
-      };
-      const owners = this.#mergeOwner(spell.getFlag(MODULE_ID, "featureSpellOwners") ?? [], record);
-      updates.push({
-        _id: spell.id,
-        "system.ability": config.ability,
-        "system.method": "spell",
-        "system.prepared": 2,
-        "system.sourceItem": `class:${config.classIdentifier}`,
-        [`flags.${MODULE_ID}.featureGrantedSpell`]: true,
-        [`flags.${MODULE_ID}.featureSpellOwners`]: owners
-      });
+      const ability = owner?.type === "feat" ? statedSpellAbility(owner) : null;
+      if (!ability || spell.system?.ability === ability) continue;
+      const configured = Array.from(readAdvancementRecords(owner)[advancementId]?.configuration?.spell?.ability ?? []);
+      if (configured.length === 1 && configured[0] === spell.system?.ability) updates.push({ _id: spell.id, "system.ability": ability });
     }
     return updates;
   }

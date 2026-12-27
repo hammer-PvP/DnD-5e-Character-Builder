@@ -114,8 +114,7 @@
   align-items: center;
   gap: 2px 14px;
   min-width: 0;
-  /* The sticky header is offset by the step's 22px padding. */
-  margin: 28px 0 6px;
+  margin: 6px 0;
   padding: 5px 10px;
   border: 1px solid var(--cb-border);
   border-radius: 5px;
@@ -535,7 +534,7 @@
   max-width: none;
 }
 .cb-ability-table.compact .cb-ability-row {
-  grid-template-columns: minmax(112px, 1.25fr) minmax(124px, 1fr) 84px 66px;
+  grid-template-columns: minmax(96px, 1.2fr) 124px 116px 62px;
   min-height: 48px;
   padding: 7px 10px;
 }
@@ -1621,25 +1620,7 @@
   font-size: 12px;
   text-transform: uppercase;
 }
-.cb-hp-method-grid { display: grid; grid-template-columns: repeat(3, minmax(190px, 1fr)); gap: 12px; }
-.cb-hp-method {
-  min-height: 145px;
-  display: grid;
-  place-items: center;
-  gap: 8px;
-  align-content: center;
-  padding: 16px;
-  text-align: center;
-  border: 1px solid var(--cb-border);
-  border-radius: 7px;
-  background: rgba(255,255,255,.035);
-}
-.cb-hp-method:hover:not(:disabled) { background: rgba(209,176,107,.1); }
-.cb-hp-method > i { color: var(--cb-gold); font-size: 31px; }
-.cb-hp-method strong { font-size: 19px; }
-.cb-hp-method small { opacity: .68; line-height: 1.35; }
-.cb-notice,
-.cb-success-notice {
+.cb-notice {
   display: flex;
   gap: 9px;
   align-items: flex-start;
@@ -1649,7 +1630,6 @@
   background: rgba(209,176,107,.08);
   line-height: 1.4;
 }
-.cb-success-notice { border-left-color: #62b979; background: rgba(98,185,121,.08); }
 .cb-summary-card {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1736,7 +1716,9 @@
   align-items: end;
   margin-top: 10px;
 }
-.cb-replacement-row.invocation { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+.cb-replacement-row label { min-width: 0; }
+.cb-replacement-row label[hidden], .cb-invocation-slot label[hidden] { display: none; }
+.cb-replacement-row select { width: 100%; min-width: 0; }
 .cb-replacement-row label,
 .cb-invocation-slot label { display: grid; gap: 5px; }
 .cb-invocation-slot { grid-template-columns: repeat(2, minmax(260px, 1fr)); padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
@@ -1773,7 +1755,6 @@
 
 @media (max-width: 980px) {
   .cb-level-up-shell { grid-template-columns: 220px minmax(0, 1fr); }
-  .cb-hp-method-grid,
   .cb-review-level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cb-review-diff { grid-template-columns: 1fr; }
 }
@@ -1797,32 +1778,6 @@
   min-height: 58px;
 }
 .cb-level-up-confirm-heading { align-items: center; }
-.cb-confirm-hit-dice {
-  flex: 0 0 285px;
-  min-width: 285px;
-  min-height: 58px;
-}
-.cb-hp-method.selected {
-  border-color: rgba(98,185,121,.65);
-  background: rgba(98,185,121,.08);
-  box-shadow: inset 0 0 0 1px rgba(98,185,121,.15);
-}
-.cb-hp-result {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 9px;
-  align-items: center;
-  margin: 16px 0;
-  padding: 11px 13px;
-  border: 1px solid rgba(98,185,121,.6);
-  border-radius: 6px;
-  background: rgba(98,185,121,.08);
-  color: #b7e6c1;
-}
-.cb-hp-result i { color: #62b979; font-size: 20px; }
-.cb-hp-result strong,
-.cb-hp-result span { display: block; }
-.cb-hp-result span { margin-top: 2px; opacity: .78; }
 .cb-spell-choice-heading { align-items: center; }
 .cb-selection-counter {
   flex: 0 0 auto;
@@ -1942,7 +1897,6 @@
 .cb-spell-choice-card.duplicate-disabled .cb-spell-choice-preview { cursor: help; }
 @media (max-width: 760px) {
   .cb-level-up-confirm-heading { display: grid; grid-template-columns: 1fr; }
-  .cb-confirm-hit-dice { min-width: 0; width: 100%; }
   .cb-spell-choice-heading { display: grid; grid-template-columns: 1fr; }
   .cb-selection-counter { width: 100%; box-sizing: border-box; }
 }
@@ -1952,11 +1906,11 @@
   min-height: 42px;
   padding: 3px 5px;
 }
-.cb-class-advance-button small,
-.cb-confirm-hit-dice small { white-space: normal; }
+.cb-class-advance-button small { white-space: normal; }
 
 /* 0.9.0 Beta — consistent Level Up confirmations, collapsible spell circles, invocation prerequisites, and review deltas */
 .cb-confirm-progression,
+.cb-confirm-features,
 .cb-confirm-spells,
 .cb-commit-level-up {
   flex: 0 0 315px;
@@ -1964,6 +1918,7 @@
   min-height: 58px;
 }
 .cb-confirm-progression small,
+.cb-confirm-features small,
 .cb-confirm-spells small,
 .cb-commit-level-up small {
   white-space: normal;
@@ -2092,6 +2047,7 @@
 
 @media (max-width: 760px) {
   .cb-confirm-progression,
+  .cb-confirm-features,
   .cb-confirm-spells,
   .cb-commit-level-up {
     min-width: 0;
@@ -2101,27 +2057,6 @@
 }
 
 /* 0.9.1 Beta — native ItemGrant reconciliation and acquisition-safe resource identity */
-.cb-automatic-grant-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.cb-automatic-grant-card {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid rgba(98,185,121,.5);
-  border-radius: 5px;
-  background: rgba(98,185,121,.08);
-}
-.cb-automatic-grant-card > i {
-  color: #73c98c;
-  font-size: 17px;
-  text-align: center;
-}
 .cb-automatic-grant-preview {
   width: 100%;
   min-width: 0;
@@ -2149,24 +2084,6 @@
   white-space: nowrap;
 }
 .cb-automatic-grant-preview small { opacity: .68; }
-.cb-automatic-grant-tags {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.cb-automatic-grant-tags span {
-  padding: 2px 6px;
-  border: 1px solid rgba(255,255,255,.11);
-  border-radius: 999px;
-  background: rgba(0,0,0,.18);
-  font-size: 11px;
-  opacity: .82;
-}
-.cb-automatic-grant-card.repaired {
-  border-color: rgba(219,177,76,.7);
-  background: rgba(219,177,76,.09);
-}
 
 /* 0.9.2 Beta — native Advancement choice badges */
 .cb-advancement-choice-badges,
@@ -2193,6 +2110,11 @@
   line-height: 1.2;
   white-space: normal;
 }
+.cb-advancement-choice-badge.missing {
+  border-color: rgba(214,140,70,.7);
+  background: rgba(140,80,30,.25);
+  color: #f3cda2;
+}
 .cb-advancement-choice-badge i,
 .cb-review-choice-badges > span i { flex: 0 0 auto; }
 .cb-advancement-choice-badges {
@@ -2214,10 +2136,6 @@
 }
 .cb-review-level-grid article .cb-review-choice-badges {
   justify-content: center;
-}
-.cb-automatic-grant-card .cb-automatic-choice-badges {
-  grid-column: 2;
-  margin: 2px 0 0;
 }
 
 /* 0.9.4b — protected Commit Level Up transaction */
@@ -2323,8 +2241,7 @@
   border-radius: 6px;
   opacity: 0.82;
 }
-.character-builder .cb-land-preview,
-.character-builder .cb-land-new-spells {
+.character-builder .cb-land-preview {
   margin-top: 0.85rem;
   padding-top: 0.75rem;
   border-top: 1px solid rgba(0, 0, 0, 0.18);
@@ -2347,13 +2264,8 @@
   font-weight: 700;
   background: rgba(0, 0, 0, 0.045);
 }
-.character-builder .cb-land-level .cb-choice-grid,
-.character-builder .cb-land-level-summary .cb-choice-grid {
+.character-builder .cb-land-level .cb-choice-grid {
   padding: 0.65rem;
-}
-.character-builder .cb-land-level-summary > strong {
-  display: block;
-  margin: 0.65rem 0 0.2rem;
 }
 .character-builder .cb-eligibility-badge {
   font-style: normal;
@@ -2432,7 +2344,9 @@
 .character-builder .cb-pact-tome-heading h3 { color: var(--cb-gold); }
 .character-builder .cb-pact-tome-heading p { margin-top: 4px; opacity: .78; }
 .character-builder .cb-pact-tome-list { margin-top: 14px; }
-.character-builder .cb-pact-tome-list > input[type="search"] { width: 100%; margin: 8px 0; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading { gap: 14px; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading h4 { margin: 0; }
+.character-builder .cb-pact-tome-list > .cb-inline-heading > input[type="search"] { flex: 0 1 260px; margin: 0 0 0 auto; }
 .character-builder .cb-pact-tome-list .cb-spell-groups { max-height: 320px; }
 
 /* 0.9.4c — standard Character Builder commit mark */
@@ -2465,7 +2379,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 20px 24px 24px;
+  padding: 0 24px 24px;
   scrollbar-gutter: stable;
 }
 
@@ -3066,7 +2980,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px 20px 28px;
+  --cb-scroll-top: 18px;
+  padding: 0 20px 28px;
 }
 .character-builder .cb-keeper-section {
   display: flex;
@@ -3140,11 +3055,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.character-builder .cb-keeper-card-list.tall {
-  max-height: 455px;
-  overflow-y: auto;
-  padding-right: 3px;
 }
 /* Keeper selectable cards use two independent interaction zones.
    The compact left square changes selection; the full right panel opens the
@@ -4114,18 +4024,40 @@
   background: rgba(98,185,121,.08);
 }
 
-/* The active section counter remains visible while scrolling through the
-   section. The parent section bounds prevent one header from covering the next. */
-.character-builder .cb-level-up-choices-scroll > .cb-choice-section > .cb-choice-section-header {
+/* One rule for every block with a counter, in Level Up and in the Character Keeper: its
+   header stays at the top while its list scrolls, wherever the block is on the screen.
+   A sticky header stops below the padding of what scrolls, so the space above the first
+   block is an element that scrolls away and not padding. */
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll)::before { content: ""; display: block; height: var(--cb-scroll-top, 14px); }
+.character-builder .cb-level-up-choices-scroll .cb-choice-section > .cb-choice-section-header,
+.character-builder .cb-keeper-scroll .cb-keeper-section > .cb-choice-section-header,
+.character-builder .cb-keeper-scroll .cb-keeper-two-column > div > .cb-choice-section-header,
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll) .cb-pact-tome-list > .cb-inline-heading {
   position: sticky;
   top: 0;
   z-index: 5;
-  margin: -14px -14px 12px;
-  padding: 12px 14px 10px;
+  margin: 0 0 10px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--cb-border);
-  background: rgba(23,23,26,.98);
+  border-radius: 4px 4px 0 0;
+  background: rgb(23,23,26);
   box-shadow: 0 5px 10px rgba(0,0,0,.2);
 }
+.character-builder .cb-level-up-choices-scroll .cb-choice-section > .cb-choice-section-header { margin: -14px -14px 12px; padding: 12px 14px 10px; }
+/* The screen is the only thing that scrolls: these lists keep their whole height. */
+.character-builder :is(.cb-level-up-choices-scroll, .cb-keeper-scroll) .cb-pact-tome-list .cb-spell-groups { max-height: none; overflow: visible; }
+.character-builder .cb-keeper-two-column .cb-choice-section-header { flex-wrap: wrap; gap: 8px; }
+.character-builder .cb-keeper-two-column .cb-choice-section-header > input[type="search"] { flex: 1 1 100%; margin: 0; }
+
+/* The title of a Level Up block: the picture of what gives the choice, and the text beside it. */
+.character-builder .cb-block-title { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.character-builder .cb-block-title > img { flex: none; width: 38px; height: 38px; border: 1px solid var(--cb-border); border-radius: 5px; object-fit: cover; }
+.character-builder .cb-block-title > div { flex: 1 1 auto; min-width: 0; align-self: center; }
+.character-builder .cb-block-title h3 { margin: 0; color: var(--cb-gold); }
+.character-builder .cb-block-title p { margin: 4px 0 0; opacity: .74; }
+.character-builder .cb-choice-section > .cb-block-title { margin-bottom: 10px; }
+.character-builder .cb-level-progression :is(.cb-level-browser-list > header, legend) .cb-block-title { align-items: center; }
+.character-builder .cb-level-progression :is(.cb-level-browser-list > header, legend) .cb-block-title > img { width: 28px; height: 28px; }
 .character-builder .cb-choice-section-header > strong,
 .character-builder [data-selection-count],
 .character-builder [data-managed-selection-count],
@@ -4212,18 +4144,6 @@
   border-color: rgba(98,185,121,.6);
   background: rgba(98,185,121,.08);
 }
-.character-builder .cb-keeper-scroll .cb-keeper-section > .cb-choice-section-header,
-.character-builder .cb-keeper-scroll .cb-keeper-two-column > div > .cb-choice-section-header {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  margin: 0 0 10px;
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--cb-border);
-  border-radius: 4px 4px 0 0;
-  background: rgba(23,23,26,.98);
-  box-shadow: 0 4px 9px rgba(0,0,0,.18);
-}
 
 /* Full grey-out means the whole unavailable card communicates one state. */
 .character-builder .cb-spell-option.duplicate-disabled,
@@ -4255,7 +4175,6 @@
 .character-builder .cb-level-up-choices-scroll,
 .character-builder .cb-keeper-actions,
 .character-builder .cb-keeper-scroll,
-.character-builder .cb-keeper-card-list.tall,
 .character-builder .cb-settings-body {
   scrollbar-color: rgba(209,176,107,.58) rgba(0,0,0,.2);
   scrollbar-width: thin;
@@ -4271,7 +4190,8 @@
    old header and prevents the scrolling body from passing over the buttons. */
 .character-builder .cb-step-content > .cb-creation-fixed-header {
   position: sticky;
-  top: 0;
+  /* The scroll container's 22px padding counts for the sticky offset. */
+  top: -22px;
   z-index: 30;
   box-sizing: border-box;
   margin: -22px -22px 18px;
@@ -4299,7 +4219,7 @@
 /* In Spell Selection, each active choice title and its live N/N counter remains
    below the fixed global controls while the containing page continues to scroll. */
 .character-builder .spells-step {
-  --cb-creation-fixed-offset: 151px;
+  --cb-creation-fixed-offset: 129px;
 }
 .character-builder .spells-step > .cb-spell-section > .cb-inline-heading,
 .character-builder .spells-step > .cb-pact-tome-section .cb-pact-tome-list > .cb-inline-heading {
@@ -4411,40 +4331,9 @@
 }
 .character-builder .cb-primary-confirm small { opacity: .9; }
 
-/* The fixed Level Up banner and the first sticky choice header meet with no exposed strip. */
-.character-builder .cb-level-up-choices-scroll {
-  padding-top: 14px;
-  background: #111113;
-}
-.character-builder .cb-level-up-choices-scroll > .cb-choice-section > .cb-choice-section-header {
-  top: -1px;
-  box-shadow: 0 -16px 0 rgba(23,23,26,.98), 0 5px 10px rgba(0,0,0,.2);
-}
+.character-builder .cb-level-up-choices-scroll { background: #111113; }
 
 /* Automatic native grants show complete category names and full values. */
-.character-builder .cb-automatic-advancement-card {
-  align-items: start;
-  min-width: 0;
-}
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview {
-  grid-template-columns: minmax(0, 1fr) auto;
-  min-height: 0;
-  align-items: start;
-}
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview span,
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview strong,
-.character-builder .cb-automatic-advancement-card .cb-automatic-grant-preview small {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-  line-height: 1.25;
-}
-.character-builder .cb-automatic-advancement-card > .hint {
-  grid-column: 2;
-  margin: 0 5px 4px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
 
 /* Ability Score settings added in 0.9.8. */
 .character-builder .cb-settings-subsection {
@@ -4576,31 +4465,6 @@
 }
 
 /* Native deterministic progression is an informational result, not a link. */
-.character-builder .cb-automatic-advancement-card {
-  grid-template-columns: 22px minmax(0, 1fr);
-  align-items: center;
-}
-.character-builder .cb-automatic-advancement-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-  padding: 5px 6px;
-  line-height: 1.25;
-}
-.character-builder .cb-automatic-advancement-copy strong,
-.character-builder .cb-automatic-advancement-copy span,
-.character-builder .cb-automatic-advancement-copy small {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.character-builder .cb-automatic-advancement-copy span {
-  color: var(--color-text-light-primary, #f2f3f4);
-}
-.character-builder .cb-automatic-advancement-copy small {
-  opacity: .62;
-}
 
 /* Circle of the Land keeps character-level grouping. Druid level 3 receives a
    stable Cantrip / spell-circle hierarchy; every card keeps a canonical width
@@ -5369,72 +5233,6 @@
 
 /* Subclass choice stays on Class Progression and uses the formerly empty
    canvas as a rich review surface before Spells & Features. */
-.cb-progression-review-layout {
-  display: grid;
-  grid-template-columns: minmax(230px, .72fr) minmax(0, 2fr);
-  gap: 16px;
-  min-height: 0;
-  margin-top: 14px;
-}
-.cb-progression-summary-column {
-  min-width: 0;
-}
-.cb-progression-summary-stack {
-  grid-template-columns: 1fr;
-  margin: 0;
-}
-.cb-progression-summary-stack > div {
-  display: grid;
-  gap: 5px;
-}
-.cb-progression-summary-stack > div > strong {
-  text-align: right;
-}
-.cb-progression-summary-column .cb-notice {
-  margin: 10px 0 0;
-}
-.cb-subclass-review-panel {
-  min-width: 0;
-  max-height: 570px;
-  overflow: auto;
-  padding: 14px;
-  border: 1px solid rgba(209,176,107,.28);
-  border-radius: 7px;
-  background: linear-gradient(145deg, rgba(34,31,27,.94), rgba(18,18,19,.98));
-}
-.cb-subclass-review-header {
-  display: grid;
-  grid-template-columns: 58px minmax(0,1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255,255,255,.09);
-}
-.cb-subclass-review-header > img {
-  width: 56px;
-  height: 56px;
-  object-fit: cover;
-  border: 1px solid rgba(209,176,107,.45);
-  border-radius: 6px;
-}
-.cb-subclass-review-header h3 {
-  margin: 2px 0 0;
-  font-family: var(--dnd5e-font-roboto-slab, serif);
-  font-size: 22px;
-}
-.cb-subclass-review-header p {
-  margin: 3px 0 0;
-  opacity: .68;
-}
-.cb-subclass-description {
-  margin: 12px 0;
-  padding: 11px 12px;
-  border-left: 3px solid var(--cb-gold);
-  background: rgba(255,255,255,.025);
-  line-height: 1.45;
-}
-.cb-subclass-description > :first-child { margin-top: 0; }
-.cb-subclass-description > :last-child { margin-bottom: 0; }
 .cb-subclass-section-title {
   display: flex;
   align-items: end;
@@ -5448,41 +5246,6 @@
 .cb-subclass-section-title > strong {
   color: var(--cb-gold);
   font-size: 18px;
-}
-.cb-subclass-now-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 7px;
-}
-.cb-subclass-feature-card {
-  display: grid;
-  grid-template-columns: 38px minmax(0,1fr) auto;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  padding: 7px;
-  border: 1px solid rgba(255,255,255,.09);
-  border-radius: 5px;
-  background: rgba(255,255,255,.03);
-}
-.cb-subclass-feature-card img {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.cb-subclass-feature-card strong,
-.cb-subclass-feature-card small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cb-subclass-feature-card small { margin-top: 2px; opacity: .6; }
-.cb-subclass-feature-badge {
-  white-space: nowrap;
-  font-size: 10px;
-  color: #8bd594;
 }
 .cb-subclass-level-list {
   display: grid;
@@ -5548,14 +5311,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 900px) {
-  .cb-progression-review-layout { grid-template-columns: 1fr; }
-  .cb-subclass-review-panel { max-height: none; }
-}
 @media (max-width: 620px) {
-  .cb-subclass-review-header { grid-template-columns: 48px minmax(0,1fr); }
-  .cb-subclass-review-header > button { grid-column: 1 / -1; }
-  .cb-subclass-now-grid { grid-template-columns: 1fr; }
 }
 
 /* Source-native Full Details viewer -------------------------------------- */
@@ -6078,9 +5834,6 @@
 .character-builder .cb-prepare-spells-header-controls .cb-primary-confirm {
   min-width: 250px;
 }
-.character-builder .cb-keeper-scroll-prepare-spells {
-  padding-top: 10px;
-}
 .character-builder .cb-prepare-spells-context {
   margin-top: 0;
 }
@@ -6155,7 +5908,7 @@
   padding: 7px 11px;
   white-space: nowrap;
 }
-.character-builder .cb-keeper-scroll-prepare-spells { padding-top: 8px; }
+.character-builder .cb-keeper-scroll-prepare-spells { --cb-scroll-top: 8px; }
 .character-builder .cb-keeper-scroll-prepare-spells .cb-prepare-spells > input[type="search"] { margin-top: 0; }
 
 @media (max-width: 820px) {
@@ -7493,14 +7246,14 @@
 .cb-multiclass-section .cb-multiclass-browser {
   grid-template-columns: minmax(255px, 2fr) minmax(0, 3fr);
   grid-template-rows: minmax(0, 1fr);
-  height: clamp(345px, 51vh, 550px);
+  flex: 1 0 300px;
+  height: 0;
   align-items: stretch;
 }
 .cb-multiclass-list, .cb-multiclass-detail {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding-inline-end: 5px;
 }
@@ -7519,6 +7272,7 @@
   .cb-multiclass-section .cb-multiclass-browser {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(160px, 2fr) minmax(270px, 3fr);
+    flex: none;
     height: max(460px, 66vh);
   }
 }
@@ -7619,3 +7373,437 @@
 .application.cb-native-advancement-skin .step .cb-mastery-selected {color:#ffe7a2; border-color:#d4b36a; background:#594427;}
 .application.cb-native-advancement-skin .cb-mastery-grid > :is(h4,[hidden]) {display:none!important;}
 .dnd5e-character-builder .cb-summary-card .cb-slot-change strong {color:#a9eac1;}
+
+/* Choices for feats that the source module configures outside native Advancement. */
+.character-builder .cb-source-feat-section [hidden] { display: none !important; }
+.character-builder .cb-source-feat-section.complete [data-source-feat-count] { color: #8fd99f; }
+
+/* Character Creation: the choices of the background, species and class.
+   Layout for computer screens, 16:9 and 16:10. */
+.character-builder .cb-sidebar { overflow-y: auto; gap: 14px; scrollbar-width: thin; }
+.character-builder .cb-steps { gap: 2px; }
+.character-builder .cb-steps .cb-step { height: auto; min-height: 0; padding: 6px 10px; }
+.character-builder .cb-step.nested { width: calc(100% - 22px); margin-left: 22px; }
+.character-builder .cb-budgets { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.character-builder .cb-budget.pending { color: #f1d89f; border-color: var(--cb-border); background: rgba(209,176,107,.12); }
+.character-builder .cb-ability-row .cb-bonus-stepper { grid-template-columns: 32px 42px 32px; }
+.character-builder .cb-bonus-stepper button { width: 32px; }
+.character-builder .cb-bonus-stepper button:not(:disabled) { background: rgba(209,176,107,.2); color: #f4dfad; }
+.character-builder .cb-bonus-stepper output { color: #9ee3ae; }
+.character-builder .cb-score-stepper button:disabled { opacity: .3; }
+
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 11px 0;
+}
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) > :is(article, button) {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 5px;
+  background: rgba(255,255,255,.035);
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) > button:hover { background: rgba(255,255,255,.08); }
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) i { font-size: 22px; color: var(--cb-gold); justify-self: center; }
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) img { width: 34px; height: 34px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) :is(strong, small) { display: block; line-height: 1.3; }
+.character-builder :is(.cb-background-tiles, .cb-gives-tiles) small { opacity: .72; font-size: 13px; }
+.character-builder .cb-next-hint { display: flex; gap: 9px; align-items: center; margin: 10px 0; opacity: .8; }
+.character-builder .cb-next-hint i { color: var(--cb-gold); }
+
+.character-builder .cb-features-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.character-builder .cb-features-header > .cb-section-header { flex: 1; border: 0; margin: 0; }
+.character-builder .cb-features-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 14px;
+}
+.character-builder .cb-features-columns.cb-class-features { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.character-builder .cb-features-source { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.character-builder .cb-features-source img { width: 46px; height: 46px; border: 0; border-radius: 5px; object-fit: cover; }
+.character-builder .cb-features-source h3 { margin: 0; font-size: 18px; border: 0; }
+.character-builder .cb-features-source p { margin: 2px 0 0; opacity: .75; }
+.character-builder .cb-features-source p.done { color: #8fd99f; opacity: 1; }
+.character-builder .cb-gives-title { margin: 14px 0 4px; font-size: 15px; opacity: .8; }
+.character-builder .cb-class-gives .cb-gives-tiles { grid-template-columns: minmax(0, 1fr); }
+.character-builder .cb-gives-traits { display: grid; gap: 5px; margin: 6px 0; }
+.character-builder .cb-gives-traits > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; }
+.character-builder .cb-gives-traits dt { color: var(--cb-gold); font-weight: 600; }
+.character-builder .cb-gives-traits dd { margin: 0; }
+
+.character-builder .cb-feature-group {
+  margin-bottom: 10px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 6px;
+  background: var(--cb-panel-soft);
+}
+.character-builder .cb-feature-group.complete { border-color: rgba(98,185,121,.35); }
+.character-builder .cb-feature-group > summary {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto 14px;
+  gap: 11px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.character-builder .cb-feature-group > summary::-webkit-details-marker { display: none; }
+.character-builder .cb-feature-group > summary:hover { background: rgba(255,255,255,.04); }
+.character-builder .cb-feature-group > summary:focus-visible { outline: 2px solid var(--cb-gold); }
+.character-builder .cb-feature-group > summary img { width: 30px; height: 30px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-feature-group > summary :is(strong, small) { display: block; }
+.character-builder .cb-feature-group > summary strong { color: var(--cb-gold); font-size: 16px; }
+.character-builder .cb-feature-group > summary small { overflow: hidden; opacity: .72; text-overflow: ellipsis; white-space: nowrap; }
+.character-builder .cb-feature-group > summary > b { color: var(--cb-gold); font-variant-numeric: tabular-nums; }
+.character-builder .cb-feature-group.complete > summary > b { color: #8fd99f; }
+.character-builder .cb-feature-group:not([open]) > summary > .fa-chevron-down { transform: rotate(-90deg); }
+.character-builder .cb-feature-body { padding: 2px 12px 12px; }
+.character-builder .cb-feature-text { margin: 0 0 9px; line-height: 1.45; opacity: .88; }
+.character-builder .cb-text-button {
+  display: inline;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--cb-gold);
+  font: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.character-builder .cb-choice-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.character-builder .cb-choice-field { grid-column: span var(--cb-span, 6); display: grid; gap: 4px; align-content: start; min-width: 0; }
+.character-builder .cb-choice-label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.character-builder .cb-choice-label em { color: var(--cb-gold); font-style: normal; white-space: nowrap; }
+.character-builder .cb-choice-field.complete .cb-choice-label em { color: #8fd99f; }
+.character-builder .cb-choice-field > small { opacity: .75; }
+.character-builder .cb-choice-selects { display: grid; grid-template-columns: repeat(var(--cb-columns, 1), minmax(0, 1fr)); gap: 6px; }
+.character-builder .cb-choice-selects select { width: 100%; min-width: 0; height: 34px; }
+.character-builder .cb-choice-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.character-builder .cb-choice-checks label { display: flex; gap: 6px; align-items: center; }
+.character-builder .cb-choice-field .cb-notice { margin: 4px 0 0; }
+.character-builder .cb-choice-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+.character-builder .cb-choice-detail {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--cb-border);
+  border-radius: 5px;
+  background: rgba(209,176,107,.05);
+}
+.character-builder .cb-choice-detail img { width: 34px; height: 34px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-choice-detail p { margin: 0; line-height: 1.4; }
+.character-builder .cb-origin-source-feat { margin-top: 6px; }
+
+.character-builder .cb-spell-rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.character-builder .cb-spell-rules > article {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cb-border);
+  border-radius: 6px;
+  background: rgba(209,176,107,.05);
+}
+.character-builder .cb-spell-rules i { font-size: 24px; color: var(--cb-gold); justify-self: center; }
+.character-builder .cb-spell-rules :is(small, strong, em) { display: block; line-height: 1.35; }
+.character-builder .cb-spell-rules :is(small, em) { opacity: .75; font-style: normal; }
+.character-builder .cb-spell-rules strong { color: #f1d89f; font-size: 16px; }
+
+.cb-change-impact > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.cb-change-impact article { padding: 10px 14px; border: 1px solid rgba(209,176,107,.35); border-radius: 6px; }
+.cb-change-impact article h3 { margin: 0 0 6px; font-size: 16px; border: 0; }
+.cb-change-impact .keep h3 { color: #8fd99f; }
+.cb-change-impact .lose h3 { color: #ffb4b4; }
+.cb-change-impact ul { margin: 0; padding-left: 18px; }
+
+/* Level Up: subclass, feat and ability scores in Class Progression. */
+.character-builder .cb-level-browser {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+  gap: 14px;
+  height: clamp(340px, 52vh, 600px);
+  margin: 12px 0;
+}
+.character-builder .cb-level-browser-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.character-builder .cb-level-browser-list > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.character-builder .cb-level-browser-list > header h3 { margin: 0; border: 0; }
+.character-builder .cb-level-browser-list > header span { color: var(--cb-gold); }
+.character-builder .cb-level-browser.complete .cb-level-browser-list > header span { color: #8fd99f; }
+.character-builder .cb-level-browser .cb-choice-search { order: 0; flex: 0 0 auto; width: 100%; margin: 7px 0; }
+.character-builder .cb-level-browser-rows,
+.character-builder .cb-level-browser-detail {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-inline-end: 5px;
+}
+.character-builder .cb-level-browser-rows { flex: 1; }
+.character-builder .cb-level-browser-rows .cb-choice-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.character-builder .cb-level-browser-rows [hidden] { display: none; }
+.character-builder .cb-level-option {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 5px;
+  background: rgba(255,255,255,.035);
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.character-builder .cb-level-option:hover { background: rgba(255,255,255,.08); }
+.character-builder .cb-level-option.previewed { border-color: #d7b675; background: #ad864b1e; }
+.character-builder .cb-level-option.selected { border-color: #62b979; background: rgba(98,185,121,.14); }
+.character-builder .cb-level-option.selected > i { color: #8fd99f; }
+.character-builder .cb-level-option.blocked > :is(img, span) { opacity: .55; }
+.character-builder .cb-level-option img { width: 36px; height: 36px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-level-option :is(strong, small) { display: block; line-height: 1.3; }
+.character-builder .cb-level-option small { opacity: .75; font-size: 13px; }
+.character-builder .cb-level-option em { color: var(--cb-gold); font-size: 13px; font-style: normal; }
+.character-builder .cb-level-browser-detail { display: flex; flex-direction: column; gap: 9px; }
+.character-builder .cb-level-browser-detail .cb-source-preview { position: static; max-height: none; overflow: visible; }
+.character-builder .cb-level-abilities {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid var(--cb-border);
+  border-radius: 6px;
+  background: var(--cb-panel-soft);
+}
+.character-builder .cb-level-abilities.complete { border-color: rgba(98,185,121,.45); }
+.character-builder .cb-level-abilities > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+.character-builder .cb-level-abilities > header h4 { margin: 0; color: var(--cb-gold); font-size: 16px; }
+.character-builder .cb-level-abilities.complete > header strong { color: #8fd99f; }
+.character-builder .cb-level-ability-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.character-builder .cb-level-ability {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 7px 6px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 5px;
+  background: rgba(0,0,0,.18);
+}
+.character-builder .cb-level-ability > span { text-align: center; }
+.character-builder .cb-level-ability > span strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.character-builder .cb-level-ability .cb-bonus-stepper { display: grid; grid-template-columns: 28px 32px 28px; gap: 2px; align-items: center; text-align: center; }
+.character-builder .cb-level-decision label img { width: 34px; height: 34px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-level-gives .cb-gives-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.character-builder .cb-level-up-choices .cb-panel-footer { margin: 0; padding: 10px 24px; border-top: 1px solid rgba(255,255,255,.1); }
+.character-builder .cb-level-up-choices .cb-panel-footer button { width: auto; }
+.character-builder .cb-level-progression .cb-summary-card { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+
+/* A step with a list and its text fills the window: only those two panes scroll. In a very low window the step scrolls too. */
+.character-builder .cb-level-up-panel.cb-level-fit { display: flex; flex-direction: column; height: 100%; min-height: 520px; padding-block: 18px 14px; }
+.character-builder .cb-level-fit > * { flex: 0 0 auto; }
+.character-builder .cb-level-fit > .cb-section-heading { margin-bottom: 12px; }
+.character-builder .cb-level-fit > .cb-summary-card { margin: 0 0 10px; }
+.character-builder .cb-level-fit > .cb-level-browser { flex: 1 1 0; height: auto; min-height: 240px; margin: 6px 0; }
+.character-builder .cb-level-fit > .cb-multiclass-section { display: flex; flex: 1 0 auto; flex-direction: column; }
+.character-builder .cb-level-fit > :is(.cb-notice, .cb-next-hint) { margin: 6px 0 0; }
+.character-builder .cb-level-browser-detail > * { flex: 0 0 auto; margin-block: 0; }
+.character-builder .cb-level-browser-detail .cb-gives-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* A known spell of another source stays available, with its origin. */
+.character-builder .cb-spell-choice-preview small:has(.cb-known-note),
+.character-builder .cb-spell-choice-card.duplicate-disabled .cb-spell-choice-preview small { overflow: visible; white-space: normal; }
+.character-builder .cb-known-note { color: var(--cb-gold); font-style: normal; }
+
+/* Every optional cantrip swap, one row per reason. */
+.character-builder .cb-cantrip-swap { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; background: rgba(0,0,0,.14); }
+.character-builder .cb-cantrip-swap > header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.character-builder .cb-cantrip-swap > header strong { color: var(--cb-gold); }
+.character-builder .cb-cantrip-swap > header small { opacity: .75; }
+.character-builder .cb-invocation-retarget {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 3fr) minmax(220px, 2fr);
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid rgba(209,176,107,.4);
+  border-radius: 6px;
+  background: rgba(209,176,107,.06);
+}
+.character-builder .cb-invocation-retarget[hidden] { display: none; }
+.character-builder .cb-invocation-retarget.invalid { border-color: #c98f4e; }
+.character-builder .cb-invocation-retarget img { width: 36px; height: 36px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-invocation-retarget :is(strong, small) { display: block; }
+.character-builder .cb-invocation-retarget small { opacity: .8; }
+.character-builder .cb-invocation-retarget .cb-notice { grid-column: 1 / -1; margin: 0; }
+.character-builder .cb-level-progression .cb-identity-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+.character-builder .cb-level-progression .cb-identity-options > :is(legend, p) { grid-column: 1 / -1; }
+
+.character-builder .cb-spellcasting-rules { margin: 9px 0; }
+.character-builder .cb-spellcasting-rules > summary { color: var(--cb-gold); font-weight: 700; cursor: pointer; }
+.character-builder .cb-spellcasting-rule { display: grid; grid-template-columns: 26px minmax(70px, 1fr) minmax(0, 2.4fr); gap: 8px; align-items: center; margin: 5px 0; }
+.character-builder .cb-spellcasting-rule img { width: 26px; height: 26px; border: 0; border-radius: 4px; }
+.character-builder .cb-spellcasting-rule select { width: 100%; }
+
+/* 0.12.3 — prepared spells on Level Up */
+.character-builder .cb-preparation-option { display: contents; }
+.character-builder .cb-preparation-empty { display: none; }
+.character-builder .cb-open-places {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(219,177,76,.7);
+  border-radius: 6px;
+  background: rgba(219,177,76,.12);
+  color: #f4dfad;
+}
+.character-builder .cb-open-places[hidden] { display: none; }
+.character-builder .cb-open-places > i { color: var(--cb-gold); }
+.character-builder .cb-open-places > span { flex: 1; }
+.character-builder .cb-open-places > button { flex: 0 0 auto; width: auto; min-height: 32px; padding: 4px 14px; }
+
+/* Level Up: the steps of the menu, Hit Points and the two choice screens. */
+.character-builder .cb-off-screen { display: none; }
+.character-builder button.cb-level-up-step { width: 100%; height: auto; margin: 0; font: inherit; text-align: left; cursor: pointer; }
+.character-builder button.cb-level-up-step:hover { background: rgba(255,255,255,.07); }
+.character-builder .cb-level-up-step.nested { margin-left: 18px; width: calc(100% - 18px); border-left: 2px solid rgba(209,176,107,.4); }
+.character-builder .cb-level-hp { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; padding: 0 12px 12px; border: 1px solid var(--cb-border); border-radius: 6px; background: rgba(209,176,107,.05); }
+.character-builder .cb-level-hp > header { flex: 0 0 calc(100% + 24px); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -12px; padding: 7px 12px; border-bottom: 1px solid var(--cb-border); background: rgba(23,23,26,.98); border-radius: 6px 6px 0 0; }
+.character-builder .cb-level-hp > header i { color: var(--cb-gold); font-size: 19px; }
+.character-builder .cb-level-hp > header .cb-block-title { align-items: center; }
+.character-builder .cb-level-hp > header .cb-block-title > div { display: flex; align-items: baseline; gap: 14px; }
+.character-builder .cb-level-hp > header p { margin: 0; }
+.character-builder .cb-level-hp > header > strong { flex: none; color: var(--cb-gold); }
+.character-builder .cb-level-hp.complete { border-color: rgba(98,185,121,.6); }
+.character-builder .cb-level-hp.complete > header > strong, .character-builder .cb-level-hp.complete > header > strong i { color: #8fd99f; }
+.character-builder .cb-level-hp > button { flex: 1 1 210px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: center; height: auto; margin: 0; padding: 7px 11px; text-align: left; line-height: 1.25; white-space: normal; }
+.character-builder .cb-level-hp > button.selected { border-color: var(--cb-gold); background: rgba(209,176,107,.16); }
+.character-builder .cb-level-hp > button i { color: var(--cb-gold); font-size: 19px; }
+.character-builder .cb-level-hp > button :is(strong, small) { display: block; }
+.character-builder .cb-level-hp > button small { opacity: .75; font-size: 13px; }
+.character-builder .cb-level-hp > .hint { flex-basis: 100%; margin: 0; }
+.character-builder .cb-level-detail-header { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 10px; }
+.character-builder .cb-level-detail-header img { width: 52px; height: 52px; border: 0; border-radius: 6px; object-fit: cover; }
+.character-builder .cb-level-detail-header h2 { margin: 0 0 3px; border: 0; }
+.character-builder .cb-level-detail-header nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.character-builder .cb-level-detail-header nav button { width: auto; margin: 0; }
+.character-builder .cb-level-pending > .cb-features-source { display: none; }
+.character-builder .cb-choice-search > select { width: auto; max-width: 130px; margin: 0; }
+.character-builder .cb-choice-search > select[hidden], .character-builder .cb-next-hint[hidden], .character-builder [data-land-gain][hidden],
+.character-builder .cb-invocation-detail-card [hidden] { display: none; }
+.character-builder .cb-level-up-step { border-top: 0; border-right: 0; border-bottom: 0; }
+
+/* What an option asks, right below that option. */
+.character-builder .cb-asks { margin: 10px 0 2px 5px; padding: 4px 0 2px 14px; border-left: 2px solid var(--cb-gold); }
+.character-builder .cb-asks[hidden] { display: none; }
+.character-builder .cb-asks > h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 7px; border: 0; color: inherit; font-size: 14px; }
+.character-builder .cb-asks > h4 img { width: 22px; height: 22px; border: 0; border-radius: 3px; object-fit: cover; }
+.character-builder .cb-asks .cb-notice { margin: 7px 0 0; }
+.character-builder .cb-asks .cb-notice[hidden] { display: none; }
+
+/* The Invocations that the character already has. */
+.character-builder .cb-owned-invocations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.character-builder .cb-owned-invocations > article { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 5px; background: rgba(255,255,255,.035); }
+.character-builder .cb-owned-invocations > article.leaving { border-color: var(--cb-gold); }
+.character-builder .cb-owned-invocations img { width: 36px; height: 36px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-owned-invocations .cb-text-button { color: inherit; font-weight: 700; text-align: left; text-decoration: none; white-space: normal; }
+.character-builder .cb-owned-invocations .cb-text-button:hover { text-decoration: underline; }
+.character-builder .cb-owned-invocations small { display: flex; gap: 6px; align-items: center; margin-top: 2px; font-size: 13px; opacity: .85; }
+.character-builder .cb-owned-invocations small img { width: 18px; height: 18px; border-radius: 3px; }
+.character-builder .cb-owned-invocations small.missing { color: #f0b36a; opacity: 1; }
+.character-builder .cb-owned-invocations em { color: var(--cb-gold); font-size: 13px; font-style: normal; }
+.character-builder .cb-owned-invocations [hidden] { display: none; }
+.character-builder .cb-owned-invocations > article > button { width: auto; height: auto; margin: 0; padding: 5px 10px; font-size: 13px; }
+
+/* Lists with a picture for each option. The field of the form stays behind the button. */
+.character-builder .cb-icon-source { display: none; }
+.character-builder .cb-icon-pick {
+  box-sizing: border-box;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--cb-border);
+  border-radius: 5px;
+  background: #17171a;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+}
+.character-builder .cb-icon-pick:hover:not(:disabled) { background: #222226; }
+.character-builder .cb-icon-pick img { flex: none; width: 30px; height: 30px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-icon-pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.character-builder .cb-icon-pick > span:first-child { padding-left: 6px; }
+.character-builder .cb-icon-pick > i { flex: none; margin: 0; font-size: 11px; opacity: .75; }
+.character-builder .cb-icon-pick.empty { border-color: var(--cb-gold); }
+.character-builder .cb-icon-pick.empty > span { opacity: .8; }
+.character-builder .cb-icon-pick:disabled { opacity: .5; }
+.character-builder .cb-icon-panel { position: fixed; inset: auto; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #b99a57; border-radius: 6px; background: #1b1b1f; color: inherit; box-shadow: 0 14px 34px rgba(0,0,0,.7); overflow: hidden; }
+.character-builder .cb-icon-panel:popover-open { display: flex; flex-direction: column; }
+.character-builder .cb-icon-panel > input { flex: none; width: auto; height: 34px; margin: 8px; padding: 0 10px; }
+.character-builder .cb-icon-rows { min-height: 0; padding: 8px; overflow-y: auto; }
+.character-builder .cb-icon-panel > input + .cb-icon-rows { padding-top: 0; }
+.character-builder .cb-icon-rows h4 { margin: 8px 0 5px; border: 0; color: var(--cb-gold); font-size: 13px; }
+.character-builder .cb-icon-rows > section:first-child > h4:first-child { margin-top: 2px; }
+.character-builder .cb-icon-rows p { margin: 6px; opacity: .75; }
+.character-builder .cb-icon-rows [hidden] { display: none; }
+.character-builder .cb-icon-rows .cb-level-option { min-height: 42px; margin-bottom: 4px; }
+.character-builder .cb-icon-rows .cb-level-option.plain { grid-template-columns: minmax(0, 1fr) auto; min-height: 34px; }
+.character-builder .cb-icon-rows .cb-level-option img { width: 32px; height: 32px; }
+.character-builder .cb-icon-rows .cb-level-option:disabled { cursor: default; opacity: 1; }
+.character-builder .cb-icon-rows .cb-level-option.blocked > i { opacity: .55; }
+
+/* A list of which the player picks N, shown as N lists. */
+.character-builder [data-pick-places] > .cb-spell-groups,
+.character-builder [data-pick-places] > .cb-inline-heading > input[type="search"] { display: none; }
+
+/* The one button of a stage in Character Creation. */
+.character-builder .cb-next-step { grid-template-columns: minmax(250px, 1fr); }
+.character-builder .cb-choice-section[hidden] { display: none; }
+.character-builder .cb-spell-option.duplicate-disabled .cb-spell-details small,
+.character-builder .cb-spell-details small:has(.cb-known-note) { overflow: visible; white-space: normal; }

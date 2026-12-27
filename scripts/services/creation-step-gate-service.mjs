@@ -1,4 +1,5 @@
 import { CreationEditService } from "./creation-edit-service.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
 
 /**
  * Character Creation navigation is deliberately split into two concerns:
@@ -9,7 +10,9 @@ export class CreationStepGateService {
   static ORDER = Object.freeze([
     "abilitiesBackground",
     "species",
+    "originFeatures",
     "class",
+    "classFeatures",
     "spells",
     "equipment",
     "review"
@@ -18,23 +21,29 @@ export class CreationStepGateService {
   static LABELS = Object.freeze({
     abilitiesBackground: "Ability Scores & Background",
     species: "Species",
+    originFeatures: "Origin Features",
     class: "Class",
+    classFeatures: "Class Features",
     spells: "Spell Selection",
     equipment: "Starting Equipment",
     review: "Review"
   });
 
+  /** Stages that belong to the one above them. */
+  static NESTED = Object.freeze(new Set(["originFeatures", "classFeatures"]));
+
   static completion(draft, state = {}) {
     const editing = CreationEditService.editingStages(state);
-    const background = draft?.items?.some?.(item => item.type === "background") ?? false;
-    const species = draft?.items?.some?.(item => item.type === "race") ?? false;
-    const characterClass = draft?.items?.some?.(item => item.type === "class") ?? false;
+    const classFeatures = CreationPlanService.classApplied(draft, state);
     const complete = {
-      abilitiesBackground: Boolean(background && state.abilitiesSaved && !editing.abilitiesBackground),
-      species: Boolean(species && !editing.species),
-      class: Boolean(characterClass && !editing.class),
-      spells: Boolean(state.spellAccessSaved && !editing.spells),
-      equipment: Boolean(state.equipmentSaved && !editing.equipment)
+      abilitiesBackground: Boolean(state.abilitiesSaved && CreationPlanService.uuid(state, "background")),
+      species: Boolean(state.speciesSaved && CreationPlanService.uuid(state, "species")),
+      originFeatures: CreationPlanService.originApplied(draft, state),
+      class: Boolean(state.classSaved && CreationPlanService.uuid(state, "class")),
+      classFeatures,
+      // Both work on what the class put on the draft, so they wait for it.
+      spells: Boolean(classFeatures && state.spellAccessSaved && !editing.spells),
+      equipment: Boolean(classFeatures && state.equipmentSaved && !editing.equipment)
     };
     // Review is the final actionable stage, not a completed choice of its own.
     // It becomes Current once every preceding required stage is complete.
@@ -72,6 +81,7 @@ export class CreationStepGateService {
       return {
         id,
         label: this.LABELS[id] ?? id,
+        nested: this.NESTED.has(id),
         complete: status === "complete",
         current: status === "current",
         browseOnly: status === "browseOnly",
@@ -88,13 +98,6 @@ export class CreationStepGateService {
     if (!missing.length) return "";
     const labels = missing.map(required => this.LABELS[required] ?? required);
     return `Complete ${this.#join(labels)} before making selections in ${this.LABELS[this.normalize(step)] ?? "this step"}. You can still browse and inspect its options.`;
-  }
-
-  static dependentStages(stage) {
-    const normalized = this.normalize(stage);
-    const index = this.ORDER.indexOf(normalized);
-    if (index < 0) return [];
-    return this.ORDER.slice(index + 1).filter(id => id !== "review");
   }
 
   static normalize(step) {

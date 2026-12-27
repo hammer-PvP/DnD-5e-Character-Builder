@@ -2,14 +2,20 @@ import { classListOptions } from "./warcraft-content-compatibility.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
-import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
+import { MODULE_ID } from "../constants.mjs";
+import { knownSpellNotes } from "../utils/spell-source.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
+import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitlement-service.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { AdvancementService } from "./advancement-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
+
+const sourceUuid = item => item?.getFlag?.("dnd5e", "sourceId") ?? item?._stats?.compendiumSource ?? null;
 
 /**
  * Populates native Spell Items during creation. Spell Items, slots, and casting
@@ -38,9 +44,18 @@ export class SpellAccessService {
       };
     }
 
-    const pool = (await this.#classSpellPool(identifier, registry, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
+    let pool;
+    try {
+      pool = (await this.#classSpellPool(identifier, registry, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
+    } catch (error) {
+      return { ...this.#emptyContext(`${cls.name} casts spells, but no enabled source provides its spell list. ${error.message}`),
+        className: cls.name, classIdentifier: identifier, model, noSpellcasting: false, listMissing: true };
+    }
     const classLevel = Number(cls.system.levels ?? 1);
-    const maximumSpellLevel = this.#maximumSpellLevel(progression, classLevel);
+    const maximumSpellLevel = this.#maximumSpellLevel(progression, classLevel, draft);
+    const nativeAvailableLevels = AdditionalNativeSpellProgressionService.isAdditionalRegistered(progression)
+      ? new Set(AdditionalNativeSpellProgressionService.availableSpellLevels(progression, classLevel, draft))
+      : null;
     // ScaleValue is the base class entitlement. Selected features that add to
     // the derived cantrips-known scale are projected separately and never
     // subtracted from the raw class progression.
@@ -52,24 +67,25 @@ export class SpellAccessService {
     const knownCantrips=CantripAcquisitionService.known(draft,cls,{exclude:item=>Boolean(item.getFlag?.(MODULE_ID,"classSpellAccess"))});
 
     const maxPrepared = this.#scaleValue(cls, classLevel, { identifier: "max-prepared" });
-    const initialPreparedCount = model === "fullList" && identifier === "ranger" ? maxPrepared : 0;
+    const initialPreparedCount = ["fullList", "spellbook"].includes(model) ? maxPrepared : 0;
     const spellCount = model === "spellbook" ? (classLevel === 1 ? 6 : 2)
       : model === "limited" ? maxPrepared : 0;
 
     const cantrips = registry.preferOptions(pool.filter(option => Number(option.system?.level ?? -1) === 0));
     const leveled = registry.preferOptions(pool.filter(option => {
       const level = Number(option.system?.level ?? -1);
-      return level >= 1 && level <= maximumSpellLevel;
+      return level >= 1 && level <= maximumSpellLevel
+        && (!nativeAvailableLevels || nativeAvailableLevels.has(level));
     }));
 
     const selectedCantrips = new Set(saved.classIdentifier === identifier ? saved.cantrips ?? [] : []);
-    const savedAdditionalCantrips = saved.classIdentifier === identifier ? (saved.additionalCantrips ?? {}) : {};
     const selectedSpells = new Set(saved.classIdentifier === identifier ? saved.spells ?? [] : []);
-    const alwaysPreparedIdentifiers = identifier === "ranger" && model === "fullList"
+    const alwaysPreparedIdentifiers = model === "fullList"
       ? await this.#alwaysPreparedClassSpellIdentifiers(draft, cls)
       : new Set();
     const selectedPreparedSpells = new Set((saved.classIdentifier === identifier ? saved.preparedSpells ?? [] : [])
       .filter(spellIdentifier => !alwaysPreparedIdentifiers.has(String(spellIdentifier))));
+    const notes = knownSpellNotes(draft, { exclude: item => Boolean(item.getFlag?.(MODULE_ID, "classSpellAccess")) });
     const decorate = (option, selected, { disabled = false, disabledReason = "" } = {}) => {
       const level = Number(option.system?.level ?? 0);
       return {
@@ -77,49 +93,51 @@ export class SpellAccessService {
         selected: !disabled && selected.has(option.identifier),
         disabled: Boolean(disabled || option.disabled),
         disabledReason: disabledReason || option.disabledReason || "",
+        knownNote: notes.get(option.identifier) ?? "",
         level,
         levelLabel: level === 0 ? "Cantrip" : `Level ${level}`
       };
     };
 
-    const cantripOptions = cantrips.map(option => decorate(option, selectedCantrips, {
-      disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
-    }));
+    // Chosen in Class Features, below the feature that gives them.
+    const tomeItem = identifier === "warlock" ? PactOfTheTomeService.findInvocation(draft) : null;
+    const chosenBefore = new Map([
+      ...additionalCantripGrants.flatMap(grant => CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips").map(row => [row, grant.featureName])),
+      ...tomeItem ? ["cantrips", "rituals"].flatMap(kind => CreationPlanService.featureSpells(state, sourceUuid(tomeItem), kind)).map(row => [row, tomeItem.name]) : []
+    ]);
+    const elsewhere = option => chosenBefore.has(option.identifier) ? `Already chosen with ${chosenBefore.get(option.identifier)}` : "";
+    const cantripOptions = cantrips.map(option => {
+      const disabledReason = elsewhere(option) || (knownCantrips.has(option.identifier) ? notes.get(option.identifier) ?? "Already known." : "");
+      return decorate(option, selectedCantrips, { disabled: Boolean(disabledReason), disabledReason });
+    });
     const additionalCantripSections = additionalCantripGrants.map(grant => {
-      const legacyMagician = grant.category === "primal-order-magician" ? (saved.magicianCantrip ?? []) : [];
-      const selected = new Set(savedAdditionalCantrips[grant.key] ?? legacyMagician);
+      const selected = new Set(CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips"));
       const options = cantrips.map(option => decorate(option, selected, {
-        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?"Already known.":""
+        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
       }));
       return {
         ...grant,
-        title: grant.featureName,
-        note: `Choose ${grant.count === 1 ? "one" : grant.count} additional ${cls.name} cantrip${grant.count === 1 ? "" : "s"} granted by ${grant.featureName}. This is stored as a separate feature-owned acquisition.`,
-        selectedCount: options.filter(option=>option.selected).length,
-        groups: registry.groupOptions(options),
-        filterTarget: `#cb-additional-cantrip-options-${grant.key}`
+        groups: registry.groupOptions(options)
       };
     });
-    const spellSelectionState = initialPreparedCount > 0 ? selectedPreparedSpells : selectedSpells;
+    const spellSelectionState = model === "fullList" ? selectedPreparedSpells : selectedSpells;
     const spellOptions = leveled.map(option => {
-      const alwaysPrepared = initialPreparedCount > 0 && alwaysPreparedIdentifiers.has(String(option.identifier));
-      return decorate(option, spellSelectionState, {
-        disabled: alwaysPrepared,
-        disabledReason: alwaysPrepared
-          ? "Always Prepared by a Ranger class feature; this spell does not consume one of your ordinary prepared-spell choices."
-          : ""
-      });
+      const alwaysPrepared = alwaysPreparedIdentifiers.has(String(option.identifier));
+      const disabledReason = alwaysPrepared
+        ? `Always Prepared by a ${cls.name} class feature; this spell does not consume one of your ordinary prepared-spell choices.`
+        : elsewhere(option);
+      return decorate(option, spellSelectionState, { disabled: Boolean(disabledReason), disabledReason });
     });
-    const automaticSpells = model === "fullList" ? spellOptions : [];
+    // A spellbook class prepares from the spells that it just wrote in the book.
+    const preparedOptions = model === "spellbook"
+      ? leveled.filter(option => selectedSpells.has(option.identifier)).map(option => decorate(option, selectedPreparedSpells))
+      : spellOptions;
+    const rules = this.#rules(cls, { model, listCount: leveled.length, count: model === "limited" ? spellCount : initialPreparedCount, spellCount });
     const pactOfTheTome = identifier === "warlock"
       ? await PactOfTheTomeService.buildContext(draft, registry, {
         mode: "acquisition",
-        selectedCantrips: saved.pactOfTheTomeCantrips ?? [],
-        selectedRituals: saved.pactOfTheTomeRituals ?? [],
-        pendingPreparedIdentifiers: [
-          ...(saved.cantrips ?? []),
-          ...(saved.spells ?? [])
-        ],
+        selectedCantrips: tomeItem ? CreationPlanService.featureSpells(state, sourceUuid(tomeItem), "cantrips") : [],
+        selectedRituals: tomeItem ? CreationPlanService.featureSpells(state, sourceUuid(tomeItem), "rituals") : [],
         transactionId: `creation:${draft.id}`,
         classItem: cls
       })
@@ -131,11 +149,6 @@ export class SpellAccessService {
       classIdentifier: identifier,
       progression,
       model,
-      modelLabel: {
-        fullList: "Full Class List",
-        limited: "Limited Class Selection",
-        spellbook: "Spellbook"
-      }[model] ?? model,
       maximumSpellLevel,
       cantripCount,
       additionalCantripCount: additionalCantripGrants.reduce((sum, grant) => sum + grant.count, 0),
@@ -144,19 +157,45 @@ export class SpellAccessService {
       initialPreparedCount,
       selectedCantripCount: cantripOptions.filter(option=>option.selected).length,
       selectedSpellCount: selectedSpells.size,
-      selectedPreparedCount: selectedPreparedSpells.size,
+      selectedPreparedCount: preparedOptions.filter(option => option.selected).length,
       needsCantripChoice: cantripCount > 0,
-      needsAdditionalCantripChoice: additionalCantripSections.length > 0,
       needsSpellChoice: ["limited", "spellbook"].includes(model) && spellCount > 0,
       needsPreparedChoice: initialPreparedCount > 0,
       cantripGroups: registry.groupOptions(cantripOptions),
       spellGroups: registry.groupOptions(spellOptions),
-      automaticSpellGroups: registry.groupOptions(automaticSpells),
-      automaticSpellCount: automaticSpells.length,
+      preparedGroups: registry.groupOptions(preparedOptions),
+      alwaysPreparedCount: spellOptions.filter(option => option.disabled).length,
+      rules,
       saved: Boolean(state.spellAccessSaved && saved.classIdentifier === identifier),
       noSpellcasting: false,
-      pactOfTheTome,
-      note: this.#modelNote(model, cls.name, spellCount)
+      pactOfTheTome
+    };
+  }
+
+  /** The three rules that differ between classes, always shown in the same place. */
+  static #rules(cls, { model, listCount, count, spellCount }) {
+    const cadence = SpellPreparationCadenceService;
+    const access = {
+      fullList: [`The whole ${cls.name} list`, `${listCount} spells go to your sheet.`],
+      spellbook: [`${spellCount} spells in your spellbook`, "Only the spells in the book go to your sheet."],
+      limited: ["Only the spells you choose", "The rest of the list stays out of your sheet."]
+    }[model];
+    const change = {
+      [cadence.LONG_REST]: ["After a Long Rest", "You can change any of them."],
+      [cadence.LONG_REST_REPLACE_ONE]: ["After a Long Rest", "You can change one of them."],
+      [cadence.LEVEL_UP]: [`When you gain a ${cls.name} level`, "You can replace one of them."]
+    }[cadence.forClass(cls)];
+    const fallback = model === "limited" ? [`When you gain a ${cls.name} level`, "You can replace one of them."]
+      : ["See the class text", "The class data does not say when they change."];
+    return {
+      cards: [
+        { icon: "fa-book-open", label: "Spells on your sheet", value: access[0], detail: access[1] },
+        { icon: "fa-list-check", label: "Prepared now", value: `${count} spell${count === 1 ? "" : "s"}`, detail: "Cantrips and always prepared spells do not count." },
+        { icon: "fa-rotate", label: "When they change", value: (change ?? fallback)[0], detail: (change ?? fallback)[1] }
+      ],
+      // LIMITATION (D&D5e 6.1.2): no field says whether a class receives its whole
+      // list or when it changes prepared spells. SpellcastingRulesService explains the order.
+      assumed: SpellcastingRulesService.forClass(cls)?.source === "default"
     };
   }
 
@@ -182,12 +221,16 @@ export class SpellAccessService {
 
     await registry.load?.();
     const context = await this.buildContext(draft, registry);
+    if (context.listMissing) throw new Error(context.note);
     const selectedCantrips = [...new Set(formData.getAll("spellAccess.cantrips").map(String))];
-    const selectedAdditionalCantrips = this.#additionalCantripSelections(formData, context.additionalCantripSections ?? []);
+    const state = DraftManager.getBuildState(draft);
+    const selectedAdditionalCantrips = Object.fromEntries((context.additionalCantripSections ?? [])
+      .map(section => [section.key, CreationPlanService.featureSpells(state, section.sourceUuid, "cantrips")]));
     const selectedSpells = [...new Set(formData.getAll("spellAccess.spells").map(String))];
     const selectedPreparedSpells = [...new Set(formData.getAll("spellAccess.preparedSpells").map(String))];
-    const selectedTomeCantrips = [...new Set(formData.getAll("spellAccess.pactOfTheTome.cantrips").map(String))];
-    const selectedTomeRituals = [...new Set(formData.getAll("spellAccess.pactOfTheTome.rituals").map(String))];
+    const tomeUuid = sourceUuid(PactOfTheTomeService.findInvocation(draft));
+    const [selectedTomeCantrips, selectedTomeRituals] = context.pactOfTheTome?.active
+      ? ["cantrips", "rituals"].map(kind => CreationPlanService.featureSpells(state, tomeUuid, kind)) : [[], []];
 
     const validCantrips = new Map(context.cantripGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
     const validSpells = new Map(context.spellGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
@@ -203,7 +246,8 @@ export class SpellAccessService {
       this.#validateSelections(selectedSpells, context.spellCount, validSpells, "spell");
     }
     if (context.needsPreparedChoice) {
-      this.#validateSelections(selectedPreparedSpells, context.initialPreparedCount, validSpells, "prepared spell");
+      const preparable = model === "spellbook" ? new Map(selectedSpells.map(row => [row, validSpells.get(row)])) : validSpells;
+      this.#validateSelections(selectedPreparedSpells, context.initialPreparedCount, preparable, "prepared spell");
     }
 
     const documents = [];
@@ -235,7 +279,8 @@ export class SpellAccessService {
     } else {
       for (const selected of selectedSpells) documents.push({
         option: validSpells.get(selected),
-        prepared: model === "limited" ? 1 : 0,
+        prepared: model === "limited" || selectedPreparedSpells.includes(selected)
+          ? SpellPreparationPolicyService.PREPARED : SpellPreparationPolicyService.UNPREPARED,
         category: model
       });
     }
@@ -248,7 +293,7 @@ export class SpellAccessService {
       delete data._id;
       data.system ??= {};
       data.system.ability = cls.system.spellcasting?.ability ?? "";
-      data.system.method = progression === "pact" ? "pact" : "spell";
+      data.system.method = AdditionalNativeSpellProgressionService.spellMethod(progression);
       SpellPreparationPolicyService.applyToData(data, {
         explicitPrepared: entry.prepared,
         category: entry.category,
@@ -323,7 +368,7 @@ export class SpellAccessService {
         classItem: cls
       });
       if (!tomeContext.complete) {
-        throw new Error("Complete the Pact of the Tome Book of Shadows selections before confirming Spell Selection.");
+        throw new Error("Choose the spells of Pact of the Tome again in Class Features.");
       }
       tomeResult = await PactOfTheTomeService.apply(draft, registry, {
         mode: "acquisition",
@@ -379,11 +424,8 @@ export class SpellAccessService {
       spellAccess: {
         classIdentifier: identifier,
         cantrips: selectedCantrips,
-        additionalCantrips: selectedAdditionalCantrips,
         spells: model === "fullList" ? [...validSpells.keys()] : selectedSpells,
-        preparedSpells: model === "fullList" ? selectedPreparedSpells : [],
-        pactOfTheTomeCantrips: selectedTomeCantrips,
-        pactOfTheTomeRituals: selectedTomeRituals
+        preparedSpells: model === "limited" ? [] : selectedPreparedSpells
       },
       spellAccessSaved: true
     });
@@ -403,12 +445,19 @@ export class SpellAccessService {
     });
   }
 
-  static #additionalCantripSelections(formData, sections) {
-    const selected = {};
-    for (const section of sections ?? []) {
-      selected[section.key] = [...new Set(formData.getAll(section.fieldName).map(String))];
-    }
-    return selected;
+  /**
+   * What the features on this actor ask the player to choose from the spells of the class: the cantrip of an order,
+   * and the spells of Pact of the Tome. Class Features shows these questions below the feature.
+   */
+  static async featureSpells(actor, registry) {
+    const context = await this.buildContext(actor, registry);
+    const rows = (context.additionalCantripSections ?? []).map(section => ({ itemId: section.featureItemId, kind: "cantrips",
+      title: section.count === 1 ? "Cantrip" : "Cantrips", count: section.count, groups: section.groups }));
+    const { pactOfTheTome: tome } = context;
+    if (tome?.active) rows.push(
+      { itemId: tome.invocationItemId, kind: "cantrips", title: "Book of Shadows Cantrips", count: tome.cantripCount, groups: tome.cantripGroups },
+      { itemId: tome.invocationItemId, kind: "rituals", title: "Level 1 Ritual Spells", count: tome.ritualCount, groups: tome.ritualGroups });
+    return rows;
   }
 
   static async #alwaysPreparedClassSpellIdentifiers(draft, cls) {
@@ -428,7 +477,7 @@ export class SpellAccessService {
 
     // The feature Item can exist before its nested spell grant is materialized.
     // Read its native ItemGrant configuration as a second, source-driven guard
-    // so an Always Prepared spell can never consume a Ranger ordinary slot.
+    // so an Always Prepared spell can never consume an ordinary slot.
     for (const owner of draft.items) {
       if (owner?.type === "spell" || this.#classIdentifierForItem(owner, draft) !== classIdentifier) continue;
       for (const advancement of this.#advancementData(owner)) {
@@ -496,10 +545,9 @@ export class SpellAccessService {
   }
 
   static #modelFor(cls) {
-    const identifier = cls.system.identifier;
-    if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
-    if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
-    if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
+    const access = SpellcastingRulesService.forClass(cls)?.access;
+    if (access) return access;
+    if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return cls.system.spellcasting?.progression === "none" ? "none" : "limited";
   }
 
@@ -547,13 +595,13 @@ export class SpellAccessService {
     return Object.values(source).map(entry => entry.toObject ? entry.toObject() : foundry.utils.deepClone(entry));
   }
 
-  static #maximumSpellLevel(progression, level) {
+  static #maximumSpellLevel(progression, level, actor = null) {
     switch (progression) {
       case "full": return Math.min(9, Math.ceil(level / 2));
       case "half": return Math.min(5, Math.max(1, Math.floor((level + 3) / 4)));
       case "third": return Math.min(4, Math.max(1, Math.floor((level + 2) / 3)));
       case "pact": return Math.min(5, Math.ceil(level / 2));
-      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level);
+      default: return AdditionalNativeSpellProgressionService.maximumSpellLevel(progression, level, actor);
     }
   }
 
@@ -568,25 +616,11 @@ export class SpellAccessService {
     if (invalid) throw new Error(`The selected ${label} is not available from the prioritized class list.`);
   }
 
-  static #modelNote(model, className, spellCount) {
-    if (model === "fullList") {
-      if (String(className ?? "").trim().toLowerCase() === "ranger") {
-        return `${className} receives the full currently accessible class spell list. Choose the initial prepared list now; later preparation changes follow the Ranger's class timing.`;
-      }
-      return `${className} receives every currently accessible leveled spell on the Actor. Character Builder manages rule-authorized preparation windows.`;
-    }
-    if (model === "spellbook") {
-      return `Choose ${spellCount} starting spellbook spells. Unselected spells remain unavailable until learned later.`;
-    }
-    return `Choose the spells ${className} gains at this level. The native D&D5e sheet manages slots and casting.`;
-  }
-
   static #emptyContext(message) {
     return {
       className: "",
       classIdentifier: "",
       model: "none",
-      modelLabel: "No Spellcasting",
       maximumSpellLevel: 0,
       cantripCount: 0,
       additionalCantripCount: 0,
@@ -597,13 +631,13 @@ export class SpellAccessService {
       selectedSpellCount: 0,
       selectedPreparedCount: 0,
       needsCantripChoice: false,
-      needsAdditionalCantripChoice: false,
       needsSpellChoice: false,
       needsPreparedChoice: false,
       cantripGroups: [],
       spellGroups: [],
-      automaticSpellGroups: [],
-      automaticSpellCount: 0,
+      preparedGroups: [],
+      alwaysPreparedCount: 0,
+      rules: null,
       saved: false,
       noSpellcasting: true,
       note: message

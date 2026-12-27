@@ -26,6 +26,38 @@ export class ManagedAdvancementRegistry {
     { classIdentifier: "warlock", ownerIdentifier: "pact-of-the-tome", type: "ItemChoice", choiceType: "spell", handler: "pact-of-the-tome" }
   ]);
 
+  /**
+   * A class or subclass choice of spells, features or items that also opens an
+   * optional swap on later levels. The D&D5e window needs one page per level even
+   * when nothing is swapped, so CB shows it with its other choices.
+   * Recognized by the shape of the data, never by a class or a book.
+   */
+  static #nativeItemChoice(configuration, owner, type, workflow) {
+    if (workflow !== "levelUp" || !type.includes("itemchoice")
+      || !(["class", "subclass"].includes(owner?.type) || owner?.type === "feat" && owner.system?.type?.value === "class")
+      || !Object.values(configuration?.choices ?? {}).some(row => row?.replacement)) return null;
+    const { restriction } = configuration;
+    const closed = Array.from(configuration.pool ?? []).length > 0;
+    let supported = false;
+    if (configuration.type === "spell") {
+      supported = /^\d$/.test(String(restriction?.level ?? ""))
+        // More than one ability would be a second question.
+        && Array.from(configuration.spell?.ability ?? []).length <= 1
+        // Without a pool, only a feature that names its spell lists says what it offers.
+        && (closed || owner.type === "feat" && !this.#ownedElsewhere(owner) && Array.from(restriction?.list ?? []).length > 0);
+    } else if (!this.#ownedElsewhere(owner)) {
+      supported = configuration.type === "feat"
+        ? closed && configuration.allowDrops === false || Boolean(restriction?.type && restriction?.subtype)
+        : Boolean(configuration.type) && closed && configuration.allowDrops === false;
+    }
+    return supported ? { type: "ItemChoice", handler: "native-item-choice", workflow: "levelUp" } : null;
+  }
+
+  /** Features with a flow of their own, also while another class of the same character advances. */
+  static #ownedElsewhere(owner) {
+    return this.#rules.some(rule => rule.ownerIdentifier && rule.ownerIdentifier === owner?.system?.identifier);
+  }
+
   static descriptor(advancement, { classIdentifier = "", owner = null, workflow = "levelUp", actor = owner?.actor, grant = null } = {}) {
     const source = advancement?._source ?? advancement ?? {};
     const type = String(advancement?.constructor?.typeName
@@ -51,7 +83,8 @@ export class ManagedAdvancementRegistry {
       && (!rule.atLevel || Number(source.configuration?.choices?.[rule.atLevel]?.count) === 1 && source.configuration?.pool?.length > 0)
       && (!rule.workflow || rule.workflow === requestedWorkflow)
       && type.includes(String(rule.type).toLowerCase())
-    ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow });
+    ) ?? SubclassCantripReconciliationService.describe(advancement, { owner: sourceOwner, actor, grant, classIdentifier, workflow })
+      ?? this.#nativeItemChoice(source.configuration ?? advancement?.configuration, sourceOwner, type, requestedWorkflow);
   }
 
   static isManaged(advancement, context = {}) {

@@ -8,21 +8,36 @@ import { LevelUpService } from "../services/level-up-service.mjs";
 import { LevelUpDraftManager } from "../services/level-up-draft-manager.mjs";
 import { HitPointAdvancementService } from "../services/hit-point-advancement-service.mjs";
 import { LevelUpAdvancementService } from "../services/level-up-advancement-service.mjs";
+import { LevelUpChoiceReader, assertAnswered, storeAnswer } from "../services/level-up-choice-service.mjs";
+import { CreationPlanService } from "../services/creation-plan-service.mjs";
+import { abilityRows, invocationAsks, pendingView, progressionView } from "../utils/level-up-choice-view.mjs";
+import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
+import { captureForm, formSource, restoreForm, swapReason } from "../utils/level-up-form.mjs";
+import { isSpellQuestion, LevelUpStageService } from "../services/level-up-stage-service.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
 import { LevelUpCommitService } from "../services/level-up-commit-service.mjs";
 import { AdvancementChoiceAnnotationService } from "../services/advancement-choice-annotation-service.mjs";
 import { MetadataReconciliationService } from "../services/metadata-reconciliation-service.mjs";
+import { InvocationChoiceService } from "../services/invocation-choice-service.mjs";
+import { bindings as cantripInvocations, requirements as cantripRequirements } from "../services/invocation-targets.mjs";
 import { WarlockProjectedCantripService } from "../services/warlock-projected-cantrip-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { ProtectedTransactionDialogService } from "../services/protected-transaction-dialog-service.mjs";
 import { SourceFullDetailsApp } from "./source-full-details-app.mjs";
 import { AdvancementCompletionGateService } from "../services/advancement-completion-gate-service.mjs";
+import { bindSourceFeatChoices, refreshSourceFeatChoices } from "../utils/source-feat-choice-view.mjs";
 import { LevelUpFeatureService } from "../services/level-up-feature-service.mjs";
-import {
-  advancementName, itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites
-} from "../utils/advancement-utils.mjs";
+import { itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites } from "../utils/advancement-utils.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+const STEPS = Object.freeze([
+  { id: "class", label: "Class", icon: "fa-solid fa-shield-halved" },
+  { id: "advancements", label: "Class Progression", icon: "fa-solid fa-diagram-project" },
+  { id: "features", label: "Class Features", icon: "fa-solid fa-list-check", nested: true },
+  { id: "spells", label: "Spells", icon: "fa-solid fa-wand-magic-sparkles" },
+  { id: "review", label: "Review", icon: "fa-solid fa-clipboard-check" }
+]);
 
 export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   constructor(actor, options = {}) {
@@ -38,6 +53,13 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.metadataReconciled = false;
     this.warcraftPicks = new Map();
     this.multiclassPreview = null;
+    this.choiceReader = new LevelUpChoiceReader();
+    this.optionPreviews = new Map();
+    this.browserViews = new Map();
+    this.closedGroups = new Set();
+    this.listFilters = new Map();
+    /** What is marked in Class Features and Spells. It survives every render and going back. */
+    this.choiceForm = null;
   }
 
   static DEFAULT_OPTIONS = {
@@ -67,7 +89,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await HitPointAdvancementService.hydrateLockedRoll(this.actor, this.draft);
     await this.registry.load();
 
-    const state = LevelUpDraftManager.getState(this.draft);
+    const state = await this.#currentState();
     const hpRollLocked = Boolean(HitPointAdvancementService.lockedRoll(this.actor));
     const settings = LevelUpService.settings();
     const classes = LevelUpService.classItems(this.draft).map(item => ({
@@ -88,7 +110,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         items: group.items
           .filter(option => !ownedIdentifiers.has(option.identifier))
           .map(option => {
-            const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option.identifier);
+            const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option);
             return {
               ...option,
               variants: classVariants(option, this.registry),
@@ -117,32 +139,15 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ? await HitPointAdvancementService.methodAvailability(this.draft, this.registry)
       : HitPointAdvancementService.methods().map(method => ({ ...method, disabled: false }));
 
-    const rules = state.nativeComplete
-      ? await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry)
-      : null;
-    const subclassReview = state.subclassReviewRequired
-      ? await this.#subclassReviewContext(state)
-      : null;
+    const { progression, progressionError } = await this.#progressionContext(state);
+    const rules = state.nativeComplete ? await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry) : null;
+    const choices = state.step === "choices" ? await this.#choicesContext(state, rules) : null;
     const cls = state.selectedClassId ? this.draft.items.get(state.selectedClassId) : null;
     const warcraft = state.step === "advancements" && state.targetClassLevel === 3 && !state.nativeComplete
       ? await levelThreeIdentity(cls, state.selectedClassSourceUuid, this.registry, this.warcraftPicks.get(state.selectedClassId))
       : null;
     const review = this.#reviewContext(state);
-    const stepOrder = ["class", "hp", "advancements", "choices", "review"];
-    const activeIndex = Math.max(0, stepOrder.indexOf(state.step ?? "class"));
-    const steps = [
-      { id: "class", label: "Class", icon: "fa-solid fa-shield-halved" },
-      { id: "hp", label: "Hit Points", icon: "fa-solid fa-heart-pulse" },
-      { id: "advancements", label: "Class Progression", icon: "fa-solid fa-diagram-project" },
-      { id: "choices", label: "Spells & Features", icon: "fa-solid fa-wand-magic-sparkles" },
-      { id: "review", label: "Review", icon: "fa-solid fa-clipboard-check" }
-    ].map((step, index) => ({
-      ...step,
-      active: step.id === state.step,
-      complete: index < activeIndex || (step.id === "review" && state.commitReady),
-      locked: index > activeIndex
-    }));
-
+    const menu = this.#menu(state, choices?.screens ?? (state.step === "review" ? state.menu : progression?.screens), hpRollLocked);
     return {
       actor: {
         id: this.actor.id,
@@ -167,10 +172,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ? await fromUuid(state.selectedClassSourceUuid).catch(()=>null) : null),state),
       hpSummary: HitPointAdvancementService.summary(state.hpResult),
       rules,
+      progression, progressionError, choices,
+      progressionLeft: (progression?.left ?? 0) + (state.hpResult ? 0 : 1),
+      canReopen: Boolean(state.nativeComplete && CreationPlanService.record(this.draft, "levelUpBase")),
       warcraft,
-      subclassReview,
       review,
-      steps,
+      ...menu,
       isGM: game.user.isGM,
       busy: this.busy,
       commitDialog: this.commitDialog,
@@ -178,8 +185,178 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
+  #identity(state) {
+    return state.multiclass ? state.selectedWarcraftIdentity : this.warcraftPicks.get(state.selectedClassId) ?? null;
+  }
+
+  /** A draft of an earlier version may be on a screen that no longer exists. */
+  async #currentState() {
+    const state = LevelUpDraftManager.getState(this.draft);
+    const step = state.step === "hp" ? "advancements" : state.step === "advancements" && state.nativeComplete ? "choices" : state.step;
+    if (step !== state.step) await LevelUpDraftManager.setState(this.draft, { step });
+    this.choiceForm ??= state.choiceForm?.length ? new Map(state.choiceForm) : null;
+    return LevelUpDraftManager.getState(this.draft);
+  }
+
+  /** Only the steps that this level has. A finished one can be opened again. */
+  #menu(state, screens, hpRollLocked) {
+    const active = state.step === "choices" ? state.screen ?? "features" : state.step ?? "class";
+    const rows = STEPS.filter(step => !LevelUpStageService.SCREENS.includes(step.id) || screens?.[step.id] || step.id === active);
+    const index = Math.max(0, rows.findIndex(step => step.id === active));
+    const canReopen = Boolean(state.nativeComplete && CreationPlanService.record(this.draft, "levelUpBase"));
+    const reopens = step => step.id === "class" ? !state.nativeComplete && !hpRollLocked : canReopen;
+    const steps = rows.map((step, position) => ({ ...step, active: position === index,
+      complete: position < index || step.id === "review" && Boolean(state.commitReady),
+      locked: position > index, reopen: position < index && reopens(step) }));
+    return { steps, canReopen, nextStep: rows[index + 1]?.label ?? "Review", previousStep: rows[index - 1] ?? null,
+      kicker: rows[index].nested ? "Class Progression" : `Step ${rows.slice(0, index + 1).filter(step => !step.nested).length}` };
+  }
+
+  /** The questions of Class Progression. A source that cannot be read does not lock the player out. */
+  async #progressionContext(state) {
+    if (state.step !== "advancements" || state.nativeComplete) return {};
+    try {
+      const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
+      return { progression: reading ? await progressionView(reading, this.registry, this.optionPreviews, Number(state.targetClassLevel)) : null };
+    } catch (error) {
+      console.error(`${MODULE_ID} | The choices of this level could not be read.`, error);
+      return { progressionError: error.message };
+    }
+  }
+
+  /** The Invocations selected on the screen that bring choices of their own. */
+  #invocationPicks(rules) {
+    const { slots = [], replacement } = rules?.invocations ?? {};
+    const asking = new Set([...slots, replacement].flatMap(row => row?.levelGroups ?? []).flatMap(group => group.items)
+      .filter(option => option.asks).map(option => option.uuid));
+    const picks = slots.map((slot, index) => ({ slot: String(index), uuid: this.#marked(`levelUp.invocation.${index}.uuid`) }));
+    if (this.#marked("levelUp.replaceInvocation.remove")) picks.push({ slot: "replacement", uuid: this.#marked("levelUp.replaceInvocation.add") });
+    return picks.filter(pick => asking.has(pick.uuid));
+  }
+
+  #marked(name) {
+    return this.choiceForm?.get(name)?.[0] ?? "";
+  }
+
+  /** The questions that D&D5e asks at this point, for the two screens that share them. */
+  async #pendingQuestions(state, rules) {
+    const own = await this.choiceReader.features(this.draft, this.registry, state);
+    const invocations = await this.choiceReader.invocations(this.draft, this.registry, state, this.#invocationPicks(rules));
+    return [...own?.questions ?? [], ...invocations];
+  }
+
+  /** Class Features and Spells: which of them this level has, and what each one shows. */
+  async #screensOf(state, rules) {
+    const questions = await this.#pendingQuestions(state, rules);
+    const views = LevelUpStageService.views(rules);
+    const chosen = new Set([...CreationPlanService.answers(state).values()].flat());
+    const gained = LevelUpStageService.gainedSpells(this.draft, CreationPlanService.record(this.draft, "levelUpBase"), chosen);
+    return { questions, native: views.native, gained, screens: {
+      features: views.features || questions.some(question => !isSpellQuestion(question)),
+      spells: views.spells || questions.some(isSpellQuestion) || gained.length > 0
+    } };
+  }
+
+  async #choicesContext(state, rules) {
+    const { questions, native, gained, screens } = await this.#screensOf(state, rules);
+    const screen = state.screen ?? (screens.features ? "features" : "spells");
+    const spells = questions.filter(isSpellQuestion);
+    const shown = screen === "spells" ? spells : questions.filter(question => !isSpellQuestion(question));
+    // What an Invocation asks is below that Invocation, and not among the other choices.
+    const slots = [...(rules.invocations.slots ?? []).keys(), "replacement"];
+    const asks = {};
+    for (const slot of slots) asks[slot] = await invocationAsks(shown, InvocationChoiceService.place(slot));
+    const pending = { ...await pendingView(shown.filter(question => !slots.some(slot => question.key.startsWith(InvocationChoiceService.place(slot))))),
+      left: shown.filter(question => !question.complete).length };
+    for (const group of pending.groups) group.closed = this.closedGroups.has(group.id);
+    const cls = this.draft.items.get(state.selectedClassId);
+    // Class Features stays in the menu once its choices are on the draft.
+    if (state.featuresApplied && state.menu?.features) screens.features = true;
+    return { screen, screens, native, gained, asks,
+      next: screen === "features" ? [...new Set(spells.map(question => question.owners.at(-1).name))].join(", ") : "",
+      pending: { ...pending, img: cls?.img, name: cls ? `${cls.name} ${state.targetClassLevel}` : state.selectedClassName } };
+  }
+
+  #bindChoices(root) {
+    for (const control of root.querySelectorAll("select[data-choice-key], input[data-choice-key]")) {
+      control.addEventListener("change", () => this.#storeChoice(control));
+    }
+    for (const group of root.querySelectorAll("details[data-choice-group]")) {
+      group.addEventListener("toggle", () => this.closedGroups[group.open ? "delete" : "add"](group.dataset.choiceGroup));
+    }
+    for (const browser of root.querySelectorAll("[data-level-browser]")) {
+      const key = browser.dataset.levelBrowser;
+      const rows = browser.querySelector(".cb-level-browser-rows");
+      const search = browser.querySelector("[data-choice-search]");
+      const saved = this.browserViews.get(key);
+      if (saved?.query) {
+        search.value = saved.query;
+        search.dispatchEvent(new Event("input"));
+      }
+      if (saved) rows.scrollTop = saved.scroll;
+      const remember = () => this.browserViews.set(key, { query: search.value, scroll: rows.scrollTop });
+      rows.addEventListener("scroll", remember, { passive: true });
+      search.addEventListener("input", remember);
+    }
+    // Every answer renders the screen again: keep the place where the player is.
+    const step = root.querySelector("[data-level-step]")?.dataset.levelStep ?? "";
+    for (const selector of [".cb-level-up-main", ".cb-level-up-choices-scroll", ".cb-level-browser-detail"]) {
+      const pane = root.querySelector(selector);
+      if (!pane) continue;
+      const key = `${step}|${selector}`;
+      pane.scrollTop = this.paneScroll?.get(key) ?? 0;
+      pane.addEventListener("scroll", () => (this.paneScroll ??= new Map()).set(key, pane.scrollTop), { passive: true });
+    }
+    if (this.pendingFocus) {
+      const { key, index } = this.pendingFocus;
+      this.pendingFocus = null;
+      focusField([...root.querySelectorAll("select[data-choice-key]")].find(row => row.dataset.choiceKey === key && row.dataset.index === index));
+    }
+  }
+
+  /** One dropdown, checkbox or card changed. The answer is saved, and the questions are read again. */
+  async #storeChoice(control) {
+    if (this.busy) return this.render({ force: true });
+    const { choiceKey: key, index } = control.dataset;
+    const controls = [...this.element.querySelectorAll("[data-choice-key]")].filter(row => row.dataset.choiceKey === key);
+    const selected = controls.filter(row => !["checkbox", "radio"].includes(row.type) || row.checked).map(row => row.value).filter(Boolean);
+    this.pendingFocus = control.matches("select") ? { key, index } : null;
+    this.#rememberForm();
+    await storeAnswer(this.draft, key, selected);
+    this.render({ force: true });
+  }
+
+  async #currentQuestion(key) {
+    const state = LevelUpDraftManager.getState(this.draft);
+    const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
+    return reading?.questions.find(question => question.key === key) ?? null;
+  }
+
+  /** A card shows its text. It is also chosen, unless something blocks it. */
+  async #pickOption(key, value) {
+    const question = await this.#currentQuestion(key);
+    const option = question?.options.find(row => row.value === value);
+    if (!option) return;
+    if (this.optionPreviews.get(key) !== value) this.paneScroll?.delete("advancements|.cb-level-browser-detail");
+    this.optionPreviews.set(key, value);
+    if (!option.reason && !question.selected.includes(value)) await storeAnswer(this.draft, key, [value]);
+    this.render({ force: true });
+  }
+
+  async #abilityPoint(key, ability, delta) {
+    const question = await this.#currentQuestion(key);
+    const row = question && abilityRows(question).find(entry => entry.key === ability);
+    if (!row || !(delta > 0 ? row.canAdd : row.canRemove)) return;
+    const selected = [...question.selected];
+    if (delta > 0) selected.push(ability);
+    else selected.splice(selected.lastIndexOf(ability), 1);
+    await storeAnswer(this.draft, key, selected);
+    this.render({ force: true });
+  }
+
   _onRender() {
     const root = this.element;
+    bindIconPickers(root);
     const list = root.querySelector(".cb-multiclass-list");
     if (list) {
       const main = root.querySelector(".cb-level-up-main");
@@ -220,28 +397,58 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     root.querySelectorAll("[data-action]").forEach(element => {
       element.addEventListener("click", event => this.#onAction(event));
     });
-    root.querySelectorAll('[name^="levelUp.invocation."], [name^="levelUp.replaceInvocation."]').forEach(input => {
+    root.querySelectorAll('[name^="levelUp.invocation."], [name^="levelUp.replaceInvocation."], [name^="levelUp.invocationTarget."]').forEach(input => {
+      const asked = this.#asks(input);
       input.addEventListener("change", () => {
         this.#clearInvalidInvocationDependents(input);
         this.#refreshSpellSelectionState();
+        // An Invocation with choices of its own shows them on the same screens.
+        if (asked || this.#asks(input) || /^levelUp\.replaceInvocation\.remove$/.test(input.name) && this.#asks(root.querySelector('[name="levelUp.replaceInvocation.add"]'))) {
+          this.#rememberForm();
+          this.render({ force: true });
+        }
       });
     });
-    root.querySelectorAll("[data-spell-selection-control], [data-managed-selection-control]").forEach(input => {
-      input.addEventListener("change", () => this.#refreshSpellSelectionState());
+    root.querySelectorAll("[data-spell-selection-control], [data-managed-selection-control], [data-prepare-control]").forEach(input => {
+      input.addEventListener("change", () => {
+        if (input.dataset.linked && !input.checked) this.#releaseCantrip(input.value);
+        this.#refreshSpellSelectionState();
+      });
     });
     root.querySelectorAll("[data-filter-target]").forEach(input => {
       input.addEventListener("input", event => this.#filterSpellOptions(event));
     });
-    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
+    root.querySelectorAll('[name^="levelUp.replaceSpell."], [name^="levelUp.replaceCantrip."], [name^="levelUp.replaceMetamagic."], [name^="levelUp.featureReplace."], select[name^="levelUp.nativeChoice."], [name^="levelUp.featureOption."], [name="levelUp.land"], [name="levelUp.wildShapeForms"], [name^="levelUp.featureSpell."], [name^="levelUp.featureTarget."]').forEach(input => {
       input.addEventListener("change", () => {
         if (input.matches("[data-land-select]")) this.#refreshLandPreview(input.value);
         this.#clearInvalidCantripReplacementDependents(input);
         this.#refreshSpellSelectionState();
       });
     });
-    bindLevelUpSearch(root);
+    bindSourceFeatChoices(root, () => this.#refreshSpellSelectionState());
+    bindLevelUpSearch(root, this.listFilters);
+    this.#bindChoices(root);
     this.#bindSpellCardDetails(root);
+    if (root.querySelector("[data-spell-selection-root]") && this.choiceForm) {
+      restoreForm(root, this.choiceForm);
+      refreshSourceFeatChoices(root.querySelector("[data-spell-selection-root]"));
+    }
     this.#refreshSpellSelectionState();
+    refreshIconPickers(root);
+  }
+
+  #asks(select) {
+    return select?.selectedOptions?.[0]?.dataset.asks === "true";
+  }
+
+  #rememberForm() {
+    if (this.element?.querySelector("[data-spell-selection-root]")) this.choiceForm = captureForm(this.element);
+  }
+
+  /** Remember what is marked, on the draft too, before the screen changes. */
+  async #saveForm() {
+    this.#rememberForm();
+    await LevelUpDraftManager.setState(this.draft, { choiceForm: [...this.choiceForm ?? []] });
   }
 
   #filterSpellOptions(event) {
@@ -292,9 +499,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         case "resolve-hp":
           await this.#resolveHitPoints(target.dataset.method);
           break;
-        case "confirm-hp":
-          await this.#confirmHitPoints();
-          break;
         case "back-class":
           await LevelUpDraftManager.setState(this.draft, { step: "class" });
           this.render({ force: true });
@@ -305,12 +509,20 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         case "run-native":
           await this.#runNativeAdvancements();
           break;
-        case "continue-subclass-review":
-          await this.#continueSubclassReview();
+        case "pick-option":
+          await this.#pickOption(target.dataset.key, target.dataset.value);
+          break;
+        case "ability-point":
+          await this.#abilityPoint(target.dataset.key, target.dataset.ability, Number(target.dataset.delta));
+          break;
+        case "save-features":
+          await this.#saveFeatures();
+          break;
+        case "go-step":
+          await this.#goStep(target.dataset.step);
           break;
         case "open-subclass-source": {
-          const itemId = target.dataset.itemId;
-          const subclass = itemId ? this.draft?.items?.get?.(itemId) : null;
+          const subclass = target.dataset.uuid ? await fromUuid(target.dataset.uuid) : null;
           if (!subclass) throw new Error("The selected subclass source could not be resolved.");
           const app = new SourceFullDetailsApp(subclass, this);
           ModalStackService.renderChild(this, app, { force: true }, {
@@ -320,7 +532,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         }
         case "save-additional":
-          await this.#saveAdditionalRules();
+          if (!this.#askAboutOpenPlaces()) await this.#saveSpells();
+          break;
+        case "keep-choosing":
+          this.#hideOpenPlaces();
+          this.element.querySelector("[data-open-places-allowed]:not(.complete)")?.scrollIntoView({ block: "start" });
+          break;
+        case "continue-open-places":
+          if (!this.element.querySelector('[data-action="save-additional"]')?.disabled) await this.#saveSpells();
           break;
         case "commit":
           await this.#commit();
@@ -359,6 +578,16 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           });
           break;
         }
+        case "change-invocation-cantrip": {
+          const { invocationId, uuid } = target.dataset;
+          for (const [side, value] of [["remove", invocationId], ["add", uuid]]) {
+            const select = this.element.querySelector(`[name="levelUp.replaceInvocation.${side}"]`);
+            select.value = value;
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          this.element.querySelector("[data-invocation-replacement]").scrollIntoView({ block: "nearest" });
+          break;
+        }
         case "toggle-spell-level": {
           const group = target.closest("[data-spell-level-group]");
           if (!group) break;
@@ -389,7 +618,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: level + 1
     }, { allowRetarget: Boolean(state.restartClassSelection) });
     await LevelUpDraftManager.setState(this.draft, {
-      step: "hp",
+      step: "advancements",
       selectedClassId: cls.id,
       selectedClassSourceUuid: LevelUpService.classSourceUuid(cls),
       selectedClassIdentifier: cls.system?.identifier,
@@ -399,16 +628,21 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: level + 1,
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
+      choiceAnswers: [],
+      choiceForm: [],
+      menu: null,
+      screen: null,
+      pendingAdvancements: [],
+      featuresApplied: false,
+      spellsRecorded: false,
       nativeComplete: false,
-      subclassReviewRequired: false,
-      subclassReviewComplete: false,
-      subclassReviewItemId: null,
       itemGrantIntegrity: { items: [], repairedItemIds: [] },
       itemGrantReconciliation: { items: [], repairedItemIds: [] },
       additionalChoices: {},
       additionalComplete: false,
       commitReady: false
     });
+    this.choiceForm = null;
     this.render({ force: true });
   }
 
@@ -422,7 +656,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.draft.items.some(item => item.type === "class" && item.system?.identifier === option.identifier)) {
       throw new Error(`${option.name} already exists on this Actor. Advance its existing Class row instead.`);
     }
-    const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option.identifier);
+    const prerequisite = LevelUpService.multiclassPrerequisite(this.draft, option);
     if (!prerequisite.qualified) throw new Error(prerequisite.message);
     const identity = this.multiclassPreview?.uuid === uuid ? this.multiclassPreview.identity : "standard";
     const variant = classVariants(option, this.registry).find(row => row.id === identity);
@@ -432,7 +666,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: 1
     }, { allowRetarget: Boolean(state.restartClassSelection) });
     await LevelUpDraftManager.setState(this.draft, {
-      step: "hp",
+      step: "advancements",
       selectedClassId: null,
       selectedClassSourceUuid: option.uuid,
       selectedClassIdentifier: option.identifier,
@@ -443,16 +677,21 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetClassLevel: 1,
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
+      choiceAnswers: [],
+      choiceForm: [],
+      menu: null,
+      screen: null,
+      pendingAdvancements: [],
+      featuresApplied: false,
+      spellsRecorded: false,
       nativeComplete: false,
-      subclassReviewRequired: false,
-      subclassReviewComplete: false,
-      subclassReviewItemId: null,
       itemGrantIntegrity: { items: [], repairedItemIds: [] },
       itemGrantReconciliation: { items: [], repairedItemIds: [] },
       additionalChoices: {},
       additionalComplete: false,
       commitReady: false
     });
+    this.choiceForm = null;
     this.render({ force: true });
   }
 
@@ -464,72 +703,148 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ force: true });
   }
 
-  async #confirmHitPoints() {
-    const state = LevelUpDraftManager.getState(this.draft);
-    if (!state.hpResult) throw new Error("Roll the Hit Die or choose an available fixed Hit Point value first.");
-    await LevelUpDraftManager.setState(this.draft, { step: "advancements" });
-    this.render({ force: true });
-  }
-
   async #runNativeAdvancements() {
     const current = LevelUpDraftManager.getState(this.draft);
     const identity = current.multiclass ? current.selectedWarcraftIdentity : this.element.querySelector('[name="warcraftIdentity"]:checked')?.value;
     this.busy = true;
     this.render({ force: true });
+    const reading = await this.choiceReader.progression(this.draft, this.registry, current, this.#identity(current)).catch(() => null);
+    if (reading) assertAnswered(reading);
     const result = await LevelUpAdvancementService.apply(this.draft, this.registry, identity);
+    if (result.completed) await this.#advance();
+    this.busy = false;
+    this.render({ force: true });
+  }
+
+  /** After Class Progression: open the first screen that this level has, or Review. */
+  async #advance() {
+    let state = LevelUpDraftManager.getState(this.draft);
+    let found = await this.#screensOf(state, await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry));
+    if (state.pendingAdvancements?.length && !found.questions.length) {
+      await LevelUpAdvancementService.applyFeatures(this.draft, this.registry);
+      state = LevelUpDraftManager.getState(this.draft);
+      found = await this.#screensOf(state, await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry));
+    }
+    const { screens } = found;
+    await LevelUpDraftManager.setState(this.draft, { menu: screens, screen: screens.features ? "features" : screens.spells ? "spells" : null });
+    if (screens.features || screens.spells) return;
+    if (!await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry)) {
+      // Nothing to choose: the same checks run, and Review comes next.
+      await LevelUpRulesService.apply(this.actor, this.draft, this.registry, formSource(null));
+    }
+  }
+
+  /** The questions of one screen have their answers. */
+  async #assertAnswered(spells) {
+    const state = LevelUpDraftManager.getState(this.draft);
+    const rules = await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry);
+    const questions = await this.#pendingQuestions(state, rules);
+    assertAnswered({ questions: questions.filter(question => spells || !isSpellQuestion(question)) });
+  }
+
+  async #saveFeatures() {
+    await this.#saveForm();
+    this.busy = true;
+    this.render({ force: true });
+    await this.#assertAnswered(false);
+    const later = await this.choiceReader.later(this.draft, this.registry, LevelUpDraftManager.getState(this.draft));
+    const result = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry, { later });
     if (result.completed) {
       const state = LevelUpDraftManager.getState(this.draft);
-      if (!state.subclassReviewRequired) {
-        await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry);
-      }
-      ui.notifications.info(state.subclassReviewRequired
-        ? "Subclass selected. Review its progression before continuing."
-        : "Class Progression completed on the Level Up draft.");
+      const { screens } = await this.#screensOf(state, await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry));
+      await LevelUpDraftManager.setState(this.draft, { menu: { features: true, spells: screens.spells }, screen: screens.spells ? "spells" : "features" });
+      if (!screens.spells) await this.#applyRules("features");
     }
     this.busy = false;
     this.render({ force: true });
   }
 
-  async #continueSubclassReview() {
-    const state = LevelUpDraftManager.getState(this.draft);
-    if (!state.nativeComplete || !state.subclassReviewRequired) return;
-    await LevelUpDraftManager.setState(this.draft, {
-      subclassReviewRequired: false,
-      subclassReviewComplete: true,
-      step: "choices"
-    });
-    await LevelUpRulesService.autoCompleteIfEmpty(this.actor, this.draft, this.registry);
-    this.render({ force: true });
-  }
-
-  async #saveAdditionalRules() {
-    const formData = new FormData(this.element);
-    const removeCantripId = String(formData.get("levelUp.replaceCantrip.remove") ?? "");
-    if (removeCantripId) {
-      const cantrip = this.draft.items.get(removeCantripId);
-      const augments = cantrip?.getFlag(MODULE_ID, "eldritchInvocationAugments") ?? [];
-      if (augments.length) {
-        const names = augments.map(row => foundry.utils.escapeHTML(row.name ?? row.identifier ?? "Eldritch Invocation"));
-        const minimumLevels = augments.length;
-        const confirmed = await this.#confirm({
-          title: "Replace an Augmented Cantrip?",
-          yes: "Replace Anyway",
-          content: `<div class="cb-structural-error">
-            <p><strong>${foundry.utils.escapeHTML(cantrip.name)} is currently augmented by ${augments.length} Invocation${augments.length === 1 ? "" : "s"}:</strong></p>
-            <ul>${names.map(name => `<li>${name}</li>`).join("")}</ul>
-            <p>The Invocations will remain known but provide no benefit. Their targets will not transfer automatically, and relearning ${foundry.utils.escapeHTML(cantrip.name)} will not reconnect them.</p>
-            <p>Under the normal replacement sequence, restoring all targets may require at least <strong>${minimumLevels} future Warlock level${minimumLevels === 1 ? "" : "s"}</strong>.</p>
-            <p><strong>I understand that these Invocations may remain inactive for multiple Warlock levels.</strong></p>
-          </div>`
-        });
-        if (!confirmed) return;
-      }
-    }
+  async #saveSpells() {
+    await this.#saveForm();
     this.busy = true;
-    await LevelUpRulesService.apply(this.actor, this.draft, this.registry, formData);
-    this.busy = false;
-    ui.notifications.info("Level Up spell and feature choices saved on the draft.");
     this.render({ force: true });
+    await this.#assertAnswered(true);
+    await this.#applyRules("spells");
+    this.busy = false;
+    this.render({ force: true });
+  }
+
+  /** The last part of the choices goes to the draft as a whole, or the screen stays as it was. */
+  async #applyRules(screen) {
+    await LevelUpAdvancementService.recordSpells(this.draft);
+    try {
+      const { completed } = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry);
+      if (!completed) throw new Error("D&D5e did not finish the choices of this level.");
+      await LevelUpRulesService.apply(this.actor, this.draft, this.registry, formSource(this.choiceForm));
+      if (LevelUpDraftManager.getState(this.draft).step === "review") ui.notifications.info("The choices of this level are saved on the draft.");
+    } catch (error) {
+      await LevelUpAdvancementService.reopen(this.draft, screen);
+      this.choiceReader.clear();
+      throw error;
+    }
+  }
+
+  async #goStep(step) {
+    if (step === "class") {
+      await LevelUpDraftManager.setState(this.draft, { step });
+      this.render({ force: true });
+      return;
+    }
+    await this.#saveForm();
+    this.busy = true;
+    this.render({ force: true });
+    await LevelUpAdvancementService.reopen(this.draft, step === "advancements" ? "progression" : step);
+    this.choiceReader.clear();
+    this.busy = false;
+    this.render({ force: true });
+  }
+
+  /** Places that the player may leave empty: the class can fill them after a Long Rest. */
+  #openPlaces() {
+    return [...this.element.querySelectorAll("[data-open-places-allowed]")]
+      .reduce((sum, section) => sum + Number(section.dataset.openPlaces ?? 0), 0);
+  }
+
+  #hideOpenPlaces() {
+    const notice = this.element.querySelector("[data-open-places]");
+    if (notice) notice.hidden = true;
+  }
+
+  /** Says in the screen itself that more spells can be prepared. True while the player has to answer. */
+  #askAboutOpenPlaces() {
+    const notice = this.element.querySelector("[data-open-places]");
+    const count = this.#openPlaces();
+    if (!notice || !count) return false;
+    notice.querySelector("[data-open-places-text]").textContent = `You can still prepare ${count} more spell${count === 1 ? "" : "s"}. An empty place can also be filled after a Long Rest.`;
+    notice.hidden = false;
+    notice.querySelector("button")?.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** The Wizard prepares from the book, and a spell enters this list once it is picked for the book above. */
+  #refreshPreparation(selectionRoot, added, bonusOwner) {
+    const section = selectionRoot.querySelector("[data-spell-preparation-section]");
+    if (!section) return true;
+    for (const option of section.querySelectorAll("[data-preparation-option][data-pending]")) {
+      const control = option.querySelector("[data-prepare-control]");
+      option.hidden = !added.has(control.value);
+      if (option.hidden) control.checked = false;
+    }
+    for (const group of section.querySelectorAll("[data-preparation-group]")) {
+      // The search of the list uses `hidden`, so an empty group has its own class.
+      group.classList.toggle("cb-preparation-empty", !group.querySelector("[data-preparation-option]:not([hidden])"));
+    }
+    const bonus = bonusOwner && section.dataset.bonusOwner === bonusOwner ? Number(section.dataset.bonusCount ?? 0) : 0;
+    const controls = [...section.querySelectorAll("[data-prepare-control]")];
+    const visible = controls.filter(control => !control.closest("[data-preparation-option]").hidden);
+    const expected = Number(section.dataset.required ?? 0) + bonus;
+    const selected = controls.filter(control => control.checked).length;
+    for (const control of controls) control.disabled = !control.checked && selected >= expected;
+    section.querySelectorAll("[data-selection-count]").forEach(node => { node.textContent = `${selected} / ${expected}`; });
+    section.dataset.openPlaces = Math.max(0, Math.min(expected, visible.length) - selected);
+    section.classList.toggle("complete", selected === expected);
+    section.classList.toggle("invalid", selected > expected);
+    return selected <= expected;
   }
 
   async #commit() {
@@ -758,97 +1073,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return super.close(options);
   }
 
-  async #subclassReviewContext(state) {
-    const subclass = this.draft.items.get(state.subclassReviewItemId)
-      ?? this.draft.items.find(item => item.type === "subclass"
-        && (!item.system?.classIdentifier || item.system.classIdentifier === state.selectedClassIdentifier));
-    if (!subclass) return null;
-
-    const rawDescription = String(subclass.system?.description?.value ?? subclass.system?.description?.chat ?? "").trim();
-    let description = rawDescription;
-    try {
-      description = await foundry.applications.ux.TextEditor.implementation.enrichHTML(rawDescription, {
-        async: true,
-        relativeTo: subclass,
-        secrets: Boolean(game.user?.isGM)
-      }) ?? rawDescription;
-    } catch (_error) {
-      description = rawDescription;
-    }
-
-    const advancementData = Object.values(
-      subclass.toObject?.().system?.advancement
-      ?? subclass._source?.system?.advancement
-      ?? subclass.system?.advancement
-      ?? {}
-    );
-    const byLevel = new Map();
-    for (const advancement of advancementData) {
-      const level = Number(advancement?.level ?? 0);
-      if (!Number.isFinite(level) || level <= 0) continue;
-      const row = byLevel.get(level) ?? { level, entries: [] };
-      const configuredItems = Object.values(advancement?.configuration?.items ?? {});
-      const items = [];
-      for (const configured of configuredItems) {
-        const uuid = String((typeof configured === "string" ? configured : configured?.uuid) ?? "").trim();
-        if (!uuid) continue;
-        let document = null;
-        try { document = await SourceResolver.linkedDocument(uuid, subclass); }
-        catch (_error) { document = null; }
-        items.push({
-          uuid: document?.uuid ?? uuid,
-          name: document?.name ?? "Unavailable Item",
-          img: document?.img ?? "icons/svg/book.svg"
-        });
-      }
-      row.entries.push({
-        type: String(advancement?.type ?? "Advancement"),
-        title: advancementName(advancement, advancement?.type ?? "Subclass Advancement"),
-        items
-      });
-      byLevel.set(level, row);
-    }
-
-    const progression = [...byLevel.values()]
-      .sort((a, b) => a.level - b.level)
-      .map(row => ({
-        ...row,
-        current: row.level === Number(state.targetClassLevel),
-        past: row.level < Number(state.targetClassLevel),
-        future: row.level > Number(state.targetClassLevel)
-      }));
-
-    const grantedNowIds = new Set();
-    for (const advancement of advancementData) {
-      if (Number(advancement?.level ?? 0) !== Number(state.targetClassLevel)) continue;
-      for (const id of Object.keys(advancement?.value?.added ?? {})) grantedNowIds.add(id);
-    }
-    const grantedNow = [...grantedNowIds]
-      .map(id => this.draft.items.get(id))
-      .filter(Boolean)
-      .map(item => ({
-        id: item.id,
-        name: item.name,
-        img: item.img,
-        type: item.type
-      }));
-
-    return {
-      id: subclass.id,
-      uuid: subclass.uuid,
-      name: subclass.name,
-      img: subclass.img,
-      identifier: subclass.system?.identifier ?? null,
-      classIdentifier: subclass.system?.classIdentifier ?? state.selectedClassIdentifier,
-      source: subclass.system?.source?.book ?? subclass.system?.source?.rules ?? "",
-      description,
-      progression,
-      grantedNow,
-      grantedNowCount: grantedNow.length,
-      targetClassLevel: Number(state.targetClassLevel ?? 0)
-    };
-  }
-
   #reviewContext(state) {
     const sourceIds = new Set(this.actor.items.map(item => item.id));
     const draftIds = new Set(this.draft.items.map(item => item.id));
@@ -890,6 +1114,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       removedCount: removed.length,
       retiredSpellBenefits,
       cantripAugmentChanges,
+      readiedSpells: LevelUpRulesService.readiedSpells(this.actor, this.draft),
       alwaysPreparedChanges,
       alwaysPreparedChangeCount: alwaysPreparedChanges.length
     };
@@ -933,6 +1158,20 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const handledSource = new Set();
     const handledDraft = new Set();
 
+    // An Invocation that is left without a cantrip says so, in place of a plain "Removed".
+    const withoutTarget = new Map(this.draft.items
+      .filter(item => item.type === "feat" && AdvancementChoiceAnnotationService.invocationTarget(this.draft, item)?.missing)
+      .map(item => [item.id, item]));
+    for (const item of withoutTarget.values()) {
+      changes.push({
+        change: "No target",
+        name: item.name,
+        img: item.img,
+        invocation: "it improves no cantrip now",
+        detail: "Go back to choose one, or choose it when you gain another Warlock level."
+      });
+    }
+
     const sourceByInvocation = new Map();
     const draftByInvocation = new Map();
     for (const row of source.values()) sourceByInvocation.set(row.invocationKey, row);
@@ -963,7 +1202,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
     for (const [pairKey, row] of source) {
-      if (draft.has(pairKey) || handledSource.has(pairKey)) continue;
+      if (draft.has(pairKey) || handledSource.has(pairKey) || withoutTarget.has(row.invocationKey)) continue;
       changes.push({
         change: "Removed",
         name: row.cantripName,
@@ -1019,7 +1258,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (replacement) {
       const remove = replacement.querySelector('[name="levelUp.replaceInvocation.remove"]');
       const add = replacement.querySelector('[name="levelUp.replaceInvocation.add"]');
-      const target = replacement.querySelector('[name="levelUp.replaceInvocation.target"]');
+      const target = this.element.querySelector('[name="levelUp.replaceInvocation.target"]');
       if (changedInput === remove && !remove?.value) {
         if (add) add.value = "";
         if (target) target.value = "";
@@ -1034,12 +1273,18 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const slot = changedInput.closest("[data-invocation-slot]");
     if (slot && changedInput.matches("select[data-invocation-select]")) {
-      const target = slot.querySelector("[data-invocation-target-row] select");
+      const target = this.#targetRow(slot)?.querySelector("select");
       const requiresTarget = changedInput.selectedOptions?.[0]?.dataset?.targetCantrip === "true";
       if (!changedInput.value || !requiresTarget) {
         if (target) target.value = "";
       }
     }
+  }
+
+  /** The field of the cantrip that an Invocation improves. */
+  #targetRow(container) {
+    const slot = container?.matches("[data-invocation-replacement]") ? "replacement" : container?.dataset.invocationSlot;
+    return this.element.querySelector(`[data-invocation-target-row="${slot}"]`);
   }
 
   #refreshInvocationSelectionState() {
@@ -1124,9 +1369,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #refreshInvocationSlot(container, selectedOption) {
     const requiresTarget = selectedOption?.dataset?.targetCantrip === "true";
-    const targetRow = container.querySelector("[data-invocation-target-row]");
+    const targetRow = this.#targetRow(container);
     if (targetRow) {
       targetRow.hidden = !requiresTarget;
+      targetRow.querySelector("[data-invocation-target-name]").textContent = selectedOption?.dataset?.name ?? "";
+      targetRow.querySelector("[data-invocation-target-img]").src = selectedOption?.dataset?.img ?? "icons/svg/book.svg";
       const target = targetRow.querySelector("select");
       if (target) {
         target.required = requiresTarget;
@@ -1207,46 +1454,184 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (current && !currentValid) addSelect.value = "";
   }
 
-  #refreshInvocationTargetEligibility() {
-    const root = this.element;
-    const checkedPendingCantrips = new Set(
-      [...root.querySelectorAll('input[name="levelUp.cantrips"][data-spell-identifier]:checked')]
-        .map(input => input.dataset.spellIdentifier)
-        .filter(Boolean)
-    );
-    const replacementCantrip = String(root.querySelector('[name="levelUp.replaceCantrip.add"]')?.value ?? "");
-    if (replacementCantrip) checkedPendingCantrips.add(replacementCantrip);
-    const removeInvocationId = String(root.querySelector('[name="levelUp.replaceInvocation.remove"]')?.value ?? "");
-    const removeCantripId = String(root.querySelector('[name="levelUp.replaceCantrip.remove"]')?.value ?? "");
+  /** Every way to have a cantrip at the end of this Level Up, as the two screens stand now. */
+  #cantripSources() {
+    const value = name => String(this.element.querySelector(`[name="${name}"]`)?.value ?? "");
+    const boxes = new Map([...this.element.querySelectorAll('input[name="levelUp.cantrips"][data-spell-identifier]')].map(input => [input.value, input]));
+    const section = [...boxes.values()][0]?.closest("[data-spell-selection-section]");
+    return { boxes, places: Number(section?.dataset.required ?? 0), tome: new Set(this.#chosenTomeCantrips()), swap: value("levelUp.replaceCantrip.add"),
+      removals: { removeInvocationId: value("levelUp.replaceInvocation.remove"), removeCantripId: value("levelUp.replaceCantrip.remove") } };
+  }
 
-    for (const select of root.querySelectorAll("[data-invocation-target-select]")) {
-      const current = select.value;
-      const invocation = select.closest("[data-invocation-slot],.cb-replacement-row")?.querySelector('[data-invocation-select],[name="levelUp.replaceInvocation.add"]')?.selectedOptions[0]?.dataset.identifier;
-      const used = new Set([...root.querySelectorAll("[data-existing-target]")].filter(o=>o.value!==removeInvocationId && o.dataset.identifier===invocation).map(o=>o.dataset.existingTarget));
-      for (const option of [...select.options].slice(1)) {
-        const identifier = option.dataset.cantripIdentifier ?? option.value;
-        const pendingSelectable = option.dataset.pendingSelectable === "true";
-        const pendingSelected = checkedPendingCantrips.has(identifier);
-        const hasExisting = option.dataset.hasExistingAcquisition === "true";
-        const acquisitions = WarlockProjectedCantripService.parseAcquisitions(option.dataset.acquisitionBindings ?? "");
-        const existingSurvives = hasExisting && WarlockProjectedCantripService.hasSurvivingAcquisition(acquisitions, {
-          removeInvocationId,
-          removeCantripId
-        });
-        const allowed = !["agonizing-blast","repelling-blast","eldritch-spear"].includes(invocation)
-          || (option.dataset.targetRules ?? "").split("|").includes(invocation);
-        const visible = allowed && !used.has(identifier) && (existingSurvives || pendingSelectable);
-        const eligible = visible && (existingSurvives || (pendingSelectable && pendingSelected));
-        const baseLabel = option.dataset.baseLabel ?? option.textContent;
-        option.hidden = !visible;
-        option.style.display = visible ? "" : "none";
-        option.disabled = !eligible;
-        option.textContent = pendingSelectable && !existingSurvives
-          ? `${baseLabel} — ${pendingSelected ? "selected during this Level Up" : "choose this cantrip above first"}`
-          : baseLabel;
+  /** Where the cantrip of an option comes from, or null when the character cannot have it. */
+  #cantripOrigin(option, { boxes, places, tome, swap, removals }) {
+    const identifier = option.value;
+    if (option.dataset.hasExistingAcquisition === "true" && WarlockProjectedCantripService.hasSurvivingAcquisition(
+      WarlockProjectedCantripService.parseAcquisitions(option.dataset.acquisitionBindings ?? ""), removals)) return { rank: 0, group: "Your Cantrips", known: true };
+    if (tome.has(identifier)) return { rank: 1, group: "Chosen in Pact of the Tome", known: true };
+    if (swap === identifier) return { rank: 2, group: "From Your Cantrip Swap", known: true };
+    const box = boxes.get(identifier);
+    if (!box || !places || box.dataset.baseDisabled === "true") return null;
+    return { rank: 3, group: `Learn Now: the New Cantrip${places === 1 ? "" : "s"} of This Level`, known: box.checked, learn: true };
+  }
+
+  /** The cantrip fields that are in use, for new Invocations and for the ones that lost their cantrip. */
+  #cantripFields() {
+    return [...this.element.querySelectorAll("[data-invocation-target-select], [data-invocation-retarget-select]")]
+      .filter(select => !select.closest("[data-invocation-target-row], [data-invocation-retarget]").hidden);
+  }
+
+  /** Cantrips that a field takes from the new ones of the level: identifier and the name of the Invocation. */
+  #learnedByFields(sources, except = null) {
+    const learned = new Map();
+    for (const select of this.#cantripFields()) {
+      const option = select.selectedOptions[0];
+      if (select === except || !option?.value || !this.#cantripOrigin(option, sources)?.learn) continue;
+      const row = select.closest("[data-invocation-target-row], [data-invocation-retarget]");
+      learned.set(option.value, row.querySelector("[data-invocation-target-name], strong")?.textContent ?? "an Invocation");
+    }
+    return learned;
+  }
+
+  /** Fill one cantrip field. `taken` has the reason for each cantrip that the same Invocation already improves. */
+  #offerCantrips(select, sources, taken, fits = () => true) {
+    const learned = this.#learnedByFields(sources, select);
+    const rows = [...select.options].slice(1).map(option => {
+      const origin = fits(option) ? this.#cantripOrigin(option, sources) : null;
+      const reason = !origin ? "" : taken.get(option.value)
+        ?? (origin.learn && !learned.has(option.value) && learned.size >= sources.places ? "The new cantrip of this level is already in use" : "");
+      option.hidden = !origin;
+      option.disabled = !origin || Boolean(reason);
+      option.dataset.group = origin?.group ?? "";
+      option.textContent = `${option.dataset.baseLabel}${reason ? ` — ${reason}` : ""}`;
+      return { option, origin, open: Boolean(origin) && !reason };
+    });
+    const current = select.value;
+    const order = [...rows].sort((left, right) => (left.origin?.rank ?? 9) - (right.origin?.rank ?? 9)
+      || left.option.dataset.baseLabel.localeCompare(right.option.dataset.baseLabel, game.i18n.lang));
+    if (order.some((row, index) => row !== rows[index])) select.append(...order.map(row => row.option));
+    select.value = rows.some(row => row.open && row.option.value === current) ? current : "";
+    return rows.filter(row => row.open);
+  }
+
+  /** A row stays beside its Invocation. On Spells, one that a cantrip swap left open, or can change, comes to that swap. */
+  #placeCantripRow(row, home, toSpells) {
+    const names = toSpells ? ["cantrip", "targets"] : [];
+    const place = names.map(name => this.element.querySelector(`[data-invocation-retarget-place="${name}"]`)).find(Boolean) ?? home;
+    if (place && row.parentElement !== place) place.append(row);
+  }
+
+  #refreshInvocationTargets(sources, active, mark) {
+    const root = this.element;
+    const { removeInvocationId } = sources.removals;
+    const rows = [...root.querySelectorAll("[data-invocation-target-row]")].filter(row => !row.hidden).map(row => {
+      const slot = row.dataset.invocationTargetRow;
+      const option = root.querySelector(slot === "replacement" ? '[name="levelUp.replaceInvocation.add"]' : `[name="levelUp.invocation.${slot}.uuid"]`)?.selectedOptions[0];
+      return { row, slot, select: row.querySelector("select"), identifier: option?.dataset.identifier ?? "", name: option?.dataset.name ?? "" };
+    });
+    const owned = [...root.querySelectorAll("[data-existing-target]")];
+    const canSwap = Boolean(root.querySelector('[name="levelUp.replaceCantrip.add"]'));
+    for (const { row, slot, select, identifier, name } of rows) {
+      const taken = new Map();
+      for (const option of owned.filter(option => option.dataset.identifier === identifier)) {
+        if (option.value !== removeInvocationId) taken.set(this.#projectedTarget(option.value) ?? option.dataset.existingTarget, `Already improved by ${name}`);
+        else if (slot === "replacement") taken.set(option.dataset.existingTarget, "Current cantrip");
       }
-      const selected = [...select.options].find(option => option.value === current);
-      if (current && (selected?.disabled || selected?.hidden)) select.value = "";
+      for (const other of rows) if (other.row !== row && other.identifier === identifier && other.select.value) taken.set(other.select.value, `Already chosen for ${name}`);
+      const rule = cantripInvocations.has(identifier) ? identifier : "";
+      const open = this.#offerCantrips(select, sources, taken, option => !rule || (option.dataset.targetRules ?? "").split("|").includes(rule));
+      const swapFits = open.some(({ option }) => option.value === sources.swap);
+      this.#placeCantripRow(row, root.querySelector(`[data-invocation-target-place="${slot}"]`), active === "spells" && (!select.value || swapFits));
+      // Without any cantrip that fits, the swap of Spells can still bring one.
+      const waits = !open.length && canSwap && active === "features";
+      const notice = row.querySelector("[data-invocation-target-notice]");
+      notice.hidden = open.length > 0;
+      notice.querySelector("span").textContent = `You have no ${taken.size ? "other " : ""}Warlock cantrip that ${cantripRequirements[identifier] ?? "fits"}. ${waits
+        ? "You can go on and choose it in Spells, after you swap a cantrip there. You can also choose another Invocation." : "Choose another Invocation in Class Features."}`;
+      row.querySelector("[data-invocation-target-count]").textContent = `${select.value ? 1 : 0} / 1`;
+      row.querySelector(".cb-choice-field").classList.toggle("complete", Boolean(select.value));
+      mark(row, select.value || waits, 1);
+    }
+  }
+
+  /** The cantrips that the fields above take are marked in the list of Spells, with the Invocation that they are for. */
+  #markLearnedCantrips(sources) {
+    const learned = this.#learnedByFields(sources);
+    for (const [identifier, box] of sources.boxes) {
+      const name = learned.get(identifier);
+      const small = box.closest("[data-spell-option]")?.querySelector("small");
+      small?.querySelector("[data-linked-note]")?.remove();
+      if (!name) {
+        if (box.dataset.linked) box.checked = false;
+        delete box.dataset.linked;
+        continue;
+      }
+      if (!box.dataset.linked && !box.checked) {
+        // It takes the place of the level. What was marked there and is not in use gives way.
+        const others = [...sources.boxes.values()].filter(other => other.checked && !learned.has(other.value));
+        const marked = [...sources.boxes.values()].filter(other => other.checked).length;
+        for (const other of others.slice(0, Math.max(0, marked + 1 - sources.places))) other.checked = false;
+      }
+      box.checked = true;
+      box.dataset.linked = name;
+      if (small) {
+        const note = document.createElement("em");
+        note.className = "cb-known-note";
+        note.dataset.linkedNote = "";
+        note.textContent = ` · Chosen in Class Features, for ${name}`;
+        small.append(note);
+      }
+    }
+  }
+
+  /** The player takes back a new cantrip that an Invocation was going to improve. */
+  #releaseCantrip(identifier) {
+    for (const select of this.#cantripFields()) if (select.value === identifier) select.value = "";
+  }
+
+  /** The cantrips ticked for a Pact of the Tome that the character takes in this Level Up. */
+  #chosenTomeCantrips() {
+    return [...this.element.querySelectorAll('input[name="levelUp.pactOfTheTome.cantrips"]:checked:not(:disabled)')].map(input => input.value);
+  }
+
+  /** Where an Invocation points once this Level Up is applied, or null when its field is not in use. */
+  #projectedTarget(invocationId) {
+    const row = this.element.querySelector(`[data-invocation-retarget="${invocationId}"]`);
+    return !row ? null : row.hidden ? row.dataset.currentIdentifier : row.querySelector("select").value;
+  }
+
+  /**
+   * Shows a field only for the Invocations without a cantrip, or whose cantrip leaves now. It stays
+   * below what caused it: the Invocation itself, the one that leaves, or the cantrip swap.
+   */
+  #refreshInvocationRetargets(sources, active, mark) {
+    const root = this.element;
+    const { removals, swap } = sources;
+    const rows = [...root.querySelectorAll("[data-invocation-retarget]")];
+    for (const row of rows) {
+      const { invocationRetarget: id, identifier } = row.dataset;
+      const stale = row.dataset.stale === "true";
+      const select = row.querySelector("select");
+      const [current] = WarlockProjectedCantripService.parseAcquisitions(row.dataset.currentAcquisition);
+      const leaves = change => !stale && !WarlockProjectedCantripService.acquisitionSurvives(current, change);
+      const withInvocation = leaves({ removeInvocationId: removals.removeInvocationId });
+      row.hidden = id === removals.removeInvocationId || !stale && !leaves(removals);
+      select.disabled = row.hidden;
+      if (row.hidden) { select.value = ""; continue; }
+      const taken = new Map(rows.filter(other => other !== row && other.dataset.identifier === identifier
+        && other.dataset.invocationRetarget !== removals.removeInvocationId)
+        .map(other => [this.#projectedTarget(other.dataset.invocationRetarget), "Already improved by the same Invocation"]));
+      const offered = this.#offerCantrips(select, sources, taken);
+      const open = offered.filter(({ origin }) => origin.known);
+      if (!stale && !select.value && open.length === 1) select.value = open[0].option.value;
+      const home = root.querySelector(`[data-invocation-retarget-place="${stale ? "owned" : "invocation"}"]`);
+      const swapFits = open.some(({ option }) => option.value === swap);
+      this.#placeCantripRow(row, home, !stale && !withInvocation || active === "spells" && (stale ? swapFits : !select.value && open.length > 0));
+      // While the other side of the swap is blank, the incoming cantrip may still be an eligible one.
+      const waiting = !stale && !withInvocation && !swap;
+      row.querySelector("[data-invocation-retarget-notice]").hidden = offered.length > 0 || waiting;
+      row.classList.toggle("invalid", !stale && !select.value && open.length > 0);
+      mark(row, stale || select.value || !open.length, 1);
     }
   }
 
@@ -1265,6 +1650,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const needsInitial = section.dataset.needsInitial === "true";
     const visible = acquiring || (needsInitial && !removing);
     section.hidden = !visible;
+    // Below the place where the Invocation is chosen, or below the list of what the character has.
+    const chosen = selectedInvocationOptions.find(option => option.dataset.identifier === tomeIdentifier)?.closest("select");
+    const slot = chosen ? chosen.closest("[data-invocation-slot]")?.dataset.invocationSlot ?? "replacement" : "owned";
+    const place = this.element.querySelector(`[data-pact-tome-place="${slot}"]`);
+    if (place && section.parentElement !== place) place.append(section);
     for (const input of section.querySelectorAll('input[type="checkbox"]')) {
       if (!visible) input.checked = false;
       input.disabled = !visible || input.dataset.baseDisabled === "true";
@@ -1276,11 +1666,34 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const selectionRoot = root.querySelector("[data-spell-selection-root]");
     if (!selectionRoot) return;
 
+    const active = selectionRoot.dataset.screenActive;
+    const complete = { features: true, spells: true };
+    const left = { features: 0, spells: 0 };
+    /** `missing` is how many choices this place still needs. */
+    const mark = (element, done, missing = 0) => {
+      const screen = typeof element === "string" ? element : element.closest("[data-screen]").dataset.screen;
+      complete[screen] &&= Boolean(done);
+      if (!done) left[screen] += Math.max(0, missing);
+    };
+
+    this.#hideOpenPlaces();
     this.#refreshCantripReplacementProjection();
     this.#refreshInvocationSelectionState();
     this.#refreshPactOfTheTomeVisibility();
-    this.#refreshInvocationTargetEligibility();
-    const metamagicComplete = this.#refreshMetamagicSelectionState(selectionRoot);
+    const sources = this.#cantripSources();
+    this.#refreshInvocationRetargets(sources, active, mark);
+    this.#refreshInvocationTargets(sources, active, mark);
+    this.#markLearnedCantrips(sources);
+    const targets = root.querySelector("[data-invocation-targets]");
+    if (targets) targets.hidden = ![...targets.querySelectorAll("[data-invocation-target-row], [data-invocation-retarget]")].some(row => !row.hidden);
+    const leaving = sources.removals.removeInvocationId;
+    for (const row of root.querySelectorAll("[data-owned-invocation]")) {
+      row.classList.toggle("leaving", row.dataset.ownedInvocation === leaving);
+      row.querySelector("[data-owned-leaving]").hidden = row.dataset.ownedInvocation !== leaving;
+      const change = row.querySelector('[data-action="change-invocation-cantrip"]');
+      if (change) change.hidden = row.dataset.ownedInvocation === leaving;
+    }
+    mark("features", this.#refreshMetamagicSelectionState(selectionRoot));
 
     const allSpellControls = [...selectionRoot.querySelectorAll("input[type=checkbox][data-spell-identifier]")];
     const controls = allSpellControls.filter(control => !control.matches("[data-managed-selection-control]"));
@@ -1296,12 +1709,18 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectedByIdentifier.set(identifier, rows);
     }
     const replacementIdentifier = String(replacement?.value ?? "");
+    const swapIdentifiers = new Set([...selectionRoot.querySelectorAll("[data-native-choice-swap]")]
+      .map(select => select.selectedOptions[0]?.dataset.spellIdentifier).filter(Boolean));
+    const land = selectionRoot.querySelector("[data-land-select]")?.value ?? "";
+    for (const section of selectionRoot.querySelectorAll("[data-land-gain]")) section.hidden = section.dataset.landGain !== land;
+    this.#refreshLandPreview(land);
     let conflict = false;
 
     for (const control of allSpellControls) {
       const identifier = control.dataset.spellIdentifier;
       const selectedElsewhere = (selectedByIdentifier.get(identifier) ?? []).some(row => row !== control);
-      const selectedAsReplacement = Boolean(replacementIdentifier && replacementIdentifier === identifier);
+      const selectedAsReplacement = Boolean(replacementIdentifier && replacementIdentifier === identifier)
+        || control.matches("[data-native-choice-pick]") && swapIdentifiers.has(identifier);
       const baseDisabled = control.dataset.baseDisabled === "true";
       const duplicateDisabled = !control.checked && (selectedElsewhere || selectedAsReplacement);
       control.disabled = baseDisabled || duplicateDisabled;
@@ -1325,17 +1744,24 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
 
-    let everySectionComplete = true;
+    let conditionalSpells = 0;
+    let openSpells = 0;
+    const bonusOwner = selectionRoot.querySelector('[name="sourceFeat.archcaster.class"]')?.value;
     for (const section of selectionRoot.querySelectorAll("[data-spell-selection-section]")) {
-      const expected = Number(section.dataset.required ?? 0);
+      const bonus = bonusOwner && section.dataset.bonusOwner === bonusOwner ? Number(section.dataset.bonusCount ?? 0) : 0;
+      conditionalSpells += bonus;
+      const expected = Number(section.dataset.required ?? 0) + bonus;
       const selected = [...section.querySelectorAll("input[type=checkbox][data-spell-identifier]:checked")].length;
       section.querySelectorAll("[data-selection-count]").forEach(node => {
         node.textContent = `${selected} / ${expected}`;
       });
-      const complete = selected === expected;
-      section.classList.toggle("complete", complete);
+      const filled = selected === expected;
+      const open = section.matches("[data-open-places-allowed]") ? Math.max(0, expected - selected) : 0;
+      if (section.matches("[data-open-places-allowed]")) section.dataset.openPlaces = open;
+      openSpells += open;
+      section.classList.toggle("complete", filled);
       section.classList.toggle("invalid", selected > expected);
-      everySectionComplete &&= complete;
+      mark(section, filled || open > 0, expected - selected);
     }
 
     const pendingSpellIdentifiers = new Set(selectedControls.map(control => control.dataset.spellIdentifier).filter(Boolean));
@@ -1348,7 +1774,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (card) card.title = eligible ? "Selected during this Level Up." : "Select this spell in the Wizard spellbook choices above first.";
     }
 
-    let managedSectionsComplete = true;
+    mark("spells", this.#refreshPreparation(selectionRoot, pendingSpellIdentifiers, bonusOwner));
+
     for (const section of selectionRoot.querySelectorAll("[data-managed-selection-section]")) {
       const hidden = section.closest("[hidden]") !== null;
       const expected = Number(section.dataset.required ?? 0);
@@ -1362,28 +1789,26 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const duplicateDisabled = control.closest("[data-spell-option]")?.classList.contains("duplicate-disabled") && !control.checked;
         control.disabled = hidden || baseDisabled || duplicateDisabled || (!control.checked && selected >= expected);
       }
-      const complete = hidden || selected === expected;
-      section.classList.toggle("complete", !hidden && complete);
+      const filled = hidden || selected === expected;
+      section.classList.toggle("complete", !hidden && filled);
       section.classList.toggle("invalid", !hidden && selected > expected);
-      managedSectionsComplete &&= complete;
+      // A native spell list is in both groups of sections. It counts once.
+      mark(section, filled, section.matches("[data-spell-selection-section]") ? 0 : expected - selected);
     }
 
-    let managedSelectsComplete = true;
     for (const select of selectionRoot.querySelectorAll("[data-managed-required-select]")) {
-      managedSelectsComplete &&= Boolean(select.value);
+      mark(select, select.value, 1);
       select.closest("[data-managed-select-section]")?.classList.toggle("invalid", !select.value);
     }
 
-    let optionalPairsComplete = true;
     for (const section of selectionRoot.querySelectorAll("[data-optional-pair]")) {
       const remove = section.querySelector("[data-optional-pair-remove]");
       const add = section.querySelector("[data-optional-pair-add]");
-      const complete = Boolean(remove?.value) === Boolean(add?.value);
-      optionalPairsComplete &&= complete;
-      section.classList.toggle("invalid", !complete);
+      const paired = Boolean(remove?.value) === Boolean(add?.value);
+      mark(section, paired, 1);
+      section.classList.toggle("invalid", !paired);
     }
 
-    let featureReplacementsComplete = true;
     for (const section of selectionRoot.querySelectorAll("[data-feature-replacement]")) {
       const remove = section.querySelector("[data-feature-replace-remove]");
       const add = section.querySelector("[data-feature-replace-add]");
@@ -1392,23 +1817,28 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (sameLevel && add) {
         const current = add.value;
         for (const option of [...add.options].slice(1)) {
-          const eligible = !selectedLevel || Number(option.dataset.spellLevel ?? 0) === selectedLevel;
-          option.disabled = !eligible;
-          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${eligible ? "" : ` — requires level ${selectedLevel}`}`;
+          const eligible = !remove?.value || Number(option.dataset.spellLevel ?? 0) === selectedLevel;
+          const picked = add.matches("[data-native-choice-swap]") && selectedByIdentifier.has(option.dataset.spellIdentifier);
+          const reason = !eligible ? selectedLevel ? `requires level ${selectedLevel}` : "requires a cantrip" : picked ? "already selected" : option.dataset.disabledReason ?? "";
+          option.disabled = Boolean(reason);
+          option.textContent = `${option.dataset.baseLabel ?? option.textContent}${reason ? ` — ${reason}` : ""}`;
         }
         if (current && add.selectedOptions?.[0]?.disabled) add.value = "";
       }
-      const complete = Boolean(remove?.value) === Boolean(add?.value);
-      featureReplacementsComplete &&= complete;
-      section.classList.toggle("invalid", !complete);
+      const paired = Boolean(remove?.value) === Boolean(add?.value);
+      mark(section, paired, 1);
+      section.classList.toggle("invalid", !paired);
+      this.#refreshSwapDetails(section, remove, add);
     }
 
-    const expectedTotal = Number(selectionRoot.dataset.required ?? 0);
+    const expectedTotal = Number(selectionRoot.dataset.required ?? 0) + conditionalSpells - openSpells;
     const selectedTotal = selectedControls.length;
     const spellReplacementComplete = !replacement && !replacementRemove
       || Boolean(replacement?.value) === Boolean(replacementRemove?.value);
 
-    let invocationComplete = true;
+    mark("spells", spellReplacementComplete, 1);
+    mark("spells", selectedTotal === expectedTotal && !conflict);
+
     const invocationSection = selectionRoot.querySelector("[data-invocation-selection-section]");
     if (invocationSection) {
       const slots = [...invocationSection.querySelectorAll("[data-invocation-slot]")];
@@ -1416,13 +1846,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       for (const slot of slots) {
         const select = slot.querySelector('select[data-invocation-select]');
         const option = select?.selectedOptions?.[0];
-        const requiresTarget = option?.dataset?.targetCantrip === "true";
-        const target = slot.querySelector("[data-invocation-target-row] select");
-        const valid = Boolean(select?.value) && !option?.disabled && (!requiresTarget || Boolean(target?.value));
-        if (valid) selected++;
+        if (select?.value && !option?.disabled) selected++;
       }
       const expected = Number(invocationSection.dataset.required ?? slots.length);
-      invocationComplete = selected === expected;
+      const invocationComplete = selected === expected;
+      mark("features", invocationComplete, expected - selected);
       invocationSection.querySelectorAll("[data-invocation-count]").forEach(node => {
         node.textContent = `${selected} / ${expected}`;
       });
@@ -1431,34 +1859,73 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const invocationReplacement = selectionRoot.querySelector("[data-invocation-replacement]");
-    let invocationReplacementComplete = true;
     if (invocationReplacement) {
       const remove = invocationReplacement.querySelector('[name="levelUp.replaceInvocation.remove"]');
       const add = invocationReplacement.querySelector('[name="levelUp.replaceInvocation.add"]');
       const option = add?.selectedOptions?.[0];
-      const requiresTarget = option?.dataset?.targetCantrip === "true";
-      const target = invocationReplacement.querySelector("[data-invocation-target-row] select");
-      invocationReplacementComplete = Boolean(remove?.value) === Boolean(add?.value)
-        && (!add?.value || (!option?.disabled && (!requiresTarget || Boolean(target?.value))));
+      const invocationReplacementComplete = Boolean(remove?.value) === Boolean(add?.value) && !option?.disabled;
+      mark("features", invocationReplacementComplete, 1);
       invocationReplacement.classList.toggle("invalid", !invocationReplacementComplete);
     }
 
-    const complete = everySectionComplete
-      && managedSectionsComplete
-      && managedSelectsComplete
-      && optionalPairsComplete
-      && featureReplacementsComplete
-      && selectedTotal === expectedTotal
-      && !conflict
-      && spellReplacementComplete
-      && invocationComplete
-      && invocationReplacementComplete
-      && metamagicComplete;
-    selectionRoot.classList.toggle("complete", complete);
-    selectionRoot.classList.toggle("invalid", !complete && (conflict || selectedTotal > expectedTotal || !spellReplacementComplete));
+    mark("features", refreshSourceFeatChoices(selectionRoot), 1);
+    selectionRoot.classList.toggle("complete", complete[active]);
+    selectionRoot.classList.toggle("invalid", active === "spells" && (conflict || selectedTotal > expectedTotal || !spellReplacementComplete));
+    this.#refreshConfirm(selectionRoot, active, complete, left);
+    refreshIconPickers(root);
+  }
 
-    const applyButton = selectionRoot.querySelector('[data-action="save-additional"]');
-    if (applyButton && applyButton.dataset.busy !== "true") applyButton.disabled = !complete;
+  /** The button says what is missing, or where it leads. */
+  #refreshConfirm(selectionRoot, active, complete, left) {
+    const unfinishedSwap = this.#refreshSwapReasons(selectionRoot, active);
+    const button = selectionRoot.querySelector('[data-action="save-features"], [data-action="save-additional"]');
+    if (!button || button.dataset.busy === "true") return;
+    if (active === "spells" && !complete.features && !this.returnedToFeatures) {
+      // A choice of Class Features stopped being valid, or a new one opened: show it.
+      this.returnedToFeatures = true;
+      this.#goStep("features").catch(error => ui.notifications.error(error.message));
+      return;
+    }
+    if (active === "features" && complete.features) this.returnedToFeatures = false;
+    const pending = Number(button.dataset.pendingLeft ?? 0);
+    const missing = pending + left[active];
+    const open = active === "spells" ? this.#openPlaces() : 0;
+    button.disabled = pending > 0 || !complete[active] || !complete.features;
+    button.title = unfinishedSwap;
+    const note = button.querySelector("[data-confirm-note]");
+    note.dataset.next ??= note.textContent;
+    button.querySelector("i").className = `fa-solid ${missing ? "fa-circle-half-stroke" : "fa-circle-check"}`;
+    note.textContent = missing ? `${missing} choice${missing === 1 ? "" : "s"} left`
+      : button.disabled ? "A choice is not valid" : open ? `${open} more can be prepared` : note.dataset.next;
+  }
+
+  #refreshSwapDetails(section, remove, add) {
+    const details = section.querySelector("[data-swap-details]");
+    if (!details) return;
+    for (const card of details.querySelectorAll("[data-swap-detail]")) {
+      card.hidden = card.dataset.detailKey !== (card.dataset.swapDetail === "remove" ? remove : add)?.value;
+    }
+    details.hidden = !remove?.value && !add?.value;
+  }
+
+  /** Every optional swap has two sides. Says next to a half-filled one why the step cannot be confirmed. */
+  #refreshSwapReasons(selectionRoot, active) {
+    let first = "";
+    for (const row of selectionRoot.querySelectorAll(".cb-replacement-row")) {
+      const [remove, add] = row.querySelectorAll("select");
+      if (!remove || !add) continue;
+      const reason = swapReason(remove.selectedOptions[0], add.selectedOptions[0]);
+      if (row.nextElementSibling?.matches("[data-swap-reason]")) row.nextElementSibling.remove();
+      if (reason) {
+        const note = document.createElement("p");
+        note.className = "cb-notice";
+        note.dataset.swapReason = "";
+        note.textContent = reason;
+        row.after(note);
+      }
+      if (row.closest("[data-screen]")?.dataset.screen === active) first ||= reason;
+    }
+    return first;
   }
 
   #refreshMetamagicSelectionState(selectionRoot) {
@@ -1555,7 +2022,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const choice = foundry.utils.escapeHTML(error.choiceName ?? "The selected option");
     const reason = foundry.utils.escapeHTML(error.reason ?? error.message ?? "The native Advancement result is inconsistent.");
     const returnToChoices = error.returnStep === "choices";
-    const returnLabel = error.actionLabel ?? (returnToChoices ? "Return to Spells & Features" : "Return to Class Progression");
+    const returnLabel = error.actionLabel ?? (returnToChoices ? "Return to the choices" : "Return to Class Progression");
     const content = error.concise
       ? `<div class="cb-structural-error"><p>${reason}</p></div>`
       : `<div class="cb-structural-error">
@@ -1586,6 +2053,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await LevelUpDraftManager.setState(this.draft, {
       nativeRunning: false,
       nativeComplete: returnToChoices,
+      spellsRecorded: false,
       additionalChoices: {},
       additionalComplete: false,
       commitReady: false,
@@ -1593,7 +2061,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     if (!error.concise) {
       ui.notifications.warn(returnToChoices
-        ? "The invalid choice was reverted. Return to Spells & Features and choose again."
+        ? "The invalid choice was reverted. Choose again."
         : "The invalid native choice was reverted. Reopen Class Progression and choose again.", { permanent: true });
     }
     this.render({ force: true });

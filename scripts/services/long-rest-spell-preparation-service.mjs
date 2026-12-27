@@ -8,9 +8,11 @@ const ACTION_PREFIX = "prepare-spells-";
 /**
  * Character Keeper assistance for class spell preparation at Long Rest.
  *
- * Full-refresh classes stage their complete ordinary prepared list. Ranger 2024
- * uses the same source-of-truth infrastructure but a different transaction:
+ * Full-refresh classes stage their complete ordinary prepared list. Paladin and
+ * Ranger 2024 use the same source-of-truth infrastructure but a different transaction:
  * exactly one optional 1:1 prepared-spell replacement per completed Long Rest.
+ * While they have open places in the prepared list, they get the complete list
+ * instead, to fill those places and still replace at most one spell.
  */
 export class LongRestSpellPreparationService {
   static isActionId(actionId) {
@@ -42,9 +44,9 @@ export class LongRestSpellPreparationService {
       const candidates = PreparedSpellLimitService.ordinaryClassSpells(actor, cls);
       if (!limit || !candidates.length) continue;
       const identifier = String(cls.system?.identifier ?? "").trim().toLowerCase();
-      const replaceOne = SpellPreparationCadenceService.replacesOneAtLongRest(cls);
+      const replaceOne = this.#replacesOne(cls, candidates);
       if (replaceOne) {
-        const prepared = candidates.filter(spell => Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.PREPARED);
+        const prepared = this.#prepared(candidates);
         const available = candidates.filter(spell => Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.UNPREPARED);
         if (!prepared.length || !available.length) continue;
       }
@@ -56,9 +58,11 @@ export class LongRestSpellPreparationService {
         kind: replaceOne ? "replace-prepared-spell" : "prepare-spells",
         description: replaceOne
           ? `Optionally replace exactly one ordinary prepared ${cls.name} spell with one eligible unprepared spell after this Long Rest.`
-          : accessModel === "spellbook"
-            ? `Review the level 1+ ${cls.name} spells in this spellbook and set the prepared list for the next adventuring day.`
-            : `Review the level 1+ ${cls.name} spells available to this class and set the prepared list for the next adventuring day.`,
+          : SpellPreparationCadenceService.replacesOneAtLongRest(cls)
+            ? `Fill the open places in the prepared ${cls.name} list. At most one spell that is already prepared can be replaced.`
+            : accessModel === "spellbook"
+              ? `Review the level 1+ ${cls.name} spells in this spellbook and set the prepared list for the next adventuring day.`
+              : `Review the level 1+ ${cls.name} spells available to this class and set the prepared list for the next adventuring day.`,
         img: cls.img ?? "icons/sundries/books/book-open-purple.webp",
         classItemId: cls.id,
         classIdentifier: identifier,
@@ -69,6 +73,20 @@ export class LongRestSpellPreparationService {
       });
     }
     return rows;
+  }
+
+  static #prepared(candidates) {
+    return candidates.filter(spell => Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.PREPARED);
+  }
+
+  /**
+   * Paladins created before 0.12.3 were never asked for their initial prepared spells,
+   * and a feature can turn a prepared spell into an Always Prepared one. A one-for-one
+   * swap alone could never fill those open places.
+   */
+  static #replacesOne(cls, candidates) {
+    return SpellPreparationCadenceService.replacesOneAtLongRest(cls)
+      && this.#prepared(candidates).length >= PreparedSpellLimitService.maxPrepared(cls);
   }
 
   static actionId(classItemId) {
@@ -87,7 +105,7 @@ export class LongRestSpellPreparationService {
       throw new Error("The class that owns this Long Rest spell-preparation choice is no longer eligible.");
     }
 
-    if (SpellPreparationCadenceService.replacesOneAtLongRest(cls)) {
+    if (this.#replacesOne(cls, PreparedSpellLimitService.ordinaryClassSpells(actor, cls))) {
       return this.#replacementContext(actor, action, cls, operation);
     }
 
@@ -141,7 +159,7 @@ export class LongRestSpellPreparationService {
       throw new Error("This class can no longer change its prepared spells on a Long Rest.");
     }
 
-    if (SpellPreparationCadenceService.replacesOneAtLongRest(cls)) {
+    if (this.#replacesOne(cls, PreparedSpellLimitService.ordinaryClassSpells(actor, cls))) {
       const removeItemId = String(payload?.removeItemId ?? "");
       const addItemId = String(payload?.addItemId ?? "");
       if (!removeItemId || !addItemId || removeItemId === addItemId) {
@@ -168,6 +186,10 @@ export class LongRestSpellPreparationService {
     if (selected.length > limit) throw new Error(`${cls.name} can prepare at most ${limit} ordinary spell${limit === 1 ? "" : "s"}.`);
     const invalid = selected.find(id => !eligible.has(id));
     if (invalid) throw new Error("One selected spell is no longer an eligible ordinary spell for this class.");
+    if (SpellPreparationCadenceService.replacesOneAtLongRest(cls)
+      && this.#prepared(candidates).filter(spell => !selected.includes(spell.id)).length > 1) {
+      throw new Error(`${cls.name} can replace only one prepared spell per Long Rest. Keep the others and fill the open places.`);
+    }
     return true;
   }
 
@@ -176,7 +198,7 @@ export class LongRestSpellPreparationService {
     const classItemId = this.classItemIdFromActionId(actionId);
     const cls = actor.items.get(classItemId);
 
-    if (SpellPreparationCadenceService.replacesOneAtLongRest(cls)) {
+    if (this.#replacesOne(cls, PreparedSpellLimitService.ordinaryClassSpells(actor, cls))) {
       const removeItemId = String(payload.removeItemId);
       const addItemId = String(payload.addItemId);
       await actor.updateEmbeddedDocuments("Item", [

@@ -1,6 +1,7 @@
 import { prepareFamiliars } from "./warcraft-familiars.mjs";
 import { stampInitialInvocations } from "./invocation-acquisition.mjs";
 import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
+import { gainedSlotUpdate } from "../utils/live-actor-values.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
@@ -157,11 +158,11 @@ export class ActorCommitService {
       await progress(82, stage, "Synchronizing derived Hit Points and validating the completed Actor.");
       const hp = actor.system.attributes?.hp;
       const derivedMaximum = Number(hp?.effectiveMax ?? hp?.max);
-      if (Number.isFinite(derivedMaximum) && derivedMaximum >= 0) {
-        await actor.update({ "system.attributes.hp.value": derivedMaximum }, {
-          characterBuilder: true,
-          characterBuilderTransactionId: transactionId
-        });
+      // D&D5e fills spell slots only at a Long Rest. A new character starts with all of them.
+      const ready = gainedSlotUpdate(actor);
+      if (Number.isFinite(derivedMaximum) && derivedMaximum >= 0) ready["system.attributes.hp.value"] = derivedMaximum;
+      if (Object.keys(ready).length) {
+        await actor.update(ready, { characterBuilder: true, characterBuilderTransactionId: transactionId });
       }
       if (!actor.items.some(item => item.type === "class")) throw new Error("The final Actor has no Class Item after creation.");
       await this.#recordStage(actor, stage);
