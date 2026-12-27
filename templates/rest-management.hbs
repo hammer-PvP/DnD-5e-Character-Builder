@@ -497,9 +497,9 @@
             </div>
           </div>
           <div>
-            <header class="cb-choice-section-header"><div><h3>Eligible Replacement</h3><p>Creatures with missing, empty, or non-numeric CR are excluded.</p></div></header>
-            <input type="search" placeholder="Search eligible Beast forms" data-filter-target="#cb-keeper-wild-shape-options">
-            <div id="cb-keeper-wild-shape-options" class="cb-keeper-card-list tall">
+            <header class="cb-choice-section-header"><div><h3>Eligible Replacement</h3><p>Creatures with missing, empty, or non-numeric CR are excluded.</p></div>
+              <input type="search" placeholder="Search eligible Beast forms" data-filter-target="#cb-keeper-wild-shape-options"></header>
+            <div id="cb-keeper-wild-shape-options" class="cb-keeper-card-list">
               {{#each selected.wildShapeContext.options}}
               <article class="cb-keeper-radio-card {{#if disabled}}disabled{{/if}}" data-search="{{name}} {{sourceLabel}}" {{#if disabled}}aria-disabled="true"{{/if}}>
                 <label class="cb-keeper-select-zone" title="{{#if disabled}}Already known{{else}}Select {{name}}{{/if}}">
@@ -547,9 +547,9 @@
             {{/if}}
           </div>
           <div>
-            <header class="cb-choice-section-header"><div><h3>Replacement Cantrip</h3><p>Choose exactly one different cantrip from the Wizard spell list. The new Item inherits the High Elf lineage provenance.</p></div></header>
-            <input type="search" placeholder="Search Wizard cantrips" data-filter-target="#cb-keeper-high-elf-cantrip-options">
-            <div id="cb-keeper-high-elf-cantrip-options" class="cb-keeper-card-list tall">
+            <header class="cb-choice-section-header"><div><h3>Replacement Cantrip</h3><p>Choose exactly one different cantrip from the Wizard spell list. The new Item inherits the High Elf lineage provenance.</p></div>
+              <input type="search" placeholder="Search Wizard cantrips" data-filter-target="#cb-keeper-high-elf-cantrip-options"></header>
+            <div id="cb-keeper-high-elf-cantrip-options" class="cb-keeper-card-list">
               {{#each selected.highElfCantrip.options}}
               <article class="cb-keeper-radio-card" data-search="{{name}} {{sourceLabel}}">
                 <label class="cb-keeper-select-zone" title="Select {{name}}">
@@ -588,9 +588,9 @@
             </div>
           </div>
           <div>
-            <header class="cb-choice-section-header"><div><h3>Replacement Cantrip</h3><p>Official Wizard cantrips from enabled sources.</p></div></header>
-            <input type="search" placeholder="Search Wizard cantrips" data-filter-target="#cb-keeper-cantrip-options">
-            <div id="cb-keeper-cantrip-options" class="cb-keeper-card-list tall">
+            <header class="cb-choice-section-header"><div><h3>Replacement Cantrip</h3><p>Official Wizard cantrips from enabled sources.</p></div>
+              <input type="search" placeholder="Search Wizard cantrips" data-filter-target="#cb-keeper-cantrip-options"></header>
+            <div id="cb-keeper-cantrip-options" class="cb-keeper-card-list">
               {{#each selected.replaceCantrip.options}}
               <article class="cb-keeper-radio-card {{#if disabled}}disabled{{/if}}" data-search="{{name}} {{sourceLabel}}" {{#if disabled}}aria-disabled="true"{{/if}}>
                 <label class="cb-keeper-select-zone" title="{{#if disabled}}Already known{{else}}Select {{name}}{{/if}}">
@@ -630,7 +630,7 @@
           </div>
           <div>
             <header class="cb-choice-section-header"><div><h3>New Mastered Spell</h3><p>Must be an eligible spell of the same level with an Action casting time.</p></div></header>
-            <div class="cb-keeper-card-list tall">
+            <div class="cb-keeper-card-list">
               {{#each selected.spellMastery.candidates}}
               <article class="cb-keeper-radio-card" data-spell-mastery-candidate data-item-id="{{id}}" data-level="{{level}}">
                 <label class="cb-keeper-select-zone" title="Select {{name}}">

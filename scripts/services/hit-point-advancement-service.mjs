@@ -278,7 +278,8 @@ export class HitPointAdvancementService {
     const settings = LevelUpService.settings();
     const methods = settings.hitPointAdvancement?.methods ?? {};
     return [
-      { id: "roll", label: "Roll", enabled: Boolean(methods.roll), icon: "fa-solid fa-dice-d20", description: "Roll once and lock the number to this Actor and target character level." },
+      { id: "roll", label: "Roll", enabled: Boolean(methods.roll), icon: "fa-solid fa-dice-d20", description: settings.hitPointAdvancement?.minimumAverageOnRoll
+        ? "One roll, locked at once. Below the average, the average counts." : "One roll, locked at once. There is no second roll." },
       { id: "average", label: "Average", enabled: Boolean(methods.average), icon: "fa-solid fa-scale-balanced", description: "Use the fixed Class average." },
       { id: "maximum", label: "Maximum", enabled: Boolean(methods.maximum), icon: "fa-solid fa-heart", description: "Use the full Hit Die value." }
     ].filter(method => method.enabled);
@@ -421,7 +422,7 @@ export class HitPointAdvancementService {
     await LevelUpDraftManager.setState(draft, {
       hpMethod: selected,
       hpResult: result,
-      step: "hp"
+      step: "advancements"
     });
     return result;
   }

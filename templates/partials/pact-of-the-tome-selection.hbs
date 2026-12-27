@@ -1,3 +1,4 @@
+{{#unless places}}
 <div class="cb-pact-tome-heading">
   <img src="{{pact.invocationImg}}" alt="">
   <div>
@@ -5,14 +6,15 @@
     <p>{{pact.note}}</p>
   </div>
 </div>
+{{/unless}}
 
 <section class="cb-pact-tome-list {{#if managed}}cb-managed-selection-section{{/if}}"
-  {{#if managed}}data-managed-selection-section data-required="{{pact.cantripCount}}"{{else}}data-spell-selection data-maximum="{{pact.cantripCount}}"{{/if}}>
+  {{#if managed}}{{#if places}}data-pick-places{{/if}} data-managed-selection-section data-required="{{pact.cantripCount}}"{{else}}data-spell-selection data-maximum="{{pact.cantripCount}}"{{/if}}>
   <div class="cb-inline-heading">
     <h4>Book of Shadows Cantrips</h4>
+    <input type="search" placeholder="Search Pact of the Tome Cantrips" data-filter-target="#{{idPrefix}}-cantrips">
     <span {{#if managed}}data-managed-selection-count{{else}}data-selection-count{{/if}}>{{pact.selectedCantripCount}} / {{pact.cantripCount}}</span>
   </div>
-  <input type="search" placeholder="Search Pact of the Tome Cantrips" data-filter-target="#{{idPrefix}}-cantrips">
   <div id="{{idPrefix}}-cantrips" class="cb-spell-groups">
     {{#each pact.cantripGroups}}
     <section class="cb-source-group">
@@ -58,12 +60,12 @@
 </section>
 
 <section class="cb-pact-tome-list {{#if managed}}cb-managed-selection-section{{/if}}"
-  {{#if managed}}data-managed-selection-section data-required="{{pact.ritualCount}}"{{else}}data-spell-selection data-maximum="{{pact.ritualCount}}"{{/if}}>
+  {{#if managed}}{{#if places}}data-pick-places{{/if}} data-managed-selection-section data-required="{{pact.ritualCount}}"{{else}}data-spell-selection data-maximum="{{pact.ritualCount}}"{{/if}}>
   <div class="cb-inline-heading">
     <h4>Level 1 Ritual Spells</h4>
+    <input type="search" placeholder="Search Level 1 Ritual Spells" data-filter-target="#{{idPrefix}}-rituals">
     <span {{#if managed}}data-managed-selection-count{{else}}data-selection-count{{/if}}>{{pact.selectedRitualCount}} / {{pact.ritualCount}}</span>
   </div>
-  <input type="search" placeholder="Search Level 1 Ritual Spells" data-filter-target="#{{idPrefix}}-rituals">
   <div id="{{idPrefix}}-rituals" class="cb-spell-groups">
     {{#each pact.ritualGroups}}
     <section class="cb-source-group">

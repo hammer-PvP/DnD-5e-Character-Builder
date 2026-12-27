@@ -1,5 +1,6 @@
 import { ItemChoiceIntegrityService } from "./item-choice-integrity-service.mjs";
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
+import { SharedAncestryService } from "./shared-ancestry-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { effectiveWarcraftAdvancements } from "./warcraft-progression-service.mjs";
@@ -22,8 +23,9 @@ export class AdvancementCompletionProjectionService {
         ?? source.toObject().system?.advancement ?? {};
       const localAdvancements = readAdvancementRecords(owner);
       const level = this.#level(owner, actor);
+      const moved = SharedAncestryService.movedAdvancementIds(actor, owner);
       for (const [id, advancement] of Object.entries(sourceAdvancements)) {
-        if (!this.#active(advancement, level)) continue;
+        if (moved.has(id) || !this.#active(advancement, level)) continue;
         const local = localAdvancements[id] ?? this.#equivalent(advancement, localAdvancements);
         const name = advancementName(advancement, owner.name);
         const report = (kind, expected, actual, token = "") => {
@@ -167,6 +169,9 @@ export class AdvancementCompletionProjectionService {
     if (family === "weapon") return values(actor.system?.traits?.weaponProf?.value).includes(id);
     if (family === "armor") return values(actor.system?.traits?.armorProf?.value).includes(id);
     if (family === "languages") return values(actor.system?.traits?.languages?.value).includes(id);
+    // A book can grant a damage type that D&D5e does not define. Native Advancement skips it, so it is not owed.
+    const damageTypes = globalThis.CONFIG?.DND5E?.damageTypes;
+    if (["dr", "di", "dv"].includes(family) && damageTypes && !(id in damageTypes)) return null;
     if (["dr", "di", "dv", "ci"].includes(family)) return values(actor.system?.traits?.[family]?.value).includes(id);
     return null; // Unsupported families cannot be guessed into a blocker.
   }

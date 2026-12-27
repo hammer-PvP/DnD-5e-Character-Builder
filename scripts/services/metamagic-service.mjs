@@ -1,3 +1,4 @@
+import { byLevelThenName } from "../utils/option-order.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
@@ -293,12 +294,16 @@ export class MetamagicService {
   static async #loadPool(advancement, registry) {
     const options = [];
     const explicitPool = advancement.configuration?.pool ?? [];
-    const restriction = advancement.configuration?.restriction ?? {};
-    const entries = explicitPool.length ? explicitPool : registry.allOptionsByType("feat")
+    const configuration = advancement.configuration ?? {};
+    const restriction = configuration.restriction ?? {};
+    // The Player's Handbook lists its options and also accepts the whole category (`allowDrops`),
+    // so the options of another enabled book belong here too.
+    const category = restriction.subtype && configuration.allowDrops !== false || !explicitPool.length ? registry.allOptionsByType("feat")
       .filter(option => String(option.system?.type?.value ?? "").toLowerCase() === String(restriction.type ?? "").toLowerCase()
         && String(option.system?.type?.subtype ?? "").toLowerCase() === String(restriction.subtype ?? "").toLowerCase())
-      .map(option => ({ uuid: option.uuid }));
-    for (const poolEntry of entries) {
+      .map(option => ({ uuid: option.uuid })) : [];
+    const entries = new Map([...explicitPool, ...category].map(entry => typeof entry === "string" ? [entry, entry] : [entry?.uuid, entry]));
+    for (const poolEntry of entries.values()) {
       const sourceUuid = typeof poolEntry === "string" ? poolEntry : poolEntry?.uuid;
       if (!sourceUuid || !registry.isUuidAllowed(sourceUuid)) continue;
       const document = await fromUuid(sourceUuid);
@@ -329,7 +334,7 @@ export class MetamagicService {
         description: await this.#enrichDescription(preferredDocument)
       });
     }
-    return registry.preferOptions(options).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
+    return registry.preferOptions(options).sort(byLevelThenName(option => option.minimumLevel, option => option.name));
   }
 
 

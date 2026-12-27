@@ -35,6 +35,7 @@ import { PlayerSheetIntegrityService } from "./services/player-sheet-integrity-s
 import { LevelUpReadySoundService } from "./services/level-up-ready-sound-service.mjs";
 import { WarBondManagementService } from "./services/war-bond-management-service.mjs";
 import { WarBondManagerApp } from "./apps/war-bond-manager-app.mjs";
+import { SourceFeatChoiceService } from "./services/source-feat-choice-service.mjs";
 import { BlindSkillToolCheckService } from "./services/blind-skill-tool-check-service.mjs";
 
 let scribeIconPromise = null;
@@ -50,7 +51,15 @@ Hooks.once("init", async () => {
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
-    `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`
+    `modules/${MODULE_ID}/templates/partials/creation-choice-field.hbs`,
+    `modules/${MODULE_ID}/templates/partials/creation-choices.hbs`,
+    `modules/${MODULE_ID}/templates/partials/creation-gives.hbs`,
+    `modules/${MODULE_ID}/templates/partials/level-up-progression.hbs`,
+    `modules/${MODULE_ID}/templates/partials/pact-of-the-tome-selection.hbs`,
+    `modules/${MODULE_ID}/templates/partials/source-feat-choices.hbs`,
+    `modules/${MODULE_ID}/templates/partials/native-swap.hbs`,
+    `modules/${MODULE_ID}/templates/partials/invocation-targets.hbs`,
+    `modules/${MODULE_ID}/templates/partials/native-item-choices.hbs`
   ]);
 
   game.settings.register(MODULE_ID, "settings", {
@@ -256,11 +265,13 @@ Hooks.once("ready", async () => {
   await DASKnownFormsSyncService.ready();
   void DASCompatibilityService.warnMasteryConflict().catch(error => console.warn(`${MODULE_ID} | DAS mastery warning failed.`, error));
   await PlayerSheetIntegrityService.ready();
+  await SourceFeatChoiceService.ready();
   await SplashTutorialService.initializeForCurrentUser();
 });
 
 Hooks.on("preCreateItem", (item, data, options) => {
-  return ClassProgressionGuard.blockDirectCreate(item, data, options);
+  if (ClassProgressionGuard.blockDirectCreate(item, data, options) === false) return false;
+  SourceFeatChoiceService.prepareCreate(item, options);
 });
 
 Hooks.on("dnd5e.preAdvancementManagerComplete", (manager, updates, toCreate, toUpdate, toDelete) => {
@@ -833,15 +844,15 @@ function injectCantripAugmentAnnotations(actor, root) {
 
 function injectInvocationTargetAnnotations(actor, root) {
   for (const item of actor.items) {
-    const data = item.getFlag(MODULE_ID, "invocationInstance");
-    if (!data?.targetCantripName) continue;
+    const target = AdvancementChoiceAnnotationService.invocationTarget(actor, item);
+    if (!target) continue;
     const escapedId = globalThis.CSS?.escape ? CSS.escape(item.id) : item.id;
     const row = root.querySelector?.(`[data-item-id="${escapedId}"]`);
     if (!row || row.querySelector(".cb-invocation-target-badge")) continue;
     const badge = document.createElement("span");
-    badge.className = "cb-invocation-target-badge cb-advancement-choice-badge";
-    badge.dataset.tooltip = `${item.name} target: ${data.targetCantripName}`;
-    badge.innerHTML = `<i class="fa-solid fa-bullseye" inert></i> Target: ${foundry.utils.escapeHTML(data.targetCantripName)}`;
+    badge.className = `cb-invocation-target-badge cb-advancement-choice-badge${target.missing ? " missing" : ""}`;
+    badge.dataset.tooltip = target.tooltip;
+    badge.innerHTML = `<i class="fa-solid ${target.missing ? "fa-triangle-exclamation" : "fa-bullseye"}" inert></i> ${foundry.utils.escapeHTML(target.label)}`;
     const destination = row.querySelector(".item-name, .name, .item-summary") ?? row;
     destination.append(badge);
   }

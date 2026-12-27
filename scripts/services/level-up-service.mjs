@@ -144,7 +144,19 @@ export class LevelUpService {
       ?? null;
   }
 
-  static multiclassPrerequisite(actor, newClassIdentifier) {
+  /**
+   * The abilities that a class asks for, as alternatives. The class itself tells them (D&D5e
+   * `primaryAbility`); the table covers a class without that field, such as one of the 2014 SRD.
+   */
+  static #primaryAbilities(cls) {
+    const { value, all } = cls?.system?.primaryAbility ?? {};
+    const abilities = [...value ?? []];
+    if (abilities.length) return all ? [abilities] : abilities.map(ability => [ability]);
+    return MULTICLASS_PRIMARY_ABILITIES[cls?.system?.identifier ?? cls?.identifier] ?? [];
+  }
+
+  /** `newClass` is a class option of the source registry or a class Item. */
+  static multiclassPrerequisite(actor, newClass) {
     const settings = this.settings();
     if (!settings.enforceMulticlassRequirements) {
       return {
@@ -156,9 +168,9 @@ export class LevelUpService {
     }
     const checks = [];
     const originalClass = this.originalClass(actor);
-    const identifiers = [originalClass?.system?.identifier, newClassIdentifier].filter(Boolean);
-    for (const identifier of [...new Set(identifiers)]) {
-      const alternatives = MULTICLASS_PRIMARY_ABILITIES[identifier] ?? [];
+    const classes = new Map([originalClass, newClass].filter(Boolean).map(cls => [cls.system?.identifier ?? cls.identifier, cls]));
+    for (const [identifier, cls] of classes) {
+      const alternatives = this.#primaryAbilities(cls);
       if (!alternatives.length) continue;
       const qualified = alternatives.some(group => group.every(ability =>
         Number(actor.system?.abilities?.[ability]?.value ?? 0) >= 13

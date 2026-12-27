@@ -4,6 +4,7 @@ import { WildShapePresentationService } from "./wild-shape-presentation-service.
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { RuntimeFeatureService } from "./runtime-feature-service.mjs";
 import { MODULE_ID, SOURCE_DEFINITIONS } from "../constants.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
@@ -12,6 +13,7 @@ import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitl
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
+import { independentSource, knownSpellNotes } from "../utils/spell-source.mjs";
 
 const LAND_SPELLS = Object.freeze({
   arid: {
@@ -101,7 +103,7 @@ export class LevelUpFeatureService {
           category: "magical-discoveries",
           alwaysPrepared: true,
           sourceItem: "subclass:lore"
-        }, registry));
+        }, registry, draft));
       } else if (discoveries && oldClassLevel >= 6) {
         const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         replacementSections.push(this.#featureSpellReplacement({
@@ -113,31 +115,6 @@ export class LevelUpFeatureService {
           category: "magical-discoveries",
           featureItemId: discoveries.id,
           selected: saved.replacements?.["magical-discoveries"] ?? null
-        }));
-      }
-    }
-
-    if (["paladin", "ranger"].includes(identifier) && oldClassLevel > 0) {
-      const config = identifier === "paladin"
-        ? { feature: "blessed-warrior", list: "cleric", title: "Optional Blessed Warrior Cantrip Replacement", ability: "cha" }
-        : { feature: "druidic-warrior", list: "druid", title: "Optional Druidic Warrior Cantrip Replacement", ability: "wis" };
-      const feature = this.#feature(draft, config.feature);
-      if (feature) {
-        const pool = (await this.#classSpellPool(config.list, registry, draft))
-          .filter(option => Number(option.system?.level ?? 0) === 0);
-        replacementSections.push(this.#featureSpellReplacement({
-          id: config.feature,
-          title: config.title,
-          note: `Replace at most one cantrip granted by ${feature.name}.`,
-          draft,
-          pool,
-          category: config.feature,
-          featureItemId: feature.id,
-          selected: saved.replacements?.[config.feature] ?? null,
-          alwaysPrepared: true,
-          sourceItem: `class:${identifier}`,
-          ability: config.ability,
-          exactSpellLevel: 0
         }));
       }
     }
@@ -161,7 +138,7 @@ export class LevelUpFeatureService {
           exactSpellLevel: arcanumLevel,
           special: "mystic-arcanum",
           sourceItem: "class:warlock"
-        }, registry));
+        }, registry, draft));
       }
       if (arcanumFeature && oldClassLevel >= 11) {
         replacementSections.push(this.#featureSpellReplacement({
@@ -230,10 +207,7 @@ export class LevelUpFeatureService {
     // acquisition instead of reducing the normal class choice count.
     const additionalCantripGrants = AdditionalCantripEntitlementService.grants(draft, cls);
     if (additionalCantripGrants.length) {
-      const existingCantripIdentifiers = CantripAcquisitionService.known(draft,cls);
-      const pool = (await this.#classSpellPool(identifier, registry, draft))
-        .filter(option => Number(option.system?.level ?? 0) === 0
-          && !existingCantripIdentifiers.has(String(option.identifier ?? "")));
+      const pool = await this.#newCantrips(draft, cls, registry);
       const sourceActor = game.actors?.get?.(state.sourceActorId ?? draft.getFlag?.(MODULE_ID, "sourceActorId")) ?? null;
       for (const grant of additionalCantripGrants) {
         const ownedCantrips = this.#exactFeatureSpellOwners(draft, {
@@ -248,6 +222,7 @@ export class LevelUpFeatureService {
         const existedBefore = Boolean(sourceActor?.items?.get?.(grant.featureItemId));
         const repair = existedBefore && oldClassLevel >= 1;
         const sectionId = `additional-cantrip-${grant.featureItemId ?? grant.key}`;
+        const settled = this.#settledCantrips(state, grant, missingCount, pool);
         spellSections.push(this.#spellSection({
           id: sectionId,
           title: repair ? `Repair Missing ${grant.featureName} Cantrip` : grant.featureName,
@@ -256,7 +231,8 @@ export class LevelUpFeatureService {
             : `Choose ${missingCount === 1 ? "one" : missingCount} additional ${cls.name} cantrip${missingCount === 1 ? "" : "s"} granted by ${grant.featureName}. This does not consume a normal ${cls.name} cantrip choice.`,
           count: missingCount,
           pool,
-          selected: saved.spells?.[sectionId] ?? [],
+          selected: settled ?? saved.spells?.[sectionId] ?? [],
+          settled,
           featureItemId: grant.featureItemId,
           category: grant.category,
           prepared: SpellPreparationPolicyService.ALWAYS_PREPARED,
@@ -266,7 +242,7 @@ export class LevelUpFeatureService {
           additionalClassCantrip: true,
           classOwned: true,
           repair
-        }, registry));
+        }, registry, draft));
       }
     }
 
@@ -348,6 +324,38 @@ export class LevelUpFeatureService {
     };
   }
 
+  static async #newCantrips(draft, cls, registry) {
+    const known = CantripAcquisitionService.known(draft, cls);
+    return (await this.#classSpellPool(cls.system?.identifier, registry, draft))
+      .filter(option => Number(option.system?.level ?? 0) === 0 && !known.has(String(option.identifier ?? "")));
+  }
+
+  static #cantripKey(grant) {
+    return `feature-cantrips/${String(grant.sourceUuid ?? grant.category).split(".").at(-1)}`;
+  }
+
+  /** What Class Features asked below the feature. Without a complete answer, Spells shows the list. */
+  static #settledCantrips(state, grant, count, pool) {
+    const picks = CreationPlanService.answers(state).get(this.#cantripKey(grant)) ?? [];
+    return picks.length === count && picks.every(value => pool.some(option => option.identifier === value)) ? picks : null;
+  }
+
+  /** The cantrips of the features that an answer on Class Features brings, as questions below that answer. */
+  static async cantripQuestions(actor, session, owned, registry, state) {
+    const cls = actor.items.get(state.selectedClassId);
+    const grants = cls ? AdditionalCantripEntitlementService.grants(actor, cls).filter(grant => !owned.has(grant.featureItemId)) : [];
+    if (!grants.length) return [];
+    const options = registry.groupOptions(await this.#newCantrips(actor, cls, registry)).flatMap(group => group.items.map(item => ({
+      value: item.identifier, label: item.name, uuid: item.uuid, img: item.img, group: group.label, reason: "" })));
+    return grants.map(grant => {
+      const key = this.#cantripKey(grant);
+      const count = Math.min(grant.count, options.length);
+      const selected = (CreationPlanService.answers(state).get(key) ?? []).filter(value => options.some(option => option.value === value)).slice(0, count);
+      return { base: key, key, kind: "item", itemType: "spell", title: count === 1 ? "Cantrip" : "Cantrips", hint: "", count, optional: false, options, selected,
+        owners: session.chain(actor.items.get(grant.featureItemId)), beside: true, error: "", complete: selected.length === count };
+    });
+  }
+
   static async apply(draft, cls, registry, formData, context, state) {
     const featureChoices = { spells: {}, targets: {}, replacements: {}, options: {}, wildShapeForms: [], land: "" };
     const createdItemIds = [];
@@ -355,7 +363,7 @@ export class LevelUpFeatureService {
 
     const additionalClassCantripSelections = new Set();
     for (const section of context.spellSections) {
-      const values = [...new Set(formData.getAll(`levelUp.featureSpell.${section.id}`).map(String))];
+      const values = section.settled ?? [...new Set(formData.getAll(`levelUp.featureSpell.${section.id}`).map(String))];
       this.#validateExact(values, section.count, section.options, section.title);
       if (section.additionalClassCantrip) {
         const normalClassCantrips = new Set(formData.getAll("levelUp.cantrips").map(String));
@@ -551,10 +559,20 @@ export class LevelUpFeatureService {
     return SubclassSpellcastingService.preparedCount(caster, oldLevel, newLevel);
   }
 
-  static #spellSection(config, registry) {
+  static #spellSection(config, registry, draft) {
     const selected = new Set(config.selected ?? []);
+    // A cantrip or an Always Prepared spell gains nothing from a second copy. The spells that
+    // this same feature already placed on the draft stay available, so the step can be redone.
+    const owned = new Set(draft.items.filter(item => item.type === "spell"
+      && (Number(item.system?.level ?? 0) === 0 || Number(item.system?.prepared ?? 0) === 2)
+      && !(item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner => owner.featureItemId === config.featureItemId)
+      && this.#sameClass(draft, item, config.featureItemId))
+      .map(item => item.system?.identifier));
+    const notes = knownSpellNotes(draft);
     const options = config.pool.map(option => ({
       ...option,
+      disabled: owned.has(option.identifier) && !selected.has(option.identifier),
+      knownNote: notes.get(option.identifier) ?? "",
       checked: selected.has(option.identifier),
       levelLabel: this.#levelLabel(option.system?.level),
       school: option.system?.school ?? ""
@@ -566,6 +584,14 @@ export class LevelUpFeatureService {
       levelGroups: this.#groupSpellsByLevel(options, registry),
       selectedCount: selected.size
     };
+  }
+
+  /** A spell of a feat, a species or another class is a separate copy, so it blocks nothing here. */
+  static #sameClass(draft, spell, featureItemId) {
+    if (independentSource(spell, draft)) return false;
+    const spellClass = CantripAcquisitionService.classFor(draft, spell);
+    const featureClass = CantripAcquisitionService.classFor(draft, draft.items.get(featureItemId));
+    return !spellClass || !featureClass || spellClass === featureClass;
   }
 
   static #targetSpellSection(config) {
@@ -586,11 +612,14 @@ export class LevelUpFeatureService {
       && (item.getFlag(MODULE_ID, "featureSpellOwners") ?? []).some(owner =>
         owner.category === category && (!featureItemId || owner.featureItemId === featureItemId)
       )).map(item => ({ id: item.id, name: item.name, img: item.img, level: Number(item.system?.level ?? 0) }));
-    const existingIdentifiers = new Set(draft.items.filter(item => item.type === "spell").map(item => item.system?.identifier));
+    const existingIdentifiers = new Set(draft.items.filter(item => item.type === "spell" && this.#sameClass(draft, item, featureItemId))
+      .map(item => item.system?.identifier));
+    const notes = knownSpellNotes(draft);
     const options = pool.filter(option => !existingIdentifiers.has(option.identifier)).map(option => ({
       ...option,
       level: Number(option.system?.level ?? 0),
-      levelLabel: this.#levelLabel(option.system?.level)
+      levelLabel: this.#levelLabel(option.system?.level),
+      knownNote: notes.get(option.identifier) ?? ""
     }));
     return {
       id, title, note, category, featureItemId, sameLevel,
@@ -727,7 +756,8 @@ export class LevelUpFeatureService {
     const landState = RuntimeFeatureService.landState(draft);
     const current = landState.land;
     const required = !current || (!landState.choiceId && oldClassLevel < 3 && newClassLevel >= 3);
-    const resolved = selected || current;
+    // A land that the source brings by default is not the choice of the player.
+    const resolved = required ? selected : selected || current;
     const previews = [];
     for (const value of Object.keys(LAND_SPELLS)) {
       previews.push({
@@ -753,6 +783,8 @@ export class LevelUpFeatureService {
       selectedLabel: this.#humanize(resolved),
       options: previews.map(({ value, label, selected }) => ({ value, label, selected })),
       previews,
+      gains: previews.map(({ value, label, levels }) => ({ value, label,
+        spells: levels.filter(row => oldClassLevel < row.level && newClassLevel >= row.level).flatMap(row => row.spells) })),
       newSpells,
       hasAutomatic: newSpells.some(row => row.spells.length),
       note: "Choose the land whose Circle Spells are always prepared. Later Long Rest changes belong to Runtime Character Management."
@@ -1191,7 +1223,7 @@ export class LevelUpFeatureService {
 
   static #validateExact(selected, expected, options, label, key = "identifier") {
     if (selected.length !== expected) throw new Error(`${label} requires exactly ${expected} selection${expected === 1 ? "" : "s"}.`);
-    const allowed = new Set(options.map(option => String(option[key])));
+    const allowed = new Set(options.filter(option => !option.disabled).map(option => String(option[key])));
     const invalid = selected.find(value => !allowed.has(String(value)));
     if (invalid) throw new Error(`${label} contains an unavailable selection.`);
   }

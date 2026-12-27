@@ -10,9 +10,6 @@ import { ABILITIES } from "../constants.mjs";
  */
 export class CreationEditService {
   static STAGES = Object.freeze({
-    abilitiesBackground: "abilitiesBackground",
-    species: "species",
-    class: "class",
     spells: "spells",
     equipment: "equipment"
   });
@@ -20,9 +17,6 @@ export class CreationEditService {
   static editingStages(state = {}) {
     const source = state?.editingStages ?? {};
     return {
-      abilitiesBackground: Boolean(source.abilitiesBackground),
-      species: Boolean(source.species),
-      class: Boolean(source.class),
       spells: Boolean(source.spells),
       equipment: Boolean(source.equipment)
     };

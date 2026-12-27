@@ -1,8 +1,11 @@
 import { invalidListGrant } from "./warcraft-progression-service.mjs";
-import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
+import { MODULE_ID } from "../constants.mjs";
 import { ClassProgressionGuard } from "./class-progression-guard.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { normalizedAdvancementName } from "../utils/advancement-utils.mjs";
+import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
+import { isCastCopy } from "../utils/spell-source.mjs";
+import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 
 const PREPARED = SpellPreparationPolicyService.PREPARED;
 const ALWAYS_PREPARED = SpellPreparationPolicyService.ALWAYS_PREPARED;
@@ -104,7 +107,7 @@ export class PreparedSpellLimitService {
     return [...(actor.items ?? [])].filter(spell => {
       if (spell?.type !== "spell") return false;
       if (Number(spell.system?.level ?? 0) <= 0) return false;
-      if (this.#excludedGrant(spell) || invalidListGrant(actor, spell)) return false;
+      if (isCastCopy(spell) || this.#excludedGrant(spell) || invalidListGrant(actor, spell)) return false;
       return this.#belongsToClass(actor, spell, cls);
     });
   }
@@ -127,10 +130,9 @@ export class PreparedSpellLimitService {
   }
 
   static accessModelForClass(cls) {
-    const identifier = String(cls?.system?.identifier ?? "").trim().toLowerCase();
-    if (SPELL_ACCESS_MODELS.fullList.has(identifier)) return "fullList";
-    if (SPELL_ACCESS_MODELS.spellbook.has(identifier)) return "spellbook";
-    if (SPELL_ACCESS_MODELS.limited.has(identifier)) return "limited";
+    const access = SpellcastingRulesService.forClass(cls)?.access;
+    if (access) return access;
+    if (AdditionalNativeSpellProgressionService.hasPreparedClassList(cls)) return "fullList";
     return null;
   }
 
@@ -228,9 +230,7 @@ export class PreparedSpellLimitService {
   }
 
   static #usesPreparedList(cls) {
-    const identifier = String(cls?.system?.identifier ?? "").trim().toLowerCase();
-    if (!identifier) return false;
-    return SPELL_ACCESS_MODELS.fullList.has(identifier) || SPELL_ACCESS_MODELS.spellbook.has(identifier);
+    return ["fullList", "spellbook"].includes(this.accessModelForClass(cls));
   }
 
   static #excludedGrant(spell) {

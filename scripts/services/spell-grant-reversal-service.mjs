@@ -45,7 +45,7 @@ export class SpellGrantReversalService {
     return {
       kind: "native-item-grant",
       previousUses: this.#clone(previousSnapshot?.uses ?? normalSpell.system?.uses ?? {}),
-      appliedUses: this.#clone(nativeSpell.system?.uses ?? {}),
+      appliedUses: this.#clone(nativeSpell.toObject().system?.uses ?? {}),
       addedActivityIds,
       activityConsumptionPrevious,
       activityConsumptionApplied
@@ -72,8 +72,11 @@ export class SpellGrantReversalService {
       ?? (native ? originalSnapshot.uses : null);
     const currentUses = spell.toObject().system?.uses ?? {};
     const appliedUses = mechanical.find(row => row.appliedUses)?.appliedUses;
+    // The prepared data of a spell adds derived fields to each recovery and may order them differently.
+    const recoveries = uses => Object.values(uses?.recovery ?? {})
+      .map(row => [row.period, row.type, row.type === "formula" ? row.formula : ""].map(value => String(value ?? ""))).sort();
     const samePool = (expected, current) => String(expected?.max ?? "") === String(current?.max ?? "")
-      && this.#equal(expected?.recovery ?? [], current?.recovery ?? []);
+      && this.#equal(recoveries(expected), recoveries(current));
     // `spent` is deliberately ignored when verifying the grant's identity:
     // using the free cast changes spent but not the native max/recovery rules.
     const matchesOldNativeUse = expectedGrantUses.some(config =>

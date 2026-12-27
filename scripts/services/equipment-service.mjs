@@ -1,7 +1,7 @@
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
-import { ShopService } from "./shop-service.mjs";
+import { inventoryCopies, ShopService } from "./shop-service.mjs";
 
 export class EquipmentService {
   static selectionFingerprint(equipmentState = {}) {
@@ -154,7 +154,7 @@ export class EquipmentService {
     if (oldIds.length) await draft.deleteEmbeddedDocuments("Item", oldIds, { deleteContents: true });
 
     const createData = [];
-    for (const source of plan.sourceDocuments) {
+    for (const source of plan.sourceDocuments) for (const quantity of inventoryCopies(source.document, source.count)) {
       const data = await Item.implementation.createWithContents([source.document], {
         transformAll: (item, { depth }) => {
           const object = item instanceof foundry.abstract.Document ? item.toObject() : foundry.utils.deepClone(item);
@@ -164,8 +164,8 @@ export class EquipmentService {
             sourceItemId: source.sourceItem.id,
             sourceItemName: source.sourceItem.name
           }, { inplace: false, overwrite: true });
-          if (depth === 0 && source.count > 1) {
-            foundry.utils.setProperty(object, "system.quantity", source.count);
+          if (depth === 0 && quantity > 1) {
+            foundry.utils.setProperty(object, "system.quantity", quantity);
           }
           const armorType = foundry.utils.getProperty(object, "system.type.value");
           if (object.type === "equipment" && ["light", "medium", "heavy", "shield"].includes(armorType)) {

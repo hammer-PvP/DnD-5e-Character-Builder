@@ -1,3 +1,4 @@
+import { plainSummary } from "../utils/creation-choice-view.mjs";
 import { mundaneStock } from "./starting-shop-catalog.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
@@ -15,6 +16,8 @@ const INDEX_FIELDS = [
   "system.type.baseItem",
   "system.mastery",
   "system.classIdentifier",
+  "system.primaryAbility",
+  "system.spellcasting",
   "system.level",
   "system.school",
   "system.prerequisites.level",
@@ -165,9 +168,24 @@ export class SourceRegistry {
     return [...(this.byKey.get(`${type}:${identifier}`) ?? [])].filter(option=>this.isUuidAllowed(option.uuid));
   }
 
+  /**
+   * LIMITATION (D&D5e SRD 2024 and Player's Handbook): some spells have another
+   * identifier in each book, such as those named after a wizard, but keep the same
+   * document ID. When no enabled source has the listed identifier, the enabled
+   * spell with that document ID is the same spell. D&D5e does not index the spell
+   * level of every book, so the level is compared only when the list knows it.
+   */
   spellListCandidates(list) {
-    const identifiers=new Set(Array.from(list?.indexes ?? [],index=>index.system?.identifier).filter(Boolean));
-    return [...identifiers].flatMap(identifier=>this.optionsForKey("spell",identifier));
+    const entries=new Map(Array.from(list?.indexes ?? []).filter(index=>index.system?.identifier)
+      .map(index=>[index.system.identifier,index]));
+    return [...entries].flatMap(([identifier,index])=>{
+      const options=this.optionsForKey("spell",identifier);
+      if(options.length)return options;
+      const id=index._id ?? String(index.uuid ?? "").split(".").at(-1);
+      const level=index.system?.level;
+      return id ? [...this.byUuid.values()].filter(option=>option.id===id && option.type==="spell"
+        && (level==null || Number(option.system?.level)===Number(level)) && this.isUuidAllowed(option.uuid)) : [];
+    });
   }
 
   preferredOption(type, identifier, allowedUuids = null) {
@@ -244,7 +262,7 @@ export class SourceRegistry {
         id: advancement.id ?? advancement._id,
         type: advancement.constructor?.typeName ?? advancement.type,
         title: advancementName(advancement, advancement._defaultTitle || advancement.constructor?.metadata?.title || advancement.type),
-        hint: advancement.hint || "",
+        hint: plainSummary(advancement.hint),
         level: advancement.level ?? advancement.levels?.[0] ?? 0
       }))
     };

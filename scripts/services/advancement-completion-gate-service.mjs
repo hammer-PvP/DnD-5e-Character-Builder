@@ -1,4 +1,5 @@
 import { AdvancementCompletionProjectionService } from "./advancement-completion-projection-service.mjs";
+import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
 import { itemPrerequisiteLabel, itemPrerequisites, newMissingItemPrerequisites } from "../utils/advancement-utils.mjs";
 
@@ -31,10 +32,11 @@ export class AdvancementCompletionGateService {
     registry ??= new SourceRegistry();
     await registry.load();
 
+    const sourceFeatIssues = SourceFeatChoiceService.issues(draft);
     const draftIssues = this.#blocking(
       await AdvancementCompletionProjectionService.scan(draft, registry)
     );
-    if (!baselineActor || !draftIssues.length) return draftIssues;
+    if (!baselineActor || !draftIssues.length) return [...sourceFeatIssues, ...draftIssues];
 
     const baselineIssues = this.#blocking(
       await AdvancementCompletionProjectionService.scan(baselineActor, registry)
@@ -48,10 +50,10 @@ export class AdvancementCompletionGateService {
       ));
     }
 
-    return draftIssues.filter(issue => {
+    return sourceFeatIssues.concat(draftIssues.filter(issue => {
       const baselineDeficit = baselineByIdentity.get(this.#identity(issue)) ?? 0;
       return this.#deficit(issue) > baselineDeficit;
-    });
+    }));
   }
 
   static async assertComplete(draft, {

@@ -54,6 +54,18 @@ const CATEGORY_DEFINITIONS = [
 ];
 
 /**
+ * How many units each new inventory item holds. D&D5e has no property that says what stacks; it only merges
+ * equal consumables, and spends one unit of a weapon that is thrown. So a weapon is one item, except a thrown
+ * one that is neither light, which a character wields one in each hand, nor returning, which is never spent.
+ * Every container is one item, because it owns its contents.
+ */
+export function inventoryCopies(document, units) {
+  const has = property => Array.from(document.system?.properties ?? []).includes(property);
+  const single = document.type === "container" || document.type === "weapon" && !(has("thr") && !has("lgt") && !has("ret"));
+  return single ? Array(units).fill(1) : [units];
+}
+
+/**
  * Builds and manages the level-1 mundane starting-equipment shop. Shop prices
  * are stored in copper pieces so quantity multiplication never depends on
  * floating-point GP values.
@@ -514,14 +526,8 @@ export class ShopService {
           !this.#sameOffer(row, item) || !this.#sameOffer(row, offer)) {
         throw new Error(`The offer for ${item.name} has changed. Reopen the Shop and review the cart.`);
       }
-      const deliveredQuantity = document.type === "container" ? 1 : row.quantity * row.unitsPerPurchase;
-
-      // Containers and packs can own embedded contents. Create one complete
-      // container document per purchased unit so buying two packs also creates
-      // two independent sets of contents with valid container references.
-      const copies = document.type === "container" ? row.quantity : 1;
       const lineId = foundry.utils.randomID?.(16) ?? crypto.randomUUID();
-      for (let copy = 0; copy < copies; copy++) {
+      for (const deliveredQuantity of inventoryCopies(document, row.quantity * row.unitsPerPurchase)) {
         const data = await Item.implementation.createWithContents([document], {
           transformAll: (entry, { depth }) => {
             const object = entry instanceof foundry.abstract.Document

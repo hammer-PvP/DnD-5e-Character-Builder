@@ -1,5 +1,10 @@
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, weaponMasteryChoices, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
+import { bindings, manualTarget, targetRules } from "./invocation-targets.mjs";
+
+const PACT_OF_THE_TOME = "pact-of-the-tome";
+/** The name without what an enchantment adds to it, such as "(Agonizing)". */
+const plainName = item => item?._source?.name ?? item?.name ?? "";
 
 /**
  * Stores compact read-only choice badges on the exact feature that owns each
@@ -17,8 +22,29 @@ export class AdvancementChoiceAnnotationService {
 
   static sheetBadges(actor) {
     const byItem = new Map(actor.items.map(item => [item.id, this.getBadges(item)]));
+    this.#normalizeFeatChoices(actor, byItem);
+    this.#normalizeInvocations(actor, byItem);
     this.#normalizeWeaponMastery(actor, byItem);
     return byItem;
+  }
+
+  /**
+   * The cantrip that an Invocation improves now, or null when it improves none by its rules.
+   * The level that the player chose it on does not matter: the target can change later.
+   */
+  static invocationTarget(actor, invocation) {
+    const instance = invocation?.getFlag?.(MODULE_ID, "invocationInstance");
+    if (!instance) return null;
+    const identifier = String(invocation.system?.identifier ?? instance.identifier ?? "");
+    if (!bindings.has(identifier) && !instance.targetCantripName) return null;
+    const recorded = instance.targetCantripItemId ? actor.items.get(instance.targetCantripItemId)
+      : [...actor.items].find(item => item.type === "spell" && instance.targetCantripIdentifier
+        && item.system?.identifier === instance.targetCantripIdentifier);
+    const target = manualTarget(actor, invocation)
+      ?? (recorded && (!bindings.has(identifier) || targetRules(recorded).includes(identifier)) ? recorded : null);
+    if (target) return { missing: false, label: `Target: ${plainName(target)}`, tooltip: `${plainName(invocation)} improves ${plainName(target)}.` };
+    return { missing: true, label: "Missing Target",
+      tooltip: `${plainName(invocation)} improves no cantrip now.${instance.targetCantripName ? ` Its last target was ${instance.targetCantripName}.` : ""} Choose another one on the next Level Up.` };
   }
 
   static async refreshWeaponMastery(actor) {
@@ -134,6 +160,8 @@ export class AdvancementChoiceAnnotationService {
     // performs the same reconciliation when a known form is replaced, giving
     // older Actors a lazy repair path without a world-wide migration.
     this.#normalizeKnownFormsCurrentState(actor, byItem);
+    this.#normalizeFeatChoices(actor, byItem);
+    this.#normalizeInvocations(actor, byItem);
     this.#normalizeWeaponMastery(actor, byItem);
 
     const updates = [];
@@ -415,7 +443,7 @@ export class AdvancementChoiceAnnotationService {
 
   static #itemChoiceBadge(advancementId, advancement, actor) {
     const ids = this.#embeddedItemIds(advancement.value?.added, actor);
-    const names = ids.map(id => actor.items.get(id)?.name).filter(Boolean);
+    const names = ids.map(id => plainName(actor.items.get(id))).filter(Boolean);
     if (!names.length) return null;
     return this.#badge({
       advancementId,
@@ -429,7 +457,7 @@ export class AdvancementChoiceAnnotationService {
 
   static #optionalItemGrantBadge(advancementId, advancement, actor) {
     const ids = this.#embeddedItemIds(advancement.value?.added, actor);
-    const names = ids.map(id => actor.items.get(id)?.name).filter(Boolean);
+    const names = ids.map(id => plainName(actor.items.get(id))).filter(Boolean);
     if (!names.length) return null;
     return this.#badge({
       advancementId,
@@ -559,6 +587,57 @@ export class AdvancementChoiceAnnotationService {
       return Object.values(value);
     }
     return [];
+  }
+
+  /**
+   * The choices of a feat or feature are read again on every level. Keep one badge
+   * for each of them, with what is chosen now.
+   */
+  static #normalizeFeatChoices(actor, byItem) {
+    for (const [itemId, badges] of byItem) {
+      const item = actor.items.get(itemId);
+      if (item?.type !== "feat") continue;
+      const own = badge => badge?.sourceItemId === itemId && ["trait", "item-choice", "optional-item-grant"].includes(badge.kind);
+      const latest = new Map(badges.filter(own).map(badge => [badge.advancementId, badge]));
+      if (!latest.size) continue;
+      const advancements = item.toObject().system?.advancement ?? {};
+      byItem.set(itemId, badges.filter(badge => !own(badge) || latest.get(badge.advancementId) === badge).map(badge => {
+        const record = own(badge) && advancements[badge.advancementId];
+        const current = record ? this.#buildBadge(badge.advancementId, record, actor) : null;
+        return current ? { ...badge, ...current } : badge;
+      }));
+    }
+  }
+
+  /** An Invocation shows its state now: the target badge of the sheet, or what the Book of Shadows holds. */
+  static #normalizeInvocations(actor, byItem) {
+    for (const [itemId, badges] of byItem) {
+      const item = actor.items.get(itemId);
+      const instance = item?.getFlag?.(MODULE_ID, "invocationInstance");
+      if (!instance) continue;
+      if (this.invocationTarget(actor, item)) {
+        byItem.set(itemId, badges.filter(badge => badge?.kind !== "invocation-choice"));
+        continue;
+      }
+      if (String(item.system?.identifier ?? "") !== PACT_OF_THE_TOME) continue;
+      const selected = [...instance.selectedCantrips ?? [], ...instance.selectedRituals ?? []]
+        .map(row => plainName(actor.items.get(row?.id)) || row?.name).filter(Boolean);
+      const old = badges.filter(badge => ["invocation-choice", "item-choice"].includes(badge?.kind));
+      const values = [...new Set(selected.length ? selected : old.flatMap(badge => badge.kind === "item-choice" ? badge.values ?? [] : []))];
+      if (!values.length || !old.length) continue;
+      byItem.set(itemId, [...badges.filter(badge => !old.includes(badge)), {
+        ...old[0],
+        advancementType: "ManagedInvocationChoice",
+        advancementTitle: item.name,
+        kind: "invocation-choice",
+        icon: "fa-solid fa-book",
+        category: item.name,
+        values,
+        label: this.#bracketLabel(item.name, values),
+        tooltip: `${item.name}: ${values.join(", ")}`,
+        sourceItemId: itemId
+      }]);
+    }
   }
 
   static #normalizeKnownFormsCurrentState(actor, byItem) {
