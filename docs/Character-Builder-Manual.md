@@ -1,4 +1,4 @@
-# Character Builder 0.12.3-rc.13 — Complete Manual
+# Character Builder 0.13.0 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 

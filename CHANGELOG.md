@@ -1,3 +1,56 @@
+## 0.13.0 — Creation and Level Up on one set of screens
+
+Character creation and Level Up now happen entirely on Character Builder's own screens. This version gathers everything since 0.12.2-rc.1.
+
+**Before you update:** back up your world. A character creation that is still open keeps its ability scores, Background, Species and Class, and asks for the other choices again. A Level Up that is still open should be started again with **Restart Class Selection**. Finished characters are not changed by the update.
+
+### New screens
+
+- **No more separate D&D5e windows.** Character Builder reads the choices from the books that you enabled and shows them on its own screens. D&D5e still applies every answer, so the sheet is a normal D&D5e character. Only a kind of choice that Character Builder does not know opens in the D&D5e window.
+- **Character creation** has two new steps: **Origin Features**, for the choices of the Background and the Species, and **Class Features**, for the choices of the class. The Background bonus is assigned on the ability score screen.
+- **Level Up** now goes through **Class, Class Progression, Class Features, Spells and Review**, and shows only the steps that the level has. Hit Points and the subclass are in Class Progression.
+- **What an option asks opens right below it.** Agonizing Blast asks for its cantrip, Pact of the Tome for its cantrips and rituals, and Fey-Touched for its spell.
+- **Your Invocations** lists the Eldritch Invocations that you have, with the cantrip that each one improves. **Change cantrip** uses the Invocation swap of the level.
+- **Lists with icons**, a search when they are long, and the reason when an option is blocked. Spell lists can be filtered by level and by school.
+- **One button per screen** opens the next step and says how many choices are left. Going back keeps what you marked.
+- **Changing your mind in creation**: another Background, Species or Class no longer restarts everything. A message says what stays and what goes.
+
+### Spells
+
+- **Cleric, Druid and Wizard** prepare their spells in character creation and on Level Up. Every spellcasting class can fill all the free places of its list, also on older characters.
+- **The same spell from two sources** is allowed, with a notice. Each copy keeps its own free use, such as Misty Step from Fey-Touched and from a lineage.
+- **The spellcasting ability** of a lineage or feat is asked once and remembered on later levels.
+- **Swaps** of cantrips, Fighting Styles, maneuvers, runes and Metamagic appear beside the choice that allows them. Cleric and Druid can swap one cantrip per level, and Magic Initiate one spell.
+- **Paladin** replaces one prepared spell per Long Rest, as in the 2024 rules.
+- **Spell slots**: new characters start with their slots full, and slots gained with a level are ready to use. Spent slots stay spent.
+- **An Invocation that loses its cantrip** asks for a new one, on that level or on a later one.
+
+### Other changes
+
+- **Content of other books** is read by its structure, so a module with native D&D5e data does not need special support. The multiclass requirement comes from the class itself.
+- **New GM setting**, **Prepared Spells by Class**, to choose when a class changes its prepared spells.
+- **Weapons** enter the inventory one by one. Ammunition, supplies and thrown weapons that are not Light still stack.
+- **Phantyr** support is experimental: the Xamã, its spell swaps, **Ancestralidade Compartilhada** and **Arquiconjurador** are part of creation and Level Up.
+- The README is now a guide for Game Masters and players.
+
+### Fixes
+
+- Finishing a Level Up no longer takes back Hit Points, spell slots, coins or Experience Points that changed while it was open.
+- Pandaren and other sources with a damage type unknown to D&D5e can finish character creation.
+- College of Dance and a multiclass into Monk no longer stop because of *Unarmed Strike*.
+- A Paladin who becomes a Death Knight loses Paladin's Smite and keeps Divine Smite as an ordinary spell. Characters that already converted are not changed.
+- Druidic Warrior cantrips use Wisdom.
+- Characters with features that cast a spell are no longer offered one spell less than their class allows.
+
+### Known limits
+
+- The place that Spell Mastery or Signature Spells frees in the prepared list is offered on the next Level Up or Long Rest.
+- To finish level 20, a Wizard needs two level 3 spells in the spellbook for Signature Spells. They can be learned in the same Level Up.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
+The entries from 0.12.3-rc.13 to 0.12.3-phantyr-rc.1 below are the test builds that led to this version, with more detail.
+
 ## 0.12.3-rc.13 — Each choice in the place that asks for it (test channel build)
 
 ### Choices beside their item
