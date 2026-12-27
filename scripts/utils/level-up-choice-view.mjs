@@ -66,12 +66,15 @@ export async function progressionView(reading, registry, previews = new Map(), l
   const decisions = questions.filter(question => question.kind === "decision").map(question => ({ key: question.key, title: question.title, img: question.owners.at(-1).img,
     hint: question.hint, complete: question.complete,
     options: question.options.map(option => ({ ...option, selected: question.selected.includes(option.value) })) }));
-  const fields = await Promise.all(questions.filter(question => !isBrowser(question) && !["asi", "decision"].includes(question.kind)).map(choiceField));
+  const fields = await Promise.all(questions.filter(question => !question.beside && !isBrowser(question) && !["asi", "decision"].includes(question.kind)).map(choiceField));
+  // What the chosen feat asks stays with the feat.
+  const asks = (await choiceGroups(null, questions.filter(question => question.beside && question.kind !== "asi")))
+    .map(group => ({ name: group.title, img: group.img, groups: [group] }));
   const chosen = new Set(questions.filter(question => question.kind === "item").flatMap(question => question.selected));
   const gives = reading.items.filter(item => !chosen.has(item.uuid)).map(item => ({ uuid: item.uuid, name: item.name, img: item.img,
     text: item.type === "spell" ? `${item.owners.at(-2).name} — Spell` : item.owners.at(-2).name }));
   const open = left(questions);
-  return { browsers, abilities, decisions, fields, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
+  return { browsers, abilities, decisions, fields, asks, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
     empty: !questions.length, level, classImg: questions[0]?.owners[0].img };
 }
 
@@ -79,4 +82,10 @@ export async function progressionView(reading, registry, previews = new Map(), l
 export async function pendingView(questions) {
   const groups = await choiceGroups(null, questions);
   return { groups, left: left(questions), complete: !left(questions) };
+}
+
+/** What one Invocation asks, below the place where it is chosen. */
+export async function invocationAsks(questions, root) {
+  const own = questions.filter(question => question.key.startsWith(root));
+  return own.length ? { name: own[0].owners[0].name, img: own[0].owners[0].img, groups: await choiceGroups(null, own) } : null;
 }

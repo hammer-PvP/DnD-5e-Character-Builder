@@ -7,8 +7,11 @@ import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
 
-/** Level Up shows what concerns magic in Spells, and every other choice in Class Progression or Class Features. */
-export const isSpellQuestion = question => question.kind === "ability" || question.itemType === "spell";
+/**
+ * What the level itself asks about magic is in Spells. Every other choice is in Class Progression or Class Features,
+ * and so is all that an option chosen in this level asks: it stays beside that option.
+ */
+export const isSpellQuestion = question => (question.kind === "ability" || question.itemType === "spell") && !question.beside;
 
 /** Which screens this level needs, and what each one shows. No class, book or feature is named here. */
 export class LevelUpStageService {
@@ -26,9 +29,10 @@ export class LevelUpStageService {
     return {
       native: { features, spells },
       features: Boolean(rules.sourceFeats.active || features.sections.length || features.otherSwaps.length || rules.metamagic.active
-        || rules.invocations.count || rules.invocations.replacement.available || own.optionSections.length || own.wildShape.count || own.land.required),
+        || rules.invocations.count || rules.invocations.replacement.available || rules.invocations.owned?.some(row => row.stale)
+        || rules.pactOfTheTome.visible || own.optionSections.length || own.wildShape.count || own.land.required),
       spells: Boolean(rules.spellListIssue || rules.cantripCount || rules.hasSpellSelection || rules.savant.count || rules.preparation.active
-        || rules.replacement.available || rules.hasCantripSwap || rules.automaticCount || rules.pactOfTheTome.visible
+        || rules.replacement.available || rules.hasCantripSwap || rules.automaticCount
         || spells.sections.length || spells.otherSwaps.length || own.spellSections.length || own.targetSpellSections.length
         || own.replacementSections.some(section => section.available))
     };

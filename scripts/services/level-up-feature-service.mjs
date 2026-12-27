@@ -4,6 +4,7 @@ import { WildShapePresentationService } from "./wild-shape-presentation-service.
 import { CantripAcquisitionService } from "./cantrip-acquisition-service.mjs";
 import { RuntimeFeatureService } from "./runtime-feature-service.mjs";
 import { MODULE_ID, SOURCE_DEFINITIONS } from "../constants.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
@@ -206,10 +207,7 @@ export class LevelUpFeatureService {
     // acquisition instead of reducing the normal class choice count.
     const additionalCantripGrants = AdditionalCantripEntitlementService.grants(draft, cls);
     if (additionalCantripGrants.length) {
-      const existingCantripIdentifiers = CantripAcquisitionService.known(draft,cls);
-      const pool = (await this.#classSpellPool(identifier, registry, draft))
-        .filter(option => Number(option.system?.level ?? 0) === 0
-          && !existingCantripIdentifiers.has(String(option.identifier ?? "")));
+      const pool = await this.#newCantrips(draft, cls, registry);
       const sourceActor = game.actors?.get?.(state.sourceActorId ?? draft.getFlag?.(MODULE_ID, "sourceActorId")) ?? null;
       for (const grant of additionalCantripGrants) {
         const ownedCantrips = this.#exactFeatureSpellOwners(draft, {
@@ -224,6 +222,7 @@ export class LevelUpFeatureService {
         const existedBefore = Boolean(sourceActor?.items?.get?.(grant.featureItemId));
         const repair = existedBefore && oldClassLevel >= 1;
         const sectionId = `additional-cantrip-${grant.featureItemId ?? grant.key}`;
+        const settled = this.#settledCantrips(state, grant, missingCount, pool);
         spellSections.push(this.#spellSection({
           id: sectionId,
           title: repair ? `Repair Missing ${grant.featureName} Cantrip` : grant.featureName,
@@ -232,7 +231,8 @@ export class LevelUpFeatureService {
             : `Choose ${missingCount === 1 ? "one" : missingCount} additional ${cls.name} cantrip${missingCount === 1 ? "" : "s"} granted by ${grant.featureName}. This does not consume a normal ${cls.name} cantrip choice.`,
           count: missingCount,
           pool,
-          selected: saved.spells?.[sectionId] ?? [],
+          selected: settled ?? saved.spells?.[sectionId] ?? [],
+          settled,
           featureItemId: grant.featureItemId,
           category: grant.category,
           prepared: SpellPreparationPolicyService.ALWAYS_PREPARED,
@@ -324,6 +324,38 @@ export class LevelUpFeatureService {
     };
   }
 
+  static async #newCantrips(draft, cls, registry) {
+    const known = CantripAcquisitionService.known(draft, cls);
+    return (await this.#classSpellPool(cls.system?.identifier, registry, draft))
+      .filter(option => Number(option.system?.level ?? 0) === 0 && !known.has(String(option.identifier ?? "")));
+  }
+
+  static #cantripKey(grant) {
+    return `feature-cantrips/${String(grant.sourceUuid ?? grant.category).split(".").at(-1)}`;
+  }
+
+  /** What Class Features asked below the feature. Without a complete answer, Spells shows the list. */
+  static #settledCantrips(state, grant, count, pool) {
+    const picks = CreationPlanService.answers(state).get(this.#cantripKey(grant)) ?? [];
+    return picks.length === count && picks.every(value => pool.some(option => option.identifier === value)) ? picks : null;
+  }
+
+  /** The cantrips of the features that an answer on Class Features brings, as questions below that answer. */
+  static async cantripQuestions(actor, session, owned, registry, state) {
+    const cls = actor.items.get(state.selectedClassId);
+    const grants = cls ? AdditionalCantripEntitlementService.grants(actor, cls).filter(grant => !owned.has(grant.featureItemId)) : [];
+    if (!grants.length) return [];
+    const options = registry.groupOptions(await this.#newCantrips(actor, cls, registry)).flatMap(group => group.items.map(item => ({
+      value: item.identifier, label: item.name, uuid: item.uuid, img: item.img, group: group.label, reason: "" })));
+    return grants.map(grant => {
+      const key = this.#cantripKey(grant);
+      const count = Math.min(grant.count, options.length);
+      const selected = (CreationPlanService.answers(state).get(key) ?? []).filter(value => options.some(option => option.value === value)).slice(0, count);
+      return { base: key, key, kind: "item", itemType: "spell", title: count === 1 ? "Cantrip" : "Cantrips", hint: "", count, optional: false, options, selected,
+        owners: session.chain(actor.items.get(grant.featureItemId)), beside: true, error: "", complete: selected.length === count };
+    });
+  }
+
   static async apply(draft, cls, registry, formData, context, state) {
     const featureChoices = { spells: {}, targets: {}, replacements: {}, options: {}, wildShapeForms: [], land: "" };
     const createdItemIds = [];
@@ -331,7 +363,7 @@ export class LevelUpFeatureService {
 
     const additionalClassCantripSelections = new Set();
     for (const section of context.spellSections) {
-      const values = [...new Set(formData.getAll(`levelUp.featureSpell.${section.id}`).map(String))];
+      const values = section.settled ?? [...new Set(formData.getAll(`levelUp.featureSpell.${section.id}`).map(String))];
       this.#validateExact(values, section.count, section.options, section.title);
       if (section.additionalClassCantrip) {
         const normalClassCantrips = new Set(formData.getAll("levelUp.cantrips").map(String));

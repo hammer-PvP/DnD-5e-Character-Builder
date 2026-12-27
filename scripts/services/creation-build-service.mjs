@@ -8,6 +8,7 @@ import { EquipmentService } from "./equipment-service.mjs";
 import { HitPointService } from "./hit-point-service.mjs";
 import { ItemGrantIntegrityService } from "./item-grant-integrity-service.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
+import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { SpellAccessService } from "./spell-access-service.mjs";
@@ -50,6 +51,22 @@ function detached(document) {
 
 async function preparedClass(state, document, registry) {
   return selectWarcraftClass(document.toObject(), registry, state.selectedClassIdentity ?? "standard");
+}
+
+/** The spells of a class feature, asked like any other choice that the feature brings. */
+async function featureSpellQuestions({ actor, granted }, state, registry) {
+  return (await SpellAccessService.featureSpells(actor, registry)).flatMap(({ itemId, kind, title, count, groups }) => {
+    const owners = granted.find(row => row.id === itemId)?.owners;
+    if (!owners) return [];
+    const options = groups.flatMap(group => group.items.map(item => ({ value: item.identifier, label: item.name, uuid: item.uuid, img: item.img,
+      group: group.label, reason: item.disabled ? item.disabledReason || "Not available" : "" })));
+    const open = options.filter(option => !option.reason);
+    const key = CreationPlanService.featureSpellKey(state, owners.at(-1).uuid, kind);
+    const selected = CreationPlanService.featureSpells(state, owners.at(-1).uuid, kind).filter(value => open.some(option => option.value === value)).slice(0, count);
+    const required = Math.min(count, open.length);
+    return [{ base: key, key, kind: "item", itemType: "spell", title, hint: "", count: required, optional: false, options, selected, owners,
+      beside: true, error: "", complete: selected.length === required }];
+  });
 }
 
 /** Reads the questions of the selected sources on an actor in memory. One reader per open window. */
@@ -119,8 +136,10 @@ export class CreationReader {
       const actor = applied ? this.#memory(draft, CreationPlanService.record(draft, ORIGIN))
         : (await this.species(draft, state, registry))?.actor ?? (await this.background(draft, state, registry))?.actor
           ?? this.#memory(draft, CreationPlanService.record(draft, BASELINE), CreationPlanService.baseAbilities(state));
-      return CreationChoiceService.read(actor, document, "class", { registry, answers: CreationPlanService.answers(state),
+      const reading = await CreationChoiceService.read(actor, document, "class", { registry, answers: CreationPlanService.answers(state),
         sources: CreationPlanService.sources(state), preparedClass: await preparedClass(state, document, registry) });
+      reading.questions.push(...await featureSpellQuestions(reading, state, registry));
+      return reading;
     });
   }
 }
@@ -137,9 +156,12 @@ export class CreationBuildService {
   /*  that already have a species or a background  */
   /* -------------------------------------------- */
 
-  static async prepare(actor, draft) {
-    let state = DraftManager.getBuildState(draft);
-    if (state.planVersion === 1) return draft;
+  static async prepare(actor, draft, registry) {
+    const state = DraftManager.getBuildState(draft);
+    if (state.planVersion === 1) {
+      if (registry && !state.featureSpells && CreationPlanService.classApplied(draft, state)) await this.#moveFeatureSpells(draft, state, registry);
+      return draft;
+    }
     const owned = type => draft.items.find(item => item.type === type) ?? null;
     const carried = {};
     const known = item => item?.getFlag(MODULE_ID, "sourceSnapshot")?.uuid ?? sourceUuid(item);
@@ -174,6 +196,22 @@ export class CreationBuildService {
       choiceAnswers: state.choiceAnswers ?? [], sourceFeatAnswers: [], appliedOrigin: null, appliedClass: null,
       spellAccessSaved: false, equipmentSaved: false });
     return draft;
+  }
+
+  /** Up to 0.12.3-rc.12 the Spells stage asked for the spells of a class feature. Class Features asks for them now. */
+  static async #moveFeatureSpells(draft, state, registry) {
+    const saved = state.spellAccess ?? {};
+    let next = state;
+    let complete = true;
+    for (const { itemId, kind, count } of await SpellAccessService.featureSpells(draft, registry)) {
+      const item = draft.items.get(itemId);
+      const tome = item.id === PactOfTheTomeService.findInvocation(draft)?.id;
+      const picks = tome ? saved[kind === "cantrips" ? "pactOfTheTomeCantrips" : "pactOfTheTomeRituals"] : saved.additionalCantrips?.[itemId];
+      next = { ...next, choiceAnswers: CreationPlanService.withAnswer(next, CreationPlanService.featureSpellKey(state, sourceUuid(item), kind), picks ?? []) };
+      complete &&= picks?.length === count;
+    }
+    await DraftManager.setBuildState(draft, { featureSpells: true, choiceAnswers: next.choiceAnswers ?? [],
+      appliedClass: complete ? CreationPlanService.classSignature(next) : null });
   }
 
   static #capture(draft) {
@@ -277,7 +315,7 @@ export class CreationBuildService {
 
   static async #applyClass(draft, registry, state, reservationToken) {
     await this.#add(draft, state, registry, "class", reservationToken);
-    await DraftManager.setBuildState(draft, { appliedClass: CreationPlanService.classSignature(state) });
+    await DraftManager.setBuildState(draft, { featureSpells: true, appliedClass: CreationPlanService.classSignature(state) });
     const result = await this.#unpark(draft, registry);
     // Nothing to pick: the Spells stage does not ask for a confirmation.
     if ((await SpellAccessService.buildContext(draft, registry)).noSpellcasting) {
@@ -325,13 +363,11 @@ export class CreationBuildService {
     const cls = draft.items.find(item => item.type === "class");
     if (!cls) return;
     const background = draft.items.find(item => item.type === "background");
-    const { spellAccess, equipment } = DraftManager.getBuildState(draft);
+    const { equipment } = DraftManager.getBuildState(draft);
     await CreationPlanService.setRecord(draft, PARKED, {
       classId: cls.id, classUuid: cls.getFlag(MODULE_ID, "sourceSnapshot")?.uuid ?? null,
       backgroundId: background?.id ?? null, backgroundUuid: background?.getFlag(MODULE_ID, "sourceSnapshot")?.uuid ?? null,
       equipment: clone(equipment ?? {}), currency: clone(draft._source?.system?.currency ?? {}),
-      features: Object.fromEntries(Object.keys(spellAccess?.additionalCantrips ?? {})
-        .map(id => [id, sourceUuid(draft.items.get(id))])),
       // Contents of a container carry the flag as well; "container" keeps them inside it.
       items: draft.items.filter(isPurchase).map(item => clone(item._source ?? item.toObject()))
     });
@@ -369,15 +405,9 @@ export class CreationBuildService {
 
     if (!sameClass) await SpellAccessService.invalidate(draft);
     else if (state.spellAccess?.classIdentifier) {
-      const spellAccess = { ...state.spellAccess, additionalCantrips: {} };
-      for (const [id, selected] of Object.entries(state.spellAccess.additionalCantrips ?? {})) {
-        const feature = draft.items.find(item => parked.features[id] && sourceUuid(item) === parked.features[id]);
-        if (feature) spellAccess.additionalCantrips[feature.id] = selected;
-      }
-      const saved = state.spellAccessSaved && await this.#restoreSpells(draft, registry, spellAccess);
-      if (!saved) {
-        await DraftManager.setBuildState(draft, { spellAccess, spellAccessSaved: false });
-        if (state.spellAccessSaved) result.review = "spells";
+      if (state.spellAccessSaved && !await this.#restoreSpells(draft, registry, state.spellAccess)) {
+        await DraftManager.setBuildState(draft, { spellAccess: state.spellAccess, spellAccessSaved: false });
+        result.review = "spells";
       }
     }
     await CreationPlanService.setRecord(draft, PARKED, null);
@@ -387,10 +417,7 @@ export class CreationBuildService {
   static async #restoreSpells(draft, registry, spellAccess) {
     const fields = {
       "spellAccess.cantrips": spellAccess.cantrips, "spellAccess.spells": spellAccess.spells,
-      "spellAccess.preparedSpells": spellAccess.preparedSpells,
-      "spellAccess.pactOfTheTome.cantrips": spellAccess.pactOfTheTomeCantrips,
-      "spellAccess.pactOfTheTome.rituals": spellAccess.pactOfTheTomeRituals,
-      ...Object.fromEntries(Object.entries(spellAccess.additionalCantrips).map(([id, rows]) => [`spellAccess.additionalCantrip.${id}`, rows]))
+      "spellAccess.preparedSpells": spellAccess.preparedSpells
     };
     const before = AdvancementService.snapshotDraft(draft);
     try {

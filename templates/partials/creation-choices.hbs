@@ -22,7 +22,7 @@
     <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.stepBrowseOnly}}{{/each}}</div>
     {{> cbCreationDetails details=details}}
     {{#if nested.length}}
-    <div class="cb-choice-nested"><h4>From {{nestedTitle}}</h4>
+    <div class="cb-asks"><h4>{{#if nestedImg}}<img src="{{nestedImg}}" alt="">{{/if}} From {{nestedTitle}}</h4>
       <div class="cb-choice-fields">{{#each nested}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.stepBrowseOnly}}{{/each}}</div>
       {{> cbCreationDetails details=nestedDetails}}</div>
     {{/if}}

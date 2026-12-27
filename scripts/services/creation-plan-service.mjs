@@ -34,6 +34,15 @@ export class CreationPlanService {
     return [...answers];
   }
 
+  /** The spells that a feature of the class lets the player choose, such as the ones of Pact of the Tome. */
+  static featureSpellKey(state, featureUuid, kind) {
+    return `class:${this.sourceId(state, "class")}/spells:${tail(featureUuid)}/${kind}`;
+  }
+
+  static featureSpells(state, featureUuid, kind) {
+    return this.answers(state).get(this.featureSpellKey(state, featureUuid, kind)) ?? [];
+  }
+
   /** Answers that belong to the selected background, species or class. */
   static segment(state, kind) {
     const root = `${kind}:${this.sourceId(state, kind)}/`;

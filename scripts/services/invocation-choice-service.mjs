@@ -10,7 +10,12 @@ import { SourceResolver } from "./source-resolver.mjs";
 export class InvocationChoiceService {
   /** The same Invocation can be taken twice, so each place on the screen has its own answers. */
   static root(slot, uuid) {
-    return `invocation:${slot}:${String(uuid).split(".").at(-1)}`;
+    return `${this.place(slot)}${String(uuid).split(".").at(-1)}`;
+  }
+
+  /** How the keys of all the questions of one place begin. */
+  static place(slot) {
+    return `invocation:${slot}:`;
   }
 
   static asks(document) {

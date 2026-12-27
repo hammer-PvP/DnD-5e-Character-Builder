@@ -3,6 +3,7 @@ import { CreationPlanService } from "./creation-plan-service.mjs";
 import { InvocationChoiceService } from "./invocation-choice-service.mjs";
 import { isSpellQuestion, LevelUpStageService } from "./level-up-stage-service.mjs";
 import { DECISIONS, LevelUpAdvancementService, PROGRESSION_TYPES } from "./level-up-advancement-service.mjs";
+import { LevelUpFeatureService } from "./level-up-feature-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { hunterDecision, legacyKnight } from "./warcraft-progression-service.mjs";
@@ -111,7 +112,9 @@ export class LevelUpChoiceReader {
       const manager = LevelUpAdvancementService.createFeatureManager(draft, state);
       const session = LevelUpAdvancementService.createSession(manager, registry, state, { dry: true });
       await CreationChoiceService.drain(manager, session, state.selectedClassIdentifier, "levelUp");
-      return { questions: [...session.questions.values()], traits: session.traits };
+      const owned = new Set(draft.items.map(item => item.id));
+      return { questions: [...session.questions.values(), ...await LevelUpFeatureService.cantripQuestions(manager.clone, session, owned, registry, state)],
+        traits: session.traits };
     });
   }
 

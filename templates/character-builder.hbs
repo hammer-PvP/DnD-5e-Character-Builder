@@ -1,3 +1,12 @@
+{{!-- The only button of a stage: it saves what the stage asks, when there is something to save, and opens the next one. --}}
+{{#*inline "cbNextStep"}}{{#with @root.next}}
+<div class="cb-primary-actions cb-next-step">
+  <button type="button" class="cb-primary-confirm" data-action="{{action}}" data-save-action="{{save}}" {{#if kind}}data-kind="{{kind}}"{{/if}} {{#if disabled}}disabled{{/if}}>
+    <i class="fa-solid {{#if ready}}fa-circle-check{{else}}fa-circle-half-stroke{{/if}}"></i>
+    <span><strong>Continue to {{label}}</strong><small data-confirm-note>{{note}}</small></span>
+  </button>
+</div>
+{{/with}}{{/inline}}
 <div class="cb-shell {{#if commitDialog.open}}cb-commit-modal-open{{/if}}">
   {{#if commitDialog.open}}
   <div class="cb-commit-transaction-backdrop" aria-hidden="false">
@@ -112,17 +121,7 @@
           </label>
           {{/each}}
         </div>
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="save-abilities-background"
-                  {{#if abilityBackgroundConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if abilityBackgroundConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>Ability Scores & Background</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue"
-                  {{#unless abilityBackgroundCanContinue}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       </div>
 
@@ -253,21 +252,12 @@
     <section class="cb-step-content species-step">
             <div class="cb-creation-fixed-header">
 <header class="cb-section-header">
-        <div><h2>Select Species</h2><p>Choose one Species, review its details, then confirm. Its choices come next, in Origin Features.</p></div>
+        <div><h2>Select Species</h2><p>Choose one Species and review its details. Its choices come next, in Origin Features.</p></div>
       </header>
 
       <div class="cb-step-toolbar">
         <input type="search" class="cb-toolbar-search" placeholder="Search Species" data-filter-target="#cb-species-options">
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="confirm-primary" data-kind="species"
-                  {{#if speciesConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if speciesConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>Species</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue" {{#unless speciesCanContinue}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       </div>
 
@@ -301,18 +291,10 @@
     <section class="cb-step-content features-step">
       <div class="cb-creation-fixed-header cb-features-header">
         <header class="cb-section-header"><div><h2>Origin Features</h2><p>Everything your background and your species ask you to choose.</p></div></header>
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="save-origin-features" {{#if originFeaturesConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if originFeaturesConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>{{#if choices.left}}{{choices.left}} choice{{#unless (dnd5eCharacterBuilderEq choices.left 1)}}s{{/unless}} left{{else}}Origin Features{{/if}}</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue" {{#unless originFeaturesConfirmed}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
-      {{#if choices.nothing}}{{#unless originFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> Nothing to choose here. Confirm to continue.</p>{{/unless}}{{/if}}
+      {{#if choices.nothing}}{{#unless originFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> Nothing to choose here.</p>{{/unless}}{{/if}}
       <div class="cb-features-columns">
         {{#each choices.columns}}
         <section class="cb-features-column">
@@ -334,21 +316,12 @@
     <section class="cb-step-content class-step">
             <div class="cb-creation-fixed-header">
 <header class="cb-section-header">
-        <div><h2>Select Class</h2><p>Choose one Class, review its level 1 features, then confirm. Its choices come next, in Class Features.</p></div>
+        <div><h2>Select Class</h2><p>Choose one Class and review its level 1 features. Its choices come next, in Class Features.</p></div>
       </header>
 
       <div class="cb-step-toolbar">
         <input type="search" class="cb-toolbar-search" placeholder="Search Classes" value="{{classSearch}}" data-filter-target="#cb-class-options">
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="confirm-primary" data-kind="class"
-                  {{#if classConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if classConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>Class</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue" {{#unless classCanContinue}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       </div>
 
@@ -403,18 +376,10 @@
     <section class="cb-step-content features-step">
       <div class="cb-creation-fixed-header cb-features-header">
         <header class="cb-section-header"><div><h2>Class Features</h2><p>Everything your class asks you to choose at level 1.</p></div></header>
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="save-class-features" {{#if classFeaturesConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if classFeaturesConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>{{#if choices.left}}{{choices.left}} choice{{#unless (dnd5eCharacterBuilderEq choices.left 1)}}s{{/unless}} left{{else}}Class Features{{/if}}</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue" {{#unless classFeaturesConfirmed}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
-      {{#if choices.nothing}}{{#unless classFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> Nothing to choose here. Confirm to continue.</p>{{/unless}}{{/if}}
+      {{#if choices.nothing}}{{#unless classFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> Nothing to choose here.</p>{{/unless}}{{/if}}
       {{#if choices.column}}
       <div class="cb-features-columns cb-class-features">
         <section class="cb-features-column">
@@ -425,7 +390,7 @@
           {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=choices.column}}
         </section>
       </div>
-      {{else}}{{#unless choices.error}}<div class="cb-empty-background"><i class="fa-solid fa-hand-pointer"></i><p>Confirm a Class first.</p></div>{{/unless}}{{/if}}
+      {{else}}{{#unless choices.error}}<div class="cb-empty-background"><i class="fa-solid fa-hand-pointer"></i><p>Choose a Class first.</p></div>{{/unless}}{{/if}}
     </section>
     {{/if}}
 
@@ -443,16 +408,7 @@
         <div class="cb-toolbar-context">
           {{#if characterClass}}<span class="cb-badge">{{spellAccess.className}}</span>{{/if}}
         </div>
-        <div class="cb-primary-actions">
-          <button type="button" class="cb-primary-confirm" data-action="save-spell-access"
-                  {{#if spellConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid fa-circle-check"></i>
-            <span><strong>{{#if spellConfirmed}}Confirmed{{else}}Confirm{{/if}}</strong><small>{{#if spellAccess.pactOfTheTome.active}}Spells & Book of Shadows{{else}}Spell Selection{{/if}}</small></span>
-          </button>
-          <button type="button" class="cb-primary-continue" data-action="continue" {{#unless spellCanContinue}}disabled{{/unless}}>
-            <span>Continue</span><i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
+        {{> cbNextStep}}
       </div>
       </div>
 
@@ -497,38 +453,6 @@
           {{/each}}
         </div>
       </section>
-      {{/if}}
-
-
-      {{#if spellAccess.needsAdditionalCantripChoice}}
-      {{#each spellAccess.additionalCantripSections}}
-      <section class="cb-spell-section cb-feature-spell-section" data-spell-selection data-maximum="{{count}}">
-        <div class="cb-inline-heading">
-          <div><h3>{{title}}</h3><p class="hint">{{note}}</p></div>
-          <span data-selection-count>{{selectedCount}} / {{count}}</span>
-        </div>
-        <input type="search" placeholder="Search Additional Cantrips" data-filter-target="{{filterTarget}}">
-        <div id="cb-additional-cantrip-options-{{key}}" class="cb-spell-groups">
-          {{#each groups}}
-          <section class="cb-source-group">
-            <h4>{{label}}</h4>
-            <div class="cb-spell-grid">
-              {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}Select {{name}}{{/if}}">
-                  <input type="checkbox" name="{{../../fieldName}}" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
-                </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
-                  <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
-                </button>
-              </article>
-              {{/each}}
-            </div>
-          </section>
-          {{/each}}
-        </div>
-      </section>
-      {{/each}}
       {{/if}}
 
       {{#if spellAccess.needsSpellChoice}}
@@ -593,17 +517,6 @@
         </div>
       </section>
       {{/if}}
-
-      {{#if spellAccess.pactOfTheTome.active}}
-      <section class="cb-spell-section cb-pact-tome-section" data-pact-tome-selection>
-        {{> "modules/dnd5e-character-builder/templates/partials/pact-of-the-tome-selection.hbs"
-          pact=spellAccess.pactOfTheTome
-          fieldPrefix="spellAccess.pactOfTheTome"
-          idPrefix="cb-creation-pact-tome"
-          managed=false}}
-      </section>
-      {{/if}}
-
     </section>
     {{/if}}
 
@@ -624,7 +537,7 @@
             <span><strong>Open Shop</strong><small>Configure additional equipment</small></span>
           </button>
           <button type="button" class="cb-primary-continue cb-confirm-equipment" data-action="{{#if equipmentConfirmed}}continue{{else}}save-equipment{{/if}}" {{#if equipmentConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid {{#if equipmentConfirmed}}fa-chevron-right{{else}}fa-circle-check{{/if}}"></i><span>{{#if equipmentConfirmed}}Continue to Review{{else}}Confirm Equipment{{/if}}</span>
+            <i class="fa-solid {{#if equipmentConfirmed}}fa-chevron-right{{else}}fa-circle-check{{/if}}"></i><span>Continue to Review</span>
           </button>
         </div>
       </div>
@@ -684,7 +597,7 @@
                 <select name="equipment.{{../../itemId}}.selection.{{id}}" required {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                   <option value="">Choose...</option>
                   {{#each groups}}
-                  <optgroup label="{{label}}">{{#each items}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</optgroup>
+                  <optgroup label="{{label}}">{{#each items}}<option value="{{uuid}}" data-img="{{img}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</optgroup>
                   {{/each}}
                 </select>
               </label>
@@ -739,20 +652,6 @@
         <i class="fa-solid fa-circle-check"></i>
         <span><strong>Finish Character</strong><small>Apply the completed Draft</small></span>
       </button>
-      {{else if (dnd5eCharacterBuilderEq step "abilitiesBackground")}}
-      <span class="cb-footer-status">Confirm the current selections above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "species")}}
-      <span class="cb-footer-status">Confirm the Species above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "class")}}
-      <span class="cb-footer-status">Confirm the Class above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "originFeatures")}}
-      <span class="cb-footer-status">Confirm Origin Features above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "classFeatures")}}
-      <span class="cb-footer-status">Confirm Class Features above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "spells")}}
-      <span class="cb-footer-status">Confirm Spell Selection above to continue.</span>
-      {{else if (dnd5eCharacterBuilderEq step "equipment")}}
-      <span class="cb-footer-status">Confirm the complete equipment and Shopping Cart selection above.</span>
       {{/if}}
     </footer>
   </main>

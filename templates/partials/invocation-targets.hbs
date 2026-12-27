@@ -6,7 +6,7 @@
   <select name="levelUp.invocationTarget.{{id}}" data-invocation-retarget-select aria-label="New target of {{name}}">
     <option value="">{{#if stale}}Leave without a target{{else}}Choose the new target{{/if}}</option>
     {{#each options}}
-    <option value="{{identifier}}" data-pending-selectable="{{pendingSelectable}}" data-has-existing-acquisition="{{hasExistingAcquisition}}" data-acquisition-bindings="{{acquisitionBindingsString}}" data-base-label="{{name}}" {{#unless eligible}}disabled{{/unless}} {{#if (dnd5eCharacterBuilderEq ../selected identifier)}}selected{{/if}}>{{name}}</option>
+    <option value="{{identifier}}" data-img="{{img}}" data-pending-channels="{{pendingChannelsString}}" data-has-existing-acquisition="{{hasExistingAcquisition}}" data-acquisition-bindings="{{acquisitionBindingsString}}" data-base-label="{{name}}" {{#unless eligible}}disabled{{/unless}} {{#if (dnd5eCharacterBuilderEq ../selected identifier)}}selected{{/if}}>{{name}}</option>
     {{/each}}
   </select>
   <p class="cb-notice" data-invocation-retarget-notice hidden><i class="fa-solid fa-triangle-exclamation"></i> You have no other Warlock cantrip that {{requirement}}. {{name}} stays known but gives no benefit until it has a target. To give it one now, learn or swap in a cantrip that fits. You can also go on without a target and choose it when you gain another Warlock level.</p>

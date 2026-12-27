@@ -1,4 +1,4 @@
-# Character Builder 0.12.3-rc.12 — Complete Manual
+# Character Builder 0.12.3-rc.13 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -171,7 +171,9 @@ Character creation includes:
 - Review;
 - protected Finish Character transaction.
 
-The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. They stay in the plan until **Confirm**; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. A Background feat that requires a species checks the chosen one. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. What an option asks opens below it: Pact of the Tome asks for its cantrips and rituals in Class Features, and so do the features that add a cantrip to the Cleric and the Druid. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. A Background feat that requires a species checks the chosen one. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+
+Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
 
 **Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
@@ -220,11 +222,11 @@ The menu on the left shows only the steps that the new level has:
 | --- | --- |
 | **Class** | The class to advance, or a new class when multiclassing is allowed |
 | **Class Progression** | Hit Points, the subclass, and the feat or the ability scores |
-| **Class Features**, inside Class Progression | Skills, Expertise, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms and their swaps |
-| **Spells** | New cantrips and spells, prepared spells, cantrip and spell swaps, and the spellcasting ability of what the level gave you |
+| **Class Features**, inside Class Progression | Skills, Expertise, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms and their swaps, with everything that each of them asks |
+| **Spells** | New cantrips and spells, prepared spells, cantrip and spell swaps, and the spellcasting ability of what your species gave you |
 | **Review** | Everything that will change on the sheet, before **Commit Level Up** |
 
-Each **Confirm** opens the next step, and the note on the button names it or says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
+Each screen has one button, **Continue to** the next step. Its note says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
 
 - **Hit Points.** Take the average, or roll when the GM allows it. A roll is locked: restarting the Level Up keeps the number.
 - **Spell slots.** The bar at the top shows what changes at this level. With more than one spellcasting class, the shared slots can be higher than the spells that this class can learn. Pact Magic has its own slots.
@@ -232,9 +234,12 @@ Each **Confirm** opens the next step, and the note on the button names it or say
 - **Feat or ability scores.** The ability increase of a feat is on the same screen, beside its text.
 - **Spells.** Search by name and filter by spell level and school. **You gained** shows what came without a choice, with its origin. Clerics, Druids, Paladins and Rangers prepare from the class list, and Wizards from the spellbook. Bards, Sorcerers and Warlocks learn spells that are always ready.
 - **Empty places.** If you can still prepare spells, a message says so, and you can continue anyway.
-- **An improved cantrip that leaves.** When you swap a cantrip that Agonizing Blast, Repelling Blast or Eldritch Spear improves, a field below the swap asks for the new one. The same happens when you swap Pact of the Tome.
+- **What an option asks opens below it.** Agonizing Blast asks for its cantrip, Pact of the Tome for its cantrips and rituals, Blessed Warrior for its cantrips and Fey-Touched for its spell, all in the place where you choose them.
+- **Your Invocations**, at the top of Class Features, lists the Invocations that you have, with the cantrip that each one improves. **Change cantrip** takes the same Invocation again for another cantrip. That is the one Invocation swap of the level.
+- **Learn Now.** The cantrip of an Invocation can be one that you do not have yet, when the level gives a new cantrip. It comes marked in Spells.
+- **An improved cantrip that leaves.** When you swap a cantrip that Agonizing Blast, Repelling Blast or Eldritch Spear improves, a field below the swap asks for the new one. The same happens when you swap Pact of the Tome. Without a cantrip that fits, the Invocation stays without a target, and you can choose one at a later level. That does not use the Invocation swap.
 
-An Invocation with choices of its own, such as *Lessons of the First Ones*, asks for them on the same screens. A D&D5e window opens only for a kind of choice that Character Builder does not know.
+An Invocation with choices of its own, such as *Lessons of the First Ones*, asks for them below it. A D&D5e window opens only for a kind of choice that Character Builder does not know.
 
 Spell slots gained with the level enter ready to use, and spent slots stay spent. Hit Points, slots, coins and Experience Points that change on the sheet while the Level Up is open are kept.
 
@@ -298,7 +303,7 @@ When the same feature also gives new options at that level, such as the maneuver
 
 **Spells** offers every free place of the prepared list at the new class level. Spells that are already prepared stay prepared, and Always Prepared spells take no place. A character above the limit keeps every spell and gains no place.
 
-- **Cleric, Druid, Paladin and Ranger** prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: **Confirm Spells** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
+- **Cleric, Druid, Paladin and Ranger** prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: the button **Continue to Review** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
 - **Bard, Sorcerer, Warlock** and the spellcasting subclasses learn their spells now, already prepared, so every place has to be filled.
 
 ### Cantrip swaps
@@ -317,7 +322,7 @@ When the text of a feat ties its spells to the ability that it increases, Charac
 
 ### Subclass and its details
 
-The subclass has one screen, inside **Class Progression**. The list of the enabled sources is on the left. Beside it are the text of the selected subclass, the choices that it asks for, what it gives at this level, and **What comes later**, with the features of the next levels. **Confirm Class Progression** opens the next step.
+The subclass has one screen, inside **Class Progression**. The list of the enabled sources is on the left. Beside it are the text of the selected subclass, the choices that it asks for, what it gives at this level, and **What comes later**, with the features of the next levels. The button **Continue to** opens the next step.
 
 The **Full Details** button resolves the subclass's original content package and displays its dedicated source Journal page inside a Character Builder viewer when the source provides one. D&D5e's native subclass Journal rendering remains authoritative, including source art, editorial text, progression tables, and feature descriptions. Character Builder does not copy the book page into the module; it reads the active source at runtime. If no dedicated Journal page exists, Full Details falls back to the source Item description.
 

@@ -14,8 +14,8 @@
     <select data-choice-key="{{../key}}" data-index="{{index}}" aria-label="{{label}}" {{#if ../locked}}disabled{{/if}}>
       <option value="">Choose…</option>
       {{#each options}}
-      {{#if label}}<optgroup label="{{label}}">{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</optgroup>
-      {{else}}{{#each items}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}{{/if}}
+      {{#if label}}<optgroup label="{{label}}">{{#each items}}<option value="{{value}}" data-img="{{img}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</optgroup>
+      {{else}}{{#each items}}<option value="{{value}}" data-img="{{img}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}{{/if}}
       {{/each}}
     </select>
     {{/each}}

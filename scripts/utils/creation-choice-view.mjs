@@ -45,7 +45,7 @@ export async function choiceField(question) {
     ? (await Promise.all(question.selected.map(value => describe(question.options.find(option => option.value === value)?.uuid)))).filter(Boolean) : [];
   return { key: question.key, title: question.title, hint: plainSummary(question.hint, 160), count: question.count, optional: question.optional,
     chosen: question.selected.length, complete: question.complete, error: question.error, native: question.kind === "native",
-    selects, details, summary: question.selected.map(value => labels.get(value)).filter(Boolean).join(", ") };
+    pictures: question.kind === "item", selects, details, summary: question.selected.map(value => labels.get(value)).filter(Boolean).join(", ") };
 }
 
 /**
@@ -80,14 +80,17 @@ export async function choiceGroups(kind, questions, rootName) {
     // Lists are a third of the width. Short questions share one line; one with its own text uses a whole line.
     for (const row of fields) {
       row.span = row.hint || row.optional || row.count > 2 ? 6 : row.count === 2 ? 4 : 2;
+      // Options with a picture need more room for their names.
+      if (row.pictures) row.span = row.span === 2 ? 3 : 6;
       if (inline && fields.length > 1) row.span = row === fields[0] && fields.length === 2 ? 4 : 2;
-      row.columns = row.span / 2;
+      row.columns = row.span === 6 ? Math.min(Math.max(row.count, 2), 3) : Math.floor(row.span / 2);
     }
+    const from = group.questions.find((question, index) => nested(index))?.owners.at(-1);
     const detailsOf = inside => fields.filter((row, index) => nested(index) === inside).flatMap(row => row.details);
     return { id: group.id, title: group.title, img: group.img, uuid: details?.uuid ?? null, text: details?.text ?? "",
       fields: fields.filter((row, index) => !nested(index)), nested: fields.filter((row, index) => nested(index)),
       details: detailsOf(false), nestedDetails: detailsOf(true),
-      nestedTitle: group.questions.find((question, index) => nested(index))?.owners.at(-1).name ?? "",
+      nestedTitle: from?.name ?? "", nestedImg: from?.img ?? "",
       total, done, complete: group.questions.every(question => question.complete), native: fields.some(row => row.native),
       summary: fields.map(row => row.summary).filter(Boolean).join(" · ") || "Nothing chosen yet" };
   }));

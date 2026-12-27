@@ -4,6 +4,7 @@ import { eligibleWarcraftSpell } from "./warcraft-progression-service.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { knownSpellNotes } from "../utils/spell-source.mjs";
+import { CreationPlanService } from "./creation-plan-service.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
@@ -13,6 +14,8 @@ import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitl
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { AdvancementService } from "./advancement-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
+
+const sourceUuid = item => item?.getFlag?.("dnd5e", "sourceId") ?? item?._stats?.compendiumSource ?? null;
 
 /**
  * Populates native Spell Items during creation. Spell Items, slots, and casting
@@ -76,7 +79,6 @@ export class SpellAccessService {
     }));
 
     const selectedCantrips = new Set(saved.classIdentifier === identifier ? saved.cantrips ?? [] : []);
-    const savedAdditionalCantrips = saved.classIdentifier === identifier ? (saved.additionalCantrips ?? {}) : {};
     const selectedSpells = new Set(saved.classIdentifier === identifier ? saved.spells ?? [] : []);
     const alwaysPreparedIdentifiers = model === "fullList"
       ? await this.#alwaysPreparedClassSpellIdentifiers(draft, cls)
@@ -97,33 +99,34 @@ export class SpellAccessService {
       };
     };
 
-    const cantripOptions = cantrips.map(option => decorate(option, selectedCantrips, {
-      disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
-    }));
+    // Chosen in Class Features, below the feature that gives them.
+    const tomeItem = identifier === "warlock" ? PactOfTheTomeService.findInvocation(draft) : null;
+    const chosenBefore = new Map([
+      ...additionalCantripGrants.flatMap(grant => CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips").map(row => [row, grant.featureName])),
+      ...tomeItem ? ["cantrips", "rituals"].flatMap(kind => CreationPlanService.featureSpells(state, sourceUuid(tomeItem), kind)).map(row => [row, tomeItem.name]) : []
+    ]);
+    const elsewhere = option => chosenBefore.has(option.identifier) ? `Already chosen with ${chosenBefore.get(option.identifier)}` : "";
+    const cantripOptions = cantrips.map(option => {
+      const disabledReason = elsewhere(option) || (knownCantrips.has(option.identifier) ? notes.get(option.identifier) ?? "Already known." : "");
+      return decorate(option, selectedCantrips, { disabled: Boolean(disabledReason), disabledReason });
+    });
     const additionalCantripSections = additionalCantripGrants.map(grant => {
-      const legacyMagician = grant.category === "primal-order-magician" ? (saved.magicianCantrip ?? []) : [];
-      const selected = new Set(savedAdditionalCantrips[grant.key] ?? legacyMagician);
+      const selected = new Set(CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips"));
       const options = cantrips.map(option => decorate(option, selected, {
         disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
       }));
       return {
         ...grant,
-        title: grant.featureName,
-        note: `Choose ${grant.count === 1 ? "one" : grant.count} additional ${cls.name} cantrip${grant.count === 1 ? "" : "s"} granted by ${grant.featureName}. This is stored as a separate feature-owned acquisition.`,
-        selectedCount: options.filter(option=>option.selected).length,
-        groups: registry.groupOptions(options),
-        filterTarget: `#cb-additional-cantrip-options-${grant.key}`
+        groups: registry.groupOptions(options)
       };
     });
     const spellSelectionState = model === "fullList" ? selectedPreparedSpells : selectedSpells;
     const spellOptions = leveled.map(option => {
       const alwaysPrepared = alwaysPreparedIdentifiers.has(String(option.identifier));
-      return decorate(option, spellSelectionState, {
-        disabled: alwaysPrepared,
-        disabledReason: alwaysPrepared
-          ? `Always Prepared by a ${cls.name} class feature; this spell does not consume one of your ordinary prepared-spell choices.`
-          : ""
-      });
+      const disabledReason = alwaysPrepared
+        ? `Always Prepared by a ${cls.name} class feature; this spell does not consume one of your ordinary prepared-spell choices.`
+        : elsewhere(option);
+      return decorate(option, spellSelectionState, { disabled: Boolean(disabledReason), disabledReason });
     });
     // A spellbook class prepares from the spells that it just wrote in the book.
     const preparedOptions = model === "spellbook"
@@ -133,12 +136,8 @@ export class SpellAccessService {
     const pactOfTheTome = identifier === "warlock"
       ? await PactOfTheTomeService.buildContext(draft, registry, {
         mode: "acquisition",
-        selectedCantrips: saved.pactOfTheTomeCantrips ?? [],
-        selectedRituals: saved.pactOfTheTomeRituals ?? [],
-        pendingPreparedIdentifiers: [
-          ...(saved.cantrips ?? []),
-          ...(saved.spells ?? [])
-        ],
+        selectedCantrips: tomeItem ? CreationPlanService.featureSpells(state, sourceUuid(tomeItem), "cantrips") : [],
+        selectedRituals: tomeItem ? CreationPlanService.featureSpells(state, sourceUuid(tomeItem), "rituals") : [],
         transactionId: `creation:${draft.id}`,
         classItem: cls
       })
@@ -160,7 +159,6 @@ export class SpellAccessService {
       selectedSpellCount: selectedSpells.size,
       selectedPreparedCount: preparedOptions.filter(option => option.selected).length,
       needsCantripChoice: cantripCount > 0,
-      needsAdditionalCantripChoice: additionalCantripSections.length > 0,
       needsSpellChoice: ["limited", "spellbook"].includes(model) && spellCount > 0,
       needsPreparedChoice: initialPreparedCount > 0,
       cantripGroups: registry.groupOptions(cantripOptions),
@@ -225,11 +223,14 @@ export class SpellAccessService {
     const context = await this.buildContext(draft, registry);
     if (context.listMissing) throw new Error(context.note);
     const selectedCantrips = [...new Set(formData.getAll("spellAccess.cantrips").map(String))];
-    const selectedAdditionalCantrips = this.#additionalCantripSelections(formData, context.additionalCantripSections ?? []);
+    const state = DraftManager.getBuildState(draft);
+    const selectedAdditionalCantrips = Object.fromEntries((context.additionalCantripSections ?? [])
+      .map(section => [section.key, CreationPlanService.featureSpells(state, section.sourceUuid, "cantrips")]));
     const selectedSpells = [...new Set(formData.getAll("spellAccess.spells").map(String))];
     const selectedPreparedSpells = [...new Set(formData.getAll("spellAccess.preparedSpells").map(String))];
-    const selectedTomeCantrips = [...new Set(formData.getAll("spellAccess.pactOfTheTome.cantrips").map(String))];
-    const selectedTomeRituals = [...new Set(formData.getAll("spellAccess.pactOfTheTome.rituals").map(String))];
+    const tomeUuid = sourceUuid(PactOfTheTomeService.findInvocation(draft));
+    const [selectedTomeCantrips, selectedTomeRituals] = context.pactOfTheTome?.active
+      ? ["cantrips", "rituals"].map(kind => CreationPlanService.featureSpells(state, tomeUuid, kind)) : [[], []];
 
     const validCantrips = new Map(context.cantripGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
     const validSpells = new Map(context.spellGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
@@ -367,7 +368,7 @@ export class SpellAccessService {
         classItem: cls
       });
       if (!tomeContext.complete) {
-        throw new Error("Complete the Pact of the Tome Book of Shadows selections before confirming Spell Selection.");
+        throw new Error("Choose the spells of Pact of the Tome again in Class Features.");
       }
       tomeResult = await PactOfTheTomeService.apply(draft, registry, {
         mode: "acquisition",
@@ -423,11 +424,8 @@ export class SpellAccessService {
       spellAccess: {
         classIdentifier: identifier,
         cantrips: selectedCantrips,
-        additionalCantrips: selectedAdditionalCantrips,
         spells: model === "fullList" ? [...validSpells.keys()] : selectedSpells,
-        preparedSpells: model === "limited" ? [] : selectedPreparedSpells,
-        pactOfTheTomeCantrips: selectedTomeCantrips,
-        pactOfTheTomeRituals: selectedTomeRituals
+        preparedSpells: model === "limited" ? [] : selectedPreparedSpells
       },
       spellAccessSaved: true
     });
@@ -447,12 +445,19 @@ export class SpellAccessService {
     });
   }
 
-  static #additionalCantripSelections(formData, sections) {
-    const selected = {};
-    for (const section of sections ?? []) {
-      selected[section.key] = [...new Set(formData.getAll(section.fieldName).map(String))];
-    }
-    return selected;
+  /**
+   * What the features on this actor ask the player to choose from the spells of the class: the cantrip of an order,
+   * and the spells of Pact of the Tome. Class Features shows these questions below the feature.
+   */
+  static async featureSpells(actor, registry) {
+    const context = await this.buildContext(actor, registry);
+    const rows = (context.additionalCantripSections ?? []).map(section => ({ itemId: section.featureItemId, kind: "cantrips",
+      title: section.count === 1 ? "Cantrip" : "Cantrips", count: section.count, groups: section.groups }));
+    const { pactOfTheTome: tome } = context;
+    if (tome?.active) rows.push(
+      { itemId: tome.invocationItemId, kind: "cantrips", title: "Book of Shadows Cantrips", count: tome.cantripCount, groups: tome.cantripGroups },
+      { itemId: tome.invocationItemId, kind: "rituals", title: "Level 1 Ritual Spells", count: tome.ritualCount, groups: tome.ritualGroups });
+    return rows;
   }
 
   static async #alwaysPreparedClassSpellIdentifiers(draft, cls) {
@@ -626,7 +631,6 @@ export class SpellAccessService {
       selectedSpellCount: 0,
       selectedPreparedCount: 0,
       needsCantripChoice: false,
-      needsAdditionalCantripChoice: false,
       needsSpellChoice: false,
       needsPreparedChoice: false,
       cantripGroups: [],

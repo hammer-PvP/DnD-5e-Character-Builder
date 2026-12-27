@@ -341,3 +341,24 @@ test("a granted damage type that D&D5e does not define does not block the charac
   assert.deepEqual(await check("dr:tumbling"), []);
   assert.deepEqual(await check("dr:ember"), ["trait-grant-missing"]);
 });
+
+test("a draft from before the spells moved to Class Features keeps its picks, and an incomplete one asks for the rest", async () => {
+  const { SpellAccessService } = await import("../scripts/services/spell-access-service.mjs");
+  const original = SpellAccessService.featureSpells;
+  const older = async picks => {
+    const draft = await built();
+    await draft.createEmbeddedDocuments("Item", [{ _id: "lamps", type: "feat", name: "Order of Lamps", system: {}, flags: { [MODULE_ID]: {}, dnd5e: { sourceId: uuid("lamps") } } }]);
+    SpellAccessService.featureSpells = async () => [{ itemId: "lamps", kind: "cantrips", title: "Cantrips", count: 2, groups: [] }];
+    await set(draft, { featureSpells: false, spellAccess: { additionalCantrips: { lamps: picks } } });
+    await Build.prepare({ uuid: "Actor.live" }, draft, registry);
+    return draft;
+  };
+  try {
+    const done = await older(["spark", "glow"]);
+    assert.deepEqual(Plan.featureSpells(state(done), uuid("lamps"), "cantrips"), ["spark", "glow"]);
+    assert.equal(Plan.classApplied(done, state(done)), true);
+    const open = await older(["spark"]);
+    assert.deepEqual(Plan.featureSpells(state(open), uuid("lamps"), "cantrips"), ["spark"]);
+    assert.equal(Plan.classApplied(open, state(open)), false);
+  } finally { SpellAccessService.featureSpells = original; }
+});

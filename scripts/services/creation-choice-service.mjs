@@ -137,7 +137,7 @@ export class CreationChoiceSession {
     const result = await this[`_${type}`]?.({ advancement, level: flow.level, base });
     // The spellcasting ability is asked beside the spells, whatever the kind of Advancement.
     const elsewhere = this.only && (!this.only.has(type) || [...this.questions.values()].some(question => question.kind === "ability" && !asked.has(question.key)));
-    if (elsewhere && this.questions.size > asked.size) {
+    if (elsewhere && this.questions.size > asked.size && !this.#besideChoice(advancement.item)) {
       for (const key of [...this.questions.keys()]) if (!asked.has(key)) this.questions.delete(key);
       this.#abilities = abilities;
       return this.#defer(step);
@@ -195,13 +195,21 @@ export class CreationChoiceSession {
     return origin ? [...this.chain(origin.parent), row] : [row];
   }
 
+  /** Whether the player chose this Item, or the one that brought it, in an answer of this run. A subclass is a stage of its own. */
+  #besideChoice(item) {
+    const picks = [...this.questions.values()].filter(question => question.kind === "item" && question.itemType !== "subclass");
+    return this.root !== null || this.chain(item).some(owner => owner.via
+      && picks.some(question => question.selected.includes(owner.uuid) && owner.via === `${question.key.split("/").slice(0, -2).join("/")}/`));
+  }
+
   #ask({ base, key, kind, advancement, level, count, options, optional = false, preset = [], title = null, hint = "", ...rest }) {
     const open = options.filter(option => !option.reason);
     const required = optional ? 0 : Math.min(count, open.length);
     const saved = this.answers.get(key);
     const selected = [...new Set(saved ?? preset)].filter(value => open.some(option => option.value === value)).slice(0, count);
     const question = { base, key, kind, level, count: optional ? count : required, optional, options, selected, title: title ?? this.#title(advancement, rest.trait), advancementId: advancement.id,
-      hint: hint || String(advancement.hint ?? ""), owners: this.chain(advancement.item), error: "", ...rest };
+      hint: hint || String(advancement.hint ?? ""), owners: this.chain(advancement.item),
+      beside: this.#besideChoice(advancement.item), error: "", ...rest };
     question.complete = kind === "native" || !question.error && selected.length >= required;
     this.questions.set(key, question);
     return question;

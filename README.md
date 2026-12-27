@@ -1,4 +1,4 @@
-# Character Builder 0.12.3-rc.12
+# Character Builder 0.12.3-rc.13
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 
@@ -68,7 +68,7 @@ libWrapper coordinates the module's required D&D5e method wrapper with other pac
 
 ### Guide your players
 
-- The menu on the left shows the steps, and each **Confirm** opens the next one. A confirmed step can be opened again.
+- The menu on the left shows the steps, and one button, **Continue to**, opens the next one. A finished step can be opened again.
 - Closing the window keeps the draft. The player continues from the same place later.
 - An option that the character cannot take stays visible with the reason, such as a missing prerequisite.
 - A rolled Hit Die is locked, even when the player restarts the Level Up. Only the GM can reset it.
@@ -326,7 +326,7 @@ Game Masters also receive **Show Splash Tutorial to Everyone Once**. This one-ti
 
 ### Guided Character Creation
 
-The steps follow an order: **Ability Scores & Background → Species → Class → Spells → Equipment → Review**. Each **Confirm** opens the next step. You can open any step to read and search, but a step can only be confirmed after the ones before it. The menu marks each step as **Complete**, **Current** or **Browse Only**.
+The steps follow an order: **Ability Scores & Background → Species → Class → Spells → Equipment → Review**. Each step has one button, **Continue to** the next one, which says how many choices are left. You can open any step to read and search, but a step can only be completed after the ones before it. The menu marks each step as **Complete**, **Current** or **Browse Only**.
 
 Character creation includes:
 
@@ -339,7 +339,9 @@ Character creation includes:
 - Review;
 - protected Finish Character transaction.
 
-The choices are drop-down lists in collapsible groups, with the spellcasting ability of a lineage beside the lineage. They are read from the native Advancement data of the enabled sources. They stay in the plan until **Confirm**; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+The choices are drop-down lists in collapsible groups, with the spellcasting ability of a lineage beside the lineage. What an option asks opens below it: Pact of the Tome, for example, asks for its cantrips and rituals in Class Features, and so do the orders that give the Cleric and the Druid one more cantrip. They are read from the native Advancement data of the enabled sources. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
+
+Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
 
 **Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
@@ -378,11 +380,11 @@ The menu on the left shows only the steps that the new level has:
 | --- | --- |
 | **Class** | The class to advance, or a new class when multiclassing is allowed |
 | **Class Progression** | Hit Points, the subclass, and the feat or the ability scores |
-| **Class Features**, inside Class Progression | Skills, Expertise, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms and their swaps |
-| **Spells** | New cantrips and spells, prepared spells, cantrip and spell swaps, and the spellcasting ability of what the level gave you |
+| **Class Features**, inside Class Progression | Skills, Expertise, masteries, fighting styles, maneuvers, runes, Eldritch Invocations, Metamagic, beast forms and their swaps, with everything that each of them asks |
+| **Spells** | New cantrips and spells, prepared spells, cantrip and spell swaps, and the spellcasting ability of what your species gave you |
 | **Review** | Everything that will change on the sheet, before **Commit Level Up** |
 
-Each **Confirm** opens the next step, and the note on the button names it or says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
+Each screen has one button, **Continue to** the next step. Its note says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
 
 - **Hit Points.** Take the average, or roll when the GM allows it. A roll is locked: restarting the Level Up keeps the number.
 - **Spell slots.** The bar at the top shows what changes at this level. With more than one spellcasting class, the shared slots can be higher than the spells that this class can learn. Pact Magic has its own slots.
@@ -390,7 +392,10 @@ Each **Confirm** opens the next step, and the note on the button names it or say
 - **Feat or ability scores.** The ability increase of a feat is on the same screen, beside its text.
 - **Spells.** Search by name and filter by spell level and school. **You gained** shows what came without a choice, with its origin. Clerics, Druids, Paladins and Rangers prepare from the class list, and Wizards from the spellbook. Bards, Sorcerers and Warlocks learn spells that are always ready.
 - **Empty places.** If you can still prepare spells, a message says so, and you can continue anyway.
-- **An improved cantrip that leaves.** When you swap a cantrip that Agonizing Blast, Repelling Blast or Eldritch Spear improves, a field below the swap asks for the new one. The same happens when you swap Pact of the Tome.
+- **What an option asks opens below it.** Agonizing Blast asks for its cantrip, Pact of the Tome for its cantrips and rituals, Blessed Warrior for its cantrips and Fey-Touched for its spell, all in the place where you choose them.
+- **Your Invocations**, at the top of Class Features, lists the Invocations that you have, with the cantrip that each one improves. **Change cantrip** takes the same Invocation again for another cantrip. That is the one Invocation swap of the level.
+- **Learn Now.** The cantrip of an Invocation can be one that you do not have yet, when the level gives a new cantrip. It comes marked in Spells.
+- **An improved cantrip that leaves.** When you swap a cantrip that Agonizing Blast, Repelling Blast or Eldritch Spear improves, a field below the swap asks for the new one. The same happens when you swap Pact of the Tome. Without a cantrip that fits, the Invocation stays without a target, and you can choose one at a later level. That does not use the Invocation swap.
 
 The character sheet does not change until you commit. New spell slots enter ready to use, and spent ones stay spent.
 

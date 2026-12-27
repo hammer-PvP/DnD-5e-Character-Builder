@@ -29,6 +29,7 @@ import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { CreationBuildService, CreationReader } from "../services/creation-build-service.mjs";
 import { CreationChoiceService } from "../services/creation-choice-service.mjs";
 import { backgroundTiles, choiceColumn } from "../utils/creation-choice-view.mjs";
+import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
@@ -118,7 +119,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     this.draft ??= await DraftManager.getOrCreate(this.actor);
     await this.registry.load();
-    this.draft = await CreationBuildService.prepare(this.actor, this.draft);
+    this.draft = await CreationBuildService.prepare(this.actor, this.draft, this.registry);
 
     let state = DraftManager.getBuildState(this.draft);
     const migratedStep = this.#normalizeStep(state.step);
@@ -328,14 +329,37 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (preview?.uuid === effectiveClassUuid) preview = await warcraftClassPreview(preview, identity, this.registry);
     }
 
+    const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"} left`;
+    const nextStep = (save, saved, blocked, open = "", kind = null) => ({ save, kind, action: saved ? "continue" : save,
+      disabled: saved ? !canCommit(step) : blocked, ready: saved || !blocked && !open,
+      label: CreationStepGateService.LABELS[CreationStepGateService.ORDER[CreationStepGateService.ORDER.indexOf(step) + 1]] ?? "Review",
+      note: saved ? "This stage is complete" : open || (!canCommit(step) ? "Complete the previous stages first" : "Everything is chosen") });
+    const featuresNote = choices.left ? plural(choices.left, "choice") : choices.error ? "A choice is not valid" : choices.complete ? "" : "Something is still open";
+    const speciesDone = complete.species && !pendingSpeciesUuid;
+    const classDone = complete.class && !pendingClassUuid;
+    const spellsDone = Boolean(state.spellAccessSaved && !editingStages.spells);
+    const next = {
+      abilitiesBackground: () => nextStep("save-abilities-background", complete.abilitiesBackground, this.abilityBackgroundBusy || this.arrayAssignmentBusy
+        || !selectedBackgroundUuid || Boolean(choices.background && bonusPoints),
+      !selectedBackgroundUuid ? "Choose a Background" : choices.background && bonusPoints ? plural(bonusPoints, "bonus point") : ""),
+      species: () => nextStep("confirm-primary", speciesDone, this.primarySelectionBusy || !effectiveSpeciesUuid || !canCommit("species"),
+        effectiveSpeciesUuid ? "" : "Choose a Species", "species"),
+      originFeatures: () => nextStep("save-origin-features", complete.originFeatures,
+        this.primarySelectionBusy || !canCommit("originFeatures") || choices.left > 0 || !choices.complete, featuresNote),
+      class: () => nextStep("confirm-primary", classDone, this.primarySelectionBusy || !effectiveClassUuid || !canCommit("class"),
+        effectiveClassUuid ? "" : "Choose a Class", "class"),
+      classFeatures: () => nextStep("save-class-features", complete.classFeatures,
+        this.primarySelectionBusy || !canCommit("classFeatures") || choices.left > 0 || !choices.complete, featuresNote),
+      spells: () => nextStep("save-spell-access", spellsDone, this.spellAccessBusy || !characterClass || !canCommit("spells"))
+    }[step]?.() ?? null;
+
     return this.lastCreationContext = {
+      next,
       choices, bonusPoints,
       bonusTotal: bonusQuestion?.count ?? 0,
       sourceFeats: choices.sourceFeats ?? { active: false },
       originFeaturesConfirmed: complete.originFeatures,
-      originFeaturesConfirmDisabled: this.primarySelectionBusy || complete.originFeatures || !canCommit("originFeatures") || choices.left > 0 || !choices.complete,
       classFeaturesConfirmed: complete.classFeatures,
-      classFeaturesConfirmDisabled: this.primarySelectionBusy || complete.classFeatures || !canCommit("classFeatures") || choices.left > 0 || !choices.complete,
       actor: this.actor,
       draft: this.draft,
       state,
@@ -353,32 +377,14 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       speciesGroups: decoratePrimaryGroups(
         this.registry.optionsByType("race"), selectedSpeciesUuid, pendingSpeciesUuid, effectiveSpeciesUuid
       ),
-      speciesConfirmed: complete.species && !pendingSpeciesUuid,
-      speciesConfirmDisabled: this.primarySelectionBusy || !effectiveSpeciesUuid || !canCommit("species")
-        || (complete.species && !pendingSpeciesUuid),
-      speciesCanContinue: complete.species && !pendingSpeciesUuid && canCommit("species"),
       backgroundGroups,
       selectedBackgroundUuid,
       selectedBackgroundOption,
       backgroundSelection,
       classGroups,
       classSearch: this.classSearch,
-      classConfirmed: complete.class && !pendingClassUuid,
-      classConfirmDisabled: this.primarySelectionBusy || !effectiveClassUuid || !canCommit("class")
-        || (complete.class && !pendingClassUuid),
-      classCanContinue: complete.class && !pendingClassUuid && canCommit("class"),
       abilities,
       abilityMethod: effectiveMethod,
-      abilityBackgroundConfirmed: complete.abilitiesBackground,
-      abilityBackgroundConfirmDisabled: this.abilityBackgroundBusy || this.arrayAssignmentBusy || !selectedBackgroundUuid
-        || Boolean(choices.background && bonusPoints) || complete.abilitiesBackground,
-      abilityBackgroundCanContinue: complete.abilitiesBackground,
-      spellConfirmed: Boolean(state.spellAccessSaved && !editingStages.spells),
-      spellConfirmDisabled: this.spellAccessBusy || !characterClass
-        || !CreationStepGateService.canCommit(this.draft, state, "spells")
-        || Boolean(state.spellAccessSaved && !editingStages.spells),
-      spellCanContinue: Boolean(state.spellAccessSaved && !editingStages.spells
-        && CreationStepGateService.canCommit(this.draft, state, "spells")),
       equipmentConfirmed: Boolean(state.equipmentSaved && !editingStages.equipment),
       equipmentConfirmDisabled: this.equipmentBusy
         || !CreationStepGateService.canCommit(this.draft, state, "equipment")
@@ -421,8 +427,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         const sourceFeats = species ? await SourceFeatChoiceService.buildContext(species.actor, this.registry) : { active: false };
         const names = this.#buildNames(state);
         result.columns = [
-          { column: await choiceColumn(background, { extra: species?.firstLevel, name: names.background }), empty: "Confirm a Background first." },
-          { column: await choiceColumn(species, { name: names.species }), empty: "Confirm a Species first." }
+          { column: await choiceColumn(background, { extra: species?.firstLevel, name: names.background }), empty: "Choose a Background first." },
+          { column: await choiceColumn(species, { name: names.species }), empty: "Choose a Species first." }
         ];
         result.sourceFeats = sourceFeats;
         result.nothing = !sourceFeats.active && result.columns.every(row => row.column && !row.column.groups.length);
@@ -472,6 +478,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   _onRender() {
     const root = this.element;
+    bindIconPickers(root);
     this.#bindChoices(root);
 
     const characterNameInput = root.querySelector('[name="characterName"]');
@@ -540,8 +547,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         // The prepared spells of a spellbook are picked among the ones in the book.
         if (input.name === "spellAccess.spells" && this.lastCreationContext?.spellAccess?.model === "spellbook") return this.render({ force: true });
         this.#updateSpellCounters();
-        const proceed = this.element.querySelector('.spells-step [data-action="continue"]');
-        if (proceed) proceed.disabled = true;
       });
     });
     this.#updateSpellCounters();
@@ -561,6 +566,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.#refreshEquipmentVisibility();
     const classFilter = root.querySelector('[data-filter-target="#cb-class-options"]');
     if (classFilter) this.#filterOptions({ currentTarget: classFilter });
+    refreshIconPickers(root);
     this.#restorePrimaryListScroll();
     this.#restoreStepScroll();
   }
@@ -578,7 +584,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (this.pendingFocus) {
       const { key, index } = this.pendingFocus;
       this.pendingFocus = null;
-      [...root.querySelectorAll("select[data-choice-key]")].find(row => row.dataset.choiceKey === key && row.dataset.index === index)?.focus();
+      const field = [...root.querySelectorAll("select[data-choice-key]")].find(row => row.dataset.choiceKey === key && row.dataset.index === index);
+      if (field) focusField(field);
     }
 
     // A feat whose module asks for its choices in a window of its own: CB shows the same choices here.
@@ -1991,6 +1998,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
 
     let allComplete = true;
+    let left = 0;
     this.element.querySelectorAll("[data-spell-selection]").forEach(section => {
       const maximum = Number(section.dataset.maximum ?? 0);
       const inputs = [...section.querySelectorAll('input[type="checkbox"]')];
@@ -2012,11 +2020,19 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       section.classList.toggle("complete", complete);
       section.classList.toggle("invalid", selected > maximum);
       allComplete &&= complete;
+      left += Math.max(0, maximum - selected);
     });
-    const confirm = this.element.querySelector('[data-action="save-spell-access"]');
+    const confirm = this.element.querySelector('[data-save-action="save-spell-access"]');
     const spellState = DraftManager.getBuildState(this.draft);
     const saved = Boolean(spellState.spellAccessSaved && !CreationEditService.isEditing(spellState, "spells"));
-    if (confirm) confirm.disabled = saved || !allComplete;
+    if (confirm) {
+      const allowed = CreationStepGateService.canCommit(this.draft, spellState, "spells") && !this.spellAccessBusy;
+      confirm.dataset.action = saved ? "continue" : "save-spell-access";
+      confirm.disabled = !allowed || !saved && !allComplete;
+      confirm.querySelector("i").className = `fa-solid ${saved || allComplete ? "fa-circle-check" : "fa-circle-half-stroke"}`;
+      confirm.querySelector("[data-confirm-note]").textContent = saved ? "This stage is complete" : !allowed ? "Complete the previous stages first"
+        : left ? `${left} spell${left === 1 ? "" : "s"} left` : "Everything is chosen";
+    }
     return allComplete;
   }
 
@@ -2029,18 +2045,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       spellAccess: {
         classIdentifier: cls.system.identifier,
         cantrips: [...new Set(form.getAll("spellAccess.cantrips").map(String))],
-        additionalCantrips: [...form.entries()].reduce((groups, [name, value]) => {
-          const prefix = "spellAccess.additionalCantrip.";
-          if (!String(name).startsWith(prefix)) return groups;
-          const key = String(name).slice(prefix.length);
-          groups[key] ??= [];
-          if (!groups[key].includes(String(value))) groups[key].push(String(value));
-          return groups;
-        }, {}),
         spells: [...new Set(form.getAll("spellAccess.spells").map(String))],
-        preparedSpells: [...new Set(form.getAll("spellAccess.preparedSpells").map(String))],
-        pactOfTheTomeCantrips: [...new Set(form.getAll("spellAccess.pactOfTheTome.cantrips").map(String))],
-        pactOfTheTomeRituals: [...new Set(form.getAll("spellAccess.pactOfTheTome.rituals").map(String))]
+        preparedSpells: [...new Set(form.getAll("spellAccess.preparedSpells").map(String))]
       },
       spellAccessSaved: false
     });

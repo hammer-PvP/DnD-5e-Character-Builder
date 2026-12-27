@@ -1,3 +1,30 @@
+## 0.12.3-rc.13 — Each choice in the place that asks for it (test channel build)
+
+### Choices beside their item
+
+- **What an option asks opens below it**, in the screen where the option is chosen. Agonizing Blast, Repelling Blast and Eldritch Spear ask for the cantrip, Pact of the Tome for its cantrips and rituals, Lessons of the First Ones for the feat and what that feat asks, Blessed Warrior and Druidic Warrior for their cantrips, and feats such as Fey-Touched, Shadow-Touched and Ritual Caster for their spells. The rule reads the source, so options of other books follow it.
+- **Spells** keeps only what the level itself gives: new cantrips and spells, preparation, swaps, and the spellcasting ability of a species.
+- **Character creation** does the same. Pact of the Tome, and the features that add one cantrip to the Cleric and the Druid, ask for their spells in Class Features. The class list in Spell Selection then shows these spells as already chosen.
+- A draft of character creation from an earlier build keeps these spells. When some were still missing, Class Features asks for them.
+
+### Eldritch Invocations
+
+- **Your Invocations**, at the top of Class Features in Level Up, shows what the character has and the cantrip that each Invocation improves, or what it gave.
+- **Learn Now**: the target can be a cantrip that the character does not have yet, when the level gives a new one. It takes that place and comes marked in Spells.
+- **Change cantrip** takes the same Invocation again for another cantrip. It is the one Invocation swap of the level.
+- **An Invocation whose cantrip left** can receive another eligible cantrip on any later Warlock level without using the swap. This changes only the cantrip, never the Invocation. Without an eligible cantrip it stays without a target and does not stop the Level Up.
+
+### Screens
+
+- **Lists with icons**: every list of character creation and Level Up shows the icon of each option, a search when the list is long, and the reason when an option is blocked. The arrow keys, Enter and Escape work in it.
+- **One button per stage** in character creation: **Continue to** the next stage saves and advances, and says how many choices are left. It replaces the pair Confirm and Continue on six screens. The warning before changing a finished stage is the same. Level Up uses the same words.
+- **Character Keeper** did not change.
+
+### Code
+
+- One new file, `utils/icon-picker`. The browser field stays below the drawn list and keeps the value, so the rules read the form as before.
+- QA note: automated tests use stand-ins and invented data. The screens were also clicked through outside Foundry, with the D&D5e 6.1.2 Advancement code and the installed Player's Handbook and Warcraft data: every subclass from level 2 to 20, the Invocation cases above, multiclass combinations, older drafts and characters exported from a real world. No live Foundry verification yet.
+
 ## 0.12.3-rc.12 — One spellcasting ability, separate weapons and clearer screens (test channel build)
 
 ### Rules

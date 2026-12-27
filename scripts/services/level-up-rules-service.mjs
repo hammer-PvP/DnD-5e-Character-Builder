@@ -347,6 +347,7 @@ export class LevelUpRulesService {
       ]));
       invocations.targetRows = this.#invocationTargetRows(draft, draft.items.filter(item => this.#isInvocation(item)),
         invocations.targetCantrips, stateChoices.invocationTargets ?? {});
+      invocations.owned = this.#ownedInvocations(draft, invocations);
     }
 
     const replacement = model === "limited" && oldClassLevel > 0
@@ -451,7 +452,7 @@ export class LevelUpRulesService {
       pactOfTheTome,
       sourceFeats,
       nativeChoices,
-      hasCantripSwap: cantripReplacement.available || invocations.targetRows.some(row => row.stale) || nativeChoices.cantripSwaps.length > 0,
+      hasCantripSwap: cantripReplacement.available || nativeChoices.cantripSwaps.length > 0,
       replacement,
       cantripReplacement,
       features,
@@ -1224,6 +1225,7 @@ export class LevelUpRulesService {
       slots,
       targetCantrips: [],
       targetRows: [],
+      owned: [],
       targetClassLevel: Number(state.targetClassLevel),
       replacement: {
         available: allowReplacement && existing.length > 0,
@@ -1320,6 +1322,7 @@ export class LevelUpRulesService {
       const candidate = candidates.get(identifier) ?? {
         identifier,
         name: item.name,
+        img: item.img,
         pending: false,
         pendingSelectable: false,
         pendingSelected: false,
@@ -1345,6 +1348,7 @@ export class LevelUpRulesService {
       const candidate = candidates.get(option.identifier) ?? {
         identifier: option.identifier,
         name: option.name,
+        img: option.img,
         uuid: option.uuid,
         pending: true,
         pendingSelectable: false,
@@ -1884,6 +1888,21 @@ export class LevelUpRulesService {
     });
   }
 
+  /** What the character already has: each Invocation with the cantrip that it improves, or with what it gave. */
+  static #ownedInvocations(draft, { replacement, targetRows, options }) {
+    const targets = new Map(targetRows.map(row => [row.id, row]));
+    return replacement.existing.map(({ id, baseName, img, identifier, sourceUuid, blocked }) => {
+      const target = targets.get(id) ?? null;
+      const cantrip = target && draft.items.get(target.currentItemId);
+      const gave = target ? [] : [...new Set(draft.items.filter(item => this.#isInvocationContent(item, id) && !item.getFlag(MODULE_ID, "pactOfTheTomeBook")).map(item => item.name))];
+      // The same Invocation again, on another cantrip, is the one Invocation that this level can replace.
+      const again = target && !target.stale && !blocked && replacement.available ? options.find(option => option.identifier === target.identifier) : null;
+      return { id, name: baseName, img, uuid: draft.items.get(id)?.uuid ?? sourceUuid, stale: Boolean(target?.stale), target,
+        cantrip: cantrip ? { name: cantrip.name, img: cantrip.img } : null, gave: gave.join(", "),
+        changeTo: again?.uuid ?? "" };
+    }).sort((left, right) => Number(right.stale) - Number(left.stale) || left.name.localeCompare(right.name, game.i18n.lang));
+  }
+
   static #validateInvocations(context, selections, removed, retargets = new Map()) {
     const byUuid = new Map(context.options.map(option => [option.uuid, option]));
     const seen = new Map();
@@ -2381,6 +2400,7 @@ export class LevelUpRulesService {
       slots: [],
       targetCantrips: [],
       targetRows: [],
+      owned: [],
       targetClassLevel: 0,
       replacement: { available: false, existing: [], options: [] },
       note: ""

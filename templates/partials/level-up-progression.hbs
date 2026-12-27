@@ -68,6 +68,9 @@
 {{/with}}
 
 {{#*inline "cbLevelFields"}}
+{{#if asks.length}}
+<section class="cb-choice-section cb-level-fields">{{#each asks}}{{> cbAsks asks=this}}{{/each}}</section>
+{{/if}}
 {{#if fields.length}}
 <section class="cb-choice-section cb-level-fields">
   {{#> cbBlockTitle img=classImg}}<h3>Choices of This Level</h3>{{/cbBlockTitle}}

@@ -7504,8 +7504,6 @@
 .character-builder .cb-choice-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .character-builder .cb-choice-checks label { display: flex; gap: 6px; align-items: center; }
 .character-builder .cb-choice-field .cb-notice { margin: 4px 0 0; }
-.character-builder .cb-choice-nested { margin: 11px 0 0 5px; padding: 8px 0 0 14px; border-left: 2px solid var(--cb-border); }
-.character-builder .cb-choice-nested > h4 { margin: 0 0 7px; font-size: 14px; opacity: .75; }
 .character-builder .cb-choice-details {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -7671,7 +7669,6 @@
 .character-builder .cb-invocation-retarget img { width: 36px; height: 36px; border: 0; border-radius: 4px; object-fit: cover; }
 .character-builder .cb-invocation-retarget :is(strong, small) { display: block; }
 .character-builder .cb-invocation-retarget small { opacity: .8; }
-.character-builder .cb-invocation-retarget select { width: 100%; }
 .character-builder .cb-invocation-retarget .cb-notice { grid-column: 1 / -1; margin: 0; }
 .character-builder .cb-level-progression .cb-identity-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
 .character-builder .cb-level-progression .cb-identity-options > :is(legend, p) { grid-column: 1 / -1; }
@@ -7728,9 +7725,85 @@
 .character-builder .cb-level-detail-header nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .character-builder .cb-level-detail-header nav button { width: auto; margin: 0; }
 .character-builder .cb-level-pending > .cb-features-source { display: none; }
-.character-builder .cb-invocation-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: center; margin: 8px 0; }
-.character-builder .cb-invocation-target[hidden] { display: none; }
 .character-builder .cb-choice-search > select { width: auto; max-width: 130px; margin: 0; }
 .character-builder .cb-choice-search > select[hidden], .character-builder .cb-next-hint[hidden], .character-builder [data-land-gain][hidden],
 .character-builder .cb-invocation-detail-card [hidden] { display: none; }
 .character-builder .cb-level-up-step { border-top: 0; border-right: 0; border-bottom: 0; }
+
+/* What an option asks, right below that option. */
+.character-builder .cb-asks { margin: 10px 0 2px 5px; padding: 4px 0 2px 14px; border-left: 2px solid var(--cb-gold); }
+.character-builder .cb-asks[hidden] { display: none; }
+.character-builder .cb-asks > h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 7px; border: 0; color: inherit; font-size: 14px; }
+.character-builder .cb-asks > h4 img { width: 22px; height: 22px; border: 0; border-radius: 3px; object-fit: cover; }
+.character-builder .cb-asks .cb-notice { margin: 7px 0 0; }
+.character-builder .cb-asks .cb-notice[hidden] { display: none; }
+
+/* The Invocations that the character already has. */
+.character-builder .cb-owned-invocations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.character-builder .cb-owned-invocations > article { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 5px; background: rgba(255,255,255,.035); }
+.character-builder .cb-owned-invocations > article.leaving { border-color: var(--cb-gold); }
+.character-builder .cb-owned-invocations img { width: 36px; height: 36px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-owned-invocations .cb-text-button { color: inherit; font-weight: 700; text-align: left; text-decoration: none; white-space: normal; }
+.character-builder .cb-owned-invocations .cb-text-button:hover { text-decoration: underline; }
+.character-builder .cb-owned-invocations small { display: flex; gap: 6px; align-items: center; margin-top: 2px; font-size: 13px; opacity: .85; }
+.character-builder .cb-owned-invocations small img { width: 18px; height: 18px; border-radius: 3px; }
+.character-builder .cb-owned-invocations small.missing { color: #f0b36a; opacity: 1; }
+.character-builder .cb-owned-invocations em { color: var(--cb-gold); font-size: 13px; font-style: normal; }
+.character-builder .cb-owned-invocations [hidden] { display: none; }
+.character-builder .cb-owned-invocations > article > button { width: auto; height: auto; margin: 0; padding: 5px 10px; font-size: 13px; }
+
+/* Lists with a picture for each option. The field of the form stays behind the button. */
+.character-builder .cb-icon-source { display: none; }
+.character-builder .cb-icon-pick {
+  box-sizing: border-box;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--cb-border);
+  border-radius: 5px;
+  background: #17171a;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+}
+.character-builder .cb-icon-pick:hover:not(:disabled) { background: #222226; }
+.character-builder .cb-icon-pick img { flex: none; width: 30px; height: 30px; border: 0; border-radius: 4px; object-fit: cover; }
+.character-builder .cb-icon-pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.character-builder .cb-icon-pick > span:first-child { padding-left: 6px; }
+.character-builder .cb-icon-pick > i { flex: none; margin: 0; font-size: 11px; opacity: .75; }
+.character-builder .cb-icon-pick.empty { border-color: var(--cb-gold); }
+.character-builder .cb-icon-pick.empty > span { opacity: .8; }
+.character-builder .cb-icon-pick:disabled { opacity: .5; }
+.character-builder .cb-icon-panel { position: fixed; inset: auto; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #b99a57; border-radius: 6px; background: #1b1b1f; color: inherit; box-shadow: 0 14px 34px rgba(0,0,0,.7); overflow: hidden; }
+.character-builder .cb-icon-panel:popover-open { display: flex; flex-direction: column; }
+.character-builder .cb-icon-panel > input { flex: none; width: auto; height: 34px; margin: 8px; padding: 0 10px; }
+.character-builder .cb-icon-rows { min-height: 0; padding: 8px; overflow-y: auto; }
+.character-builder .cb-icon-panel > input + .cb-icon-rows { padding-top: 0; }
+.character-builder .cb-icon-rows h4 { margin: 8px 0 5px; border: 0; color: var(--cb-gold); font-size: 13px; }
+.character-builder .cb-icon-rows > section:first-child > h4:first-child { margin-top: 2px; }
+.character-builder .cb-icon-rows p { margin: 6px; opacity: .75; }
+.character-builder .cb-icon-rows [hidden] { display: none; }
+.character-builder .cb-icon-rows .cb-level-option { min-height: 42px; margin-bottom: 4px; }
+.character-builder .cb-icon-rows .cb-level-option.plain { grid-template-columns: minmax(0, 1fr) auto; min-height: 34px; }
+.character-builder .cb-icon-rows .cb-level-option img { width: 32px; height: 32px; }
+.character-builder .cb-icon-rows .cb-level-option:disabled { cursor: default; opacity: 1; }
+.character-builder .cb-icon-rows .cb-level-option.blocked > i { opacity: .55; }
+
+/* A list of which the player picks N, shown as N lists. */
+.character-builder [data-pick-places] > .cb-spell-groups,
+.character-builder [data-pick-places] > .cb-inline-heading > input[type="search"] { display: none; }
+
+/* The one button of a stage in Character Creation. */
+.character-builder .cb-next-step { grid-template-columns: minmax(250px, 1fr); }
+.character-builder .cb-choice-section[hidden] { display: none; }
+.character-builder .cb-spell-option.duplicate-disabled .cb-spell-details small,
+.character-builder .cb-spell-details small:has(.cb-known-note) { overflow: visible; white-space: normal; }
