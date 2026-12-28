@@ -7807,3 +7807,46 @@
 .character-builder .cb-choice-section[hidden] { display: none; }
 .character-builder .cb-spell-option.duplicate-disabled .cb-spell-details small,
 .character-builder .cb-spell-details small:has(.cb-known-note) { overflow: visible; white-space: normal; }
+
+/* The small notice while a window goes to another screen */
+.dnd5e-character-builder > .cb-step-progress {
+  position: absolute;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 9, 14, .28);
+  /* The content is inert. The title bar stays free, to move or close the window. */
+  pointer-events: none;
+}
+.dnd5e-character-builder > .cb-step-progress[hidden] { display: none; }
+.cb-step-progress > section {
+  width: 280px;
+  padding: 14px 18px 12px;
+  border: 1px solid rgba(118, 182, 211, .62);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(27, 38, 50, .99), rgba(16, 23, 31, .99));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .55);
+  color: var(--color-text-light-primary, #f2f3f4);
+  text-align: center;
+}
+.cb-step-progress strong { display: block; font-size: 14px; }
+.cb-step-progress small { display: block; min-height: 1.3em; font-size: 11px; opacity: .75; }
+.cb-step-progress-track {
+  height: 8px;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .34);
+}
+/* A transform keeps moving while the page is busy. A width would stop with it. */
+.cb-step-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4384a1, #78bed9);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .45s ease-out;
+}

@@ -1,3 +1,27 @@
+## 0.13.1 — Spells on the right resource, and a notice between screens
+
+This version moves the spells of a species or feat to the right resource, and shows when a window is working.
+
+**Before you update:** back up your world. Finished characters are not changed by the update.
+
+### Spells
+
+- **Classes with their own casting resource**, such as the Xamã and its *Essência espiritual*: spells from a species, a Background or a feat now use that resource, with the other spells of the class. Before, they asked for spell slots that the character does not have. The free use of each spell stays.
+- **Existing characters** receive this correction when they finish their next Level Up.
+- A spell of a higher level than the resource reaches keeps asking for a spell slot until the class gets there. A character who later gains a class with spell slots uses the slots for these spells again.
+
+### Creation and Level Up
+
+- **A small notice with a progress bar** appears in the middle of the window while it goes to another screen. The window ignores other clicks until the next screen is ready.
+- **Less waiting:** the window used to draw itself more than once on most of these changes. Now it draws once, when the next screen is ready.
+- The browser console (F12) shows how long each change of screen took.
+
+### Known limits
+
+- Some spells of Phantyr 1.4.0 (*Impacto Ressonante*, *Orbe Elemental*, *Rajada Caótica*, *Grilhões Planares*, *Sombras Caçadoras* and *Investida Implacável*) have an option in their own data that asks for a spell slot. They can still look unavailable to combat automation. That correction belongs to Phantyr.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.13.0 — Creation and Level Up on one set of screens
 
 Character creation and Level Up now happen entirely on Character Builder's own screens. This version gathers everything since 0.12.2-rc.1.

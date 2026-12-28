@@ -5,6 +5,7 @@ import { documentFingerprint, fieldChanges, reconcileEmbeddedDocuments } from ".
 import { gainedSlotUpdate, spellSlots, withoutLiveValues } from "../utils/live-actor-values.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
+import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
@@ -100,6 +101,7 @@ export class LevelUpCommitService {
       const itemData = draft.items.filter(item => !isManagedInspiration(item) && !managedIds.has(item.id))
         .concat(managed).map(item => item.toObject());
       prepareFamiliars(draft,itemData);
+      AdditionalNativeSpellProgressionService.assignGrantedSpells(draft, itemData);
       InternalActorReferenceRebindingService.prepare(actor, draft, draftData, itemData);
       const revisions = state.sourceItemRevisions;
       const originalIds = revisions ? new Set(Object.keys(revisions)) : null;

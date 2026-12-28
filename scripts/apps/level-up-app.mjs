@@ -12,6 +12,7 @@ import { LevelUpChoiceReader, assertAnswered, storeAnswer } from "../services/le
 import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { abilityRows, invocationAsks, pendingView, progressionView } from "../utils/level-up-choice-view.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
+import { StepProgress } from "../utils/step-progress.mjs";
 import { captureForm, formSource, restoreForm, swapReason } from "../utils/level-up-form.mjs";
 import { isSpellQuestion, LevelUpStageService } from "../services/level-up-stage-service.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
@@ -46,6 +47,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.draft = null;
     this.registry = new SourceRegistry();
     this.busy = false;
+    this.progress = new StepProgress(this);
     this.commitDialog = null;
     this.commitInProgress = false;
     this.commitTransactionToken = null;
@@ -480,11 +482,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const target = event.currentTarget;
     const action = target.dataset.action;
     const modalActions = new Set(["confirm-commit", "cancel-commit", "restart-after-failed-commit", "close-critical-commit"]);
-    if (this.busy && !modalActions.has(action)) return;
+    if (this.progress.active || (this.busy && !modalActions.has(action))) return;
     try {
       switch (action) {
         case "select-class":
-          await this.#selectExistingClass(target.dataset.itemId);
+          await this.progress.run("Opening Class Progression", () => this.#selectExistingClass(target.dataset.itemId));
           break;
         case "preview-multiclass": {
           const { uuid, identity = "standard" } = target.dataset;
@@ -494,20 +496,19 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         }
         case "select-multiclass":
-          await this.#selectMulticlass(target.dataset.uuid);
+          await this.progress.run("Opening Class Progression", () => this.#selectMulticlass(target.dataset.uuid));
           break;
         case "resolve-hp":
           await this.#resolveHitPoints(target.dataset.method);
           break;
         case "back-class":
-          await LevelUpDraftManager.setState(this.draft, { step: "class" });
-          this.render({ force: true });
+          await this.progress.run("Going back", () => LevelUpDraftManager.setState(this.draft, { step: "class" }));
           break;
         case "restart-class":
-          await this.#restartClassSelection();
+          await this.progress.run("Restarting Class Selection", () => this.#restartClassSelection());
           break;
         case "run-native":
-          await this.#runNativeAdvancements();
+          await this.progress.run("Saving Class Progression", () => this.#runNativeAdvancements());
           break;
         case "pick-option":
           await this.#pickOption(target.dataset.key, target.dataset.value);
@@ -516,10 +517,10 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           await this.#abilityPoint(target.dataset.key, target.dataset.ability, Number(target.dataset.delta));
           break;
         case "save-features":
-          await this.#saveFeatures();
+          await this.progress.run("Saving Class Features", () => this.#saveFeatures());
           break;
         case "go-step":
-          await this.#goStep(target.dataset.step);
+          await this.progress.run("Going back", () => this.#goStep(target.dataset.step));
           break;
         case "open-subclass-source": {
           const subclass = target.dataset.uuid ? await fromUuid(target.dataset.uuid) : null;
@@ -532,14 +533,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         }
         case "save-additional":
-          if (!this.#askAboutOpenPlaces()) await this.#saveSpells();
+          if (!this.#askAboutOpenPlaces()) await this.progress.run("Saving Spells", () => this.#saveSpells());
           break;
         case "keep-choosing":
           this.#hideOpenPlaces();
           this.element.querySelector("[data-open-places-allowed]:not(.complete)")?.scrollIntoView({ block: "start" });
           break;
         case "continue-open-places":
-          if (!this.element.querySelector('[data-action="save-additional"]')?.disabled) await this.#saveSpells();
+          if (!this.element.querySelector('[data-action="save-additional"]')?.disabled) await this.progress.run("Saving Spells", () => this.#saveSpells());
           break;
         case "commit":
           await this.#commit();
@@ -558,7 +559,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           if (!this.commitInProgress) {
             this.commitDialog = null;
             this.#releaseCommitDialog();
-            await this.#restartClassSelection({ skipConfirmation: true });
+            await this.progress.run("Restarting Class Selection", () => this.#restartClassSelection({ skipConfirmation: true }));
           }
           break;
         case "close-critical-commit":
@@ -643,7 +644,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       commitReady: false
     });
     this.choiceForm = null;
-    this.render({ force: true });
   }
 
   async #selectMulticlass(uuid) {
@@ -692,7 +692,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       commitReady: false
     });
     this.choiceForm = null;
-    this.render({ force: true });
   }
 
   async #resolveHitPoints(method) {
@@ -703,17 +702,19 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ force: true });
   }
 
+  /** A service tells how far the work is. */
+  #onStep = (percent, detail) => this.progress.step(percent, detail);
+
   async #runNativeAdvancements() {
     const current = LevelUpDraftManager.getState(this.draft);
     const identity = current.multiclass ? current.selectedWarcraftIdentity : this.element.querySelector('[name="warcraftIdentity"]:checked')?.value;
     this.busy = true;
-    this.render({ force: true });
     const reading = await this.choiceReader.progression(this.draft, this.registry, current, this.#identity(current)).catch(() => null);
     if (reading) assertAnswered(reading);
-    const result = await LevelUpAdvancementService.apply(this.draft, this.registry, identity);
+    const result = await LevelUpAdvancementService.apply(this.draft, this.registry, identity, { onStep: this.#onStep });
+    this.progress.step(65, "Reading the next choices");
     if (result.completed) await this.#advance();
     this.busy = false;
-    this.render({ force: true });
   }
 
   /** After Class Progression: open the first screen that this level has, or Review. */
@@ -745,36 +746,34 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async #saveFeatures() {
     await this.#saveForm();
     this.busy = true;
-    this.render({ force: true });
     await this.#assertAnswered(false);
     const later = await this.choiceReader.later(this.draft, this.registry, LevelUpDraftManager.getState(this.draft));
-    const result = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry, { later });
+    const result = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry, { later, onStep: this.#onStep });
     if (result.completed) {
+      this.progress.step(65, "Reading the next choices");
       const state = LevelUpDraftManager.getState(this.draft);
       const { screens } = await this.#screensOf(state, await LevelUpRulesService.buildContext(this.actor, this.draft, this.registry));
       await LevelUpDraftManager.setState(this.draft, { menu: { features: true, spells: screens.spells }, screen: screens.spells ? "spells" : "features" });
       if (!screens.spells) await this.#applyRules("features");
     }
     this.busy = false;
-    this.render({ force: true });
   }
 
   async #saveSpells() {
     await this.#saveForm();
     this.busy = true;
-    this.render({ force: true });
     await this.#assertAnswered(true);
     await this.#applyRules("spells");
     this.busy = false;
-    this.render({ force: true });
   }
 
   /** The last part of the choices goes to the draft as a whole, or the screen stays as it was. */
   async #applyRules(screen) {
     await LevelUpAdvancementService.recordSpells(this.draft);
     try {
-      const { completed } = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry);
+      const { completed } = await LevelUpAdvancementService.applyFeatures(this.draft, this.registry, { onStep: this.#onStep });
       if (!completed) throw new Error("D&D5e did not finish the choices of this level.");
+      this.progress.step(65, "Applying the choices of this level");
       await LevelUpRulesService.apply(this.actor, this.draft, this.registry, formSource(this.choiceForm));
       if (LevelUpDraftManager.getState(this.draft).step === "review") ui.notifications.info("The choices of this level are saved on the draft.");
     } catch (error) {
@@ -787,16 +786,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async #goStep(step) {
     if (step === "class") {
       await LevelUpDraftManager.setState(this.draft, { step });
-      this.render({ force: true });
       return;
     }
     await this.#saveForm();
     this.busy = true;
-    this.render({ force: true });
+    this.progress.step(30, "Restoring the draft");
     await LevelUpAdvancementService.reopen(this.draft, step === "advancements" ? "progression" : step);
     this.choiceReader.clear();
     this.busy = false;
-    this.render({ force: true });
   }
 
   /** Places that the player may leave empty: the class can fill them after a Long Rest. */
@@ -1043,16 +1040,15 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async #restartClassSelection({ skipConfirmation = false } = {}) {
     const lock = HitPointAdvancementService.lockedRoll(this.actor);
-    const confirmed = skipConfirmation || await this.#confirm({
+    const confirmed = skipConfirmation || await this.progress.pause(() => this.#confirm({
       title: "Restart Class Selection",
       content: lock
         ? `<p>Discard the current Class, multiclass, and all later draft choices?</p><p><strong>The locked Hit Die result (${foundry.utils.escapeHTML(String(lock.result?.raw ?? "—"))} on ${foundry.utils.escapeHTML(lock.result?.denomination ?? lock.denomination ?? "Hit Die")}) will be preserved.</strong> You may reuse that number when it fits the newly selected Class Hit Die, or choose Average.</p>`
         : "<p>Discard the current Class, multiclass, and all later draft choices and return to Class selection?</p>",
       yes: "Restart Class Selection"
-    });
+    }));
     if (!confirmed) return;
     this.busy = true;
-    this.render({ force: true });
     this.draft = await LevelUpDraftManager.restartClassSelection(this.actor);
     this.multiclassPreview = null;
     this.warcraftPicks.clear();
@@ -1060,7 +1056,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     ui.notifications.info(lock
       ? "Class selection restarted. The locked Hit Die result was preserved."
       : "Class selection restarted.");
-    this.render({ force: true });
+  }
+
+  /** While a screen changes, the window draws once, when the next screen is ready. */
+  render(options = {}) {
+    return this.progress.holdsRender ? Promise.resolve(this) : super.render(options);
   }
 
   async close(options = {}) {

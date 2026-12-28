@@ -29,6 +29,7 @@ import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { CreationBuildService, CreationReader } from "../services/creation-build-service.mjs";
 import { CreationChoiceService } from "../services/creation-choice-service.mjs";
 import { backgroundTiles, choiceColumn } from "../utils/creation-choice-view.mjs";
+import { StepProgress } from "../utils/step-progress.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -81,6 +82,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.spellAccessBusy = false;
     this.equipmentBusy = false;
     this.editConfirmationBusy = false;
+    this.progress = new StepProgress(this);
   }
 
   static DEFAULT_OPTIONS = {
@@ -99,7 +101,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return `dnd5e-character-builder-${this.actor.id}`;
   }
 
+  /** While a stage changes, the window draws once, when the next one is ready. */
   render(options = {}) {
+    if (this.progress.holdsRender) return Promise.resolve(this);
     const visibleStep = this.renderedStep;
     const targetStep = this.draft ? DraftManager.getBuildState(this.draft).step ?? "abilitiesBackground" : visibleStep;
     const content = this.element?.querySelector?.(".cb-step-content");
@@ -652,6 +656,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     event.preventDefault();
     const target = event.currentTarget;
     const action = target.dataset.action;
+    if (this.progress.active) return;
 
     if ((this.abilityBackgroundBusy || this.arrayAssignmentBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy || this.editConfirmationBusy) && ![
       "open-preview", "open-document"
@@ -662,7 +667,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     switch (action) {
       case "step":
-        await this.#navigateToStep(target.dataset.step);
+        await this.progress.run("Opening the stage", () => this.#navigateToStep(target.dataset.step));
         break;
       case "pick-class-identity":
         await this.#pickClassIdentity(target.dataset.uuid, target.dataset.identity);
@@ -690,17 +695,18 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#rememberPrimaryListScroll(kind);
         const uuid = this.pendingPrimaryUuid[kind] ?? CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
         target.disabled = true;
-        if (await this.#configurePreview(uuid, kind)) await this.#continue();
+        await this.progress.run(kind === "class" ? "Saving the Class" : "Saving the Species",
+          async () => { if (await this.#configurePreview(uuid, kind)) await this.#continue(); });
         break;
       }
       case "select-background":
         await this.#selectBackground(target.dataset.uuid || null);
         break;
       case "continue":
-        await this.#continue();
+        await this.progress.run("Opening the next stage", () => this.#continue());
         break;
       case "back":
-        await this.#back();
+        await this.progress.run("Going back", () => this.#back());
         break;
       case "roll-set":
         await this.#rollSet();
@@ -712,20 +718,25 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#adjustAbility(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-abilities-background":
-        if (await this.#saveAbilitiesAndBackground()) await this.#continue();
+        await this.progress.run("Saving Ability Scores and Background",
+          async () => { if (await this.#saveAbilitiesAndBackground()) await this.#continue(); });
         break;
       case "bonus-adjust":
         await this.#adjustBonus(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-origin-features":
-        await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
-        if (await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader))) await this.#continue();
+        await this.progress.run("Saving Origin Features", async () => {
+          await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+          if (await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
+        });
         break;
       case "save-class-features":
-        if (await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader))) await this.#continue();
+        await this.progress.run("Saving Class Features", async () => {
+          if (await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
+        });
         break;
       case "save-spell-access":
-        if (await this.#saveSpellAccess()) await this.#continue();
+        await this.progress.run("Saving Spells", async () => { if (await this.#saveSpellAccess()) await this.#continue(); });
         break;
       case "open-shop":
         await this.#openShop();
@@ -734,7 +745,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#removeCartItem(target.dataset.uuid);
         break;
       case "save-equipment":
-        await this.#saveEquipment({ advance: true });
+        await this.progress.run("Saving Equipment", () => this.#saveEquipment({ advance: true }));
         break;
       case "finalize":
         await this.#finalize();
@@ -1013,6 +1024,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     });
   }
 
+  /** A service tells how far the work is. */
+  #onStep = (percent, detail) => this.progress.step(percent, detail);
+
   /** Apply the choices of a Features stage: everything is saved, or the draft stays as it was. */
   /** True when the step is confirmed and nothing before it needs another look: the next step opens. */
   async #applyFeatures(label, apply) {
@@ -1078,7 +1092,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const changed = Boolean(applied) && (this.#primarySourceUuid(applied) !== uuid || (kind === "class" && appliedIdentity !== identity));
       const variant = kind === "class" && identity !== "standard"
         ? classVariants(this.registry.findOption(uuid), this.registry).find(row => row.id === identity) : null;
-      if (changed && !await this.#confirmSourceChange(kind, variant?.name ?? document.name)) return;
+      if (changed && !await this.progress.pause(() => this.#confirmSourceChange(kind, variant?.name ?? document.name))) return;
       if (changed) await CreationBuildService[kind === "class" ? "clearClass" : "clearOrigin"](this.draft);
       await DraftManager.setBuildState(this.draft, kind === "class"
         ? { selectedClassUuid: uuid, selectedClassIdentity: identity, classSaved: true }
@@ -1371,7 +1385,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const applied = this.draft.items.find(item => item.type === "background");
       const changed = Boolean(applied) && this.#primarySourceUuid(applied) !== backgroundUuid;
       if (changed) {
-        if (!await this.#confirmSourceChange("background", source.name)) return;
+        if (!await this.progress.pause(() => this.#confirmSourceChange("background", source.name))) return;
         await CreationBuildService.clearOrigin(this.draft);
       }
       const abilityMethodValues = foundry.utils.deepClone(state.abilityMethodValues ?? {});
@@ -1395,7 +1409,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const next = DraftManager.getBuildState(this.draft);
       let settled = true;
       if (next.appliedOrigin && next.speciesSaved && !CreationPlanService.originApplied(this.draft, next)) {
-        const { review } = await CreationBuildService.applyOrigin(this.draft, this.registry, this.reader);
+        const { review } = await CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep });
         if (review) ui.notifications.warn(`${CreationStepGateService.LABELS[review]} needs another look: a previous choice is no longer available.`);
         settled = !review;
       }

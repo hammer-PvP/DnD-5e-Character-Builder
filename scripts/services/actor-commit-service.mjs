@@ -4,6 +4,7 @@ import { DASKnownFormsSyncService } from "./das-known-forms-sync-service.mjs";
 import { gainedSlotUpdate } from "../utils/live-actor-values.mjs";
 import { repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
+import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
 import { AgonizingBlastBindingService } from "./agonizing-blast-binding-service.mjs";
 import { TemporaryActorService } from "./temporary-actor-service.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
@@ -97,6 +98,7 @@ export class ActorCommitService {
       });
       stampInitialInvocations(itemData, transactionId);
       prepareFamiliars(draft,itemData);
+      AdditionalNativeSpellProgressionService.assignGrantedSpells(draft, itemData);
       InternalActorReferenceRebindingService.prepare(actor, draft, {...draftData, prototypeToken}, itemData);
       const baseUpdate = this.#flattenForUpdate({
         system: draftData.system,
