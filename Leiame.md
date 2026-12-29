@@ -1,4 +1,4 @@
-# Character Builder 0.99.3
+# Character Builder 0.99.4
 
 **[Read this guide in English](README.md)**
 
@@ -81,7 +81,7 @@ O libWrapper coordena com outros pacotes as funções do D&D5e que o módulo pre
 - O menu à esquerda mostra as etapas, e um único botão, **Continuar para**, abre a próxima. Uma etapa concluída pode ser aberta de novo.
 - As escolhas aparecem na hora e **Continuar** as salva. Fechar a janela salva o que está marcado e mantém o rascunho, e o jogador continua do mesmo ponto depois.
 - Se a conexão cair, a etapa volta ao último ponto confirmado. Os resultados rolados ficam.
-- Uma opção que o personagem não pode ter continua visível com o motivo, como um pré-requisito que falta.
+- Uma opção que o personagem não pode ter continua visível com um cadeado e um motivo curto, como **Já preparada**. Passe o mouse sobre ela para ler o motivo completo no alto de **Detalhes**.
 - Um Dado de Vida rolado fica travado, mesmo que o jogador reinicie a Subida de Nível. Só o Mestre pode liberá-lo.
 - Quando um livro não aparece, confira as fontes de conteúdo, o acesso do jogador ao pacote e o modelo de progressão.
 
@@ -360,7 +360,7 @@ A criação inclui:
 
 As escolhas são listas dentro de grupos que podem ser recolhidos, com o atributo de conjuração de uma linhagem ao lado dela. O que uma opção pede abre logo abaixo: Pact of the Tome, por exemplo, pede seus truques e rituais em Características de Classe, assim como as ordens que dão um truque a mais ao Cleric e ao Druid. Tudo é lido dos dados nativos de Advancement das fontes ativadas. As escolhas ficam no plano até você continuar; o D&D5e então as aplica ao rascunho, e nenhuma janela nativa de avanço abre. Uma opção que o personagem não pode ter continua visível com o motivo. Rascunhos de versões anteriores mantêm Valores de Atributo, antecedente, espécie e classe, e pedem as escolhas deles de novo.
 
-Toda lista abre do mesmo jeito, no Character Builder, no Character Keeper e nas configurações: um campo de busca no alto e um ícone em cada opção, com o motivo quando ela está bloqueada. Uma opção sem ícone próprio mostra o da característica que pede a escolha. Digite para pesquisar ou use as setas, **Enter** e **Escape**.
+Toda lista abre do mesmo jeito, no Character Builder, no Character Keeper e nas configurações: um campo de busca no alto e um ícone em cada opção, com um motivo curto quando ela está bloqueada. Uma opção sem ícone próprio mostra o da característica que pede a escolha. Digite para pesquisar ou use as setas, **Enter** e **Escape**.
 
 A **Seleção de Magias** tem um campo de busca e um filtro por escola para todas as listas. Os cartões dizem quais magias vão para a ficha, quantas começam preparadas e quando mudam. Clerics e Druids escolhem as magias preparadas na lista completa, e Wizards, entre as que colocaram no grimório. Quando os dados da classe não dizem como ela prepara magias, só as magias escolhidas entram, uma pode ser trocada quando a classe ganha um nível, e a tela avisa isso.
 

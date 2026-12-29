@@ -1,4 +1,4 @@
-# Character Builder 0.99.3
+# Character Builder 0.99.4
 
 **[Leia-me em português aqui](Leiame.md)**
 
@@ -77,7 +77,7 @@ libWrapper coordinates the module's required D&D5e method wrapper with other pac
 - The menu on the left shows the steps, and one button, **Continue to**, opens the next one. A finished step can be opened again.
 - Choices appear at once and **Continue** saves them. Closing the window saves what is marked and keeps the draft, and the player continues from the same place later.
 - If the connection drops, the step returns to the last confirmed point. Rolled results stay.
-- An option that the character cannot take stays visible with the reason, such as a missing prerequisite.
+- An option that the character cannot take stays visible with a lock and a short reason, such as **Already prepared**. Point at it to read the whole reason at the top of **Details**.
 - A rolled Hit Die is locked, even when the player restarts the Level Up. Only the GM can reset it.
 - When a book does not appear, check the content sources, the player's access to the pack and the progression model.
 
@@ -358,7 +358,7 @@ Character creation includes:
 
 The choices are drop-down lists in collapsible groups, with the spellcasting ability of a lineage beside the lineage. What an option asks opens below it: Pact of the Tome, for example, asks for its cantrips and rituals in Class Features, and so do the orders that give the Cleric and the Druid one more cantrip. They are read from the native Advancement data of the enabled sources. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
 
-Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with the reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
+Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with a short reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
 
 **Spell Selection** has one search field and a school filter for all its lists. Its cards say which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 

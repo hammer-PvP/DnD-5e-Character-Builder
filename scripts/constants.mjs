@@ -1,7 +1,7 @@
 import { t } from "./utils/i18n.mjs";
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.99.3";
-export const MODULE_BUILD = "release-0.99.3";
+export const MODULE_VERSION = "0.99.4";
+export const MODULE_BUILD = "release-0.99.4";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {

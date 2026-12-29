@@ -1,4 +1,4 @@
-# Character Builder 0.99.3 — Complete Manual
+# Character Builder 0.99.4 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -173,7 +173,7 @@ Character creation includes:
 
 The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. What an option asks opens below it: Pact of the Tome asks for its cantrips and rituals in Class Features, and so do the features that add a cantrip to the Cleric and the Druid. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. A Background feat that requires a species checks the chosen one. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
 
-Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with the reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
+Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with a short reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
 
 **The screen.** Character creation fills the area beside Foundry's sidebar and follows it when the sidebar opens, closes or changes size. It opens the chat tab when it opens. **Back** and **Continue to** are together at the top; the steps, the choices and the details start on the same line below them. In a narrow or low area, the details go below the choices, and the lists scroll. On a very large screen, everything grows together and stays in the center.
 

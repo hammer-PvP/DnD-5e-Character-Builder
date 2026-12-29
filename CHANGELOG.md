@@ -1,3 +1,16 @@
+## 0.99.4 — Short reasons, and ability points without a wait
+
+Fourth candidate for version 1.0.0, with what the test of 0.99.3 found. The steps and what is saved are the same as in 0.14.0.
+
+**Before you update:** back up your world. Characters are not changed by the update. A creation or a Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
+
+- **A blocked option shows a short reason with a lock,** such as Already prepared, in the cards and in the lists. Point at it to read the whole reason at the top of Details, in character creation and in Level Up. In a window without Details, the whole reason is the tooltip.
+- **Ability points follow each click at once.** In Level Up, every point of an Ability Score Improvement, or of a feat or Epic Boon that raises an ability, made the window read the whole level again. Now the level is read once, after the last point. The background bonus in character creation had the same wait and works in the same way now.
+- **A feat, subclass or other card of Class Progression is marked at once** when you select it. Its text and what it asks follow.
+- **The Spells step says nothing about zero spells.** A level that brings no new spell from the class list, or no new spell to learn, no longer has a sentence about it.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.99.3 — One kind of list, and Weapon Mastery in a new multiclass
 
 Third candidate for version 1.0.0, with what the test of 0.99.2 found. The steps and what is saved are the same as in 0.14.0.
