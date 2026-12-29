@@ -12,6 +12,7 @@ import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-b
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 import { t } from "../utils/i18n.mjs";
+import { systemText } from "../utils/system-text.mjs";
 
 const values = value => Array.from(value ?? []);
 /** `item.advancement` of D&D5e is a plain object with indexes, and not a list. */
@@ -220,8 +221,8 @@ export class CreationChoiceSession {
   /** D&D5e names an untitled Advancement after its own type, which tells the player nothing. */
   #title(advancement, trait) {
     const { item, _source: source } = advancement;
-    if (source?.title || source?.name) return advancementName(advancement);
-    if (item.type === ROOT_TYPES[this.kind] && trait) return globalThis.dnd5e.documents.Trait.traitLabel(trait === "mastery" ? "weapon" : trait, 1);
+    if (source?.title || source?.name) return systemText(advancementName(advancement));
+    if (item.type === ROOT_TYPES[this.kind] && trait) return systemText(globalThis.dnd5e.documents.Trait.traitLabel(trait === "mastery" ? "weapon" : trait, 1));
     return item.name;
   }
 
@@ -254,7 +255,7 @@ export class CreationChoiceSession {
     const option = (key, reason = "") => {
       const parts = key.split(":");
       const parent = parts.length > 2 ? parts.slice(0, -1).join(":") : "";
-      return { value: key, label: Trait.keyLabel(key) || key, group: parent ? Trait.keyLabel(parent) || "" : "",
+      return { value: key, label: systemText(Trait.keyLabel(key)) || key, group: parent ? systemText(Trait.keyLabel(parent)) || "" : "",
         reason: reason || (chosen.has(key) ? t("CB.Common.AlreadyChosenHere") : "") };
     };
     const ask = (id, count, keys, pool, title = null) => {
@@ -334,7 +335,7 @@ export class CreationChoiceSession {
     // Any other feat that raises an ability and grants spells usually ties both together: suggest that ability.
     const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: t("CB.Common.SpellcastingAbility"), hint,
       preset: raised.length === 1 ? raised : [],
-      options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
+      options: abilities.map(value => ({ value, label: systemText(label(CONFIG.DND5E.abilities[value]?.label)) || value })) });
     this.#abilities.set(shared, question.selected[0]);
     return question.selected[0];
   }
@@ -430,7 +431,7 @@ export class CreationChoiceSession {
     const key = `${base}/asi`;
     const assignments = {};
     const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
-      .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), current: current(value),
+      .map(value => ({ value, label: systemText(label(CONFIG.DND5E.abilities[value].label)), current: current(value),
         notOffered: locked.has(value),
         reason: locked.has(value) ? t("CB.CreationChoice.NotOfferedHere") : current(value) + (fixed[value] ?? 0) >= maximum(value) ? t("CB.CreationChoice.AlreadyAtItsMaximum") : "" }));
     // A character with every offered ability at its maximum has fewer points to place.

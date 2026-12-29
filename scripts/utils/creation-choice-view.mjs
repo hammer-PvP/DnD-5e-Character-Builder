@@ -1,9 +1,10 @@
 import { assignPlaces } from "./icon-picker.mjs";
 import { t } from "./i18n.mjs";
+import { systemText } from "./system-text.mjs";
 
 /** Turns the questions of a background, species or class into the groups of the Features screens. */
 const SUMMARY_LENGTH = 230;
-const STAGE_ROOT = Object.freeze({ get background() { return t("CB.CreationChoiceView.Proficiencies"); }, species: null, class: "Proficiencies" });
+const STAGE_ROOT = Object.freeze({ get background() { return t("CB.CreationChoiceView.Proficiencies"); }, species: null, get class() { return t("CB.CreationChoiceView.Proficiencies"); } });
 const TRAIT_ORDER = ["saves", "skills", "tool", "languages", "armor", "weapon"];
 
 /** First sentences of a rules text, without markup. The full text opens in its own window. */
@@ -106,11 +107,11 @@ export function traitRows(traits) {
   for (const { keys, mode } of traits) for (const key of keys) {
     const type = mode === "mastery" ? "mastery" : key.split(":")[0];
     const labels = byType.get(type) ?? byType.set(type, new Set()).get(type);
-    labels.add(Trait.keyLabel(key) || key);
+    labels.add(systemText(Trait.keyLabel(key)) || key);
   }
   const order = type => (TRAIT_ORDER.indexOf(type) + 1) || TRAIT_ORDER.length + 1;
   return [...byType].sort(([left], [right]) => order(left) - order(right)).map(([type, labels]) => ({
-    label: type === "mastery" ? t("CB.Common.WeaponMastery") : Trait.traitLabel(type) || type, text: [...labels].join(", ") }));
+    label: type === "mastery" ? t("CB.Common.WeaponMastery") : systemText(Trait.traitLabel(type)) || type, text: [...labels].join(", ") }));
 }
 
 /** One column of a Features screen: what the player chooses, and what arrives without a choice. */

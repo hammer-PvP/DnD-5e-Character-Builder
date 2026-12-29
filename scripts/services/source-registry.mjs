@@ -5,6 +5,7 @@ import { ContentSourceService } from "./content-source-service.mjs";
 import { ContentIdentityService } from "./content-identity-service.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { t } from "../utils/i18n.mjs";
+import { advancementTypeText, systemText } from "../utils/system-text.mjs";
 
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
 
@@ -261,8 +262,8 @@ export class SourceRegistry {
       sourceLabel: this.findOption(uuid)?.sourceLabel ?? ContentSourceService.labelForDocument(document),
       advancements: advancements.map(advancement => ({
         id: advancement.id ?? advancement._id,
-        type: advancement.constructor?.typeName ?? advancement.type,
-        title: advancementName(advancement, advancement._defaultTitle || advancement.constructor?.metadata?.title || advancement.type),
+        type: advancementTypeText(advancement.constructor?.typeName ?? advancement.type),
+        title: systemText(advancementName(advancement, advancement._defaultTitle || advancement.constructor?.metadata?.title || advancement.type)),
         hint: plainSummary(advancement.hint),
         level: advancement.level ?? advancement.levels?.[0] ?? 0
       }))

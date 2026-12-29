@@ -43,6 +43,7 @@ import {
 import { InvocationChoiceService } from "./invocation-choice-service.mjs";
 import { independentSource, isCastCopy, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { systemText } from "../utils/system-text.mjs";
 
 const TOME_CHANNEL = "pact-of-the-tome";
 
@@ -1760,7 +1761,7 @@ export class LevelUpRulesService {
             .filter(([minimum]) => minimum <= Number(targetClassLevel))
             .sort((a, b) => a[0] - b[0]);
           const value = rows.at(-1)?.[1];
-          const title = advancementName(advancement, advancement.configuration?.identifier || t("CB.LevelUpRules.ScaleIncrease"));
+          const title = systemText(advancementName(advancement, advancement.configuration?.identifier || t("CB.LevelUpRules.ScaleIncrease")));
           const key = `${owner.id}:scale:${title}`;
           summaries.set(key, {
             ownerName: owner.name,
@@ -1807,7 +1808,7 @@ export class LevelUpRulesService {
     if (normalized.includes("mastery")) return t("CB.Common.WeaponMastery");
     if (normalized.includes("weapon")) return t("CB.LevelUpRules.WeaponProficiencies");
     if (normalized.includes("armor")) return t("CB.LevelUpRules.ArmorTraining");
-    return title || t("CB.LevelUpRules.ProficiencyOrTraitGrant");
+    return systemText(title) || t("CB.LevelUpRules.ProficiencyOrTraitGrant");
   }
 
   static #traitGrantLabel(rawValue) {

@@ -131,6 +131,27 @@ test("sheet badges keep the words that everyone shares, and only their display c
   } finally { Object.assign(game.i18n, { localize, format }); }
 });
 
+test("the kinds of proficiency of D&D5e follow the language, and the words of a translated D&D5e stay", async () => {
+  const { choiceGroups, traitRows } = await import("../scripts/utils/creation-choice-view.mjs");
+  const { systemText } = await import("../scripts/utils/system-text.mjs");
+  const translated = JSON.parse(await readFile(join(root, "lang/pt-BR.json"), "utf8"));
+  const { localize } = game.i18n;
+  const before = globalThis.dnd5e;
+  let languages = "Languages";
+  globalThis.dnd5e = { documents: { Trait: { keyLabel: key => ({ "saves:str": "Strength" })[key] ?? "Reef Speech", traitLabel: type => type === "saves" ? "Saving Throw Proficiencies" : languages } } };
+  const rows = () => traitRows([{ mode: "default", keys: ["languages:reef", "saves:str"] }]);
+  try {
+    assert.deepEqual(rows(), [{ label: "Saving Throw Proficiencies", text: "Strength" }, { label: "Languages", text: "Reef Speech" }]);
+    game.i18n.localize = key => translated[key] ?? key;
+    assert.deepEqual(rows(), [{ label: "Proficiências em Salvaguarda", text: "Força" }, { label: "Idiomas", text: "Reef Speech" }]);
+    languages = "Línguas";
+    assert.equal(rows()[1].label, "Línguas");
+    const own = { key: "class:a", kind: "ability", owners: [{ type: "class", uuid: "c", name: "Tidecaller", img: "" }], options: [], selected: [], count: 1, title: "x" };
+    assert.equal((await choiceGroups("class", [own]))[0].title, "Proficiências");
+    assert.equal(systemText("Reef Speech"), "Reef Speech");
+  } finally { game.i18n.localize = localize; globalThis.dnd5e = before; }
+});
+
 test("a rejected choice is recognized by its mark, not by its words", async () => {
   const { advancementError, isChoiceProblem, lockedError, optionError } = await import("../scripts/utils/errors.mjs");
   assert.equal(isChoiceProblem(optionError("Qualquer texto")), true);

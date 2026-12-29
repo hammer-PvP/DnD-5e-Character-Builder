@@ -3,6 +3,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { t } from "../utils/i18n.mjs";
+import { systemText } from "../utils/system-text.mjs";
 
 /**
  * LIMITATION (Phantyr Mecânicas 1.4.0): the Shared Ancestry feat has no native
@@ -197,7 +198,7 @@ export class SharedAncestryService {
     }
     if (profile.mode === "legacy" || profile.chooseAbility) {
       fields.push({ key: "ability", label: t("CB.Common.SpellcastingAbility"), options: SPELL_ABILITIES
-        .map(value => ({ value, label: localize(CONFIG.DND5E.abilities[value]?.label) || value })) });
+        .map(value => ({ value, label: systemText(localize(CONFIG.DND5E.abilities[value]?.label)) || value })) });
     }
     for (const [index, advancement] of resolved.advances.entries()) {
       const configuration = advancement.configuration ?? {};

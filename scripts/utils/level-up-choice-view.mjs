@@ -2,6 +2,7 @@ import { SourceResolver } from "../services/source-resolver.mjs";
 import { advancementName } from "./advancement-utils.mjs";
 import { choiceField, choiceGroups, traitRows } from "./creation-choice-view.mjs";
 import { t } from "./i18n.mjs";
+import { advancementTypeText, systemText } from "./system-text.mjs";
 
 /** Long lists with their text beside them. Every other question is a dropdown, a stepper or two cards. */
 const isBrowser = question => question.kind === "item" && ["subclass", "feat"].includes(question.itemType) && question.owners.length === 1;
@@ -42,7 +43,7 @@ async function laterLevels(document, level) {
     if (Number(advancement.level) > level) (rows.get(advancement.level) ?? rows.set(advancement.level, []).get(advancement.level)).push(advancement);
   }
   return Promise.all([...rows].sort(([left], [right]) => left - right).map(async ([at, list]) => ({ level: at,
-    entries: await Promise.all(list.map(async advancement => ({ title: advancementName(advancement, advancement.type),
+    entries: await Promise.all(list.map(async advancement => ({ title: systemText(advancementName(advancement) || advancementTypeText(advancement.type)),
       items: (await Promise.all(Object.values(advancement.type === "ItemGrant" ? advancement.configuration?.items ?? {} : {}).map(async row => {
         const item = await SourceResolver.linkedDocument(String(row?.uuid ?? row), document).catch(() => null);
         return item && { uuid: item.uuid, name: item.name, img: item.img };
