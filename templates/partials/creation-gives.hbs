@@ -5,7 +5,7 @@
 {{/if}}
 <div class="cb-gives-tiles">
   {{#each gives}}
-  <button type="button" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+  <button type="button" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
     <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{text}}</small></span>
   </button>
   {{/each}}

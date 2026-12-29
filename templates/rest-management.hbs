@@ -255,7 +255,7 @@
                     {{#each ../currentChoiceGroups}}
                     <optgroup label="{{label}}">
                       {{#each items}}
-                      <option value="{{key}}" {{#if (dnd5eCharacterBuilderEq key ../../selectedOldKey)}}selected{{/if}}>{{label}}</option>
+                      <option value="{{key}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq key ../../selectedOldKey)}}selected{{/if}}>{{label}}</option>
                       {{/each}}
                     </optgroup>
                     {{/each}}
@@ -269,7 +269,7 @@
                     {{#each ../optionGroups}}
                     <optgroup label="{{label}}">
                       {{#each items}}
-                      <option value="{{masteryKey}}" data-base-item="{{baseItem}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
+                      <option value="{{masteryKey}}" data-img="{{img}}" data-base-item="{{baseItem}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
                         {{#if (dnd5eCharacterBuilderEq masteryKey ../../selectedNewKey)}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{displayLabel}}</option>
                       {{/each}}
                     </optgroup>

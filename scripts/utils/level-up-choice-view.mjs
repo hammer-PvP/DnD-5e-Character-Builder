@@ -1,3 +1,4 @@
+import { reasonTag } from "./block-reason.mjs";
 import { SourceResolver } from "../services/source-resolver.mjs";
 import { advancementName } from "./advancement-utils.mjs";
 import { choiceField, choiceGroups, traitRows } from "./creation-choice-view.mjs";
@@ -14,7 +15,7 @@ function listGroups(question, previewed) {
     const label = option.group || "";
     (groups.get(label) ?? groups.set(label, []).get(label)).push({ value: option.value, name: option.label, img: option.img,
       selected: question.selected.includes(option.value), blocked: Boolean(option.reason), previewed: option.value === previewed,
-      detail: option.reason || option.requirements || "", recommended: option.recommended });
+      reason: option.reason, detail: option.reason ? reasonTag(option.reason) : option.requirements || "", recommended: option.recommended });
   }
   return [...groups].map(([label, items]) => ({ label, items }));
 }
@@ -75,8 +76,10 @@ export async function progressionView(reading, registry, previews = new Map(), l
   const chosen = new Set(questions.filter(question => question.kind === "item").flatMap(question => question.selected));
   const gives = reading.items.filter(item => !chosen.has(item.uuid)).map(item => ({ uuid: item.uuid, name: item.name, img: item.img,
     text: item.type === "spell" ? t("CB.LevelUpChoiceView.Spell", { name: item.owners.at(-2).name }) : item.owners.at(-2).name }));
+  // One list has everything of the level beside it. When there is nothing, the screen says so.
+  const quiet = browsers.length === 1 && browsers[0].preview && ![abilities, fields, asks, gives, browsers[0].later].some(list => list.length);
   const open = left(questions);
-  return { browsers, abilities, decisions, fields, asks, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
+  return { quiet, browsers, abilities, decisions, fields, asks, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
     empty: !questions.length, level, classImg: questions[0]?.owners[0].img };
 }
 

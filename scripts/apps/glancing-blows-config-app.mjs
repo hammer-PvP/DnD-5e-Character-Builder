@@ -1,6 +1,7 @@
 import { MODULE_ID, GLANCING_BLOW_BAND_DEFINITIONS, defaultSettings } from "../constants.mjs";
 import { GlancingBlowsService } from "../services/glancing-blows-service.mjs";
 import { t } from "../utils/i18n.mjs";
+import { bindIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -46,6 +47,7 @@ export class GlancingBlowsConfigApp extends HandlebarsApplicationMixin(Applicati
   }
 
   _onRender() {
+    bindIconPickers(this.element);
     this.element.querySelector('[data-action="cancel"]')?.addEventListener("click", event => {
       event.preventDefault();
       this.close();

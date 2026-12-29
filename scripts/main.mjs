@@ -1,3 +1,5 @@
+import { blockTagHtml } from "./utils/block-reason.mjs";
+import { registerStageSetting } from "./utils/stage-window.mjs";
 import { badgeText } from "./utils/badge-text.mjs";
 import { CharacterFixesApp } from "./apps/character-fixes-app.mjs";
 import { CharacterDataNormalizerApp } from "./apps/character-data-normalizer-app.mjs";
@@ -56,10 +58,12 @@ Hooks.once("init", async () => {
   Handlebars.registerHelper("dnd5eCharacterBuilderHtml", (key, options) => new Handlebars.SafeString(t(key, values(options.hash, Handlebars.escapeExpression))));
   Handlebars.registerHelper("dnd5eCharacterBuilderPlural", (key, count, options) =>
     new Handlebars.SafeString(tn(key, Number(count), values(options.hash, Handlebars.escapeExpression))));
+  Handlebars.registerHelper("dnd5eCharacterBuilderBlockTag", reason => new Handlebars.SafeString(blockTagHtml(String(reason ?? ""), Handlebars.escapeExpression)));
   Handlebars.registerHelper("dnd5eCharacterBuilderConcat", (...values) => values.slice(0, -1).join(""));
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
+    `modules/${MODULE_ID}/templates/partials/stage-details.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-choice-field.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-choices.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-gives.hbs`,
@@ -85,6 +89,8 @@ Hooks.once("init", async () => {
       }
     }
   });
+
+  registerStageSetting();
 
   game.settings.register(MODULE_ID, GlobalRestService.KEY, { scope: "world", config: false, type: Object, default: {} });
 
@@ -985,7 +991,7 @@ function openLevelUp(actor) {
   const eligibility = LevelUpService.eligibility(actor);
   if (!eligibility.ready) return ui.notifications.warn(eligibility.reason);
   minimizeTargetActorSheet(actor);
-  new LevelUpApp(actor).render({ force: true });
+  return LevelUpApp.open(actor);
 }
 
 async function promptCreationMode(actor) {

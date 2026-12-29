@@ -1,15 +1,19 @@
 import { t } from "./i18n.mjs";
 /**
- * Lists with a picture for each option, in Character Creation and Level Up. The browser's own menu shows no
- * pictures, so a button and a panel are drawn over the field of the form. The field stays there and keeps the value,
- * the blocked options and their reasons: everything that reads or changes it works as before.
+ * Every list of the module: a search and a picture for each option. The browser's own menu shows no pictures, so a
+ * button and a panel are drawn over the field of the form. The field stays there and keeps the value, the blocked
+ * options and their reasons: everything that reads or changes it works as before.
+ * An option without `data-img` shows the `data-img` of its field, the picture of the feature that asks, or its `data-icon`.
  */
-const SELECTS = 'select[data-choice-key], select[name^="levelUp."], select[name^="sourceFeat."], select[name^="equipment."][name*=".selection."]';
-const SEARCH_FROM = 6;
 const PANEL = { width: 330, height: 400, gap: 3 };
 const windows = new WeakMap();
 
 const normalize = text => String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The picture that D&D5e has for a skill, a tool, a weapon, a language, an ability and so on. */
+export function traitPicture(key) {
+  return globalThis.dnd5e?.documents?.Trait?.keyIcon?.(key) ?? "";
+}
 
 /** "Name — the reason or the note of the option". */
 export function optionParts(text) {
@@ -20,13 +24,13 @@ export function optionParts(text) {
 /** The empty option of a dropdown asks for a choice, unless `data-none` marks it as an answer, such as "No replacement". */
 const asksForChoice = option => option?.dataset?.none === undefined;
 
-/** A dropdown as rows. Hidden options are not in the list. */
+/** A dropdown as rows. `details` is the document that a window with a column of details shows. Hidden options are not in the list. */
 export function selectRows(select) {
   const rows = [...select.options].filter(option => option.value && !option.hidden).map(option => ({ value: option.value, ...optionParts(option.textContent),
-    img: option.dataset.img ?? "", blocked: option.disabled, selected: option.value === select.value,
+    img: option.dataset.img || select.dataset.img || "", icon: select.dataset.icon ?? "", details: option.dataset.details || (/^(Compendium|Item)\./.test(option.value) ? option.value : ""), blocked: option.disabled, reason: option.dataset.disabledReason, selected: option.value === select.value,
     group: option.dataset.group ?? (option.parentElement?.matches?.("optgroup") ? option.parentElement.label : "") }));
   const blank = [...select.options].find(option => !option.value);
-  if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? t("CB.IconPicker.ClearThisChoice") : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
+  if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? t("CB.IconPicker.ClearThisChoice") : blank.textContent.trim(), detail: "", img: "", icon: asksForChoice(blank) ? "" : select.dataset.icon ?? "", blocked: false, selected: false, group: "" });
   return rows;
 }
 
@@ -40,7 +44,10 @@ export function assignPlaces(places, count, checked) {
 function selectSource(select) {
   return {
     anchor: select,
-    label: select.getAttribute("aria-label") || select.closest("label")?.firstChild?.textContent.trim() || "",
+    label: select.getAttribute("aria-label") || [...select.closest("label")?.childNodes ?? []].map(node => node === select ? "" : node.textContent.trim()).find(Boolean)
+      || select.parentElement?.querySelector(":scope > label")?.textContent.trim() || "",
+    icon: () => select.dataset.icon ?? "",
+    hidden: () => select.hidden,
     placeholder: () => [...select.options].find(option => !option.value)?.textContent.trim() ?? t("CB.Common.Choose"),
     asks: () => asksForChoice([...select.options].find(option => !option.value)),
     rows: () => selectRows(select),
@@ -67,8 +74,8 @@ function placeSources(section, kept) {
         const elsewhere = places.includes(box.value) && places[index] !== box.value;
         const blocked = elsewhere || box.dataset.baseDisabled === "true" || !box.checked && card.classList.contains("duplicate-disabled");
         return { value: box.value, name: card.querySelector("strong").textContent, img: card.querySelector("img")?.getAttribute("src") ?? "",
-          detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.title || card.querySelector("small").textContent : "", blocked,
-          selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
+          detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.dataset.reason || card.title || card.querySelector("small").textContent : "", blocked,
+          details: card.querySelector("[data-uuid]")?.dataset.uuid, selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
       });
       if (places[index]) rows.unshift({ value: "", name: t("CB.IconPicker.ClearThisChoice"), detail: "", img: "", blocked: false, selected: false, group: "" });
       return rows;
@@ -100,6 +107,8 @@ function picture(document, src) {
   return img;
 }
 
+const symbol = (document, icon) => element(document, "b", `cb-icon-symbol fa-solid ${icon}`);
+
 /** One list. The panel is shared by the window, because only one can be open. */
 class IconPicker {
   constructor(source, view) {
@@ -129,11 +138,14 @@ class IconPicker {
     const placeholder = source.placeholder();
     const locked = source.locked();
     const text = current?.name ?? optionParts(placeholder).name;
+    const icon = current?.img ? "" : source.icon?.() ?? "";
+    button.hidden = source.hidden?.() ?? false;
     const key = JSON.stringify([current?.value, current?.img, text, locked]);
     if (key === this.drawn) return;
     this.drawn = key;
-    button.replaceChildren(...[current?.img && picture(document, current.img), element(document, "span", "", text),
+    button.replaceChildren(...[current?.img ? picture(document, current.img) : icon && symbol(document, icon), element(document, "span", "", text),
       element(document, "i", "fa-solid fa-chevron-down")].filter(Boolean));
+    button.dataset.details = current?.details ?? "";
     button.classList.toggle("empty", !current && !locked && source.asks());
     button.disabled = locked;
     button.title = current ? text : "";
@@ -152,21 +164,35 @@ class PickerView {
     this.panel = element(document, "div", "cb-icon-panel");
     this.panel.setAttribute("popover", "auto");
     this.panel.addEventListener("toggle", event => { if (event.newState !== "closed") return;
-      if (!this.panel.matches(":popover-open")) this.open = null;
+      if (!this.panel.matches(":popover-open")) {
+        this.open = null;
+        this.#watch(false);
+      }
       root.dispatchEvent(new Event("cb-picker-closed"));
     });
     this.panel.addEventListener("keydown", event => this.#key(event));
-    // The panel does not follow the screen behind it. The end of an earlier scroll, which moves nothing now, does not count.
-    root.addEventListener("scroll", () => {
-      if (this.open && Math.abs(this.open.button.getBoundingClientRect().top - this.top) > 2) this.close();
-    }, { capture: true, passive: true });
+    // What the player types in the search is not an answer of the form.
+    for (const type of ["input", "change"]) this.panel.addEventListener(type, event => event.stopPropagation());
+  }
+
+  /** The panel does not follow the screen behind it. The end of an earlier scroll, which moves nothing now, does not count. */
+  #scrolled = () => {
+    if (this.open && Math.abs(this.open.button.getBoundingClientRect().top - this.top) > 2) this.close();
+  };
+
+  #watch(open) {
+    const options = { capture: true, passive: true };
+    this.root.ownerDocument.removeEventListener("scroll", this.#scrolled, options);
+    if (open) this.root.ownerDocument.addEventListener("scroll", this.#scrolled, options);
   }
 
   bind() {
     this.close();
     (this.root.querySelector(".window-content") ?? this.root).append(this.panel);
     this.pickers = [];
-    for (const select of this.root.querySelectorAll(SELECTS)) {
+    if (!this.root.closest(".character-builder")) this.root.classList.add("cb-pickers");
+    for (const select of this.root.querySelectorAll("select")) {
+      if (select.nextElementSibling?.matches(".cb-icon-pick")) select.nextElementSibling.remove();
       const picker = new IconPicker(selectSource(select), this);
       select.classList.add("cb-icon-source");
       select.after(picker.button);
@@ -202,10 +228,11 @@ class PickerView {
     this.#draw(rows, picker);
     this.panel.showPopover();
     this.open = picker;
+    this.#watch(true);
     this.#place(picker.button);
     const selected = this.panel.querySelector(".selected");
     selected?.scrollIntoView({ block: "nearest" });
-    (this.panel.querySelector("input") ?? selected ?? this.#options()[0])?.focus({ preventScroll: true });
+    this.panel.querySelector("input").focus({ preventScroll: true });
   }
 
   #draw(rows, picker) {
@@ -226,35 +253,35 @@ class PickerView {
       option.disabled = row.blocked;
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", String(row.selected));
+      if (row.details) option.dataset.details = row.details;
       option.dataset.search = normalize(`${row.name} ${row.detail}`);
       const text = element(document, "span");
       text.append(element(document, "strong", "", row.name));
-      if (row.detail) text.append(element(document, "small", "", row.detail));
-      option.classList.toggle("plain", !row.img);
-      option.append(...[row.img && picture(document, row.img), text,
+      // A blocked option shows the short tag of its reason. The details, and the tooltip, have the whole text.
+      const reason = row.blocked ? row.reason || row.detail : "";
+      if (row.detail || reason) text.append(element(document, "small", "", reason ? optionParts(reason).name.replace(/\.$/, "") : row.detail));
+      if (reason) Object.assign(option, { title: reason }).dataset.reason = reason;
+      option.classList.toggle("plain", !row.img && !row.icon);
+      option.append(...[row.img ? picture(document, row.img) : row.icon && symbol(document, row.icon), text,
         (row.selected || row.blocked) && element(document, "i", `fa-solid ${row.selected ? "fa-circle-check" : "fa-lock"}`)].filter(Boolean));
       option.addEventListener("click", () => this.#choose(picker, row.value));
       groups.get(row.group).append(option);
     }
-    const parts = [list];
-    if (rows.length >= SEARCH_FROM) {
-      const input = element(document, "input");
-      Object.assign(input, { type: "search", placeholder: t("CB.IconPicker.Search"), autocomplete: "off" });
-      input.setAttribute("aria-label", t("CB.IconPicker.Search"));
-      const nothing = element(document, "p", "", t("CB.Common.NoMatches"));
-      nothing.hidden = true;
-      input.addEventListener("input", () => {
-        const query = normalize(input.value.trim());
-        for (const section of groups.values()) {
-          for (const option of section.querySelectorAll("button")) option.hidden = !option.dataset.search.includes(query);
-          section.hidden = !section.querySelector("button:not([hidden])");
-        }
-        nothing.hidden = [...groups.values()].some(section => !section.hidden);
-      });
-      parts.unshift(input);
-      list.append(nothing);
-    }
-    this.panel.replaceChildren(...parts);
+    const input = element(document, "input");
+    Object.assign(input, { type: "search", placeholder: t("CB.IconPicker.Search"), autocomplete: "off" });
+    input.setAttribute("aria-label", t("CB.IconPicker.Search"));
+    const nothing = element(document, "p", "", t("CB.Common.NoMatches"));
+    nothing.hidden = true;
+    input.addEventListener("input", () => {
+      const query = normalize(input.value.trim());
+      for (const section of groups.values()) {
+        for (const option of section.querySelectorAll("button")) option.hidden = !option.dataset.search.includes(query);
+        section.hidden = !section.querySelector("button:not([hidden])");
+      }
+      nothing.hidden = [...groups.values()].some(section => !section.hidden);
+    });
+    list.append(nothing);
+    this.panel.replaceChildren(input, list);
   }
 
   /** Below the button, or above it when there is more room there. */

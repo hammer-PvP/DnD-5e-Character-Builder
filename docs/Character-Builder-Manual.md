@@ -1,4 +1,4 @@
-# Character Builder 0.14.0 — Complete Manual
+# Character Builder 1.0.0 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -173,9 +173,16 @@ Character creation includes:
 
 The choices are drop-down lists in collapsible groups, read from the native Advancement data of the enabled sources. What an option asks opens below it: Pact of the Tome asks for its cantrips and rituals in Class Features, and so do the features that add a cantrip to the Cleric and the Druid. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. A Background feat that requires a species checks the chosen one. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
 
-Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
+Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with a short reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
 
-**Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
+**The screen.** Character creation fills the area beside Foundry's sidebar and follows it when the sidebar opens, closes or changes size. It opens the chat tab when it opens. **Back** and **Continue to** are together at the top; the steps, the choices and the details start on the same line below them. In a narrow or low area, the details go below the choices, and the lists scroll. On a very large screen, everything grows together and stays in the center.
+
+- **Details** shows the option under the mouse, or the one with the keyboard focus: the text of a background, species, class, feature or item, and the casting time, range, components and duration of a spell. Each text is read once while the window is open. Moving the mouse changes nothing in the draft. When the mouse leaves the options and the panel, the details of the chosen option come back.
+- **See the Map** hides the window without closing it. **Back to Character Builder**, at the bottom of the screen, shows it again.
+- **Window** and **Full Screen** switch between an ordinary window and the whole area. The layout is the same. The choice is kept for each person in each browser.
+- At full size the window takes its place in front when it opens and stays there: a click on it does not cover a sheet, a roll prompt or a dialog that opened later. Windows that were already open stay behind it.
+
+**Spell Selection** starts with cards about the spellcasting of the class, below one search field and a school filter that work on every list of the screen. The cards say: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
@@ -224,6 +231,10 @@ Character Builder changes only the Advancement schedule required by the selected
 
 ## Level Up and Multiclass
 
+Level Up fills the screen beside the chat, with the same layout and the same buttons as character creation: **Back** and **Continue to** at the top, the steps on the left, the choices in the middle and **Details** on the right. **See the Map** and **Window** work in the same way. **This level**, on the right, shows what you have chosen so far. On a small screen it goes below the steps.
+
+The arrow on the sheet opens one window for each character. If the Level Up is already open, or hidden to show the map, the arrow brings it back as you left it.
+
 The menu on the left shows only the steps that the new level has:
 
 | Step | What you choose |
@@ -237,9 +248,9 @@ The menu on the left shows only the steps that the new level has:
 Each screen has one button, **Continue to** the next step. Its note says how many choices are left. The **Back** button and the menu return to an earlier step and keep what you marked. A choice is asked again only when an earlier change no longer allows it.
 
 - **Hit Points.** Take the average, or roll when the GM allows it. A roll is locked: restarting the Level Up keeps the number.
-- **Spell slots.** The bar at the top shows what changes at this level. With more than one spellcasting class, the shared slots can be higher than the spells that this class can learn. Pact Magic has its own slots.
-- **Subclass.** The list is on the left. Beside it are the text of the subclass, the choices that it asks for, what it gives now and what comes later. **Full Details** opens the page of the book when the module has one.
-- **Feat or ability scores.** The ability increase of a feat is on the same screen, beside its text.
+- **Spell slots.** The bar below the Hit Points shows what changes at this level. With more than one spellcasting class, the shared slots can be higher than the spells that this class can learn. Pact Magic has its own slots.
+- **Subclass.** The list is on the left. Beside it are the choices that it asks for, what it gives now and what comes later. Its text is in **Details**, where **Full Details** opens the page of the book when the module has one.
+- **Feat or ability scores.** The ability increase of a feat is on the same screen, beside the list, and its text is in **Details**.
 - **Spells.** Search by name and filter by spell level and school. **You gained** shows what came without a choice, with its origin. Clerics, Druids, Paladins and Rangers prepare from the class list, and Wizards from the spellbook. Bards, Sorcerers and Warlocks learn spells that are always ready.
 - **Empty places.** If you can still prepare spells, a message says so, and you can continue anyway.
 - **What an option asks opens below it.** Agonizing Blast asks for its cantrip, Pact of the Tome for its cantrips and rituals, Blessed Warrior for its cantrips and Fey-Touched for its spell, all in the place where you choose them.
@@ -275,7 +286,7 @@ It supports:
 
 ### Compare classes before committing
 
-In **Level Up → Class → Add Multiclass**, select **View** next to an eligible class. Scroll through the class list and the preview independently. If Warcraft identities are available, use the buttons under the preview to compare them with the base class. Choose **Confirm** for the class shown when you are ready. A locked Hit Die roll stays locked when you restart class selection.
+In **Level Up → Class → Add Multiclass**, select the card of an eligible class. Its text opens in **Details**, and nothing is saved yet: select another card to change it. If Warcraft identities are available, use the buttons at the top of the class list to compare them with the base class. When you are ready, choose **Confirm**, at the top of the screen, with the name of the class shown. For a class that the character already has, choose **Advance** on its card. A locked Hit Die roll stays locked when you restart class selection.
 
 ### Warcraft identities and spells
 

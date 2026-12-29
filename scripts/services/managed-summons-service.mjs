@@ -5,6 +5,7 @@ import { RulesAssistanceSettingsService } from "./rules-assistance-settings-serv
 import { PrimalCompanionAssistanceService } from "./primal-companion-assistance-service.mjs";
 import { FindSteedAssistanceService } from "./find-steed-assistance-service.mjs";
 import { t } from "../utils/i18n.mjs";
+import { bindIconPickers } from "../utils/icon-picker.mjs";
 
 const RULE_ID = "managed-summons";
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
@@ -550,7 +551,10 @@ export class ManagedSummonsService {
 
     const canResolve = decision.status === "pending" && this.#isActiveGM();
     const slotSelect = root.querySelector?.("[data-cb-managed-summon-slot]");
-    if (slotSelect) slotSelect.disabled = !canResolve;
+    if (slotSelect) {
+      slotSelect.disabled = !canResolve;
+      bindIconPickers(slotSelect.closest("[data-cb-managed-summon-decision]"));
+    }
 
     for (const button of root.querySelectorAll?.(`[data-action="${ACTION_RESOLVE_DECISION}"]`) ?? []) {
       const choice = String(button.dataset.decision ?? "");
@@ -801,7 +805,7 @@ export class ManagedSummonsService {
         ${resolved ? this.#decisionResolvedStatus(decision) : `
           ${decision.canRevivePrimalCompanion ? `
             <label class="cb-managed-summon-slot-picker"><span>${t("CB.ManagedSummons.PrimalCompanionRevivalSlot")}</span>
-              <select data-cb-managed-summon-slot>${slots || `<option value="">${t("CB.ManagedSummons.NoSpellSlotsAvailable")}</option>`}</select>
+              <select data-cb-managed-summon-slot data-icon="fa-wand-sparkles">${slots || `<option value="">${t("CB.ManagedSummons.NoSpellSlotsAvailable")}</option>`}</select>
             </label>` : ""}
           <div class="cb-managed-summon-actions">
             ${decision.canRevivePrimalCompanion ? `<button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="revive"><i class="fa-solid fa-heart-pulse"></i> ${t("CB.ManagedSummons.SpendSlotRevive")}</button>` : ""}

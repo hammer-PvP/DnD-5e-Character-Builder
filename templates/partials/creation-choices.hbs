@@ -8,7 +8,7 @@
     {{else}}<p>{{localize "CB.CreationChoices.NothingToChooseHere"}}</p>{{/if}}</div>
 </header>
 {{#each groups}}
-<details class="cb-feature-group {{#if complete}}complete{{/if}}" data-choice-group="{{id}}" {{#unless closed}}open{{/unless}}>
+<details class="cb-feature-group {{#if complete}}complete{{/if}}" data-choice-group="{{id}}" {{#if uuid}}data-details="{{uuid}}"{{/if}} {{#unless closed}}open{{/unless}}>
   <summary>
     <img src="{{img}}" alt="">
     <span><strong>{{title}}</strong><small>{{summary}}</small></span>
@@ -34,7 +34,7 @@
 {{#*inline "cbCreationDetails"}}
 {{#if details.length}}
 <div class="cb-choice-details">{{#each details}}
-  <article class="cb-choice-detail">
+  <article class="cb-choice-detail" {{#if uuid}}data-details="{{uuid}}"{{/if}}>
     <img src="{{img}}" alt="">
     <p><strong>{{name}}{{#if text}}.{{/if}}</strong> {{text}} <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">{{localize "CB.Common.ReadMore"}}</button></p>
   </article>

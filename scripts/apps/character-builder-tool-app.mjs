@@ -7,6 +7,7 @@ import { RestAccessService } from "../services/rest-access-service.mjs";
 import { PartyGroupService } from "../services/party-group-service.mjs";
 import { ProtectedTransactionDialogService } from "../services/protected-transaction-dialog-service.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { bindIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -131,6 +132,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
   }
 
   _onRender() {
+    bindIconPickers(this.element);
     const root = this.element;
     root.querySelector('[data-action="close"]')?.addEventListener("click", () => this.close());
     root.querySelector('[data-action="select-all"]')?.addEventListener("click", event => this.#selectAll(event));

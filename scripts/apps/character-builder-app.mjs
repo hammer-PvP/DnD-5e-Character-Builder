@@ -33,11 +33,29 @@ import { needsReload, StepProgress } from "../utils/step-progress.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
 import { connected, offline, workMark } from "../utils/pending-state.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
+import { StageWindow } from "../utils/stage-window.mjs";
+import { setBlockReason } from "../utils/block-reason.mjs";
+import { DetailsPanel } from "../utils/details-panel.mjs";
+import { documentDetails } from "../utils/document-details.mjs";
 import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ARRAY_METHODS = Object.freeze(["standardArray", "customArray", "roll"]);
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
+const DETAILS = Object.freeze({
+  source: `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
+  document: `modules/${MODULE_ID}/templates/partials/stage-details.hbs`
+});
+const HEADINGS = Object.freeze({
+  abilitiesBackground: ["CB.Common.AbilityScoresBackground", "CB.CharacterBuilder.SetTheBaseScoresChooseThe"],
+  species: ["CB.CharacterBuilder.SelectSpecies", "CB.CharacterBuilder.ChooseOneSpeciesAndReviewIts"],
+  originFeatures: ["CB.Common.OriginFeatures", "CB.CharacterBuilder.EverythingYourBackgroundAndYourSpecies"],
+  class: ["CB.CharacterBuilder.SelectClass", "CB.CharacterBuilder.ChooseOneClassAndReviewIts"],
+  classFeatures: ["CB.Common.ClassFeatures", "CB.CharacterBuilder.EverythingYourClassAsksYouTo"],
+  spells: ["CB.Common.SpellSelection", "CB.CharacterBuilder.ChooseTheSpellsThatComeFrom"],
+  equipment: ["CB.Common.StartingEquipment", "CB.CharacterBuilder.ChooseClassAndBackgroundEquipmentThen"],
+  review: ["CB.CharacterBuilder.ReviewCharacter", "CB.CharacterBuilder.TheOriginalActorRemainsUnchangedUntil"]
+});
 
 export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #instances = new Map();
@@ -46,9 +64,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const key = actor?.uuid ?? actor?.id;
     const existing = key ? this.#instances.get(key) : null;
     if (existing) {
+      // Its first draw is still on the way: a second click has nothing more to do.
+      if (!existing.element) return existing;
+      existing.stage.show();
       existing.render({ force: true });
       existing.bringToFront?.();
       existing.bringToTop?.();
+      existing.stage.raise();
       return existing;
     }
     const app = new this(actor, options);
@@ -88,6 +110,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.progress = new StepProgress(this);
     this.hold = new ScreenHold(this);
     this.recovered = false;
+    this.stage = new StageWindow(this);
+    this.details = new DetailsPanel(key => this.#details(key), panel => {
+      for (const button of panel.querySelectorAll("[data-action]")) button.addEventListener("click", event => this.#act(event));
+    });
+    this.spellFilter = { search: "", school: "" };
   }
 
   static DEFAULT_OPTIONS = {
@@ -99,7 +126,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   };
 
   static PARTS = {
-    main: { template: `modules/${MODULE_ID}/templates/character-builder.hbs` }
+    main: {
+      template: `modules/${MODULE_ID}/templates/character-builder.hbs`,
+      // Foundry keeps the place of these lists when the window draws again.
+      scrollable: ["#cb-background-options", "#cb-spell-lists", ".cb-compact-abilities > .cb-stage-scroll", ".cb-stage-steps"]
+    }
   };
 
   get id() {
@@ -334,11 +365,20 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         effectiveClassUuid ? "" : t("CB.CharacterBuilder.ChooseAClass"), "class"),
       classFeatures: () => nextStep("save-class-features", complete.classFeatures,
         this.primarySelectionBusy || !canCommit("classFeatures") || choices.left > 0 || !choices.complete, featuresNote),
-      spells: () => nextStep("save-spell-access", spellsDone, this.spellAccessBusy || !characterClass || !canCommit("spells"))
+      spells: () => nextStep("save-spell-access", spellsDone, this.spellAccessBusy || !characterClass || !canCommit("spells")),
+      equipment: () => {
+        const checkout = Boolean(shoppingCart.overspent || shoppingCart.checkoutRequired);
+        const button = nextStep("save-equipment", Boolean(state.equipmentSaved && !editingStages.equipment), this.equipmentBusy,
+          checkout ? t("CB.CharacterBuilder.ReturnToTheShopAndComplete") : "");
+        return { ...button, disabled: this.equipmentBusy || checkout || !canCommit("equipment"), ready: button.ready && !checkout };
+      }
     }[step]?.() ?? null;
 
     return this.lastCreationContext = {
       next,
+      heading: { title: t(HEADINGS[step][0]), intro: t(HEADINGS[step][1]) },
+      detailsKey: this.#detailsKey(step, { selectedBackgroundUuid, preview, identity }),
+      spellFilter: this.spellFilter,
       choices, bonusPoints,
       bonusTotal: bonusQuestion?.count ?? 0,
       sourceFeats: choices.sourceFeats ?? { active: false },
@@ -369,12 +409,6 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       classSearch: this.classSearch,
       abilities,
       abilityMethod: effectiveMethod,
-      equipmentConfirmed: Boolean(state.equipmentSaved && !editingStages.equipment),
-      equipmentConfirmDisabled: this.equipmentBusy
-        || !CreationStepGateService.canCommit(this.draft, state, "equipment")
-        || Boolean(shoppingCart.overspent || shoppingCart.checkoutRequired),
-      equipmentCanContinue: Boolean(state.equipmentSaved && !editingStages.equipment
-        && CreationStepGateService.canCommit(this.draft, state, "equipment")),
       editingStages,
       enabledMethods,
       rollSets: (state.rollSets ?? []).map((values, index) => ({
@@ -388,7 +422,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       rollStatus: this.#rollStatus(settings, state.rollSets ?? []),
       canRollMore: !this.rollBusy && this.#canRollMore(settings, state.rollSets ?? []),
       pointBuy,
-      spellAccess,
+      spellAccess: { ...spellAccess, ...this.#spellLists(spellAccess) },
       equipmentPanels,
       shoppingCart,
       review: this.#reviewContext(),
@@ -423,6 +457,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         canAddBonus: offered && bonusPoints > 0 && chosenBonus < bonusQuestion.cap && final < bonusQuestion.maximum[ability.key],
         final: usesSelect && !hasAssignedSlot ? null : final,
         pointBuy: method === "pointBuy",
+        icon: CONFIG.DND5E.abilities?.[ability.key]?.icon ?? "",
         usesSelect,
         unassigned: usesSelect && !hasAssignedSlot,
         usesInput: method === "manual",
@@ -503,8 +538,55 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return { background: name("background"), species: name("species"), class: variant?.name ?? name("class"), classImg: variant?.img ?? null };
   }
 
+  /** What the column of details shows before the player points at another option. */
+  #detailsKey(step, { selectedBackgroundUuid, preview, identity }) {
+    if (step === "abilitiesBackground") return selectedBackgroundUuid ?? "";
+    if (!preview) return "";
+    return step === "class" && identity !== "standard" ? `${preview.uuid}|${identity}` : preview.uuid;
+  }
+
+  /** The text of an option that the player points at. It changes nothing in the draft. */
+  async #details(key) {
+    const { renderTemplate } = foundry.applications.handlebars;
+    const { step } = this.lastCreationContext;
+    const [uuid, identity] = key.split("|");
+    if (["species", "class"].includes(step)) {
+      let preview = await this.registry.enrichDocument(uuid);
+      if (preview && step === "class") preview = await warcraftClassPreview(preview, identity ?? "standard", this.registry);
+      return preview ? renderTemplate(DETAILS.source, { preview }) : "";
+    }
+    const document = step === "abilitiesBackground" ? await this.#resolveBackgroundDocument(uuid) : await fromUuid(uuid);
+    if (!document) return "";
+    const kind = document.type === "background"
+      ? CustomBackgroundService.isCustom(uuid) ? t("CB.Common.CustomBackground") : this.registry.findOption(uuid)?.sourceLabel ?? "" : null;
+    return renderTemplate(DETAILS.document, { details: await documentDetails(document, { kind }) });
+  }
+
+  /** The lists of the Spells screen, for its counters and its filter. */
+  #spellLists(access) {
+    const book = access.model === "spellbook";
+    const lists = [access.needsCantripChoice && ["CB.Stage.Cantrips", access.cantripGroups],
+      access.needsSpellChoice && [book ? "CB.Stage.Spellbook" : "CB.Stage.Spells", access.spellGroups],
+      access.needsPreparedChoice && ["CB.Stage.Prepared", access.preparedGroups]].filter(Boolean);
+    const ids = new Set(lists.flatMap(([, groups]) => groups ?? []).flatMap(group => group.items).map(item => item.system?.school).filter(Boolean));
+    const schools = [...ids].map(id => ({ id, icon: CONFIG.DND5E.spellSchools?.[id]?.icon ?? "", label: CONFIG.DND5E.spellSchools?.[id]?.label ?? id })).sort((left, right) => left.label.localeCompare(right.label));
+    return { lists: lists.map(([key]) => ({ label: t(key) })), schools, asksNothing: !lists.length };
+  }
+
+  /** The window left Foundry's own page, or came back to it. */
+  _onDetach(from, to) {
+    super._onDetach?.(from, to);
+    this.stage.detached(true);
+  }
+
+  _onAttach(from, to) {
+    super._onAttach?.(from, to);
+    this.stage.detached(false);
+  }
+
   _onRender() {
     const root = this.element;
+    this.stage.bind();
     this.hold.bind(root);
     bindIconPickers(root);
     this.#bindChoices(root);
@@ -522,7 +604,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     });
 
     root.querySelectorAll("[data-filter-target]").forEach(input => {
-      input.addEventListener("input", event => this.#filterOptions(event));
+      input.addEventListener("input", () => this.#filterOptions(input.dataset.filterTarget));
+    });
+    root.querySelectorAll("[data-filter-school]").forEach(select => {
+      select.addEventListener("change", () => this.#filterOptions(select.dataset.filterSchool));
     });
 
     root.querySelectorAll('[name="abilityMethod"]').forEach(input => {
@@ -597,11 +682,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       });
     });
     this.#refreshEquipmentVisibility();
-    const classFilter = root.querySelector('[data-filter-target="#cb-class-options"]');
-    if (classFilter) this.#filterOptions({ currentTarget: classFilter });
+    for (const list of ["#cb-class-options", "#cb-spell-lists"]) this.#filterOptions(list);
     refreshIconPickers(root);
     this.#restorePrimaryListScroll();
     this.#restoreStepScroll();
+    this.details.bind(root, this.lastCreationContext.step);
   }
 
   #bindChoices(root) {
@@ -677,9 +762,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.hold.choice(t("CB.CharacterBuilder.BackgroundBonus"));
     DraftManager.stageBuildState(this.draft, { ...this.#abilityChanges(state),
       ...CreationPlanService.answerChanges(state, question.key, selected, { repeat: true }) });
+    // Reading the origin again takes long. It waits for the last point, or for a point that opens the question again.
+    const done = question.selected.length === question.count || selected.length === question.count;
     question.selected = selected;
     this.#paintAbilities();
-    this.render({ force: true });
+    if (done) this.hold.soon();
+    else this.hold.settled();
   }
 
   /** Show the numbers of a click before the questions are read again. */
@@ -719,6 +807,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const left = this.element.querySelector("[data-bonus-left]");
     const points = question ? question.count - question.selected.length : 0;
     if (left) left.textContent = points ? t("CB.CharacterBuilder.BackgroundBonusLeft2", { points }) : t("CB.CharacterBuilder.BackgroundBonusAssigned");
+    // Continue closes at once. It opens again with the next draw, after the origin was read.
+    const button = points ? this.element.querySelector(".cb-stage-next") : null;
+    if (!button) return;
+    button.disabled = true;
+    const note = button.querySelector("small");
+    if (note) note.textContent = tn("CB.CharacterBuilder.BonusPointsLeft", points, { bonusPoints: points });
   }
 
   #bindSpellCardDetails(root) {
@@ -869,7 +963,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "close-critical-creation-commit":
         if (!this.commitInProgress) {
           this.#releaseCommitDialog();
-          this.hold.end();
+          this.#end();
           await super.close();
         }
         break;
@@ -1295,6 +1389,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.#clearTransientPrimaryState();
     if (["species", "class"].includes(normalized)) this.primaryListScroll[normalized] = 0;
     this.pendingStepScroll = null;
+    this.spellFilter = { search: "", school: "" };
     await DraftManager.setBuildState(this.draft, { step: normalized, working: null });
     this.render({ force: true });
   }
@@ -1374,7 +1469,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.hold.choice(t("CB.Common.AbilityScore"));
     this.#storeBaseAbilities(state, base);
     this.#paintAbilities();
-    this.render({ force: true });
+    this.hold.soon();
   }
 
   #storeBaseAbilities(state, base) {
@@ -1750,7 +1845,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.commitTransactionToken = null;
       this.commitDialog = null;
       this.#releaseCommitDialog();
-      this.hold.end();
+      this.#end();
       await super.close();
       const instanceKey = this.actor?.uuid ?? this.actor?.id;
       if (instanceKey && CharacterBuilderApp.#instances.get(instanceKey) === this) {
@@ -1811,6 +1906,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       label: t("CB.CharacterBuilder.CharacterCreationCommit"),
       message: t("CB.CharacterBuilder.CompleteOrCancelTheCharacterCreation")
     });
+    // The stack has just put the window above the others, and at full size it only moves when it is told to.
+    this.stage.raise();
     return this.commitModalToken;
   }
 
@@ -1844,7 +1941,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     this.#releaseCommitDialog();
     await this.#keepChoices();
-    this.hold.end();
+    this.#end();
     const result = await super.close(options);
     const key = this.actor?.uuid ?? this.actor?.id;
     if (key && CharacterBuilderApp.#instances.get(key) === this) {
@@ -1870,8 +1967,15 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const key = this.actor?.uuid ?? this.actor?.id;
     if (CharacterBuilderApp.#instances.get(key) === this) CharacterBuilderApp.#instances.delete(key);
     this.#releaseCommitDialog();
-    this.hold.end();
+    this.#end();
     await super.close();
+  }
+
+  /** The window goes away: nothing of it stays on the page. */
+  #end() {
+    this.hold.end();
+    this.details.end();
+    this.stage.end();
   }
 
   async #discard() {
@@ -2103,19 +2207,22 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return fallback;
   }
 
-  #filterOptions(event) {
-    const input = event.currentTarget;
-    const target = this.element.querySelector(input.dataset.filterTarget);
+  #filterOptions(list) {
+    const target = this.element.querySelector(list);
     if (!target) return;
-    const query = input.value.trim().toLowerCase();
-    if (target.id === "cb-class-options") this.classSearch = input.value;
+    const search = this.element.querySelector(`[data-filter-target="${list}"]`)?.value ?? "";
+    const school = this.element.querySelector(`[data-filter-school="${list}"]`)?.value ?? "";
+    const query = search.trim().toLowerCase();
+    if (target.id === "cb-class-options") this.classSearch = search;
+    if (target.id === "cb-spell-lists") this.spellFilter = { search, school };
     target.querySelectorAll(".cb-primary-option, .cb-spell-option").forEach(card => {
       const collapsed = card.dataset.expanded === "false";
-      card.hidden = collapsed && !query || Boolean(query && !card.dataset.search.includes(query));
+      card.hidden = collapsed && !query || Boolean(query && !card.dataset.search.includes(query)) || Boolean(school && card.dataset.school !== school);
     });
-    target.querySelectorAll(".cb-source-group").forEach(group => {
-      group.hidden = ![...group.querySelectorAll(".cb-primary-option, .cb-spell-option")].some(card => !card.hidden);
-    });
+    const groups = [...target.querySelectorAll(".cb-source-group")];
+    for (const group of groups) group.hidden = ![...group.querySelectorAll(".cb-primary-option, .cb-spell-option")].some(card => !card.hidden);
+    const nothing = target.querySelector("[data-nothing-found]");
+    if (nothing) nothing.hidden = groups.some(group => !group.hidden);
   }
 
   #updateSpellCounters() {
@@ -2130,7 +2237,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     let allComplete = true;
     let left = 0;
-    this.element.querySelectorAll("[data-spell-selection]").forEach(section => {
+    const pills = this.element.querySelectorAll("[data-selection-pill]");
+    this.element.querySelectorAll("[data-spell-selection]").forEach((section, index) => {
       const maximum = Number(section.dataset.maximum ?? 0);
       const inputs = [...section.querySelectorAll('input[type="checkbox"]')];
       const fromBook = Object.hasOwn(section.dataset, "fromSpellbook");
@@ -2144,10 +2252,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         input.disabled = baseDisabled || duplicate || atMaximum;
         const card = input.closest("[data-spell-option], .cb-spell-option");
         card?.classList.toggle("duplicate-disabled", baseDisabled || duplicate);
-        if (card && duplicate && !baseDisabled) card.title = t("CB.Common.AlreadySelectedThroughAnotherSpellChoice");
-        else if (card && !baseDisabled) card.removeAttribute("title");
+        if (!baseDisabled) setBlockReason(card, duplicate ? t("CB.Common.AlreadySelectedThroughAnotherSpellChoice") : "");
       }
       const complete = selected === maximum;
+      pills[index]?.querySelector("b")?.replaceChildren(document.createTextNode(`${selected} / ${maximum}`));
+      pills[index]?.classList.toggle("pending", !complete);
       section.classList.toggle("complete", complete);
       section.classList.toggle("invalid", selected > maximum);
       allComplete &&= complete;

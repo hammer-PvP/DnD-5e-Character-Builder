@@ -14,13 +14,14 @@ const levelLabel = level => Number(level) ? t("CB.Common.Level", { level }) : t(
 const schoolLabel = school => globalThis.CONFIG?.DND5E?.spellSchools?.[school]?.label ?? school;
 
 /** One filter, with only the values that the list has. A list with a single value needs none. */
-function fillFilter(select, cards, value, label) {
+function fillFilter(select, cards, value, label, picture = null) {
   const found = [...new Set(cards.map(value).filter(entry => entry !== undefined && entry !== ""))];
   if (!select || found.length < 2) return;
   for (const [entry, text] of found.map(entry => [entry, label(entry)]).sort(([left, a], [right, b]) => Number(left) - Number(right) || a.localeCompare(b))) {
     const option = select.ownerDocument.createElement("option");
     option.value = entry;
     option.textContent = text;
+    if (picture) option.dataset.img = picture(entry) ?? "";
     select.append(option);
   }
   select.hidden = false;
@@ -39,7 +40,7 @@ export function bindLevelUpSearch(root, memory = new Map()) {
     const byLevel = list.querySelector("[data-choice-level]");
     const bySchool = list.querySelector("[data-choice-school]");
     fillFilter(byLevel, cards, card => card.level, levelLabel);
-    fillFilter(bySchool, cards, card => card.school, schoolLabel);
+    fillFilter(bySchool, cards, card => card.school, schoolLabel, school => globalThis.CONFIG?.DND5E?.spellSchools?.[school]?.icon);
     const place = list.querySelector("h3")?.textContent ?? "";
     const grids = list.querySelectorAll(".cb-choice-grid, .cb-readonly-spell-grid");
     const levels = list.querySelectorAll("[data-spell-level-group]");

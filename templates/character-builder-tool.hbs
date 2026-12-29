@@ -39,8 +39,8 @@
     <div class="cb-tool-party-actions cb-tool-party-actions-dual">
       <label class="cb-tool-group-field">
         <span>{{localize "CB.CharacterBuilderTool.DefaultGroup"}}</span>
-        <select data-default-party-group aria-label="{{localize 'CB.CharacterBuilderTool.DefaultGroup'}}">
-          <option value="" {{#unless defaultPartyGroupId}}selected{{/unless}}>{{localize "CB.CharacterBuilderTool.AllCharacters"}}</option>
+        <select data-default-party-group data-icon="fa-users" aria-label="{{localize 'CB.CharacterBuilderTool.DefaultGroup'}}">
+          <option value="" data-none {{#unless defaultPartyGroupId}}selected{{/unless}}>{{localize "CB.CharacterBuilderTool.AllCharacters"}}</option>
           {{#each partyGroups}}
           <option value="{{id}}" {{#if defaultSelected}}selected{{/if}}>{{name}} ({{characterCount}})</option>
           {{/each}}
@@ -49,8 +49,8 @@
       </label>
       <label class="cb-tool-group-field">
         <span>{{localize "CB.CharacterBuilderTool.WorkingGroup"}}</span>
-        <select data-party-group aria-label="{{localize 'CB.CharacterBuilderTool.WorkingGroup'}}">
-          <option value="" {{#unless selectedPartyGroupId}}selected{{/unless}}>{{localize "CB.CharacterBuilderTool.AllCharacters"}}</option>
+        <select data-party-group data-icon="fa-users" aria-label="{{localize 'CB.CharacterBuilderTool.WorkingGroup'}}">
+          <option value="" data-none {{#unless selectedPartyGroupId}}selected{{/unless}}>{{localize "CB.CharacterBuilderTool.AllCharacters"}}</option>
           {{#each partyGroups}}
           <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}} ({{characterCount}})</option>
           {{/each}}

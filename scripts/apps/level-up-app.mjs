@@ -32,6 +32,11 @@ import { AdvancementCompletionGateService } from "../services/advancement-comple
 import { bindSourceFeatChoices, refreshSourceFeatChoices } from "../utils/source-feat-choice-view.mjs";
 import { LevelUpFeatureService } from "../services/level-up-feature-service.mjs";
 import { itemPrerequisiteKeys, meetsItemPrerequisites, orderItemPrerequisites } from "../utils/advancement-utils.mjs";
+import { StageWindow } from "../utils/stage-window.mjs";
+import { setBlockReason } from "../utils/block-reason.mjs";
+import { DetailsPanel } from "../utils/details-panel.mjs";
+import { documentDetails } from "../utils/document-details.mjs";
+import { answerText, drawChoices, levelChoices } from "../utils/level-summary.mjs";
 import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -44,7 +49,42 @@ const STEPS = Object.freeze([
   { id: "review", get label() { return t("CB.Common.Review"); }, icon: "fa-solid fa-clipboard-check" }
 ]);
 
+const DETAILS = Object.freeze({
+  source: `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
+  document: `modules/${MODULE_ID}/templates/partials/stage-details.hbs`
+});
+
 export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  static #instances = new Map();
+
+  /** One window for each character. Opening it again shows the one that is open, as the player left it. */
+  static async open(actor) {
+    const key = actor.uuid;
+    const existing = this.#instances.get(key);
+    if (existing) {
+      // Its first draw is still on the way: a second click has nothing more to do.
+      if (!existing.element) return existing;
+      if (!existing.draft || game.actors.get(existing.draft.id)) {
+        existing.stage.show();
+        if (existing.minimized) await existing.maximize();
+        existing.bringToFront();
+        existing.stage.raise();
+        return existing;
+      }
+      // The GM reset this Level Up: that window shows a draft that is gone.
+      await existing.close();
+    }
+    const app = new this(actor);
+    this.#instances.set(key, app);
+    try {
+      await app.render({ force: true });
+    } catch (error) {
+      if (!app.element) app.#end();
+      throw error;
+    }
+    return app;
+  }
+
   constructor(actor, options = {}) {
     super(options);
     this.actor = actor;
@@ -62,12 +102,21 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.warcraftPicks = new Map();
     this.multiclassPreview = null;
     this.choiceReader = new LevelUpChoiceReader();
+    /** Ability points placed since the level was last read, by question. */
+    this.points = new Map();
+    this.screenQuestions = [];
     this.optionPreviews = new Map();
     this.browserViews = new Map();
     this.closedGroups = new Set();
     this.listFilters = new Map();
     /** What is marked in Class Features and Spells. It survives every render and going back. */
     this.choiceForm = null;
+    this.stage = new StageWindow(this);
+    this.details = new DetailsPanel(key => this.#details(key), panel => {
+      for (const button of panel.querySelectorAll("[data-action]")) button.addEventListener("click", event => this.#onAction(event));
+    });
+    /** The answers of the screens that are not open, for the panel of this level. */
+    this.savedChoices = [];
   }
 
   static DEFAULT_OPTIONS = {
@@ -79,7 +128,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static PARTS = {
-    main: { template: `modules/${MODULE_ID}/templates/level-up.hbs` }
+    main: {
+      template: `modules/${MODULE_ID}/templates/level-up.hbs`,
+      // Foundry keeps the place of these lists when the window draws again.
+      scrollable: [".cb-stage-steps", ".cb-this-level.wide .cb-this-level-rows"]
+    }
   };
 
   get id() {
@@ -104,6 +157,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const settings = LevelUpService.settings();
     const classes = LevelUpService.classItems(this.draft).map(item => ({
       id: item.id,
+      uuid: item.uuid,
       name: item.name,
       img: item.img,
       identifier: item.system?.identifier,
@@ -158,6 +212,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       : null;
     const review = this.#reviewContext(state);
     const menu = this.#menu(state, choices?.screens ?? (state.step === "review" ? state.menu : progression?.screens), hpRollLocked);
+    const progressionLeft = (progression?.left ?? 0) + (state.hpResult ? 0 : 1);
+    const hpSummary = HitPointAdvancementService.summary(state.hpResult);
+    this.screenKey = menu.steps.find(step => step.active).id;
+    this.savedChoices = state.nativeComplete
+      ? await Promise.all([...CreationPlanService.answers(state)].map(async ([key, values]) => ({ key, text: await answerText(values) }))) : [];
     return {
       actor: {
         id: this.actor.id,
@@ -180,14 +239,15 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       retainedHitPointRoll: HitPointAdvancementService.lockedRoll(this.actor),
       spellPreview: spellPreview(this.draft, cls ?? (state.step==="advancements" && state.multiclass && state.selectedClassSourceUuid
         ? await fromUuid(state.selectedClassSourceUuid).catch(()=>null) : null),state),
-      hpSummary: HitPointAdvancementService.summary(state.hpResult),
+      hpSummary,
       rules,
       progression, progressionError, choices,
-      progressionLeft: (progression?.left ?? 0) + (state.hpResult ? 0 : 1),
-      canReopen: Boolean(state.nativeComplete && CreationPlanService.record(this.draft, "levelUpBase")),
       warcraft,
       review,
-      ...menu,
+      steps: menu.steps,
+      bar: this.#bar(state, menu, { progressionLeft, choices, rules, preview, previewClass, hpRollLocked }),
+      thisLevel: this.#thisLevel(state, review, hpSummary),
+      ...await this.#firstDetails(progression, previewClass),
       isGM: game.user.isGM,
       busy: this.busy,
       commitDialog: this.commitDialog,
@@ -218,16 +278,99 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const steps = rows.map((step, position) => ({ ...step, active: position === index,
       complete: position < index || step.id === "review" && Boolean(state.commitReady),
       locked: position > index, reopen: position < index && reopens(step) }));
-    return { steps, canReopen, nextStep: rows[index + 1]?.label ?? t("CB.Common.Review"), previousStep: rows[index - 1] ?? null,
-      kicker: rows[index].nested ? t("CB.LevelUp.ClassProgression") : t("CB.LevelUp.Step", { indexCount: rows.slice(0, index + 1).filter(step => !step.nested).length }) };
+    return { steps, canReopen, nextStep: rows[index + 1]?.label ?? t("CB.Common.Review"), previousStep: rows[index - 1] ?? null };
+  }
+
+  /** The title, Back and Continue of the open screen, always in the same place. */
+  #bar(state, { nextStep, previousStep, canReopen }, { progressionLeft, choices, rules, preview, previewClass, hpRollLocked }) {
+    const goOn = { label: t("CB.LevelUp.ContinueTo", { nextStep }), note: t("CB.Common.EverythingIsChosen"), disabled: this.busy };
+    const back = previousStep && { action: "go-step", step: previousStep.id, disabled: this.busy, title: t("CB.LevelUp.BackTo", { label: previousStep.label }) };
+    if (state.step === "advancements") return {
+      title: t("CB.LevelUp.ClassProgression"), intro: t("CB.LevelUp.SetTheHitPointsAndMake"),
+      back: { ...back, action: "back-class", disabled: this.busy || hpRollLocked, ...hpRollLocked && { title: t("CB.LevelUp.UseRestartClassSelectionToChange") } },
+      next: { ...goOn, action: "run-native", disabled: this.busy || progressionLeft > 0,
+        note: this.#progressionNote(state, progressionLeft) }
+    };
+    // The marks on the screen decide about these two: they start locked, and the first check opens them.
+    if (choices) return choices.screen === "features"
+      ? { title: t("CB.Common.ClassFeatures"), intro: t("CB.LevelUp.ChooseTheFeaturesOfThisLevel"), back,
+        next: { ...goOn, action: "save-features", pendingLeft: choices.pending.left, disabled: true } }
+      : { title: t("CB.LevelUp.Spells"), intro: rules.note, back, next: { ...goOn, action: "save-additional", pendingLeft: choices.pending.left, disabled: true } };
+    if (state.step === "review") return {
+      title: t("CB.LevelUp.ReviewLevelUp"), intro: t("CB.LevelUp.NothingBelowIsOnTheLive"),
+      back: { ...back, disabled: this.busy || !canReopen },
+      next: { action: "commit", style: "cb-finish-character", label: t("CB.LevelUp.CommitLevelUp"), note: t("CB.LevelUp.ApplyTheCompleteTransactionToThe"),
+        disabled: this.busy || !state.commitReady }
+    };
+    // A class of the character goes on with its own button. A new one is confirmed here, after the player looked at it.
+    return { title: t("CB.LevelUp.ChooseTheClassToAdvance"), intro: t("CB.LevelUp.ClassLevelControlsClassFeaturesCharacter"), back: { disabled: true },
+      next: preview ? { action: "select-multiclass", uuid: previewClass.uuid, label: t("CB.LevelUp.Confirm", { name: preview.name }), note: t("CB.LevelUp.NewMulticlass"), disabled: this.busy }
+        : { ...goOn, disabled: true, note: t("CB.Stage.ChooseAClassBelow") } };
+  }
+
+  /** The rows of "This level" that do not depend on what is marked on the screen. */
+  #thisLevel(state, review, hpSummary) {
+    const rows = [{ label: t("CB.Common.Class"), text: state.selectedClassName && state.step !== "class"
+      ? `${state.selectedClassName} ${state.sourceClassLevel} → ${state.targetClassLevel}` : "" }];
+    if (state.step !== "class" && state.multiclass) rows.push({ label: t("CB.LevelUp.EntryType"), text: t("CB.LevelUp.NewMulticlass") });
+    rows.push({ label: t("CB.LevelUp.HitPoints"), text: state.hpResult ? hpSummary : "" });
+    if (state.step === "review") rows.push({ label: t("CB.LevelUp.AddedItems"), text: String(review.addedCount) },
+      { label: t("CB.LevelUp.RemovedOrReplaced"), text: String(review.removedCount) });
+    return rows;
+  }
+
+  /** What the column of details shows before the player points at another option. */
+  async #firstDetails(progression, previewClass) {
+    if (previewClass) {
+      const { identity } = this.multiclassPreview;
+      return { detailsKey: identity === "standard" ? previewClass.uuid : `${previewClass.uuid}|${identity}` };
+    }
+    const browser = progression?.browsers.find(row => row.preview);
+    // A chosen option without a text of its own, such as points to distribute, still takes the place of the one under the mouse.
+    if (!browser) return { detailsKey: progression?.browsers.some(row => row.option) ? "no-text" : "" };
+    const { document, uuid, description } = browser.preview;
+    return { detailsKey: uuid, details: await this.#documentDetails(document, uuid, description) };
+  }
+
+  async #documentDetails(document, uuid, description) {
+    const actions = document.type === "subclass" ? [{ action: "open-subclass-source", icon: "fa-book-open", label: t("CB.LevelUpProgression.FullDetails") }] : [];
+    actions.push({ action: "open-preview", icon: "fa-arrow-up-right-from-square", label: t("CB.Common.OpenSourceDocument") });
+    return { ...await documentDetails(document, { description }), uuid, actions };
+  }
+
+  /** The text of an option that the player points at. It changes nothing in the draft. */
+  async #details(key) {
+    const { renderTemplate } = foundry.applications.handlebars;
+    const [uuid, identity = "standard"] = key.split("|");
+    if (this.registry.findOption(uuid)?.type === "class") {
+      const preview = await warcraftClassPreview(await this.registry.enrichDocument(uuid), identity, this.registry, { multiclass: true });
+      return preview ? renderTemplate(DETAILS.source, { preview }) : "";
+    }
+    const document = await fromUuid(uuid);
+    return document ? renderTemplate(DETAILS.document, { details: await this.#documentDetails(document, uuid) }) : "";
+  }
+
+  /** The window left Foundry's own page, or came back to it. */
+  _onDetach(from, to) {
+    super._onDetach?.(from, to);
+    this.stage.detached(true);
+  }
+
+  _onAttach(from, to) {
+    super._onAttach?.(from, to);
+    this.stage.detached(false);
   }
 
   /** The questions of Class Progression. A source that cannot be read does not lock the player out. */
   async #progressionContext(state) {
     if (state.step !== "advancements" || state.nativeComplete) return {};
     try {
+      const points = this.points;
       const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
-      CreationPlanService.place(state, reading?.questions ?? []);
+      this.screenQuestions = reading?.questions ?? [];
+      // Points placed while this was read are newer than what it says.
+      if (points === this.points) this.points = new Map();
+      CreationPlanService.place(state, this.screenQuestions);
       return { progression: reading ? await progressionView(reading, this.registry, this.optionPreviews, Number(state.targetClassLevel)) : null };
     } catch (error) {
       console.error(`${MODULE_ID} | The choices of this level could not be read.`, error);
@@ -311,7 +454,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     // Every answer renders the screen again: keep the place where the player is.
     const step = root.querySelector("[data-level-step]")?.dataset.levelStep ?? "";
-    for (const selector of [".cb-level-up-main", ".cb-level-up-choices-scroll", ".cb-level-browser-detail"]) {
+    for (const selector of [".cb-level-step", ".cb-level-up-choices-scroll", ".cb-level-browser-detail"]) {
       const pane = root.querySelector(selector);
       if (!pane) continue;
       const key = `${step}|${selector}`;
@@ -359,12 +502,21 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.hold.choice(question.title);
     if (this.optionPreviews.get(key) !== value) this.paneScroll?.delete("advancements|.cb-level-browser-detail");
     this.optionPreviews.set(key, value);
-    if (!option.reason && !question.selected.includes(value)) storeAnswer(this.draft, key, [value]);
+    if (!option.reason && !question.selected.includes(value)) {
+      storeAnswer(this.draft, key, [value]);
+      // The mark goes to the new card at once. The text and what it asks come with the next draw.
+      for (const card of this.element.querySelectorAll('[data-action="pick-option"]')) {
+        if (card.dataset.key !== key) continue;
+        const chosen = card.dataset.value === value;
+        card.classList.toggle("selected", chosen);
+        card.setAttribute("aria-pressed", String(chosen));
+      }
+    }
     this.render({ force: true });
   }
 
   async #abilityPoint(key, ability, delta) {
-    const question = await this.#currentQuestion(key);
+    const question = this.#pointQuestions().find(row => row.key === key);
     const row = question && abilityRows(question).find(entry => entry.key === ability);
     if (!row || !(delta > 0 ? row.canAdd : row.canRemove)) return;
     this.hold.choice(t("CB.Common.AbilityScore"));
@@ -372,24 +524,72 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (delta > 0) selected.push(ability);
     else selected.splice(selected.lastIndexOf(ability), 1);
     storeAnswer(this.draft, key, selected, { repeat: true });
-    this.render({ force: true });
+    this.points = new Map([...this.points, [key, selected]]);
+    this.#paintPoints();
+    // The rest of the level is read again only when the last point is placed, and not between two clicks.
+    if (selected.length === question.count) this.hold.soon();
+    else this.hold.settled();
+  }
+
+  /** The points of the screen, with the clicks that came after it was drawn. */
+  #pointQuestions() {
+    return (this.screenQuestions ?? []).filter(question => question.kind === "asi").map(question => {
+      const selected = this.points.get(question.key) ?? question.selected;
+      return { ...question, selected, complete: selected.length === question.count };
+    });
+  }
+
+  /** Show the numbers of a click at once. Reading a whole level again takes too long for that. */
+  #paintPoints() {
+    if (!this.points.size) return;
+    const questions = this.#pointQuestions();
+    for (const question of questions) {
+      const block = [...this.element.querySelectorAll("[data-ability-points]")].find(row => row.dataset.abilityPoints === question.key);
+      if (!block) continue;
+      const left = question.count - question.selected.length;
+      block.classList.toggle("complete", !left);
+      block.querySelector("[data-points-open]").hidden = !left;
+      block.querySelector("[data-points-open]").textContent = left ? tn("CB.LevelUpProgression.PointsLeft", left, { left }) : "";
+      block.querySelector("[data-points-done]").hidden = left > 0;
+      for (const row of abilityRows(question)) {
+        const line = block.querySelector(`[data-ability-row="${row.key}"]`);
+        if (!line) continue;
+        line.dataset.chosen = row.total ? `${row.label} +${row.total}` : "";
+        line.querySelector("strong").textContent = `${row.current}${row.total ? ` → ${row.final}` : ""}`;
+        line.querySelector("output").textContent = row.total ? `+${row.total}` : "0";
+        line.querySelector('[data-delta="-1"]').disabled = !row.canRemove;
+        line.querySelector('[data-delta="1"]').disabled = !row.canAdd;
+      }
+    }
+    const state = LevelUpDraftManager.getState(this.draft);
+    const progressionLeft = this.screenQuestions.filter(question => !(questions.find(row => row.key === question.key) ?? question).complete).length + (state.hpResult ? 0 : 1);
+    const button = this.element.querySelector('[data-action="run-native"]');
+    if (button) {
+      button.disabled = this.busy || progressionLeft > 0;
+      for (const [name, on] of [["fa-circle-half-stroke", button.disabled], ["fa-circle-check", !button.disabled]]) button.querySelector("i").classList.toggle(name, on);
+      button.querySelector("small").textContent = this.#progressionNote(state, progressionLeft);
+    }
+    this.#refreshSummary();
+  }
+
+  #progressionNote(state, progressionLeft) {
+    if (!progressionLeft) return t("CB.Common.EverythingIsChosen");
+    return progressionLeft === 1 && !state.hpResult ? t("CB.Stage.ChooseTheHitPoints") : tn("CB.LevelUp.ChoicesLeft", progressionLeft, { progressionLeft });
   }
 
   _onRender() {
     const root = this.element;
+    this.stage.bind();
     this.hold.bind(root);
     bindIconPickers(root);
     const list = root.querySelector(".cb-multiclass-list");
     if (list) {
-      const main = root.querySelector(".cb-level-up-main");
+      const main = root.querySelector(".cb-level-step");
       const saved = this.multiclassScroll;
-      const details = root.querySelector(".cb-multiclass-detail .cb-source-preview");
-      const key = JSON.stringify(this.multiclassPreview);
       const restore = () => {
         if (!list.isConnected || !saved) return;
         if (main) main.scrollTop = saved.main;
         list.scrollTop = saved.list;
-        if (details) details.scrollTop = saved.key === key ? saved.details : 0;
         const anchor = Array.from(list.querySelectorAll("[data-class-row]")).find(el=>el.dataset.classRow === saved.anchor);
         if (anchor) list.scrollTop += anchor.getBoundingClientRect().top - list.getBoundingClientRect().top - saved.offset;
         if (saved.focus) {
@@ -404,17 +604,18 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const top = list.getBoundingClientRect().top;
         const anchor = Array.from(list.querySelectorAll("[data-class-row]")).find(el=>el.getBoundingClientRect().bottom > top);
         const focused = list.querySelector("button:focus");
-        this.multiclassScroll = {list:list.scrollTop,main:main?.scrollTop ?? 0,details:details?.scrollTop ?? 0,key,
+        this.multiclassScroll = {list:list.scrollTop,main:main?.scrollTop ?? 0,
           anchor:anchor?.dataset.classRow,offset:anchor ? anchor.getBoundingClientRect().top-top : 0,
           focus:focused?.dataset.uuid,identity:focused?.dataset.identity};
       };
-      for (const el of [list, main, details]) el?.addEventListener("scroll",remember,{passive:true});
+      for (const el of [list, main]) el?.addEventListener("scroll",remember,{passive:true});
       list.addEventListener("click",remember,true);
       remember();
     } else this.multiclassScroll = null;
     root.querySelectorAll('[name="warcraftIdentity"]').forEach(input => input.addEventListener("change", () => {
       const state = LevelUpDraftManager.getState(this.draft);
       this.warcraftPicks.set(state.selectedClassId ?? state.selectedClassSourceUuid, input.value);
+      this.#refreshSummary();
     }));
     root.querySelectorAll("[data-action]").forEach(element => {
       element.addEventListener("click", event => this.#onAction(event));
@@ -457,6 +658,13 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     this.#refreshSpellSelectionState();
     refreshIconPickers(root);
+    this.#refreshSummary();
+    this.details.bind(root, this.screenKey);
+  }
+
+  /** The panel of this level follows what is marked, without another draw of the screen. */
+  #refreshSummary() {
+    drawChoices(this.element, levelChoices(this.element.querySelector(".cb-level-up-main"), this.savedChoices));
   }
 
   #asks(select) {
@@ -525,8 +733,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           await this.progress.run(t("CB.LevelUp.OpeningClassProgression"), () => this.#selectExistingClass(target.dataset.itemId));
           break;
         case "preview-multiclass": {
-          const { uuid, identity = "standard" } = target.dataset;
-          const repeat = this.multiclassPreview?.uuid === uuid && this.multiclassPreview.identity === identity;
+          const { uuid } = target.dataset;
+          const current = this.multiclassPreview?.uuid === uuid ? this.multiclassPreview.identity : null;
+          // The card of the class that is already selected keeps its Warcraft identity.
+          const identity = target.dataset.identity ?? current ?? "standard";
+          const repeat = target.dataset.identity && current === identity;
           this.multiclassPreview = { uuid, identity: repeat ? "standard" : identity };
           await this.render({ force: true });
           break;
@@ -972,7 +1183,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.commitTransactionToken = null;
       this.commitDialog = null;
       this.#releaseCommitDialog();
-      this.hold.end();
+      this.#end();
       await super.close();
       try {
         const sheet = this.actor.sheet;
@@ -1063,6 +1274,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       label: t("CB.LevelUp.LevelUpCommit"),
       message: t("CB.LevelUp.CompleteOrCancelTheLevelUp")
     });
+    // The stack has just put the window above the others, and at full size it only moves when it is told to.
+    this.stage.raise();
     return this.commitModalToken;
   }
 
@@ -1122,8 +1335,17 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     this.#releaseCommitDialog();
     await this.#keepChoices();
-    this.hold.end();
+    this.#end();
     return super.close(options);
+  }
+
+  /** The window goes away: nothing of it stays on the page, and the sheet can open a new one. */
+  #end() {
+    this.hold.end();
+    this.details.end();
+    this.stage.end();
+    const { uuid } = this.actor;
+    if (LevelUpApp.#instances.get(uuid) === this) LevelUpApp.#instances.delete(uuid);
   }
 
   /** Closing the window keeps what is marked. Without a connection, the draft stays at its last confirmed point. */
@@ -1145,7 +1367,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The connection dropped in the middle of a save. */
   async connectionLost() {
     this.#releaseCommitDialog();
-    this.hold.end();
+    this.#end();
     await super.close();
   }
 
@@ -1156,13 +1378,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       .filter(item => !sourceIds.has(item.id))
       .map(item => ({
         id: item.id,
+        uuid: item.uuid,
         name: item.name,
         img: item.img,
         type: item.type
       }));
     const removed = this.actor.items
       .filter(item => !draftIds.has(item.id))
-      .map(item => ({ id: item.id, name: item.name, img: item.img, type: item.type }));
+      .map(item => ({ id: item.id, uuid: item.uuid, name: item.name, img: item.img, type: item.type }));
     const selectedClass = this.draft.items.get(state.selectedClassId)
       ?? this.draft.items.find(item => item.type === "class" && item.system?.identifier === state.selectedClassIdentifier);
     const cantripAugmentChanges = this.#cantripAugmentChanges();
@@ -1804,11 +2027,9 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       control.disabled = baseDisabled || duplicateDisabled;
       const card = control.closest("[data-spell-option]");
       card?.classList.toggle("duplicate-disabled", duplicateDisabled || baseDisabled);
-      if (card && duplicateDisabled) {
-        card.title = selectedAsReplacement
-          ? t("CB.LevelUp.AlreadySelectedAsTheReplacementSpell")
-          : t("CB.Common.AlreadySelectedThroughAnotherSpellChoice");
-      } else if (card && !baseDisabled) card.removeAttribute("title");
+      if (!baseDisabled) setBlockReason(card, !duplicateDisabled ? "" : selectedAsReplacement
+        ? t("CB.LevelUp.AlreadySelectedAsTheReplacementSpell")
+        : t("CB.Common.AlreadySelectedThroughAnotherSpellChoice"));
       if (control.checked && (selectedElsewhere || selectedAsReplacement)) conflict = true;
     }
 
@@ -1849,7 +2070,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!eligible) control.checked = false;
       const card = control.closest("[data-spell-option]");
       card?.classList.toggle("duplicate-disabled", !eligible);
-      if (card) card.title = eligible ? t("CB.LevelUp.SelectedDuringThisLevelUp") : t("CB.LevelUp.SelectThisSpellInTheWizard");
+      setBlockReason(card, eligible ? "" : t("CB.LevelUp.SelectThisSpellInTheWizard"));
+      if (card && eligible) card.title = t("CB.LevelUp.SelectedDuringThisLevelUp");
     }
 
     mark("spells", this.#refreshPreparation(selectionRoot, pendingSpellIdentifiers, bonusOwner));
@@ -1951,12 +2173,13 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     selectionRoot.classList.toggle("invalid", active === "spells" && (conflict || selectedTotal > expectedTotal || !spellReplacementComplete));
     this.#refreshConfirm(selectionRoot, active, complete, left);
     refreshIconPickers(root);
+    this.#refreshSummary();
   }
 
   /** The button says what is missing, or where it leads. */
   #refreshConfirm(selectionRoot, active, complete, left) {
     const unfinishedSwap = this.#refreshSwapReasons(selectionRoot, active);
-    const button = selectionRoot.querySelector('[data-action="save-features"], [data-action="save-additional"]');
+    const button = this.element.querySelector('[data-action="save-features"], [data-action="save-additional"]');
     if (!button || button.dataset.busy === "true") return;
     if (active === "spells" && !complete.features && !this.returnedToFeatures) {
       // A choice of Class Features stopped being valid, or a new one opened: show it.
@@ -2070,10 +2293,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       control.disabled = Boolean(reason) && !control.checked;
       const card = control.closest("[data-metamagic-option]");
       card?.classList.toggle("duplicate-disabled", Boolean(reason));
-      if (card) {
-        if (reason) card.title = reason;
-        else card.removeAttribute("title");
-      }
+      setBlockReason(card, reason);
       if (control.checked && reason) conflict = true;
     }
 

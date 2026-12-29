@@ -230,7 +230,7 @@ export class SharedAncestryService {
 
   static #skillOptions(draft) {
     return Object.entries(CONFIG.DND5E.skills).filter(([key]) => !Number(draft.system?.skills?.[key]?.value ?? 0))
-      .map(([key, row]) => ({ value: `skills:${key}`, label: localize(row.label) || key }))
+      .map(([key, row]) => ({ value: `skills:${key}`, img: row.icon ?? "", label: localize(row.label) || key }))
       .sort((left, right) => left.label.localeCompare(right.label, game.i18n.lang));
   }
 

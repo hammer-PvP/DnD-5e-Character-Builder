@@ -58,7 +58,7 @@
               <legend>{{localize "CB.Settings.RulesProgressionModel"}}</legend>
               <div class="form-group cb-settings-form-group">
                 <label>{{localize "CB.Settings.RulesGeneration"}}</label>
-                <select name="rulesMode">
+                <select name="rulesMode" data-icon="fa-book">
                   {{#each rulesModes}}
                   <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
                   {{/each}}
@@ -99,7 +99,7 @@
                     <h3>{{localize "CB.Settings.RollAbilityScores"}}</h3>
                     <div class="form-group cb-settings-form-group">
                       <label>{{localize "CB.Settings.RollMode"}}</label>
-                      <select name="rollMode">
+                      <select name="rollMode" data-icon="fa-dice">
                         <option value="single" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "single")}}selected{{/if}}>{{localize "CB.Settings.SingleRoll"}}</option>
                         <option value="limited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "limited")}}selected{{/if}}>{{localize "CB.Settings.LimitedRolls"}}</option>
                         <option value="unlimited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "unlimited")}}selected{{/if}}>{{localize "CB.Settings.UnlimitedRolls"}}</option>
@@ -138,7 +138,7 @@
                   <label class="cb-settings-block-option"><input type="checkbox" name="minimumAverageOnRoll" {{checked settings.hitPointAdvancement.minimumAverageOnRoll}}> {{localize "CB.Settings.UseTheClassAverageWheneverA"}}</label>
                   <div class="form-group cb-settings-form-group">
                     <label>{{localize "CB.Settings.DefaultMethod"}}</label>
-                    <select name="hpDefaultMethod">
+                    <select name="hpDefaultMethod" data-icon="fa-heart">
                       <option value="roll" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "roll")}}selected{{/if}}>{{localize "CB.Common.Roll"}}</option>
                       <option value="average" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "average")}}selected{{/if}}>{{localize "CB.Common.Average"}}</option>
                       <option value="maximum" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "maximum")}}selected{{/if}}>{{localize "CB.Common.Maximum"}}</option>
@@ -152,7 +152,7 @@
                   <legend>{{localize "CB.Settings.LevelUpAvailability"}}</legend>
                   <div class="form-group cb-settings-form-group">
                     <label>{{localize "CB.Settings.AdvancementMethod"}}</label>
-                    <select name="levelUpMode">
+                    <select name="levelUpMode" data-icon="fa-arrow-up">
                       <option value="xp" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "xp")}}selected{{/if}}>{{localize "CB.Settings.ExperiencePoints"}}</option>
                       <option value="milestone" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "milestone")}}selected{{/if}}>{{localize "CB.Settings.MilestoneGMGrantRequired"}}</option>
                       <option value="free" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "free")}}selected{{/if}}>{{localize "CB.Settings.FreeLevelUp"}}</option>
@@ -237,7 +237,7 @@
                     <label class="cb-spellcasting-rule">
                       <img src="{{img}}" alt="">
                       <span>{{name}}</span>
-                      <select data-spellcasting-rule="{{identifier}}">
+                      <select data-spellcasting-rule="{{identifier}}" data-icon="fa-book-open" aria-label="{{name}}">
                         <option value="" data-none>{{localize "CB.Settings.FromTheBook"}}</option>
                         {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
                       </select>

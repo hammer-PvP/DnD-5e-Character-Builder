@@ -16,6 +16,7 @@ import { PlayerSheetIntegrityConfigApp } from "./player-sheet-integrity-config-a
 import { RestAccessService } from "../services/rest-access-service.mjs";
 import { LevelUpReadySoundService } from "../services/level-up-ready-sound-service.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { bindIconPickers, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -95,6 +96,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
   }
 
   _onRender() {
+    bindIconPickers(this.element);
     const root = this.element;
     const body = root.querySelector(".cb-settings-body");
     if (body) {
@@ -520,6 +522,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       const first = [...select.options].find(option => !option.disabled);
       if (first) select.value = first.value;
     }
+    refreshIconPickers(this.element);
   }
 
 }

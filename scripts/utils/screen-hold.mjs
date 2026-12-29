@@ -3,6 +3,8 @@ import { pickerOpen } from "./icon-picker.mjs";
 
 /** A press never holds the screen for longer than this, also when the browser does not tell that it ended. */
 const LONGEST_PRESS = 1500;
+/** Between two clicks of a player who places points. */
+const SOON = 350;
 
 /**
  * Decides when a window may draw itself again. A choice is kept at once and the screen follows it, but a new
@@ -20,6 +22,7 @@ export class ScreenHold {
   #now = false;
   #ended = false;
   #free = null;
+  #soon = null;
 
   constructor(app) {
     this.#app = app;
@@ -42,6 +45,7 @@ export class ScreenHold {
       return this.#app;
     }
     this.#waiting = false;
+    clearTimeout(this.#soon);
     this.#drawing += 1;
     this.#now = now;
     this.#ended = false;
@@ -65,8 +69,15 @@ export class ScreenHold {
     this.#free = null;
   }
 
+  /** Draw after the last of a few fast clicks, when the window already shows what each one changed. */
+  soon() {
+    clearTimeout(this.#soon);
+    this.#soon = setTimeout(() => { if (this.#app.element?.isConnected) this.#app.render({ force: true }); }, SOON);
+  }
+
   /** The window closes: nothing waits for the player any more. */
   end() {
+    clearTimeout(this.#soon);
     this.#waiting = false;
     this.#ended = true;
     this.#free?.();

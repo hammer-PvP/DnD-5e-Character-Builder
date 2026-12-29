@@ -21,6 +21,7 @@ import { WarBondManagementService } from "./war-bond-management-service.mjs";
 import { writeAdvancementRecords, writeAdvancementValue, readAdvancementRecords, weaponMasteryChoices, weaponMasteryBaseItem, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
 import { badgeText } from "../utils/badge-text.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { traitPicture } from "../utils/icon-picker.mjs";
 
 // These words go into flags and badges of the sheet, so they stay in English. badgeText shows them.
 const LAND_LABELS = Object.freeze({ arid: "Arid", polar: "Polar", temperate: "Temperate", tropical: "Tropical" });
@@ -570,7 +571,7 @@ export class RuntimeFeatureService {
         rank: Number(option.sourceRank ?? 999),
         items: []
       };
-      group.items.push(option);
+      group.items.push({ ...option, img: traitPicture(option.masteryKey ?? option.key) });
       groups.set(id, group);
     }
     return [...groups.values()]

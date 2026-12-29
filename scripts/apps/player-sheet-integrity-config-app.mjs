@@ -3,6 +3,7 @@ import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { PlayerSheetIntegrityService } from "../services/player-sheet-integrity-service.mjs";
 import { PlayerSheetIntegritySettingsService } from "../services/player-sheet-integrity-settings-service.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { bindIconPickers, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -45,6 +46,7 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
   }
 
   _onRender() {
+    bindIconPickers(this.element);
     this.modalStackToken ??= ModalStackService.beginRoot(this, {
       ownerApp: this.parentApp,
       ownerElement: this.parentApp?.element,
@@ -63,6 +65,7 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
       });
       const usage = this.element.querySelector('[name="unpreparedSpellUsage"]');
       if (usage) usage.value = "combatOnly";
+      refreshIconPickers(this.element);
       this.#refreshSummary();
     });
     this.element.querySelectorAll('[data-integrity-rule-key] input[type="checkbox"]').forEach(input => {
