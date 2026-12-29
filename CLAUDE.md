@@ -1,6 +1,6 @@
 # Character Builder (DnD 5e): guide for Claude
 
-Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handlebars templates and one stylesheet. There are no dependencies and no build step beyond packaging. Talk to Raphael in Brazilian Portuguese; code, docs, UI text and changelog are in English.
+Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handlebars templates and one stylesheet. There are no dependencies and no build step beyond packaging. Talk to Raphael in Brazilian Portuguese; code, docs, UI text and changelog are in English. The translations are `lang/pt-BR.json` and `Leiame.md`.
 
 ## Guiding rule
 
@@ -24,7 +24,7 @@ Foundry VTT module `dnd5e-character-builder`. Plain ES modules (`.mjs`), Handleb
 - Spells: `spellcasting-rules-service` (list and swap rules read from the class text, with the GM's choice first), `spell-access-service`, `additional-native-spell-progression-service` (classes with a resource instead of slots, and the granted spells that move to it at commit), `prepared-spell-limit-service`.
 - Texts: every word that a person reads is in `lang/en.json` and reaches the code through `t` and `tn` (`utils/i18n`), and the templates through `localize` or the helpers `dnd5eCharacterBuilderText` (values), `…Html` (bold words) and `…Plural` (a number). Foundry loads the languages after `init`, so a constant holds a getter or the key, never the text. No code may compare these words: `utils/errors` marks what an error means. What is stored on the sheet stays in English, and `utils/badge-text` translates it for display. `utils/system-text` does the same for the few words that D&D5e only has in English. Keep the ` — ` inside a text, because `icon-picker` splits an option there. `tests/language.test.mjs` checks all of this. `lang/pt-BR.json` is the translation: a change to a text in `en.json` changes both files. In Portuguese, rule terms are translated (Long Rest is Descanso Longo, cantrip is truque, spell slot is espaço de magia, a spell level is círculo, a character level is nível, GM is Mestre) and the names of classes, features, spells and items stay in English, as on the sheet.
 - Player protection: `player-sheet-integrity-service`. Rests: `rest-execution-handoff-service`, `global-rest-service`.
-- `README.md`: the guide for the GM and the players, not a list of news. `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
+- `README.md`: the guide for the GM and the players, not a list of news. `Leiame.md` is the same guide in Portuguese: change both together, with the button names of `lang/pt-BR.json`. `docs/Character-Builder-Manual.md`: detailed behavior. `CHANGELOG.md`: history and decisions; read the relevant entries before changing a feature.
 
 Nine files in the repository are not imported from `main.mjs` and are absent from the v0.12.2-rc.1 and v0.12.3-phantyr-rc.1 packages. `tools/build-package.mjs` lists them. Do not extend them by mistake: `apps/character-validation-app`, and in `services/`: `ammunition-assistance-service`, `character-validation-service`, `character-validation-build-projection-service`, `character-validation-progression-service`, `fey-touched-choice-service`, `long-rest-lifecycle-service`, `native-advancement-validation-service`, `spell-progression-service`. The template `character-validation.hbs` is also absent from the package.
 
@@ -53,9 +53,11 @@ npm run package:public   # writes dist/public/, publishes nothing
 
 ## Releases
 
-- A version change touches `module.json` (`version`, `download`, `changelog`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the title of `README.md` and of the manual, `docs/Phantyr-Compatibility-QA.md`, and a new entry at the top of `CHANGELOG.md`.
+- A version change touches `module.json` (`version`, `download`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the title of `README.md`, of `Leiame.md` and of the manual, `docs/Phantyr-Compatibility-QA.md`, and a new entry at the top of `CHANGELOG.md`.
 - A release has two assets: `dnd5e-character-builder.zip` (with `module.json` at the root of the ZIP) and `module.json`. The two `module.json` files must be identical.
-- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module.
+- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module. It also writes `character-builder-X.Y.Z.zip`, which holds the two assets and nothing else.
+- Deliver only `character-builder-X.Y.Z.zip` to the maintainer. They extract it, upload the content of the installable ZIP to `main` and attach the two assets to the release. Do not prepare a separate package for `main` or a text for the release.
+- The release has no text of its own, so the entry in `CHANGELOG.md` must say everything that the version adds, changes and fixes. The `changelog` field of the public `module.json` points to that file.
 - Users install from `releases/latest`. Any full release reaches everyone who updates.
 - The order is fixed: work on a branch, automated tests, test build, the maintainer's test in Foundry, the maintainer's approval, and only then `main` and the public release. Never merge to `main` or publish a full release before that approval.
 - The maintainer does not work with pull requests. Write to them about the test version, approval and publication, and do not ask them to review or merge code.
@@ -69,7 +71,7 @@ Foundry checks for updates at the `manifest` URL inside the *installed* `module.
 | `version` | `X.Y.Z-rc.N` | `X.Y.Z` |
 | `manifest` | `<repo>/releases/download/test-channel/module.json` | `<repo>/releases/latest/download/module.json` |
 | `download` | `<repo>/releases/download/test-channel/dnd5e-character-builder.zip` | `<repo>/releases/download/vX.Y.Z/dnd5e-character-builder.zip` |
-| `changelog` | `<repo>/releases/tag/test-channel` | `<repo>/releases/tag/vX.Y.Z` |
+| `changelog` | `<repo>/releases/tag/test-channel` | `<repo>/blob/main/CHANGELOG.md` |
 
 `<repo>` is `https://github.com/hammer-PvP/DnD-5e-Character-Builder`.
 
@@ -82,7 +84,7 @@ Foundry checks for updates at the `manifest` URL inside the *installed* `module.
 
 Notes:
 
-- Claude's project threads cannot create, edit or delete GitHub releases: the API answers 403. Build both assets there and hand them over; the maintainer publishes them on the GitHub releases page. Do not look for a way around this limit.
+- Claude's project threads cannot create, edit or delete GitHub releases: the API answers 403. Build the delivery ZIP there and hand it over; the maintainer publishes them on the GitHub releases page. Do not look for a way around this limit.
 - Until the `test-channel` pre-release exists, install a test build by hand: extract the ZIP into `Data/modules/dnd5e-character-builder` of the test User Data folder.
 - Foundry installs modules per User Data folder, not per world. A test build therefore affects every world in the same installation. Test in a separate User Data folder with a copy of the world.
 - Public versions use numbers only. Foundry compares versions part by part between dots, and a part with letters, such as `3-rc`, is compared as text. The public `X.Y.Z` is not offered as an update over `X.Y.Z-rc.N`; the test installation moves on with the next test build.

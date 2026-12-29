@@ -1,6 +1,7 @@
 /**
  * Build the installable package: node tools/build-package.mjs <test|public> [output folder]
- * Writes dnd5e-character-builder.zip and an identical copy of its module.json.
+ * Writes dnd5e-character-builder.zip, an identical copy of its module.json, and the delivery:
+ * character-builder-<version>.zip, one file that holds these two.
  * It only writes files. It never publishes. Needs the `zip` command.
  */
 import { execFileSync } from "node:child_process";
@@ -14,7 +15,7 @@ export const TEST_TAG = "test-channel";
 const ZIP_NAME = "dnd5e-character-builder.zip";
 
 const PACKAGE_ENTRIES = [
-  "CHANGELOG.md", "LICENSE", "README.md", "module.json",
+  "CHANGELOG.md", "LICENSE", "Leiame.md", "README.md", "module.json",
   "assets", "docs", "lang", "scripts", "styles", "templates"
 ];
 
@@ -51,7 +52,7 @@ export function channelManifest(source, channel) {
       ...source,
       manifest: `${REPOSITORY}/releases/latest/download/module.json`,
       download: `${REPOSITORY}/releases/download/v${version}/${ZIP_NAME}`,
-      changelog: `${REPOSITORY}/releases/tag/v${version}`
+      changelog: `${REPOSITORY}/blob/main/CHANGELOG.md`
     };
   }
   throw new Error("Choose a channel: test or public.");
@@ -72,10 +73,13 @@ export function build(channel, output = path.join(ROOT, "dist", channel)) {
   const zip = path.join(output, ZIP_NAME);
   fs.rmSync(zip, { force: true });
   execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: staging });
-  return { zip, manifest: path.join(output, "module.json"), staging, version: manifest.version };
+  const delivery = path.join(output, `character-builder-${manifest.version}.zip`);
+  fs.rmSync(delivery, { force: true });
+  execFileSync("zip", ["-q", "-X", delivery, ZIP_NAME, "module.json"], { cwd: output });
+  return { zip, manifest: path.join(output, "module.json"), delivery, staging, version: manifest.version };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = build(process.argv[2], process.argv[3]);
-  console.log(`${result.version}\n${result.zip}\n${result.manifest}`);
+  console.log(`${result.version}\n${result.zip}\n${result.manifest}\n${result.delivery}`);
 }

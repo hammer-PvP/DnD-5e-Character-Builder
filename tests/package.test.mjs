@@ -31,11 +31,26 @@ test("the version is the same everywhere", async () => {
   const { MODULE_ID, MODULE_VERSION } = await import("../scripts/constants.mjs");
   assert.equal(MODULE_ID, manifest.id);
   assert.equal(MODULE_VERSION, manifest.version);
-  for (const file of ["README.md", "docs/Character-Builder-Manual.md"]) {
+  for (const file of ["README.md", "Leiame.md", "docs/Character-Builder-Manual.md"]) {
     const [title] = read(file).split("\n");
     assert.equal(title.split(" — ")[0], `# Character Builder ${manifest.version}`, file);
   }
   assert.ok(read("CHANGELOG.md").startsWith(`## ${manifest.version} `));
+});
+
+test("the guide has the same parts in English and in Portuguese, and its links work", () => {
+  const guides = ["README.md", "Leiame.md"].map(file => {
+    const text = read(file);
+    const headings = [...text.matchAll(/^(#+) (.+)$/gm)];
+    const anchors = new Set(headings.map(([, , title]) => title.toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, "").replaceAll(" ", "-")));
+    for (const [, anchor] of text.matchAll(/\]\(#([^)]+)\)/g)) assert.ok(anchors.has(anchor), `${file}: #${anchor}`);
+    for (const [, target] of text.matchAll(/(?:\]\(|src=")(?!#|https?:)([^)"#]+)/g)) {
+      assert.ok(fs.existsSync(path.join(ROOT, target)), `${file}: ${target}`);
+    }
+    return { levels: headings.map(([, level]) => level.length), images: text.match(/src="[^"]+"/g) };
+  });
+  assert.deepEqual(guides[1], guides[0]);
+  assert.ok(read("README.md").includes("](Leiame.md)"));
 });
 
 test("the committed manifest keeps the public update address", () => {
@@ -79,6 +94,7 @@ test("a public build uses the public channel and refuses a test version", () => 
   const result = channelManifest({ ...manifest, version: "1.2.3" }, "public");
   assert.ok(result.manifest.endsWith("/releases/latest/download/module.json"));
   assert.ok(result.download.includes("/download/v1.2.3/"));
+  assert.ok(result.changelog.endsWith("/CHANGELOG.md"));
   assert.throws(() => channelManifest({ ...manifest, version: "1.2.3-rc.4" }, "public"));
 });
 
@@ -92,6 +108,9 @@ test("the package is complete and holds only module files", () => {
       assert.ok(!fs.existsSync(path.join(result.staging, file)), file);
     }
     assert.ok(fs.statSync(result.zip).size > 0);
+    assert.equal(path.basename(result.delivery), `character-builder-${manifest.version}.zip`);
+    const delivered = execFileSync("unzip", ["-Z1", result.delivery], { encoding: "utf8" }).trim().split("\n").sort();
+    assert.deepEqual(delivered, ["dnd5e-character-builder.zip", "module.json"]);
   } finally {
     fs.rmSync(output, { recursive: true, force: true });
   }
