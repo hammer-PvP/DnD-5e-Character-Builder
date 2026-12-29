@@ -17,6 +17,7 @@ export class DetailsPanel {
   #cache = new Map();
   #scope = null;
   #shown = null;
+  #reason = "";
   #chosen = "";
   #drawn = null;
   #wanted = null;
@@ -45,7 +46,10 @@ export class DetailsPanel {
       });
     }
     this.#keepChosen(root.querySelector("[data-details-panel]"));
-    if (this.#shown) this.#paint(this.#shown);
+    if (this.#shown) {
+      this.#paint(this.#shown);
+      this.#explain(this.#reason);
+    }
   }
 
   end() {
@@ -57,6 +61,7 @@ export class DetailsPanel {
   #forget() {
     clearTimeout(this.#timer);
     this.#shown = null;
+    this.#reason = "";
     this.#wanted = null;
   }
 
@@ -84,14 +89,18 @@ export class DetailsPanel {
       return;
     }
     const key = option.dataset.details;
+    const reason = option.closest("[data-reason]")?.dataset.reason ?? "";
     if (!key || key === this.#shown) {
       this.#wanted = this.#shown;
+      // The same option can be free in one list and blocked in another.
+      if (key) this.#explain(reason);
       return;
     }
-    this.#timer = setTimeout(() => void this.show(key), rest);
+    this.#timer = setTimeout(() => void this.show(key, reason), rest);
   }
 
-  async show(key) {
+  /** `reason` says why the option is blocked. It comes first, above the details. */
+  async show(key, reason = "") {
     this.#wanted = key;
     const scope = this.#scope;
     if (!this.#cache.has(key)) this.#cache.set(key, Promise.resolve().then(() => this.#load(key)).catch(error => {
@@ -105,6 +114,21 @@ export class DetailsPanel {
     this.#cache.set(key, html);
     this.#shown = key;
     this.#paint(key);
+    this.#explain(reason);
+  }
+
+  #explain(reason) {
+    this.#reason = reason;
+    const panel = this.#root?.querySelector("[data-details-panel]");
+    if (!panel) return;
+    panel.querySelector(".cb-block-reason")?.remove();
+    if (!reason) return;
+    const note = panel.ownerDocument.createElement("p");
+    const icon = panel.ownerDocument.createElement("i");
+    note.className = "cb-block-reason";
+    icon.className = "fa-solid fa-lock";
+    note.append(icon, reason);
+    panel.prepend(note);
   }
 
   #paint(key) {

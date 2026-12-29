@@ -7642,8 +7642,7 @@
 .character-builder .cb-level-browser-detail .cb-gives-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* A known spell of another source stays available, with its origin. */
-.character-builder .cb-spell-choice-preview small:has(.cb-known-note),
-.character-builder .cb-spell-choice-card.duplicate-disabled .cb-spell-choice-preview small { overflow: visible; white-space: normal; }
+.character-builder .cb-spell-choice-preview small:has(.cb-known-note) { overflow: visible; white-space: normal; }
 .character-builder .cb-known-note { color: var(--cb-gold); font-style: normal; }
 
 /* Every optional cantrip swap, one row per reason. */
@@ -7808,7 +7807,6 @@
 /* The one button of a stage in Character Creation. */
 .character-builder .cb-next-step { grid-template-columns: minmax(250px, 1fr); }
 .character-builder .cb-choice-section[hidden] { display: none; }
-.character-builder .cb-spell-option.duplicate-disabled .cb-spell-details small,
 .character-builder .cb-spell-details small:has(.cb-known-note) { overflow: visible; white-space: normal; }
 
 /* The small notice while a window goes to another screen */
@@ -7853,3 +7851,34 @@
   transform-origin: left;
   transition: transform .45s ease-out;
 }
+
+/* A blocked card: a short tag with a lock, readable, and the whole reason in the details. The card answers to the mouse. */
+.character-builder .cb-block-tag {
+  display: block;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--cb-gold);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.character-builder .cb-block-tag[hidden] { display: none; }
+.character-builder .cb-block-tag i { font-size: 11px; }
+.character-builder :is(.cb-spell-option, .cb-choice-card.cb-spell-choice-card).duplicate-disabled[data-reason]:not([data-reason=""]):not(:has(input:checked)) {
+  opacity: 1;
+  filter: none;
+  pointer-events: auto;
+}
+.character-builder .duplicate-disabled[data-reason]:not([data-reason=""]):not(:has(input:checked)) :is(input, img, strong, small) { opacity: .42; filter: grayscale(1); }
+.character-builder .cb-block-reason {
+  margin: 0 0 11px;
+  padding: 8px 11px;
+  border: 1px solid #ad864b80;
+  border-radius: 5px;
+  background: #ad864b1e;
+  color: var(--cb-gold);
+  line-height: 1.35;
+}
+.character-builder .cb-block-reason i { margin-inline-end: 7px; }

@@ -27,7 +27,7 @@ const asksForChoice = option => option?.dataset?.none === undefined;
 /** A dropdown as rows. `details` is the document that a window with a column of details shows. Hidden options are not in the list. */
 export function selectRows(select) {
   const rows = [...select.options].filter(option => option.value && !option.hidden).map(option => ({ value: option.value, ...optionParts(option.textContent),
-    img: option.dataset.img || select.dataset.img || "", icon: select.dataset.icon ?? "", details: option.dataset.details || (/^(Compendium|Item)\./.test(option.value) ? option.value : ""), blocked: option.disabled, selected: option.value === select.value,
+    img: option.dataset.img || select.dataset.img || "", icon: select.dataset.icon ?? "", details: option.dataset.details || (/^(Compendium|Item)\./.test(option.value) ? option.value : ""), blocked: option.disabled, reason: option.dataset.disabledReason, selected: option.value === select.value,
     group: option.dataset.group ?? (option.parentElement?.matches?.("optgroup") ? option.parentElement.label : "") }));
   const blank = [...select.options].find(option => !option.value);
   if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? t("CB.IconPicker.ClearThisChoice") : blank.textContent.trim(), detail: "", img: "", icon: asksForChoice(blank) ? "" : select.dataset.icon ?? "", blocked: false, selected: false, group: "" });
@@ -74,7 +74,7 @@ function placeSources(section, kept) {
         const elsewhere = places.includes(box.value) && places[index] !== box.value;
         const blocked = elsewhere || box.dataset.baseDisabled === "true" || !box.checked && card.classList.contains("duplicate-disabled");
         return { value: box.value, name: card.querySelector("strong").textContent, img: card.querySelector("img")?.getAttribute("src") ?? "",
-          detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.title || card.querySelector("small").textContent : "", blocked,
+          detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.dataset.reason || card.title || card.querySelector("small").textContent : "", blocked,
           details: card.querySelector("[data-uuid]")?.dataset.uuid, selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
       });
       if (places[index]) rows.unshift({ value: "", name: t("CB.IconPicker.ClearThisChoice"), detail: "", img: "", blocked: false, selected: false, group: "" });
@@ -257,7 +257,10 @@ class PickerView {
       option.dataset.search = normalize(`${row.name} ${row.detail}`);
       const text = element(document, "span");
       text.append(element(document, "strong", "", row.name));
-      if (row.detail) text.append(element(document, "small", "", row.detail));
+      // A blocked option shows the short tag of its reason. The details, and the tooltip, have the whole text.
+      const reason = row.blocked ? row.reason || row.detail : "";
+      if (row.detail || reason) text.append(element(document, "small", "", reason ? optionParts(reason).name.replace(/\.$/, "") : row.detail));
+      if (reason) Object.assign(option, { title: reason }).dataset.reason = reason;
       option.classList.toggle("plain", !row.img && !row.icon);
       option.append(...[row.img ? picture(document, row.img) : row.icon && symbol(document, row.icon), text,
         (row.selected || row.blocked) && element(document, "i", `fa-solid ${row.selected ? "fa-circle-check" : "fa-lock"}`)].filter(Boolean));

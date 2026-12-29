@@ -82,7 +82,7 @@ test("creation asks for the cantrip with its feature, and the class list does no
   assert.deepEqual(Plan.featureSpells(state, "Compendium.test.feats.Item.order", "cantrips"), ["glow"]);
   const { cantripGroups } = await SpellAccessService.buildContext(draft, registry);
   const glow = cantripGroups[0].items.find(option => option.identifier === "glow");
-  assert.deepEqual([glow.disabled, glow.disabledReason], [true, "Already chosen with Order of Lamps"]);
+  assert.deepEqual([glow.disabled, glow.disabledReason], [true, "Already chosen — It comes with Order of Lamps."]);
   assert.equal(cantripGroups[0].items.find(option => option.identifier === "spark").disabled, false);
   // Another class has its own answers.
   assert.deepEqual(Plan.featureSpells({ ...state, selectedClassUuid: "Compendium.test.classes.Item.piper" }, "Compendium.test.feats.Item.order", "cantrips"), []);

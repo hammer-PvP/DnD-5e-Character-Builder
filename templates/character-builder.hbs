@@ -372,13 +372,13 @@
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
-                  <input type="checkbox" name="spellAccess.cantrips" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-spell-toggle">
+                  <input type="checkbox" name="spellAccess.cantrips" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span>
                 </button>
               </article>
               {{/each}}
@@ -401,13 +401,13 @@
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
-                  <input type="checkbox" name="spellAccess.spells" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-spell-toggle">
+                  <input type="checkbox" name="spellAccess.spells" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span>
                 </button>
               </article>
               {{/each}}
@@ -433,13 +433,13 @@
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Prepare' name=name}}{{/if}}">
-                  <input type="checkbox" name="spellAccess.preparedSpells" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-spell-toggle">
+                  <input type="checkbox" name="spellAccess.preparedSpells" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Prepare' name=name}}" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
-                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
+                  <span><strong>{{name}}</strong><small>{{levelLabel}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span>
                 </button>
               </article>
               {{/each}}

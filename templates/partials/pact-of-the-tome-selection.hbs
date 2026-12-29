@@ -23,7 +23,7 @@
         {{#each items}}
         {{#if ../../managed}}
         <article class="cb-keeper-radio-card cb-keeper-tome-card {{#if disabled}}disabled{{/if}}"
-          data-search="{{search}}" data-spell-option title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
+          data-search="{{search}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
           <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.cantrips'}}" value="{{identifier}}"
               data-managed-selection-control data-spell-identifier="{{identifier}}"
@@ -39,7 +39,7 @@
         </article>
         {{else}}
         <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}"
-          data-search="{{search}}" data-spell-option title="{{disabledReason}}">
+          data-search="{{search}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
           <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.cantrips'}}" value="{{identifier}}"
               data-spell-identifier="{{identifier}}"
@@ -74,7 +74,7 @@
         {{#each items}}
         {{#if ../../managed}}
         <article class="cb-keeper-radio-card cb-keeper-tome-card {{#if disabled}}disabled{{/if}}"
-          data-search="{{search}}" data-spell-option title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
+          data-search="{{search}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
           <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.rituals'}}" value="{{identifier}}"
               data-managed-selection-control data-spell-identifier="{{identifier}}"
@@ -90,7 +90,7 @@
         </article>
         {{else}}
         <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}"
-          data-search="{{search}}" data-spell-option title="{{disabledReason}}">
+          data-search="{{search}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
           <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.rituals'}}" value="{{identifier}}"
               data-spell-identifier="{{identifier}}"

@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
+import { reasonTag } from "../scripts/utils/block-reason.mjs";
 import { DetailsPanel } from "../scripts/utils/details-panel.mjs";
 import { sidebarWidth } from "../scripts/utils/stage-window.mjs";
+
+/** The panel of details, with only what the class uses: its HTML and the note above it. */
+function detailsPanel(key, innerHTML) {
+  return {
+    dataset: { key }, innerHTML, scrollTop: 0, note: null,
+    ownerDocument: { createElement: () => ({ append(...parts) { this.text = parts.at(-1); } }) },
+    querySelector() { return this.note && { remove: () => { this.note = null; } }; },
+    prepend(note) { this.note = note; }
+  };
+}
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -19,7 +30,7 @@ test("without a sidebar on the right, the window takes the whole width", () => {
 });
 
 function screen() {
-  const panel = { dataset: { key: "chosen" }, innerHTML: "chosen", scrollTop: 0 };
+  const panel = detailsPanel("chosen", "chosen");
   return { panel, root: { addEventListener() {}, contains: () => true, querySelector: () => panel } };
 }
 
@@ -114,10 +125,10 @@ test("the details of what is chosen come back when the mouse leaves the options,
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const settle = async () => { for (let index = 0; index < 12; index += 1) await Promise.resolve(); };
   const listeners = {};
-  let panel = { dataset: { key: "bard" }, innerHTML: "bard", scrollTop: 0 };
+  let panel = detailsPanel("bard", "bard");
   const root = { addEventListener: (name, listener) => { listeners[name] = listener; }, contains: () => true, querySelector: () => panel };
   const over = async (name, key) => {
-    listeners.pointerover({ type: "pointerover", target: { closest: selector => selector === name ? { dataset: { details: key } } : null } });
+    listeners.pointerover({ type: "pointerover", target: { closest: selector => selector === name ? { dataset: { details: key }, closest: () => null } : null } });
     await settle();
   };
   const wait = async time => { t.mock.timers.tick(time); await settle(); };
@@ -140,16 +151,50 @@ test("the details of what is chosen come back when the mouse leaves the options,
   // A new choice is shown at once, also when the panel still had another option.
   await option("monk");
   await wait(200);
-  panel = { dataset: { key: "druid" }, innerHTML: "druid", scrollTop: 0 };
+  panel = detailsPanel("druid", "druid");
   details.bind(root, "class");
   assert.equal(panel.innerHTML, "druid");
 
   // Without a choice there is nothing to go back to.
-  panel = { dataset: { key: "" }, innerHTML: "hint", scrollTop: 0 };
+  panel = detailsPanel("", "hint");
   details.bind(root, "spells");
   await option("spark");
   await wait(200);
   listeners.pointerleave();
   await wait(2000);
   assert.equal(panel.innerHTML, "spark");
+});
+
+test("the details of a blocked option start with its reason, and the next option does not keep it", async () => {
+  const panel = detailsPanel("", "hint");
+  const listeners = {};
+  const root = { addEventListener: (name, listener) => { listeners[name] = listener; }, contains: () => true, querySelector: () => panel };
+  const over = (key, reason) => listeners.focusin({ type: "focusin", target: { closest: selector =>
+    selector === "[data-details]" ? { dataset: { details: key }, closest: () => reason ? { dataset: { reason } } : null } : null } });
+  const details = new DetailsPanel(async key => key);
+  details.bind(root, "spells");
+  over("glow", "Already prepared — Choose another one.");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual([panel.innerHTML, panel.note?.text], ["glow", "Already prepared — Choose another one."]);
+  // The same option, free in another list of the screen.
+  over("glow", "");
+  assert.equal(panel.note, null);
+  over("glow", "Already prepared — Choose another one.");
+  over("mist", "");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual([panel.innerHTML, panel.note], ["mist", null]);
+  details.end();
+});
+
+test("a blocked card shows a short tag, and keeps the whole reason for the details", async () => {
+  assert.equal(reasonTag("Already prepared — Choose another one."), "Already prepared");
+  assert.equal(reasonTag("Already known."), "Already known");
+  for (const name of ["level-up", "character-builder", "partials/native-item-choices"]) {
+    const html = await readFile(new URL(`../templates/${name}.hbs`, import.meta.url), "utf8");
+    for (const [card] of html.matchAll(/<article(?:(?!<\/article>)[^])*data-spell-option(?:(?!<\/article>)[^])*<\/article>/g)) {
+      const reason = /data-reason="\{\{(\w+)\}\}"/.exec(card)?.[1];
+      if (reason) assert.ok(card.includes(`{{dnd5eCharacterBuilderBlockTag ${reason}}}`) && !new RegExp(`<small>[^]*\\{\\{${reason}\\}\\}[^]*</small>`).test(card), `${name}: ${card.slice(0, 160)}`);
+      else assert.ok(!/duplicate-disabled/.test(card), `${name} has a blocked card without its reason: ${card.slice(0, 160)}`);
+    }
+  }
 });

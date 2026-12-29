@@ -1,3 +1,4 @@
+import { reasonTag } from "./block-reason.mjs";
 import { SourceResolver } from "../services/source-resolver.mjs";
 import { advancementName } from "./advancement-utils.mjs";
 import { choiceField, choiceGroups, traitRows } from "./creation-choice-view.mjs";
@@ -14,7 +15,7 @@ function listGroups(question, previewed) {
     const label = option.group || "";
     (groups.get(label) ?? groups.set(label, []).get(label)).push({ value: option.value, name: option.label, img: option.img,
       selected: question.selected.includes(option.value), blocked: Boolean(option.reason), previewed: option.value === previewed,
-      detail: option.reason || option.requirements || "", recommended: option.recommended });
+      reason: option.reason, detail: option.reason ? reasonTag(option.reason) : option.requirements || "", recommended: option.recommended });
   }
   return [...groups].map(([label, items]) => ({ label, items }));
 }

@@ -2336,13 +2336,13 @@ export class LevelUpRulesService {
   }
 
   static #ruleNote(model, className, spellCount, automaticCount, cls = null) {
+    const receives = automaticCount ? `${tn("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassList", automaticCount, { className, automaticCount })} ` : "";
     if (model === "fullList" && SpellPreparationCadenceService.allowsLongRest(cls)) {
-      const preparation = spellCount > 0 ? ` ${tn("CB.LevelUpRules.PrepareUpToMoreSpellsTo", spellCount, { spellCount, className })}` : ` ${t("CB.LevelUpRules.ThePreparedListHasNoFree", { className })}`;
-      return tn("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassList", automaticCount, { className, automaticCount, preparation });
+      return receives + (spellCount > 0 ? tn("CB.LevelUpRules.PrepareUpToMoreSpellsTo", spellCount, { spellCount, className }) : t("CB.LevelUpRules.ThePreparedListHasNoFree", { className }));
     }
-    if (model === "fullList") return (spellCount > 0 ? tn("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassListSpells", spellCount, { className, automaticCount, spellCount }) : t("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassListSpellsOnly", { className, automaticCount }));
+    if (model === "fullList") return receives + (spellCount > 0 ? tn("CB.LevelUpRules.ChooseMoreSpellsToPrepare", spellCount, { className, spellCount }) : t("CB.LevelUpRules.OnlyCantripChoicesAreOpen"));
     if (model === "spellbook") return t("CB.LevelUpRules.AddsWizardSpellbookSpells", { className, spellCount });
-    if (model === "limited") return tn("CB.LevelUpRules.LearnsNewSpellsFromTheClass", spellCount, { className, spellCount });
+    if (model === "limited" && spellCount > 0) return tn("CB.LevelUpRules.LearnsNewSpellsFromTheClass", spellCount, { className, spellCount });
     return t("CB.LevelUpRules.NoClassSpellSelectionIsRequired");
   }
 

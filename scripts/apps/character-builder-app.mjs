@@ -34,6 +34,7 @@ import { ScreenHold } from "../utils/screen-hold.mjs";
 import { connected, offline, workMark } from "../utils/pending-state.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 import { StageWindow } from "../utils/stage-window.mjs";
+import { setBlockReason } from "../utils/block-reason.mjs";
 import { DetailsPanel } from "../utils/details-panel.mjs";
 import { documentDetails } from "../utils/document-details.mjs";
 import { t, tn } from "../utils/i18n.mjs";
@@ -761,9 +762,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.hold.choice(t("CB.CharacterBuilder.BackgroundBonus"));
     DraftManager.stageBuildState(this.draft, { ...this.#abilityChanges(state),
       ...CreationPlanService.answerChanges(state, question.key, selected, { repeat: true }) });
+    // Reading the origin again takes long. It waits for the last point, or for a point that opens the question again.
+    const done = question.selected.length === question.count || selected.length === question.count;
     question.selected = selected;
     this.#paintAbilities();
-    this.render({ force: true });
+    if (done) this.hold.soon();
+    else this.hold.settled();
   }
 
   /** Show the numbers of a click before the questions are read again. */
@@ -803,6 +807,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const left = this.element.querySelector("[data-bonus-left]");
     const points = question ? question.count - question.selected.length : 0;
     if (left) left.textContent = points ? t("CB.CharacterBuilder.BackgroundBonusLeft2", { points }) : t("CB.CharacterBuilder.BackgroundBonusAssigned");
+    // Continue closes at once. It opens again with the next draw, after the origin was read.
+    const button = points ? this.element.querySelector(".cb-stage-next") : null;
+    if (!button) return;
+    button.disabled = true;
+    const note = button.querySelector("small");
+    if (note) note.textContent = tn("CB.CharacterBuilder.BonusPointsLeft", points, { bonusPoints: points });
   }
 
   #bindSpellCardDetails(root) {
@@ -1459,7 +1469,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.hold.choice(t("CB.Common.AbilityScore"));
     this.#storeBaseAbilities(state, base);
     this.#paintAbilities();
-    this.render({ force: true });
+    this.hold.soon();
   }
 
   #storeBaseAbilities(state, base) {
@@ -2242,8 +2252,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         input.disabled = baseDisabled || duplicate || atMaximum;
         const card = input.closest("[data-spell-option], .cb-spell-option");
         card?.classList.toggle("duplicate-disabled", baseDisabled || duplicate);
-        if (card && duplicate && !baseDisabled) card.title = t("CB.Common.AlreadySelectedThroughAnotherSpellChoice");
-        else if (card && !baseDisabled) card.removeAttribute("title");
+        if (!baseDisabled) setBlockReason(card, duplicate ? t("CB.Common.AlreadySelectedThroughAnotherSpellChoice") : "");
       }
       const complete = selected === maximum;
       pills[index]?.querySelector("b")?.replaceChildren(document.createTextNode(`${selected} / ${maximum}`));

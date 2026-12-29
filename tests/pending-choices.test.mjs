@@ -142,3 +142,19 @@ test("without a connection nothing starts, and a lost answer closes the window",
     Object.assign(ui.notifications, { warn, error });
   }
 });
+
+test("fast clicks that the window already shows become one draw, after the last one", async () => {
+  const app = windowWith();
+  for (let click = 0; click < 3; click += 1) {
+    app.hold.soon();
+    await wait(20);
+  }
+  assert.equal(app.drawn, 0);
+  await until(() => app.drawn === 1);
+  await wait(400);
+  assert.equal(app.drawn, 1);
+  app.hold.soon();
+  app.hold.end();
+  await wait(400);
+  assert.equal(app.drawn, 1);
+});

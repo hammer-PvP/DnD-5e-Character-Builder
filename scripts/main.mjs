@@ -1,3 +1,4 @@
+import { blockTagHtml } from "./utils/block-reason.mjs";
 import { registerStageSetting } from "./utils/stage-window.mjs";
 import { badgeText } from "./utils/badge-text.mjs";
 import { CharacterFixesApp } from "./apps/character-fixes-app.mjs";
@@ -57,6 +58,7 @@ Hooks.once("init", async () => {
   Handlebars.registerHelper("dnd5eCharacterBuilderHtml", (key, options) => new Handlebars.SafeString(t(key, values(options.hash, Handlebars.escapeExpression))));
   Handlebars.registerHelper("dnd5eCharacterBuilderPlural", (key, count, options) =>
     new Handlebars.SafeString(tn(key, Number(count), values(options.hash, Handlebars.escapeExpression))));
+  Handlebars.registerHelper("dnd5eCharacterBuilderBlockTag", reason => new Handlebars.SafeString(blockTagHtml(String(reason ?? ""), Handlebars.escapeExpression)));
   Handlebars.registerHelper("dnd5eCharacterBuilderConcat", (...values) => values.slice(0, -1).join(""));
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,

@@ -469,9 +469,10 @@
           <article data-details="{{uuid}}" class="cb-choice-card cb-spell-choice-card cb-metamagic-card {{#if disabled}}duplicate-disabled{{/if}}"
             data-metamagic-option
             data-spell-option
+            data-reason="{{disabledReason}}"
             title="{{disabledReason}}">
-            <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-              <input type="checkbox"
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}"
                 name="levelUp.metamagic"
                 value="{{uuid}}"
                 data-managed-selection-control
@@ -488,7 +489,7 @@
             </label>
             <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
               <img src="{{img}}" alt="">
-              <span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.Metamagic" sourceLabel=sourceLabel}}{{#if disabledReason}} · {{disabledReason}}{{/if}}</small></span>
+              <span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.Metamagic" sourceLabel=sourceLabel}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span>
             </button>
           </article>
           {{/each}}
@@ -592,8 +593,8 @@
         <div class="cb-choice-grid">
           {{#each items}}
           <article data-choice-name="{{name}}" data-details="{{uuid}}" class="cb-choice-card cb-spell-choice-card">
-            <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-              <input type="checkbox" name="levelUp.wildShapeForms" value="{{uuid}}" data-managed-selection-control {{checked checked}}>
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.wildShapeForms" value="{{uuid}}" data-managed-selection-control {{checked checked}}>
             </label>
             <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.Common.CR" crLabel=crLabel}}{{#if fly}} {{localize "CB.Common.Fly"}}{{/if}} · {{sourceLabel}}</small></span></button>
           </article>
@@ -649,11 +650,11 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-                  <input type="checkbox" name="levelUp.cantrips" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="cantrip" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.cantrips" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="cantrip" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
               </article>
               {{/each}}
             </div>
@@ -687,11 +688,11 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-                  <input type="checkbox" name="levelUp.spells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="class-spell" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.spells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="class-spell" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
               </article>
               {{/each}}
             </div>
@@ -717,11 +718,11 @@
             <h5 class="cb-source-heading">{{label}}</h5>
             <div class="cb-choice-grid">
               {{#each items}}
-              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option title="{{disabledReason}}">
-                <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-                  <input type="checkbox" name="levelUp.savantSpells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="savant" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.savantSpells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="savant" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
               </article>
               {{/each}}
             </div>
@@ -784,8 +785,8 @@
             <div class="cb-choice-grid">
               {{#each items}}
               <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
-                <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-                  <input type="checkbox" {{#if ../../../settled}}data-spell-identifier="{{identifier}}"{{else}}name="levelUp.featureSpell.{{../../../id}}"{{/if}} value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" {{#if ../../../settled}}data-spell-identifier="{{identifier}}"{{else}}name="levelUp.featureSpell.{{../../../id}}"{{/if}} value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
                 </label>
                 <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabled}} {{localize "CB.LevelUp.YouAlreadyHaveIt"}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
               </article>
@@ -806,10 +807,10 @@
         <div class="cb-choice-grid">
           {{#each items}}
           <article data-choice-name="{{name}}" data-details="{{sourceUuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
-            <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}">
-              <input type="checkbox" name="levelUp.featureTarget.{{../id}}" value="{{id}}" data-managed-selection-control data-feature-target="{{../id}}" data-managed-target-identifier="{{identifier}}" data-pending="{{pending}}" {{checked checked}}>
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.featureTarget.{{../id}}" value="{{id}}" data-managed-selection-control data-feature-target="{{../id}}" data-managed-target-identifier="{{identifier}}" data-pending="{{pending}}" {{checked checked}}>
             </label>
-            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{sourceUuid}}" {{#unless sourceUuid}}disabled{{/unless}}><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if pending}} {{localize "CB.LevelUp.SelectedAbove"}}{{/if}}</small></span></button>
+            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{sourceUuid}}" {{#unless sourceUuid}}disabled{{/unless}}><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if pending}} {{localize "CB.LevelUp.SelectedAbove"}}{{/if}}</small>{{dnd5eCharacterBuilderBlockTag ""}}</span></button>
           </article>
           {{/each}}
         </div>
@@ -856,7 +857,7 @@
           <label>{{localize "CB.Common.With"}}
             <select name="levelUp.replaceSpell.add">
               <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
-              {{#each rules.replacement.options}}<option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{else if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
+              {{#each rules.replacement.options}}<option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}" data-disabled-reason="{{disabledReason}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{else if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
             </select>
           </label>
         </div>

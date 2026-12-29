@@ -43,7 +43,7 @@ test("a spell of a feat stays apart from the class, and a Fighting Style stays w
 test("the notice names every origin and ignores class spells that are not prepared", () => {
   const known = actor([cls(), feat("feat", "general"), spell("a", { name: "Glow", flags: from("gift.pick") }),
     spell("b", { name: "Glow", system: { sourceItem: "class:inkmage" } }), spell("c", { name: "Tide", level: 1, prepared: 0, system: { sourceItem: "class:inkmage" } })]);
-  assert.deepEqual([...knownSpellNotes(known)], [["glow", "Already known: Moth Friend, Inkmage"]]);
+  assert.deepEqual([...knownSpellNotes(known)], [["glow", "Already known — Moth Friend, Inkmage"]]);
 });
 
 test("the text of a feature gives its ability and its swap", () => {
@@ -77,8 +77,8 @@ test("a feat may give a known cantrip, with a notice, but never the same one twi
     return [...session.questions.values()][0].options.map(row => [row.label, Boolean(row.reason), row.note]);
   };
   assert.deepEqual(await read([spell("own", { name: "Glow", system: { sourceItem: "class:inkmage" } })]),
-    [["Glow", false, "Already known: Inkmage"], ["Mist", false, ""]]);
-  assert.deepEqual((await read([spell("own", { name: "Glow", flags: from("gift.other") })]))[0], ["Glow", true, "Already known: Moth Friend"]);
+    [["Glow", false, "Already known — Inkmage"], ["Mist", false, ""]]);
+  assert.deepEqual((await read([spell("own", { name: "Glow", flags: from("gift.other") })]))[0], ["Glow", true, "Already known — Moth Friend"]);
 });
 
 test("a free use is recognized whatever the order of its recovery data", () => {

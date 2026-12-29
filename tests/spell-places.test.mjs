@@ -149,3 +149,10 @@ test("Repelling Blast accepts a cantrip that asks for a weapon attack in its tex
   assert.deepEqual(targetRules(spell("<p>The target makes a saving throw.</p>")), ["agonizing-blast"]);
   assert.deepEqual(targetRules(spell("<p>Your next melee attack hurts more.</p>", "utility", [])), []);
 });
+
+test("the note of the level says nothing about zero spells", async () => {
+  const all = await context("paladin", WHOLE_LIST(3));
+  assert.equal(all.note, "Prepare up to 1 more spell to fill the paladin prepared list.");
+  assert.match((await context("paladin", WHOLE_LIST(3).slice(0, 7))).note, /^paladin automatically receives 1 newly accessible class-list spell\. Prepare up to 1 more spell/);
+  for (const [name, count] of [["paladin", 6], ["bard", 5], ["bard", 3]]) assert.doesNotMatch((await context(name, WHOLE_LIST(count))).note, /\b0\b/, `${name} with ${count}`);
+});
