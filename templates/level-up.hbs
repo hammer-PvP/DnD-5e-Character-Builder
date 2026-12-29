@@ -2,8 +2,8 @@
   {{#*inline "cbLevelSearch"}}
     <div class="cb-choice-search">
       <input type="search" data-choice-search aria-label="{{placeholder}}" placeholder="{{placeholder}}" autocomplete="off">
-      <select data-choice-level aria-label="{{localize 'CB.LevelUp.FilterByLevel'}}" hidden><option value="">{{localize "CB.LevelUp.AllLevels"}}</option></select>
-      <select data-choice-school aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}" hidden><option value="">{{localize "CB.LevelUp.AllSchools"}}</option></select>
+      <select data-choice-level data-icon="fa-layer-group" aria-label="{{localize 'CB.LevelUp.FilterByLevel'}}" hidden><option value="" data-none>{{localize "CB.LevelUp.AllLevels"}}</option></select>
+      <select data-choice-school data-icon="fa-filter" aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}" hidden><option value="" data-none>{{localize "CB.LevelUp.AllSchools"}}</option></select>
       <small role="status" aria-live="polite"></small>
     </div>
   {{/inline}}
@@ -195,7 +195,7 @@
         </header>
         {{#if previewClass.variants.length}}
         <div class="cb-stage-find cb-multiclass-variants" role="group" aria-label="{{localize 'CB.Common.ClassIdentity'}}">
-          <button type="button" data-action="preview-multiclass" data-uuid="{{previewClass.uuid}}" data-details="{{previewClass.uuid}}" aria-pressed="{{previewClass.baseSelected}}">{{previewClass.name}}</button>
+          <button type="button" data-action="preview-multiclass" data-uuid="{{previewClass.uuid}}" data-identity="standard" data-details="{{previewClass.uuid}}" aria-pressed="{{previewClass.baseSelected}}">{{previewClass.name}}</button>
           {{#each previewClass.variants}}
           <button type="button" data-action="preview-multiclass" data-uuid="{{../previewClass.uuid}}" data-identity="{{id}}" data-details="{{../previewClass.uuid}}|{{id}}" aria-pressed="{{checked}}">
             <i class="fa-regular {{#if checked}}fa-square-check{{else}}fa-square{{/if}}" aria-hidden="true"></i> {{name}}
@@ -208,14 +208,12 @@
         <h4 class="cb-source-heading">{{label}}</h4>
         <div class="cb-multiclass-grid">
           {{#each items}}
-          <article data-class-row="{{uuid}}" data-details="{{uuid}}" class="cb-multiclass-card {{#if expanded}}is-previewed{{/if}} {{#unless qualified}}unqualified{{/unless}}">
+          <button type="button" class="cb-multiclass-card {{#if expanded}}selected{{/if}} {{#unless qualified}}unqualified{{/unless}}" data-class-row="{{uuid}}" data-uuid="{{uuid}}" data-details="{{uuid}}"
+            {{#if qualified}}data-action="preview-multiclass" aria-pressed="{{expanded}}"{{else}}aria-disabled="true"{{/if}}>
             <img src="{{img}}" alt="">
-            <div>
-              <h4>{{name}}</h4>
-              <p>{{prerequisiteMessage}}</p>
-            </div>
-            <button type="button" data-action="preview-multiclass" data-uuid="{{uuid}}" aria-pressed="{{expanded}}" aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUp.View' name=name}}" {{#unless qualified}}disabled{{/unless}}>{{localize "CB.LevelUp.View2"}}</button>
-          </article>
+            <span><strong>{{name}}</strong><small>{{prerequisiteMessage}}</small></span>
+            {{#if expanded}}<i class="fa-solid fa-circle-check"></i>{{else unless qualified}}<i class="fa-solid fa-lock"></i>{{/if}}
+          </button>
           {{/each}}
         </div>
         {{/each}}
@@ -303,7 +301,7 @@
         <div class="cb-invocation-slot" data-invocation-slot="{{index}}">
           <div class="cb-invocation-control-grid">
             <label>{{dnd5eCharacterBuilderText "CB.LevelUp.Invocation" index=(dnd5eCharacterBuilderAdd index 1)}}
-              <select name="levelUp.invocation.{{index}}.uuid" data-invocation-select required>
+              <select name="levelUp.invocation.{{index}}.uuid" data-img="{{@root.rules.invocations.img}}" data-invocation-select required>
                 <option value="">{{localize "CB.LevelUp.ChooseAnInvocation"}}</option>
                 {{#each levelGroups}}
                 <optgroup label="{{label}}">
@@ -413,7 +411,7 @@
       <section class="cb-choice-section cb-managed-select-section" data-managed-select-section>
         {{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
         <label>{{title}}
-          <select name="levelUp.featureOption.{{id}}" data-managed-required-select required>
+          <select name="levelUp.featureOption.{{id}}" data-img="{{img}}" data-managed-required-select required>
             <option value="">{{localize "CB.Common.ChooseAnOption"}}</option>
             {{#each options}}<option value="{{value}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../selected value)}}selected{{/if}}>{{label}}</option>{{/each}}
           </select>
@@ -425,7 +423,7 @@
         <section class="cb-choice-section cb-managed-select-section cb-land-selection" data-managed-select-section data-land-selection>
           {{#> cbBlockTitle img=rules.features.land.img}}<h3>{{localize "CB.LevelUp.CircleOfTheLand"}}</h3><p>{{rules.features.land.note}}</p>{{/cbBlockTitle}}
           <label>{{localize "CB.LevelUp.Land"}}
-            <select name="levelUp.land" data-managed-required-select data-land-select required>
+            <select name="levelUp.land" data-img="{{rules.features.land.img}}" data-managed-required-select data-land-select required>
               <option value="">{{localize "CB.LevelUp.ChooseALand"}}</option>
               {{#each rules.features.land.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
             </select>

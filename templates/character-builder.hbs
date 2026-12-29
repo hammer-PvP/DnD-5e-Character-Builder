@@ -188,7 +188,7 @@
                         {{#unless canIncrease}}disabled{{/unless}} aria-label="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.Increase' label=label}}">+</button>
               </div>
               {{else if usesSelect}}
-              <select name="abilities.{{key}}">
+              <select name="abilities.{{key}}" data-img="{{icon}}" aria-label="{{label}}">
                 <option value="" {{#if unassigned}}selected{{/if}}>{{localize "CB.CharacterBuilder.Select"}}</option>
                 {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
               </select>
@@ -353,9 +353,9 @@
         <header><h3>{{spellAccess.className}}</h3><div class="cb-budgets">{{#each spellAccess.lists}}<span class="cb-budget" data-selection-pill>{{label}} <b></b></span>{{/each}}</div></header>
         <div class="cb-stage-find">
           <input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.Stage.SearchSpells'}}" aria-label="{{localize 'CB.Stage.SearchSpells'}}" value="{{spellFilter.search}}" data-filter-target="#cb-spell-lists">
-          <select data-filter-school="#cb-spell-lists" aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}">
-            <option value="">{{localize "CB.LevelUp.AllSchools"}}</option>
-            {{#each spellAccess.schools}}<option value="{{id}}" {{#if (dnd5eCharacterBuilderEq id @root.spellFilter.school)}}selected{{/if}}>{{label}}</option>{{/each}}
+          <select data-filter-school="#cb-spell-lists" data-icon="fa-filter" aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}">
+            <option value="" data-none>{{localize "CB.LevelUp.AllSchools"}}</option>
+            {{#each spellAccess.schools}}<option value="{{id}}" data-img="{{icon}}" {{#if (dnd5eCharacterBuilderEq id @root.spellFilter.school)}}selected{{/if}}>{{label}}</option>{{/each}}
           </select>
         </div>
         <div id="cb-spell-lists" class="cb-stage-scroll">
@@ -500,7 +500,7 @@
         <div data-package-options>
           {{#if packages.length}}
           {{#unless fixedOnly}}
-          <select name="equipment.{{itemId}}.packageIndex" {{#if @root.stepBrowseOnly}}disabled{{/if}}>
+          <select name="equipment.{{itemId}}.packageIndex" data-img="{{itemImg}}" aria-label="{{localize 'CB.CharacterBuilder.EquipmentPackage'}}" {{#if @root.stepBrowseOnly}}disabled{{/if}}>
             {{#each packages}}<option value="{{index}}" {{#if (dnd5eCharacterBuilderEq index ../selectedPackage)}}selected{{/if}}>{{label}}</option>{{/each}}
           </select>
           {{/unless}}

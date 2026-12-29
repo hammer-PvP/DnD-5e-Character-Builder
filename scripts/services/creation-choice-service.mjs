@@ -13,6 +13,7 @@ import { NativeAdvancementSupportService } from "./native-advancement-support-se
 import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
 import { t } from "../utils/i18n.mjs";
 import { systemText } from "../utils/system-text.mjs";
+import { traitPicture } from "../utils/icon-picker.mjs";
 
 const values = value => Array.from(value ?? []);
 /** `item.advancement` of D&D5e is a plain object with indexes, and not a list. */
@@ -56,6 +57,26 @@ function expectSpecies(actor, species) {
 }
 
 /**
+ * Whether an Advancement belongs to a level that the class does not have yet. D&D5e gives a new class feature
+ * every Advancement up to the level before the next step of the level, and the step of a species or a feat counts
+ * total character levels: at total level 5, a class of level 1 would also receive what its feature gives at level 4.
+ */
+export function aheadOfClass(item, level) {
+  const { advancementClassLinked: linked, advancementRootItem: root, advancementLevel } = item?.system ?? {};
+  return Boolean(linked) && ["class", "subclass"].includes(root?.type) && Number(level) > Number(advancementLevel);
+}
+
+/** Take out the steps that D&D5e added too early. The class receives them at its own level. */
+function dropEarlySteps(manager) {
+  const early = step => step.synthetic && step.type === "forward" && step.flow && aheadOfClass(step.flow.advancement?.item, step.flow.level);
+  const { step } = manager;
+  const from = manager.steps.indexOf(step) + 1;
+  for (let index = manager.steps.length - 1; step && index >= from; index -= 1) if (early(manager.steps[index])) manager.steps.splice(index, 1);
+  // The manager already stands on this one, so it passes without doing anything.
+  if (step && early(step)) Object.assign(step, { flow: null, automatic: true });
+}
+
+/**
  * Reads what a D&D5e AdvancementManager asks and answers it with the player's
  * choices. Questions are recognized by the kind of Advancement, never by a book,
  * class, species or feat. D&D5e still applies every answer.
@@ -93,6 +114,7 @@ export class CreationChoiceSession {
     if (this.dry) this.manager.steps.push(this.#end = { type: "forward", flow: null });
     this.#hook = Hooks.on("dnd5e.preAdvancementManagerRender", manager => {
       if (manager !== this.manager) return;
+      dropEarlySteps(manager);
       const { step } = manager;
       if (step && step === this.#end) {
         this.onEnd?.();
@@ -233,6 +255,9 @@ export class CreationChoiceSession {
   async _Trait({ advancement, level, base }) {
     const Trait = globalThis.dnd5e.documents.Trait;
     const { configuration } = advancement;
+    // Chosen before its level, by a version that offered it too early: it counts now and is not asked again.
+    const before = values(advancement.value?.chosen).length;
+    if (before && before >= advancement.maxTraits) return { chosen: [] };
     const { selected: owned } = await advancement.actorSelected();
     const { available: slots } = await advancement.unfulfilledChoices(new Set());
     const granted = [];
@@ -255,7 +280,7 @@ export class CreationChoiceSession {
     const option = (key, reason = "") => {
       const parts = key.split(":");
       const parent = parts.length > 2 ? parts.slice(0, -1).join(":") : "";
-      return { value: key, label: systemText(Trait.keyLabel(key)) || key, group: parent ? systemText(Trait.keyLabel(parent)) || "" : "",
+      return { value: key, img: traitPicture(key), label: systemText(Trait.keyLabel(key)) || key, group: parent ? systemText(Trait.keyLabel(parent)) || "" : "",
         reason: reason || (chosen.has(key) ? t("CB.Common.AlreadyChosenHere") : "") };
     };
     const ask = (id, count, keys, pool, title = null) => {
@@ -335,7 +360,7 @@ export class CreationChoiceSession {
     // Any other feat that raises an ability and grants spells usually ties both together: suggest that ability.
     const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: t("CB.Common.SpellcastingAbility"), hint,
       preset: raised.length === 1 ? raised : [],
-      options: abilities.map(value => ({ value, label: systemText(label(CONFIG.DND5E.abilities[value]?.label)) || value })) });
+      options: abilities.map(value => ({ value, img: CONFIG.DND5E.abilities[value]?.icon ?? "", label: systemText(label(CONFIG.DND5E.abilities[value]?.label)) || value })) });
     this.#abilities.set(shared, question.selected[0]);
     return question.selected[0];
   }
@@ -400,6 +425,9 @@ export class CreationChoiceSession {
         preset: free.filter(item => !item.optional).map(item => item.uuid) });
       selected = selected.filter(uuid => !free.some(item => item.uuid === uuid) || question.selected.includes(uuid));
     }
+    // Granted before its level by the same old error: the character has it, so a second copy does not come.
+    const early = Object.entries(advancement.value?.added ?? {}).filter(([id]) => this.manager.clone.items.get(id)).map(([, uuid]) => uuid);
+    if (early.length) selected = selected.filter(uuid => !early.includes(uuid));
     // On Level Up the spell itself arrives with the answer, so the question names it.
     const names = this.settings && spellAbilities(advancement).length
       ? (await Promise.all(selected.map(uuid => fromUuid(uuid)))).filter(document => document?.type === "spell").map(document => document.name) : [];

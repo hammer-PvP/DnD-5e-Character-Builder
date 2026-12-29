@@ -322,7 +322,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return { detailsKey: identity === "standard" ? previewClass.uuid : `${previewClass.uuid}|${identity}` };
     }
     const browser = progression?.browsers.find(row => row.preview);
-    if (!browser) return { detailsKey: "" };
+    // A chosen option without a text of its own, such as points to distribute, still takes the place of the one under the mouse.
+    if (!browser) return { detailsKey: progression?.browsers.some(row => row.option) ? "no-text" : "" };
     const { document, uuid, description } = browser.preview;
     return { detailsKey: uuid, details: await this.#documentDetails(document, uuid, description) };
   }
@@ -665,8 +666,11 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           await this.progress.run(t("CB.LevelUp.OpeningClassProgression"), () => this.#selectExistingClass(target.dataset.itemId));
           break;
         case "preview-multiclass": {
-          const { uuid, identity = "standard" } = target.dataset;
-          const repeat = this.multiclassPreview?.uuid === uuid && this.multiclassPreview.identity === identity;
+          const { uuid } = target.dataset;
+          const current = this.multiclassPreview?.uuid === uuid ? this.multiclassPreview.identity : null;
+          // The card of the class that is already selected keeps its Warcraft identity.
+          const identity = target.dataset.identity ?? current ?? "standard";
+          const repeat = target.dataset.identity && current === identity;
           this.multiclassPreview = { uuid, identity: repeat ? "standard" : identity };
           await this.render({ force: true });
           break;

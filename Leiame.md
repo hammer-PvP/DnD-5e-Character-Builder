@@ -1,4 +1,4 @@
-# Character Builder 0.99.2
+# Character Builder 0.99.3
 
 **[Read this guide in English](README.md)**
 
@@ -360,7 +360,7 @@ A criação inclui:
 
 As escolhas são listas dentro de grupos que podem ser recolhidos, com o atributo de conjuração de uma linhagem ao lado dela. O que uma opção pede abre logo abaixo: Pact of the Tome, por exemplo, pede seus truques e rituais em Características de Classe, assim como as ordens que dão um truque a mais ao Cleric e ao Druid. Tudo é lido dos dados nativos de Advancement das fontes ativadas. As escolhas ficam no plano até você continuar; o D&D5e então as aplica ao rascunho, e nenhuma janela nativa de avanço abre. Uma opção que o personagem não pode ter continua visível com o motivo. Rascunhos de versões anteriores mantêm Valores de Atributo, antecedente, espécie e classe, e pedem as escolhas deles de novo.
 
-Toda lista mostra o ícone de cada opção e o motivo quando ela está bloqueada. Digite para pesquisar em uma lista longa ou use as setas, **Enter** e **Escape**.
+Toda lista abre do mesmo jeito, no Character Builder, no Character Keeper e nas configurações: um campo de busca no alto e um ícone em cada opção, com o motivo quando ela está bloqueada. Uma opção sem ícone próprio mostra o da característica que pede a escolha. Digite para pesquisar ou use as setas, **Enter** e **Escape**.
 
 A **Seleção de Magias** tem um campo de busca e um filtro por escola para todas as listas. Os cartões dizem quais magias vão para a ficha, quantas começam preparadas e quando mudam. Clerics e Druids escolhem as magias preparadas na lista completa, e Wizards, entre as que colocaram no grimório. Quando os dados da classe não dizem como ela prepara magias, só as magias escolhidas entram, uma pode ser trocada quando a classe ganha um nível, e a tela avisa isso.
 
@@ -428,7 +428,7 @@ Na **Maestria em Arma**, pesquise pelo nome e combine Corpo a corpo ou À distâ
 
 #### Compare classes antes de gravar
 
-Em **Subir de Nível → Classe → Adicionar Multiclasse**, clique em **Ver** ao lado de uma classe elegível. O texto dela abre em **Detalhes**, e nada é escolhido ainda. Se houver identidades do Warcraft, use os botões no alto da lista de classes para compará-las com a classe base. Quando estiver pronto, clique em **Confirmar**, no alto da tela, com o nome da classe mostrada. Para uma classe que o personagem já tem, clique em **Avançar** no cartão dela. Um Dado de Vida rolado continua travado quando você reinicia a escolha de classe.
+Em **Subir de Nível → Classe → Adicionar Multiclasse**, clique no cartão de uma classe elegível. O texto dela abre em **Detalhes**, e nada é gravado ainda: clique em outro cartão para mudar. Se houver identidades do Warcraft, use os botões no alto da lista de classes para compará-las com a classe base. Quando estiver pronto, clique em **Confirmar**, no alto da tela, com o nome da classe mostrada. Para uma classe que o personagem já tem, clique em **Avançar** no cartão dela. Um Dado de Vida rolado continua travado quando você reinicia a escolha de classe.
 
 ### Identidades e magias do Warcraft
 

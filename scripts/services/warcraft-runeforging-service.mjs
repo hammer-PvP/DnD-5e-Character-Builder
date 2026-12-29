@@ -1,6 +1,7 @@
 import { activeWarcraft, retireGrantTree, sourceOf } from "./warcraft-progression-service.mjs";
 import { WarBondManagementService } from "./war-bond-management-service.mjs";
 import { t } from "../utils/i18n.mjs";
+import { bindIconPickers, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const CLASS_PACK = "Compendium.dnd-world-warcraft.classes.Item.";
 
@@ -79,6 +80,7 @@ export async function chooseRuneWeapon(actor, staged) {
   label.textContent = t("CB.WarcraftRuneforging.CurrentWeapon", { runeName: rune.name, weaponName: bonds[0]?.weapon.name ?? t("CB.Common.None") });
   for (const weapon of weapons) {
     const option = new Option(weapon.name, weapon.id, weapon.id === selected, weapon.id === selected);
+    option.dataset.img = weapon.img ?? "";
     select.append(option);
   }
   label.append(select);
@@ -88,12 +90,16 @@ export async function chooseRuneWeapon(actor, staged) {
       { action: "cancel", label: t("CB.Common.Cancel"), callback: () => null }],
     render: (_event, dialog) => {
       const root = dialog.element;
+      bindIconPickers(root);
       root.addEventListener("dragover", event => event.preventDefault());
       root.addEventListener("drop", async event => {
         event.preventDefault();
         const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
         const item = data.type === "Item" && data.uuid ? await fromUuid(data.uuid) : null;
-        if (item && weapons.some(weapon => weapon.uuid === item.uuid)) root.querySelector("select").value = item.id;
+        if (item && weapons.some(weapon => weapon.uuid === item.uuid)) {
+          root.querySelector("select").value = item.id;
+          refreshIconPickers(root);
+        }
       });
     }, rejectClose: false
   });

@@ -19,6 +19,7 @@ import { RestExecutionHandoffService } from "../services/rest-execution-handoff-
 import { RestDecisionAssistanceService } from "../services/rest-decision-assistance-service.mjs";
 import { WarBondManagerApp } from "./war-bond-manager-app.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { bindIconPickers, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const SUPPLIES_ACTION = "food-drinks";
@@ -406,6 +407,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         if (!["cancel-rest-management","select-rest-action","open-document","acknowledge-native-rest","resolve-interrupted-rest"].includes(control.dataset.action)) control.disabled = true;
       }
     }
+    bindIconPickers(root);
   }
 
   async #onAction(event) {
@@ -1162,6 +1164,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
         if (newSelect.selectedOptions[0]?.disabled) newSelect.value = "";
       }
     }
+    refreshIconPickers(root);
     this.#refreshApplyButton();
   }
 

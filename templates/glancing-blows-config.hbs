@@ -27,7 +27,7 @@
         </label>
         <strong class="cb-glancing-margin">{{margin}}</strong>
         <span data-glancing-result>{{result}}</span>
-        <select aria-label="{{dnd5eCharacterBuilderText 'CB.GlancingBlowsConfig.DamageMultiplierFor' margin=margin}}">
+        <select data-icon="fa-shield-halved" aria-label="{{dnd5eCharacterBuilderText 'CB.GlancingBlowsConfig.DamageMultiplierFor' margin=margin}}">
           {{#each options}}
           <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
           {{/each}}

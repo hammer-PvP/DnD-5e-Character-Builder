@@ -103,7 +103,7 @@ test("a lineage shows its spellcasting ability on its own line of choices", asyn
 
 test("a spell list can be filtered by level and by school, and keeps the filter", () => {
   CONFIG.DND5E.spellSchools = { evo: { label: "Evocation" }, abj: { label: "Abjuration" } };
-  const control = () => ({ value: "", options: [], hidden: true, on: {}, append(option) { this.options.push(option); }, ownerDocument: { createElement: () => ({}) }, addEventListener(name, call) { this.on[name] = call; } });
+  const control = () => ({ value: "", options: [], hidden: true, on: {}, append(option) { this.options.push(option); }, ownerDocument: { createElement: () => ({ dataset: {} }) }, addEventListener(name, call) { this.on[name] = call; } });
   const build = memory => {
     const [input, level, school, status] = [control(), control(), control(), { textContent: "" }];
     const cards = [["Spark", 0, "evo"], ["Tide", 1, "abj"], ["Gale", 1, "evo"]].map(([choiceName, at, of]) => ({ hidden: false, dataset: { choiceName, level: String(at), school: of } }));

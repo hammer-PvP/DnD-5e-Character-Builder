@@ -1,4 +1,4 @@
-# Character Builder 0.99.2
+# Character Builder 0.99.3
 
 **[Leia-me em português aqui](Leiame.md)**
 
@@ -358,7 +358,7 @@ Character creation includes:
 
 The choices are drop-down lists in collapsible groups, with the spellcasting ability of a lineage beside the lineage. What an option asks opens below it: Pact of the Tome, for example, asks for its cantrips and rituals in Class Features, and so do the orders that give the Cleric and the Druid one more cantrip. They are read from the native Advancement data of the enabled sources. They stay in the plan until you continue; D&D5e then applies them to the draft, and no native Advancement window opens. An option that the character cannot take stays visible with the reason. Drafts from earlier versions keep ability scores, Background, Species and Class, and ask for their choices again.
 
-Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
+Every list opens in the same way, in Character Builder, Character Keeper and the settings: a search field at the top and an icon for each option, with the reason when an option is blocked. An option without an icon of its own shows the one of the feature that asks for the choice. Type to search, or use the arrow keys, **Enter** and **Escape**.
 
 **Spell Selection** has one search field and a school filter for all its lists. Its cards say which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
@@ -426,7 +426,7 @@ For **Weapon Mastery**, search by name and combine Melee or Ranged with Simple o
 
 #### Compare classes before committing
 
-In **Level Up → Class → Add Multiclass**, select **View** next to an eligible class. Its text opens in **Details**, and nothing is chosen yet. If Warcraft identities are available, use the buttons at the top of the class list to compare them with the base class. When you are ready, choose **Confirm**, at the top of the screen, with the name of the class shown. For a class that the character already has, choose **Advance** on its card. A locked Hit Die roll stays locked when you restart class selection.
+In **Level Up → Class → Add Multiclass**, select the card of an eligible class. Its text opens in **Details**, and nothing is saved yet: select another card to change it. If Warcraft identities are available, use the buttons at the top of the class list to compare them with the base class. When you are ready, choose **Confirm**, at the top of the screen, with the name of the class shown. For a class that the character already has, choose **Advance** on its card. A locked Hit Die roll stays locked when you restart class selection.
 
 ### Warcraft identities and spells
 

@@ -1,3 +1,18 @@
+## 0.99.3 — One kind of list, and Weapon Mastery in a new multiclass
+
+Third candidate for version 1.0.0, with what the test of 0.99.2 found. The steps and what is saved are the same as in 0.14.0.
+
+**Before you update:** back up your world. Characters are not changed by the update. A creation or a Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
+
+- **All lists look and work the same,** in character creation, Level Up, Character Keeper, the GM settings and tools, and the choice of a spell slot in the chat. Every list has a search field, also when it is short, and an icon for each option. Skills, tools, weapons, languages, abilities and schools of magic use the icons of D&D5e. An option without an icon shows the one of the feature that asks for the choice.
+- **Fixed: a new multiclass could receive a choice of a later class level.** Taking the first level of Fighter or Barbarian at character level 5 offered the Weapon Mastery of class level 4 too, when the species or a feat of the character also gave something at that level. Other features could be affected at higher levels, such as the spells of a subclass. The cause was also in 0.14.0. A class feature now gives only what the level of its class gives. Species and feats still count the level of the character.
+- **Characters that already received such a choice keep it.** When the class reaches the right level, that choice counts and is not offered again, so the total becomes correct there. The simplest is to leave it. If the GM takes it off the sheet before that, the GM has to add it back at that level.
+- **A new class is selected with one click on its card.** The View button is gone, the selected card is marked, and the button at the top still confirms it.
+- **Details go back to the selected option** when the mouse leaves the list, in character creation and in Level Up.
+- **Titles inside the steps have one size.** Some of them were too large in Foundry.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.99.2 — Level Up in full screen
 
 Second candidate for version 1.0.0. Level Up now uses the whole screen beside the chat, with the layout that character creation received in 0.99.1. The rules, the steps and what is saved are the same as in 0.14.0. Character Keeper and the shop did not change.

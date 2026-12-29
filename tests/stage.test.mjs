@@ -109,3 +109,47 @@ test("the panel of the level names the saved answers", async () => {
     Object.assign(globalThis, before);
   }
 });
+
+test("the details of what is chosen come back when the mouse leaves the options, and not on the way to the panel", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = async () => { for (let index = 0; index < 12; index += 1) await Promise.resolve(); };
+  const listeners = {};
+  let panel = { dataset: { key: "bard" }, innerHTML: "bard", scrollTop: 0 };
+  const root = { addEventListener: (name, listener) => { listeners[name] = listener; }, contains: () => true, querySelector: () => panel };
+  const over = async (name, key) => {
+    listeners.pointerover({ type: "pointerover", target: { closest: selector => selector === name ? { dataset: { details: key } } : null } });
+    await settle();
+  };
+  const wait = async time => { t.mock.timers.tick(time); await settle(); };
+  const option = key => over("[data-details]", key);
+  const details = new DetailsPanel(async key => key);
+  details.bind(root, "class");
+
+  await option("monk");
+  await wait(200);
+  assert.equal(panel.innerHTML, "monk");
+  await over("nothing");
+  await wait(300);
+  await over(".cb-stage-details");
+  await wait(2000);
+  assert.equal(panel.innerHTML, "monk", "the player is reading it");
+  await over("nothing");
+  await wait(700);
+  assert.equal(panel.innerHTML, "bard");
+
+  // A new choice is shown at once, also when the panel still had another option.
+  await option("monk");
+  await wait(200);
+  panel = { dataset: { key: "druid" }, innerHTML: "druid", scrollTop: 0 };
+  details.bind(root, "class");
+  assert.equal(panel.innerHTML, "druid");
+
+  // Without a choice there is nothing to go back to.
+  panel = { dataset: { key: "" }, innerHTML: "hint", scrollTop: 0 };
+  details.bind(root, "spells");
+  await option("spark");
+  await wait(200);
+  listeners.pointerleave();
+  await wait(2000);
+  assert.equal(panel.innerHTML, "spark");
+});

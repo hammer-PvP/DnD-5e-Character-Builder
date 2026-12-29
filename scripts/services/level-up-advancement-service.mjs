@@ -1,7 +1,7 @@
 import { advancementError, isChoiceProblem } from "../utils/errors.mjs";
 import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
 import { validateHunterChoice, prepareHunterChoice, hunterGrant, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, invalidListGrant } from "./warcraft-progression-service.mjs";
-import { CreationChoiceService, CreationChoiceSession } from "./creation-choice-service.mjs";
+import { aheadOfClass, CreationChoiceService, CreationChoiceSession } from "./creation-choice-service.mjs";
 import { CreationPlanService } from "./creation-plan-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -107,7 +107,10 @@ export class LevelUpAdvancementService {
     if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = new Manager(draft, { automaticApplication: true, showVisualizer: false });
     for (const { itemId, advancementId, level } of state.pendingAdvancements ?? []) {
-      const flow = Manager.flowsForLevel(manager.clone.items.get(itemId), level).find(row => row.advancement?.id === advancementId);
+      const item = manager.clone.items.get(itemId);
+      // Left by a draft of an older version.
+      if (aheadOfClass(item, level)) continue;
+      const flow = Manager.flowsForLevel(item, level).find(row => row.advancement?.id === advancementId);
       if (!flow) throw new Error(t("CB.Common.DD5eDidNotPrepareA"));
       manager.steps.push({ type: "forward", flow, level: Number(state.targetCharacterLevel) });
     }
@@ -220,7 +223,7 @@ export class LevelUpAdvancementService {
   static async applyFeatures(draft, registry, { later = [], onStep = () => {} } = {}) {
     const current = LevelUpDraftManager.getState(draft);
     const waits = row => later.some(other => other.itemId === row.itemId && other.advancementId === row.advancementId);
-    const state = { ...current, pendingAdvancements: (current.pendingAdvancements ?? []).filter(row => !waits(row)) };
+    const state = { ...current, pendingAdvancements: (current.pendingAdvancements ?? []).filter(row => !waits(row) && !aheadOfClass(draft.items.get(row.itemId), row.level)) };
     if (!state.nativeComplete || !state.pendingAdvancements.length) return { completed: true };
     const snapshot = this.#snapshot(draft);
     const base = CreationPlanService.record(draft, BASE);

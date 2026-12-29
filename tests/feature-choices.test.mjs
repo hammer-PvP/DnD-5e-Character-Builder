@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { actor, item } from "./support/foundry.mjs";
 
@@ -106,12 +106,33 @@ test("Level Up asks for the cantrip of a new feature below it, and not of one fr
 test("a row of a list keeps the picture, the reason and the blocked state of its option", () => {
   assert.deepEqual(optionParts(" Glow — Already known — with Lantern Trick "), { name: "Glow", detail: "Already known — with Lantern Trick" });
   const option = (value, textContent, extra = {}) => ({ value, textContent, disabled: false, hidden: false, dataset: {}, ...extra });
-  const select = { value: "glow", options: [option("", "Choose…"), option("glow", "Glow", { dataset: { img: "glow.webp" } }),
+  const select = { value: "glow", dataset: {}, options: [option("", "Choose…"), option("glow", "Glow", { dataset: { img: "glow.webp" } }),
     option("tide", "Tide — Already known", { disabled: true, dataset: { group: "Level 1" } }), option("gone", "Gone", { hidden: true })] };
   assert.deepEqual(selectRows(select).map(({ value, name, detail, img, blocked, selected, group }) => [value, name, detail, img, blocked, selected, group]), [
     ["", "Clear this choice", "", "", false, false, ""], ["glow", "Glow", "", "glow.webp", false, true, ""], ["tide", "Tide", "Already known", "", true, false, "Level 1"]]);
   select.value = "";
   assert.deepEqual(selectRows(select).map(row => row.value), ["glow", "tide"]);
+  // What has no picture shows the one of the feature that asks, or the symbol of the list.
+  select.dataset = { img: "lantern.webp", icon: "fa-star" };
+  assert.deepEqual(selectRows(select).map(row => [row.img, row.icon]), [["glow.webp", "fa-star"], ["lantern.webp", "fa-star"]]);
+});
+
+test("every list of the module has a picture and is drawn with a search", async () => {
+  const folder = new URL("../templates/", import.meta.url);
+  const lists = [];
+  for (const name of await readdir(folder, { recursive: true })) {
+    if (!name.endsWith(".hbs") || name === "character-validation.hbs") continue;
+    const html = await readFile(new URL(name, folder), "utf8");
+    for (const [list] of html.matchAll(/<select[\s\S]*?<\/select>/g)) {
+      lists.push(name);
+      assert.match(list, /data-(img|icon)=/, `${name}: ${list.slice(0, 90)}`);
+    }
+  }
+  assert.ok(lists.length > 20);
+  for (const name of lists.filter(row => !row.startsWith("partials"))) {
+    const app = await readFile(new URL(`../scripts/apps/${name.replace(".hbs", "-app.mjs")}`, import.meta.url), "utf8");
+    assert.match(app, /\bbindIconPickers\(/, name);
+  }
 });
 
 test("the place of a mark stays the same while other marks change", () => {

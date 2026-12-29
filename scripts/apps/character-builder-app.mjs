@@ -456,6 +456,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         canAddBonus: offered && bonusPoints > 0 && chosenBonus < bonusQuestion.cap && final < bonusQuestion.maximum[ability.key],
         final: usesSelect && !hasAssignedSlot ? null : final,
         pointBuy: method === "pointBuy",
+        icon: CONFIG.DND5E.abilities?.[ability.key]?.icon ?? "",
         usesSelect,
         unassigned: usesSelect && !hasAssignedSlot,
         usesInput: method === "manual",
@@ -567,7 +568,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       access.needsSpellChoice && [book ? "CB.Stage.Spellbook" : "CB.Stage.Spells", access.spellGroups],
       access.needsPreparedChoice && ["CB.Stage.Prepared", access.preparedGroups]].filter(Boolean);
     const ids = new Set(lists.flatMap(([, groups]) => groups ?? []).flatMap(group => group.items).map(item => item.system?.school).filter(Boolean));
-    const schools = [...ids].map(id => ({ id, label: CONFIG.DND5E.spellSchools?.[id]?.label ?? id })).sort((left, right) => left.label.localeCompare(right.label));
+    const schools = [...ids].map(id => ({ id, icon: CONFIG.DND5E.spellSchools?.[id]?.icon ?? "", label: CONFIG.DND5E.spellSchools?.[id]?.label ?? id })).sort((left, right) => left.label.localeCompare(right.label));
     return { lists: lists.map(([key]) => ({ label: t(key) })), schools, asksNothing: !lists.length };
   }
 

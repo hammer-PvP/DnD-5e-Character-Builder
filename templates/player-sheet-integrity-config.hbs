@@ -27,7 +27,7 @@
       </div>
       <label class="cb-player-sheet-integrity-mode-select">
         <span>{{localize "CB.PlayerSheetIntegrityConfig.Permission"}}</span>
-        <select name="unpreparedSpellUsage">
+        <select name="unpreparedSpellUsage" data-icon="fa-wand-sparkles">
           {{#each unpreparedSpellUsageOptions}}
           <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
           {{/each}}

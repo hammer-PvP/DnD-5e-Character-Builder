@@ -16,6 +16,7 @@ import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-ser
 import { independentSource, knownSpellNotes } from "../utils/spell-source.mjs";
 import { badgeText } from "../utils/badge-text.mjs";
 import { t, tn } from "../utils/i18n.mjs";
+import { bindIconPickers } from "../utils/icon-picker.mjs";
 
 const LAND_SPELLS = Object.freeze({
   arid: {
@@ -655,10 +656,11 @@ export class LevelUpFeatureService {
   static async chooseWildShapeForm(forms) {
     if (!forms.length) return null;
     const escape = foundry.utils.escapeHTML;
-    const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}">${t("CB.LevelUpFeature.CR", { rowName: escape(row.name), crLabel: escape(row.crLabel), sourceLabel: escape(row.sourceLabel) })}</option>`).join("");
+    const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}" data-img="${escape(row.img ?? "")}">${t("CB.LevelUpFeature.CR", { rowName: escape(row.name), crLabel: escape(row.crLabel), sourceLabel: escape(row.sourceLabel) })}</option>`).join("");
     return foundry.applications.api.DialogV2.wait({
       window: { title: t("CB.LevelUpFeature.WildShapeKnownForms"), modal: true },
-      content: `<select name="form" aria-label="${t("CB.LevelUpFeature.KnownWildShapeForm")}">${options}</select>`,
+      content: `<select name="form" data-icon="fa-paw" aria-label="${t("CB.LevelUpFeature.KnownWildShapeForm")}">${options}</select>`,
+      render: (_event, dialog) => bindIconPickers(dialog.element),
       buttons: [
         { action: "select", label: t("CB.LevelUpFeature.SelectForm"), default: true, callback: (_event, button) => new FormData(button.form).get("form") },
         { action: "cancel", label: t("CB.Common.Cancel"), callback: () => null }

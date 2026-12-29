@@ -13,7 +13,7 @@ game.settings.get = () => settings;
 const { SpellcastingRulesService: Rules } = await import("../scripts/services/spellcasting-rules-service.mjs");
 const { LevelUpService } = await import("../scripts/services/level-up-service.mjs");
 const { MetamagicService } = await import("../scripts/services/metamagic-service.mjs");
-const { CreationChoiceSession } = await import("../scripts/services/creation-choice-service.mjs");
+const { aheadOfClass, CreationChoiceSession } = await import("../scripts/services/creation-choice-service.mjs");
 const { featChoiceOptions, ABILITY_SCORES } = await import("../scripts/services/feat-choice-options.mjs");
 const { LevelUpChoiceReader, assertAnswered } = await import("../scripts/services/level-up-choice-service.mjs");
 const { LevelUpAdvancementService } = await import("../scripts/services/level-up-advancement-service.mjs");
@@ -228,4 +228,67 @@ test("Class Progression asks for the feat or the scores and leaves the rest for 
     globalThis.Hooks = before;
     settings = {};
   }
+});
+
+/* ---------------- A class feature of a new multiclass ---------------- */
+
+/** D&D5e adds the steps of a new feature up to the level before the next step, here the one of the species at character level 5. */
+function newFeature({ classLevel = 1, chosen = [] } = {}) {
+  const root = { id: "cls", type: "class", system: { levels: classLevel } };
+  const linked = { identifier: "stances", advancementClassLinked: true, advancementRootItem: root, advancementLevel: classLevel };
+  const feature = { id: "stances", type: "feat", name: "Stances", img: "", system: linked, advancement: { byId: {} }, getFlag: () => undefined };
+  const lineage = { id: "line", type: "feat", name: "Lineage", img: "", advancement: { byId: {} }, getFlag: () => undefined,
+    system: { advancementClassLinked: true, advancementRootItem: { type: "race" }, advancementLevel: 5 } };
+  const applied = [];
+  const step = (item, level, synthetic) => ({ type: "forward", synthetic, flow: { level, advancement: { id: `${item.id}${level}`, item, _source: { type: "Oddity" }, value: { chosen } },
+    getAutomaticApplicationValue: async () => { applied.push(`${item.id} ${level}`); return {}; } } });
+  return { feature, lineage, applied, step };
+}
+
+async function runSteps(steps) {
+  const { Hooks: before } = globalThis;
+  let listener = null;
+  globalThis.Hooks = { on: (name, call) => { listener = call; return 1; }, off: () => { listener = null; } };
+  const manager = { clone: hero([]), index: 0, steps, get step() { return this.steps[this.index]; } };
+  const reading = new CreationChoiceSession(manager, { kind: null, registry, answers: new Map() }).attach();
+  try {
+    for (; manager.step; manager.index += 1) {
+      if (manager.step.automatic) continue;
+      listener(manager);
+      await manager.step.flow?.getAutomaticApplicationValue();
+    }
+  } finally {
+    reading.detach();
+    globalThis.Hooks = before;
+  }
+}
+
+test("a feature of a new multiclass gives only what the level of the class gives", async () => {
+  const { feature, lineage, applied, step } = newFeature();
+  await runSteps([step(feature, 1, true), step(feature, 4, true), step(lineage, 5)]);
+  assert.deepEqual(applied, ["stances 1", "line 5"]);
+  // The manager can already stand on the early step.
+  applied.length = 0;
+  await runSteps([step(feature, 4, true), step(lineage, 5)]);
+  assert.deepEqual(applied, ["line 5"]);
+  // At its own level it arrives.
+  const fourth = newFeature({ classLevel: 4 });
+  await runSteps([fourth.step(fourth.feature, 4)]);
+  assert.deepEqual(fourth.applied, ["stances 4"]);
+  // What counts character levels keeps counting them.
+  assert.equal(aheadOfClass({ system: { advancementClassLinked: false, advancementRootItem: { type: "class" }, advancementLevel: 1 } }, 5), false);
+  assert.equal(aheadOfClass({ system: { advancementClassLinked: true, advancementRootItem: undefined, advancementLevel: 5 } }, 5), false);
+});
+
+test("a choice that an older version gave too early is not asked again at its level", async () => {
+  const reading = session(hero([]), { answers: new Map() });
+  const advancement = { id: "stance4", item: owner, maxTraits: 1, value: { chosen: new Set(["weapon:mar:pike"]) }, _source: { type: "Trait" },
+    configuration: { mode: "mastery", choices: [{ count: 1, pool: new Set() }], grants: new Set() },
+    actorSelected: async () => assert.fail("it was asked again") };
+  assert.deepEqual(await reading._Trait({ advancement, level: 4, base: "stance4" }), { chosen: [] });
+  assert.equal(reading.questions.size, 0);
+  // The same for what was granted: no second copy of the spell.
+  const holder = session(hero([item({ id: "had", type: "spell", name: "Spark", system: {} })]), { answers: new Map() });
+  const grant = { id: "gift", item: owner, value: { added: { had: "Spark" } }, _source: { type: "ItemGrant" }, configuration: { items: [{ uuid: "Spark" }, { uuid: "Tide" }] } };
+  assert.deepEqual((await holder._ItemGrant({ advancement: grant, level: 5, base: "gift" })).selected, ["Tide"]);
 });

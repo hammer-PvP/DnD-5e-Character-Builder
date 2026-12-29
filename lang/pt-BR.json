@@ -1417,8 +1417,6 @@
   "CB.LevelUp.ThisCharacterIsAlreadyLevel20": "Este personagem já está no nível 20.",
   "CB.LevelUp.ThisUsesTheInvocationThatYou": "Isto usa a Invocação que você pode trocar neste nível.",
   "CB.LevelUp.UseRestartClassSelectionToChange": "Use Reiniciar Seleção de Classe para mudar de Classe sem perder o Dado de Vida travado.",
-  "CB.LevelUp.View": "Ver {name}",
-  "CB.LevelUp.View2": "Ver",
   "CB.LevelUp.WhatYouAlreadyHaveAndThe": "O que você já tem e o truque que cada uma melhora.",
   "CB.LevelUp.WhichCantripDoesItImprove": "Qual truque ela melhora?",
   "CB.LevelUp.XP": "{xpValue} / {xpRequired} XP.",

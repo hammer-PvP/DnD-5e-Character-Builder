@@ -1417,8 +1417,6 @@
   "CB.LevelUp.ThisCharacterIsAlreadyLevel20": "This character is already level 20.",
   "CB.LevelUp.ThisUsesTheInvocationThatYou": "This uses the Invocation that you can replace at this level.",
   "CB.LevelUp.UseRestartClassSelectionToChange": "Use Restart Class Selection to change Class while preserving the locked Hit Die.",
-  "CB.LevelUp.View": "View {name}",
-  "CB.LevelUp.View2": "View",
   "CB.LevelUp.WhatYouAlreadyHaveAndThe": "What you already have, and the cantrip that each one improves.",
   "CB.LevelUp.WhichCantripDoesItImprove": "Which cantrip does it improve?",
   "CB.LevelUp.XP": "{xpValue} / {xpRequired} XP.",

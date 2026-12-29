@@ -9,7 +9,7 @@
   {{else}}
   <div class="cb-invocation-control-grid">
     <label>{{localize "CB.SourceFeatChoices.Trait"}}
-      <select name="sourceFeat.ancestry.profile" data-source-feat-profile>
+      <select name="sourceFeat.ancestry.profile" data-img="{{sourceFeats.ancestry.img}}" data-source-feat-profile>
         <option value="">{{localize "CB.SourceFeatChoices.ChooseATrait"}}</option>
         {{#each sourceFeats.ancestry.groups}}
         <optgroup label="{{label}}">
@@ -20,16 +20,16 @@
     </label>
     {{#each sourceFeats.ancestry.fields}}
     <label data-source-feat-field data-profile="{{profile}}" hidden>{{label}}
-      <select name="{{name}}" disabled>
+      <select name="{{name}}" data-img="{{@root.sourceFeats.ancestry.img}}" disabled>
         <option value="">{{localize "CB.Common.ChooseAnOption"}}</option>
         {{#each options}}<option value="{{value}}">{{label}}</option>{{/each}}
       </select>
     </label>
     {{/each}}
     <label>{{localize "CB.SourceFeatChoices.ExtraSkill"}}
-      <select name="sourceFeat.ancestry.skill">
+      <select name="sourceFeat.ancestry.skill" data-img="{{sourceFeats.ancestry.img}}">
         <option value="">{{localize "CB.SourceFeatChoices.ChooseASkill"}}</option>
-        {{#each sourceFeats.ancestry.skills}}<option value="{{value}}">{{label}}</option>{{/each}}
+        {{#each sourceFeats.ancestry.skills}}<option value="{{value}}" data-img="{{img}}">{{label}}</option>{{/each}}
       </select>
     </label>
   </div>
@@ -46,7 +46,7 @@
   </header>
   <div class="cb-invocation-control-grid">
     <label>{{localize "CB.Common.Class"}}
-      <select name="{{sourceFeats.archcaster.field}}">
+      <select name="{{sourceFeats.archcaster.field}}" data-img="{{sourceFeats.archcaster.img}}">
         <option value="">{{localize "CB.SourceFeatChoices.ChooseAClass"}}</option>
         {{#each sourceFeats.archcaster.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
       </select>
