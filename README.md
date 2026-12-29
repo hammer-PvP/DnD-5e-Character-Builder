@@ -1,4 +1,4 @@
-# Character Builder 0.99.4
+# Character Builder 1.0.0
 
 **[Leia-me em português aqui](Leiame.md)**
 

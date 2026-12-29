@@ -1,64 +1,45 @@
-## 0.99.4 — Short reasons, and ability points without a wait
+## 1.0.0 — Full screen
 
-Fourth candidate for version 1.0.0, with what the test of 0.99.3 found. The steps and what is saved are the same as in 0.14.0.
-
-**Before you update:** back up your world. Characters are not changed by the update. A creation or a Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
-
-- **A blocked option shows a short reason with a lock,** such as Already prepared, in the cards and in the lists. Point at it to read the whole reason at the top of Details, in character creation and in Level Up. In a window without Details, the whole reason is the tooltip.
-- **Ability points follow each click at once.** In Level Up, every point of an Ability Score Improvement, or of a feat or Epic Boon that raises an ability, made the window read the whole level again. Now the level is read once, after the last point. The background bonus in character creation had the same wait and works in the same way now.
-- **A feat, subclass or other card of Class Progression is marked at once** when you select it. Its text and what it asks follow.
-- **The Spells step says nothing about zero spells.** A level that brings no new spell from the class list, or no new spell to learn, no longer has a sentence about it.
-
-Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
-
-## 0.99.3 — One kind of list, and Weapon Mastery in a new multiclass
-
-Third candidate for version 1.0.0, with what the test of 0.99.2 found. The steps and what is saved are the same as in 0.14.0.
+Character creation and Level Up now use the whole screen beside the chat, every list looks and works the same, and choices answer at once. The steps, the rules and what is saved are the same as in 0.14.0, except for the fix below.
 
 **Before you update:** back up your world. Characters are not changed by the update. A creation or a Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
 
-- **All lists look and work the same,** in character creation, Level Up, Character Keeper, the GM settings and tools, and the choice of a spell slot in the chat. Every list has a search field, also when it is short, and an icon for each option. Skills, tools, weapons, languages, abilities and schools of magic use the icons of D&D5e. An option without an icon shows the one of the feature that asks for the choice.
-- **Fixed: a new multiclass could receive a choice of a later class level.** Taking the first level of Fighter or Barbarian at character level 5 offered the Weapon Mastery of class level 4 too, when the species or a feat of the character also gave something at that level. Other features could be affected at higher levels, such as the spells of a subclass. The cause was also in 0.14.0. A class feature now gives only what the level of its class gives. Species and feats still count the level of the character.
-- **Characters that already received such a choice keep it.** When the class reaches the right level, that choice counts and is not offered again, so the total becomes correct there. The simplest is to leave it. If the GM takes it off the sheet before that, the GM has to add it back at that level.
-- **A new class is selected with one click on its card.** The View button is gone, the selected card is marked, and the button at the top still confirms it.
-- **Details go back to the selected option** when the mouse leaves the list, in character creation and in Level Up.
-- **Titles inside the steps have one size.** Some of them were too large in Foundry.
+**The new screen**
 
-Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
-
-## 0.99.2 — Level Up in full screen
-
-Second candidate for version 1.0.0. Level Up now uses the whole screen beside the chat, with the layout that character creation received in 0.99.1. The rules, the steps and what is saved are the same as in 0.14.0. Character Keeper and the shop did not change.
-
-**Before you update:** back up your world. Characters are not changed by the update. A Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
-
-- **The same screen as character creation.** Back and Continue are together at the top, the steps are on the left, the choices in the middle and the details on the right. **See the Map**, **Window** and the layout for small screens work in the same way, and the preference between full screen and window is shared.
-- **This level** is a new panel with what was already chosen: the class, the Hit Points, the subclass or feat, the features and the spells. It follows every choice.
-- **Details without a click.** Rest the mouse on a class, subclass, feat, Eldritch Invocation, beast form or spell to read about it, also inside an open list. A click does what it did before.
-- **One window for each character.** The arrow on the sheet brings back the Level Up that is already open or hidden, with its choices, instead of opening it again, and two quick clicks open only one.
-- **Class.** A new class is confirmed with the button at the top, after its text is shown in Details. A class of the character still goes on with the button on its card.
-- **Class Progression.** The Hit Points are the first block of the step. The list of subclasses or feats has its choices beside it, and the text is in Details.
-- **Class Features and Spells.** New Eldritch Invocations are side by side, and each list has its search and filters on one line below its title.
-
-Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
-
-## 0.99.1 — Character creation in full screen
-
-First candidate for version 1.0.0. Character creation now uses the whole screen beside the chat, with a new layout in all its steps. Level Up, Character Keeper and the shop work and look as in 0.14.0; Level Up moves to the new layout in the next candidate.
-
-**Before you update:** back up your world. Finished characters are not changed by the update. A creation that is in progress continues, and it can also continue in 0.14.0 if you go back.
-
-- **Full screen beside the chat.** Character creation fills the area beside the sidebar and follows it when it opens, closes or changes size. The chat tab opens with it, so the rolls and the conversation stay in sight.
-- **Everything around the center.** Back and Continue are together at the top. The steps are on the left, the choices in the middle and the details on the right, and the three start on the same line. On a very large screen everything grows together, so the mouse does not have to go far.
-- **Details without a click.** Rest the mouse on a background, species, class, feature, spell or item to read about it beside the list. Spells show their casting time, range, components and duration. A click does what it did before.
+- **Full screen beside the chat.** Character creation and Level Up fill the area beside the sidebar and follow it when it opens, closes or changes size. The chat tab opens with them, so the rolls and the conversation stay in sight.
+- **Everything around the center.** Back and Continue are together at the top, the steps are on the left, the choices in the middle and the details on the right. On a very large screen everything grows together. On a small screen the details go below the choices, and the lists scroll.
+- **Details without a click.** Rest the mouse on a background, species, class, subclass, feat, feature, Eldritch Invocation, beast form, spell or item to read about it, also inside an open list. Spells show their casting time, range, components and duration. When the mouse leaves, Details go back to the selected option.
 - **See the Map** hides Character Builder and keeps the choices. A button at the bottom of the screen brings it back.
 - **Window** turns the full screen into a window that can be moved and resized, with the same layout. Each person's preference is remembered in their browser.
+- **Other windows stay in front.** A sheet, a roll prompt, the shop or a confirmation that opens meanwhile is not covered by a click on Character Builder. Windows that were already open stay behind it.
+
+**Lists and blocked options**
+
+- **All lists look and work the same,** in character creation, Level Up, Character Keeper, the GM settings and tools, and the choice of a spell slot in the chat. Every list has a search field and an icon for each option. An option without an icon shows the one of the feature that asks for the choice.
+- **A blocked option shows a short reason with a lock,** such as Already prepared. Point at it to read the whole reason at the top of Details, or in the tooltip in a window without Details.
+- **Lists keep their place** after a choice.
+
+**Character creation**
+
 - **Backgrounds are open cards** beside the Ability Scores, with their icons, instead of a drop-down list.
 - **Spells have one search field**, a new school filter and the counters of every list at the top.
 - **Starting Equipment** goes on with the same Continue button as the other steps, and the shop button is in the cart.
-- **Lists keep their place** after a choice.
-- **Other windows stay in front.** A sheet, a roll prompt, the shop or a confirmation that opens during the creation is not covered by a click on Character Builder. Windows that were already open stay behind it.
-- **Small screens:** the details go below the choices, and the lists scroll.
+- **The background bonus** follows each click at once.
+
+**Level Up**
+
+- **This level** is a new panel with what was already chosen: the class, the Hit Points, the subclass or feat, the features and the spells.
+- **One window for each character.** The arrow on the sheet brings back the Level Up that is already open or hidden, with its choices, instead of opening it again.
+- **A new class is selected with one click on its card** and confirmed with the button at the top. A class of the character still goes on with the button on its card.
+- **Class Progression.** The Hit Points are the first block. The list of subclasses or feats has its choices beside it, and the card is marked as soon as it is selected.
+- **Ability points follow each click at once,** in an Ability Score Improvement, a feat or an Epic Boon. The level is read once, after the last point, instead of after every click.
+- **Class Features and Spells.** New Eldritch Invocations are side by side, and each list has its search and filters on one line. The Spells step no longer writes a sentence about zero spells.
+
+**Fixed: a new multiclass could receive a choice of a later class level**
+
+- **What happened.** Taking the first level of Fighter or Barbarian at character level 5 offered the Weapon Mastery of class level 4 too, when the species or a feat of the character also gave something at that level. Other features could be affected at higher levels, such as the spells of a subclass.
+- **Now** a class feature gives only what the level of its class gives. Species and feats still count the level of the character.
+- **Characters that already received such a choice keep it.** When the class reaches the right level, that choice counts and is not offered again, so the total becomes correct there. The simplest is to leave it. If the GM takes it off the sheet before that, the GM has to add it back at that level.
 
 Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
 
