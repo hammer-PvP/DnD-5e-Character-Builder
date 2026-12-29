@@ -1,0 +1,47 @@
+<section class="cb-source-preview">
+  {{#if preview}}
+  <header class="cb-preview-header">
+    <img src="{{preview.img}}" alt="">
+    <div class="cb-preview-title">
+      <h2>{{preview.name}}</h2>
+      <span class="cb-badge">{{preview.sourceLabel}}</span>
+    </div>
+  </header>
+
+  {{#if preview.advancements.length}}
+  <section class="cb-advancement-preview">
+    <h3>{{localize "CB.SourcePreview.Advancements"}}</h3>
+    {{#each preview.advancements}}
+    <article>
+      <strong>{{title}}</strong>
+      <small>{{type}}{{#if level}} {{dnd5eCharacterBuilderText "CB.SourcePreview.Level" level=level}}{{/if}}</small>
+      {{#if hint}}<p>{{hint}}</p>{{/if}}
+    </article>
+    {{/each}}
+  </section>
+  {{/if}}
+
+  {{#if preview.warcraft}}
+  <section class="cb-source-description cb-warcraft-preview">
+    <h3>{{preview.warcraft.heading}}</h3>
+    {{{preview.warcraft.rules}}}
+    {{#each preview.warcraft.levels}}
+    <h4>{{dnd5eCharacterBuilderText "CB.Common.CharacterLevelLabel" level=level}}</h4><ul>{{{html}}}</ul>
+    {{/each}}
+    <details><summary>{{dnd5eCharacterBuilderText "CB.SourcePreview.ClassDetails" baseName=preview.warcraft.baseName}}</summary>{{{preview.description}}}</details>
+  </section>
+  {{else}}
+  <div class="cb-source-description">{{{preview.description}}}</div>
+  {{/if}}
+  <footer>
+    <button type="button" data-action="open-preview" data-uuid="{{#if preview.sourceDocumentUuid}}{{preview.sourceDocumentUuid}}{{else}}{{preview.uuid}}{{/if}}">
+      <i class="fa-solid fa-arrow-up-right-from-square"></i> {{localize "CB.Common.OpenSourceDocument"}}
+    </button>
+  </footer>
+  {{else}}
+  <div class="cb-empty-preview">
+    <i class="fa-solid fa-book-open"></i>
+    <p>{{localize "CB.SourcePreview.SelectAnOptionToViewIts"}}</p>
+  </div>
+  {{/if}}
+</section>
