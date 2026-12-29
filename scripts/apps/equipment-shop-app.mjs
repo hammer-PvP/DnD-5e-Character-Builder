@@ -167,6 +167,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
       await this.cartQueue;
       const result = await ShopService.checkout(this.draft, this.registry, this.localCart ?? []);
       ui.notifications.info(`Shop Checkout completed. ${ShopService.formatCp(result.remainingCp)} remains.`);
+      this.hold.end();
       await super.close();
       this.parentApp?.render({ force: true });
     } catch (error) {
@@ -177,7 +178,14 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     }
   }
 
+  async _renderHTML(context, options) {
+    const parts = await super._renderHTML(context, options);
+    await this.hold.ready();
+    return parts;
+  }
+
   async close(options = {}) {
+    this.hold.end();
     const result = await super.close(options);
     this.parentApp?.render?.({ force: true });
     return result;

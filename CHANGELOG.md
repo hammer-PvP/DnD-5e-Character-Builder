@@ -1,3 +1,40 @@
+## 0.13.2 — Faster choices, safer saves, and rests for the Xamã
+
+Choices respond at once, a lost connection no longer leaves a step half-saved, and the Xamã prepares spells and recovers in Character Keeper.
+
+**Before you update:** back up your world. A character creation or Level Up that is still open can be continued. Finished characters are not changed by the update.
+
+### Creation and Level Up
+
+- **Choices appear at once.** Character Builder saves the whole step when you press **Continue**, instead of saving after every click.
+- **Every list keeps its own place.** With two lists side by side, such as the skills of a Custom Background, choosing in the right one no longer moves the choice to the left one.
+- **An open list stays open** while the window updates.
+- **+ and −** count every click, also in the shop.
+- **Lost connection:** the step returns to the last confirmed point, with nothing half-saved. If **Continue** cannot save, the window says so and stays where it is.
+- **Closing the window** saves what is marked. Rolled Ability Scores, Hit Points and starting gold are saved as soon as they are rolled.
+- The browser console (F12) shows how long the window took to follow each choice.
+
+### Ability Scores
+
+- **Manual, Standard Array, Custom Array and Roll** work when Point Buy is turned off.
+- **Manual** accepts scores up to 30. A number outside the limits shows a warning and keeps the other scores. The Background increase still stops at 20.
+- **Tab** and **Enter** go to the next ability.
+
+### Epic Boon
+
+- **New GM setting**, **Only for Eligible Characters**, on by default: only level 20 can receive a granted Epic Boon, as before. Turn it off to grant one at any level, after a warning.
+- Only the level is waived. The other prerequisites and the protection against repeats still apply, and the Epic Boon of level 19 still comes with the Level Up.
+- A character with an open Level Up finishes it before claiming an Epic Boon.
+
+### Xamã and other classes with their own casting resource
+
+- **Long Rest:** Character Keeper offers the change of prepared spells, on the same screen as Cleric and Druid. While **Manage Long Rest Spell Preparation with Character Keeper** is on, players make this change there and not on the sheet. The GM can still edit the sheet.
+- **Level Up:** places of the prepared list may stay empty, as for a Cleric.
+- **Short Rest:** Character Keeper offers a feature that gives something back at the end of the rest, such as *Recuperação Espiritual*, to use or to keep. The feature must have the native **End of Short Rest** activation. Phantyr 1.4.0 does not have it, so nothing changes there.
+- **Spells that looked unavailable** (*Impacto Ressonante*, *Orbe Elemental*, *Rajada Caótica*, *Grilhões Planares*, *Sombras Caçadoras* and *Investida Implacável*) no longer ask for a spell slot. Existing characters receive this correction when they finish their next Level Up.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.13.1 — Spells on the right resource, and a notice between screens
 
 This version moves the spells of a species or feat to the right resource, and shows when a window is working.

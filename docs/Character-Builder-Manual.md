@@ -1,4 +1,4 @@
-# Character Builder 0.13.1 — Complete Manual
+# Character Builder 0.13.2 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -179,6 +179,8 @@ Every list shows the icon of each option, and the reason when an option is block
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 
+With **Manual** entry, type a score from 1 to 30 and press **Tab** or **Enter** to go to the next ability. A number outside the limits shows a warning and leaves the other scores as they are. The Background increase still stops at 20.
+
 With **Roll** selected, each button in **Rolled Sets** shows its label and all six results in one row. If the GM allows more sets than fit, scroll horizontally through that row. Select a set and use the usual six Ability dropdowns.
 
 You can review any confirmed stage and close the window to resume later. Changing a confirmed Background, Species or Class first shows what you keep and what you lose. The answers of the other sources stay, and spells and equipment return when they are still valid. A different Background or Class opens Starting Equipment again, and a different Class also opens Spell Selection. If a kept choice is no longer allowed, its stage opens for review. Changing only an ability score or one choice keeps everything else.
@@ -188,6 +190,12 @@ For starting packages, choose mundane equipment of the requested kind. A Holy Sy
 Character Creation Drafts are recovered by their source Actor after a reload. Character Builder also prevents multiple Builder windows for the same Actor and preserves duplicate Drafts for GM inspection instead of deleting potentially recoverable work.
 
 At **Finish Character**, Character Builder also reconciles D&D5e 5.3.3 Tool-choice rollback residue. A Tool mapping newly materialized by a temporary TraitAdvancement choice and later reversed is removed only when the final Draft no longer references it, it did not exist before the transaction, and it contains only the default proficiency-0 structure. Pre-existing or customized Tool entries are restored/preserved rather than guessed from `value` alone.
+
+### Saving and lost connections
+
+A choice appears on the screen at once, and **Continue** saves the whole step. Closing the window also saves what is marked. Rolled Ability Scores, Hit Points and starting gold are saved as soon as they are rolled.
+
+If the connection drops, the window returns to the last confirmed point and nothing stays half-saved. If the save fails, the window says so and stays on the same step. Choices marked after the last **Continue** may have to be marked again.
 
 ### Buying additional starting equipment
 
@@ -297,6 +305,8 @@ The prepared spells that **Arquiconjurador** adds are chosen in **Spells** when 
 
 Some classes cast with a resource instead of spell slots, such as the Xamã with *Essência espiritual*. When the character has no other spellcasting class, the spells from its species, Background and feats use the same resource, and keep their free use. This is set when character creation or Level Up finishes. A spell of a higher level than the resource reaches keeps asking for a spell slot until the class gets there. If the character later gains a class with spell slots, these spells use the slots again.
 
+Some spells of these classes have an option in their own data, **Allow Scaling**, that makes D&D5e ask for a spell slot. Character Builder turns it off on the character when creation or Level Up finishes, so they are no longer shown as unavailable, and turns it on again if the character gains spell slots. The source spell does not change.
+
 ### Class choices with an optional swap
 
 Some class and subclass features let the player swap one earlier choice when the class gains a level: a **Fighting Style**, a **maneuver**, an Ebon Blade **rune**, an Alquimista das Sombras **mixture**, or the Xamã's cantrips and **Legado ancestral** spells. During Level Up these swaps appear in **Class Features**, or in **Spells** when they swap a spell, with the current choice on the left and the new one on the right. Leave both sides blank to keep what you have. A swap with only one side filled blocks the confirmation, and the screen says what is missing.
@@ -307,7 +317,7 @@ When the same feature also gives new options at that level, such as the maneuver
 
 **Spells** offers every free place of the prepared list at the new class level. Spells that are already prepared stay prepared, and Always Prepared spells take no place. A character above the limit keeps every spell and gains no place.
 
-- **Cleric, Druid, Paladin and Ranger** prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: the button **Continue to Review** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
+- **Cleric, Druid, Paladin, Ranger** and classes with their own casting resource prepare from the class list, and a **Wizard** from the spellbook, including the spells added on the same screen. Places may stay empty: the button **Continue to Review** says how many are left, and the player chooses **Keep choosing** or **Continue anyway**. Character Keeper can fill them at a Long Rest.
 - **Bard, Sorcerer, Warlock** and the spellcasting subclasses learn their spells now, already prepared, so every place has to be filled.
 
 ### Cantrip swaps
@@ -336,7 +346,7 @@ The module distinguishes:
 
 - **Feat:** every feat except the generic two-point Ability Score Improvement option, including feats that grant +1 to an Ability Score;
 - **ASI +2:** only the generic Ability Score Improvement option that grants two points;
-- **Epic Boon:** its own configured and level-gated category.
+- **Epic Boon:** its own configured category. The GM can waive the level for a gift, with **Only for Eligible Characters**.
 
 Class Progression offers only what the GM's feat settings allow, and Character Builder checks the completed choice on the draft again. Its source priority applies to these lists. Independently opened Compendium Browsers keep their normal behavior.
 
@@ -385,11 +395,11 @@ The player may perform a change or continue the rest without changing anything. 
 
 ### Long Rest Spell Preparation
 
-Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
+Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. A class with its own casting resource and a prepared list, such as the Xamã, uses the same action, unless its text allows only one change. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
 
 Each class is isolated on a multiclass Actor. Cleric, Druid, Paladin, and Ranger review their own ordinary class spell Items; Wizard reviews only level 1+ Wizard spells actually present in that Wizard's spellbook. Cantrips are outside this interface. Always Prepared and other feature-granted spells are shown as locked context and do not count against the ordinary prepared-spell limit. Wizard Savant acquisitions remain ordinary spellbook spells and therefore remain valid preparation candidates.
 
-Character Builder reads both from the spellcasting feature of each class: whether it receives its whole list, and when a prepared spell can be changed. A class whose text it cannot read works like a Bard and shows a notice. The GM can choose another rule per class under **Prepared Spells by Class** in the settings. Classes that register their own spell progression, such as the Xamã, keep the rules of their module.
+Character Builder reads both from the spellcasting feature of each class: whether it receives its whole list, and when a prepared spell can be changed. A class whose text it cannot read works like a Bard and shows a notice. The GM can choose another rule per class under **Prepared Spells by Class** in the settings. A class that registers its own spell progression with a prepared list, such as the Xamã, changes its spells after a Long Rest.
 
 Spell access and preparation timing are separate policies. **Paladin** and **Ranger** keep the full-list access model but have their own preparation cadence: creation selects the initial ordinary prepared list, a Level Up fills the free places, and a Long Rest offers an optional **Replace <Class> Spell** action that swaps exactly one ordinary prepared spell for one ordinary unprepared spell. Always Prepared class/subclass spells remain outside that ordinary limit and cannot be removed by the replacement transaction. Bard, Sorcerer, and Warlock keep their Level Up acquisition/preparation cadence and are protected from arbitrary direct prepared-state edits. Wizard **Memorize Spell** remains its own Short Rest maintenance action: at Wizard level 5+, Character Keeper allows exactly one ordinary prepared level 1+ Wizard spell to be swapped for one other ordinary level 1+ spell already present in that Wizard spellbook. Cantrips and Always Prepared/feature-granted spells are excluded, and the total prepared count does not change.
 
@@ -409,6 +419,7 @@ For Short Rests, Character Keeper also surfaces optional decisions that are easy
 - **Arcane Recovery** and Circle of the Land **Natural Recovery** share one spell-slot selection interface. It reads the Actor's actual derived level 1–5 spell-slot maximums, enforces the feature's combined-level budget, and consumes the native Item/Activity use tracker rather than creating a Character Builder resource.
 - **Sorcerous Restoration** stages the player's intent and, only after the authoritative Short Rest succeeds, invokes the native **Restore Sorcery Points** Activity. D&D5e remains responsible for the formula and Font of Magic consumption.
 - Use **Magical Cunning** directly from the Warlock sheet when you want to perform the rite. The normal Short Rest restores Pact Magic through D&D5e.
+- **Features that end a Short Rest.** A feature with a native **End of Short Rest** activation that gives something back, such as *Recuperação Espiritual* when its module supplies one, is offered when it has a use available and something was spent. The player uses it or keeps it. The feature's own activity runs after the Short Rest succeeds. Phantyr 1.4.0 does not have this activation, so nothing is offered there.
 
 ### GM Party / Group filtering
 
@@ -548,7 +559,9 @@ The scribing flow can:
 
 ## Epic Boon Gifts
 
-When enabled, Game Masters can grant pending Epic Boons to eligible level-20 Player Characters through the same progression tools used for Level Ups.
+When enabled, Game Masters can grant pending Epic Boons to Player Characters through the same progression tools used for Level Ups.
+
+**Only for Eligible Characters** is on by default and keeps the grant for level 20. Turn it off to reward an epic deed at any level: the Tool shows the level of each character and warns before the grant. Only the level is waived. The other prerequisites of the boon and the protection against taking it twice still apply, and the Epic Boon of level 19 still comes with the Level Up. A character with an open Level Up finishes it first.
 
 Pending gifts can be revoked before redemption. Applied boons remain on the Actor even if future grants are disabled.
 
@@ -778,6 +791,7 @@ At least one method must remain enabled.
 - **Default:** Off.
 - **Enabled:** Players can enter Ability Scores manually.
 - **Disabled:** Manual entry is not offered.
+- **Limits:** Whole numbers from 1 to 30. The Background increase stops at 20.
 - **Risk:** Enabling manual entry intentionally gives the player freedom outside the automated point/array limits.
 
 ### Roll Mode
@@ -859,8 +873,15 @@ At least one method must remain enabled.
 
 - **Default:** Off.
 - **Dependency:** Requires Enable Epic Boons.
-- **Enabled:** Gives the GM controls to grant pending Epic Boon choices to eligible level-20 Player Characters.
+- **Enabled:** Gives the GM controls to grant pending Epic Boon choices to Player Characters.
 - **Disabled:** New grants are unavailable; already applied boons remain.
+
+### Only for Eligible Characters
+
+- **Default:** On.
+- **Dependency:** Requires Enable Epic Boons and Enable Grant Epic Boons.
+- **Enabled:** The GM can grant an Epic Boon only to level-20 Player Characters.
+- **Disabled:** The GM can grant one at any level, after a warning. Only the level is waived; the other prerequisites and the protection against repeats still apply. A gift that was already granted stays valid if the setting is turned on again.
 
 ## Character Keeper — Wizard Scribing
 
@@ -895,7 +916,7 @@ At least one method must remain enabled.
 
 - **Scope:** World, GM-only.
 - **Default:** **On**.
-- **Enabled:** Cleric, Druid, and Wizard ordinary level 1+ preparation is handled through Character Keeper at Long Rest; Paladin and Ranger receive their one-for-one replacement action. Direct player preparation remains governed by the preparation-authority/Sheet Integrity policy.
+- **Enabled:** Cleric, Druid, Wizard, and the prepared list of a class with its own casting resource, such as the Xamã: ordinary level 1+ preparation is handled through Character Keeper at Long Rest; Paladin and Ranger receive their one-for-one replacement action. Direct player preparation remains governed by the preparation-authority/Sheet Integrity policy.
 - **Disabled:** Character Keeper no longer offers these Long Rest preparation actions. Direct sheet editing is still controlled independently by the Player Sheet Integrity preparation rule.
 - **GM:** GM sheet edits remain allowed in either state.
 - **Authorized transactions:** Character Creation, Level Up, Character Keeper commits, grants, and other Character Builder-authorized updates bypass the player guard.

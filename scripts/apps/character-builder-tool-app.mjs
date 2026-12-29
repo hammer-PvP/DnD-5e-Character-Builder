@@ -292,12 +292,16 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     event.preventDefault();
     if (this.busy) return;
     const actors = this.#selectedActors("epicBoon");
-    if (!actors.length) return ui.notifications.warn("Select at least one eligible level 20 character.");
+    if (!actors.length) return ui.notifications.warn("Select at least one character that can receive an Epic Boon.");
 
-    const names = actors.map(actor => `<li>${foundry.utils.escapeHTML(actor.name)}</li>`).join("");
+    const names = actors.map(actor => `<li>${foundry.utils.escapeHTML(actor.name)} (level ${LevelUpService.actorLevel(actor)})</li>`).join("");
+    const early = actors.filter(actor => LevelUpService.actorLevel(actor) < 20).length;
+    const warning = early
+      ? `<p><strong>Below level 20: ${early}.</strong> The rules give this reward at level 20. An early Epic Boon ignores only the level requirement, and the character still chooses the Boon of level 19 during Level Up.</p>`
+      : "";
     const confirmed = await this.#confirm({
       title: "Confirm Epic Boon Grants",
-      content: `<p>Are you sure you want to grant an Epic Boon to <strong>${actors.length}</strong> selected eligible character${actors.length === 1 ? "" : "s"}?</p><ul>${names}</ul>`,
+      content: `<p>Are you sure you want to grant an Epic Boon to <strong>${actors.length}</strong> selected character${actors.length === 1 ? "" : "s"}?</p><ul>${names}</ul>${warning}`,
       yes: "Grant Epic Boons"
     });
     if (!confirmed) return;

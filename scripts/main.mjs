@@ -739,7 +739,8 @@ function injectLevelUpButton(actor, root) {
 
   const settings = LevelUpService.settings();
   const eligibility = LevelUpService.eligibility(actor);
-  const pendingEpicBoon = Boolean(settings.enableEpicBoons && EpicBoonService.pending(actor)?.available);
+  const pendingEpicBoon = Boolean(settings.enableEpicBoons && EpicBoonService.pending(actor)?.available
+    && !eligibility.hasDraft);
   let button = container.querySelector(".cb-level-up-sheet-button");
   if (!button) {
     button = document.createElement("button");
@@ -750,11 +751,11 @@ function injectLevelUpButton(actor, root) {
       event.preventDefault();
       event.stopPropagation();
       try {
-        if (EpicBoonService.pending(actor)?.available) {
+        const current = LevelUpService.eligibility(actor);
+        if (EpicBoonService.pending(actor)?.available && !current.hasDraft) {
           await openEpicBoon(actor);
           return;
         }
-        const current = LevelUpService.eligibility(actor);
         if (!current.ready) return;
         openLevelUp(actor);
       } catch (error) {
@@ -935,8 +936,9 @@ function isCreationEligible(actor) {
 
 function openForActor(actor) {
   if (isCreationEligible(actor)) return openBuilder(actor);
-  if (LevelUpService.settings().enableEpicBoons && EpicBoonService.pending(actor)?.available) return openEpicBoon(actor);
   const eligibility = LevelUpService.eligibility(actor);
+  if (LevelUpService.settings().enableEpicBoons && EpicBoonService.pending(actor)?.available
+    && !eligibility.hasDraft) return openEpicBoon(actor);
   if (eligibility.ready) return openLevelUp(actor);
   return ui.notifications.warn(eligibility.reason || "Character Builder is not currently available for this Actor.");
 }

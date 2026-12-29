@@ -55,12 +55,15 @@ test("a class without a readable rule has a default, a notice and a GM setting",
   assert.equal(Rules.forClass(caster("No spells.", "bruiser", "none")), null);
 });
 
-test("a class with its own registered progression keeps the rules of its module", () => {
+test("a class with its own registered progression prepares from its whole list after a Long Rest", () => {
   CONFIG.DND5E.spellcasting = { essence: { slots: false, prepares: true, getAvailableLevels: () => [1] } };
   CONFIG.DND5E.spellProgression = { essence: { type: "essence" } };
   assert.equal(Rules.isOrdinaryCaster(caster("", "spirit", "essence")), false);
-  assert.equal(Rules.forClass(caster("Ink holds your spells.", "spirit", "essence")), null);
   assert.deepEqual(Rules.settingRows([caster("", "spirit", "essence")]), []);
+  const prepared = text => { const cls = caster(text, "spirit", "essence"); cls.system.spellcasting.preparation = { formula: "4" }; return cls; };
+  // The book may be in any language.
+  assert.deepEqual(Rules.forClass(prepared("A tinta guarda as magias.")), { cadence: "longRest", access: "fullList", source: "registered" });
+  assert.equal(Rules.notice(prepared("")), "");
 });
 
 test("the multiclass requirement comes from the class itself", () => {

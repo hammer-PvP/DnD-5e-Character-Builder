@@ -191,6 +191,38 @@ test("a failure leaves the draft exactly as it was", async () => {
   assert.equal(JSON.stringify(draft.toObject()), before);
 });
 
+test("a save that was cut off goes back to the last confirmed point, and the choices stay", async () => {
+  const mark = stage => ({ stage, id: "cut", user: null, at: Date.now() });
+  const draft = await built();
+  await set(draft, { choiceAnswers: [["class:lancer/a/1", ["pole"]]], working: mark("class") });
+  // The connection dropped while the new class was half written.
+  await draft.createEmbeddedDocuments("Item", [{ type: "feat", name: "Half Written", system: {} }]);
+  assert.equal(await Build.recover(draft), true);
+  assert.deepEqual(names(draft), ["Baker", "Rockfolk"]);
+  assert.equal(statuses(draft).classFeatures, "current");
+  assert.deepEqual(state(draft).choiceAnswers, [["class:lancer/a/1", ["pole"]]]);
+  await Build.applyClass(draft, registry, reader());
+  assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Rockfolk"]);
+  assert.equal(draft.system.currency.gp, 7);
+  assert.equal(await Build.recover(draft), false);
+
+  await set(draft, { working: mark("equipment") });
+  await Build.recover(draft);
+  assert.equal(statuses(draft).equipment, "current");
+  assert.equal(state(draft).working, null);
+});
+
+test("another connected player who is saving now is not interrupted", async () => {
+  const draft = await built();
+  const { users } = game;
+  game.users = { get: () => ({ active: true }) };
+  try {
+    await set(draft, { working: { stage: "class", id: "other", user: "friend", at: Date.now() } });
+    assert.equal(await Build.recover(draft), false);
+    assert.deepEqual(names(draft), ["Baker", "Lancer", "Long Pole", "Rockfolk"]);
+  } finally { game.users = users; }
+});
+
 test("an open choice is named instead of applied", async () => {
   const draft = await built();
   const question = { complete: false, title: "Two Skills", owners: [{ name: "Baker" }] };

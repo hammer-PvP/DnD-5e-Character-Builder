@@ -970,6 +970,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.commitTransactionToken = null;
       this.commitDialog = null;
       this.#releaseCommitDialog();
+      this.hold.end();
       await super.close();
       try {
         const sheet = this.actor.sheet;
@@ -1105,6 +1106,12 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.hold.draw(() => super.render(options), { now: this.progress.active || this.busy || Boolean(this.commitDialog) });
   }
 
+  async _renderHTML(context, options) {
+    const parts = await super._renderHTML(context, options);
+    await this.hold.ready();
+    return parts;
+  }
+
   async close(options = {}) {
     if (this.commitInProgress) {
       this.#focusCommitDialog();
@@ -1113,6 +1120,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     this.#releaseCommitDialog();
     await this.#keepChoices();
+    this.hold.end();
     return super.close(options);
   }
 
@@ -1135,6 +1143,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The connection dropped in the middle of a save. */
   async connectionLost() {
     this.#releaseCommitDialog();
+    this.hold.end();
     await super.close();
   }
 

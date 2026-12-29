@@ -869,6 +869,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "close-critical-creation-commit":
         if (!this.commitInProgress) {
           this.#releaseCommitDialog();
+          this.hold.end();
           await super.close();
         }
         break;
@@ -1749,6 +1750,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.commitTransactionToken = null;
       this.commitDialog = null;
       this.#releaseCommitDialog();
+      this.hold.end();
       await super.close();
       const instanceKey = this.actor?.uuid ?? this.actor?.id;
       if (instanceKey && CharacterBuilderApp.#instances.get(instanceKey) === this) {
@@ -1828,6 +1830,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     ], { duration: 180 });
   }
 
+  async _renderHTML(context, options) {
+    const parts = await super._renderHTML(context, options);
+    await this.hold.ready();
+    return parts;
+  }
+
   async close(options = {}) {
     if (this.commitInProgress) {
       this.#focusCommitDialog();
@@ -1836,6 +1844,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     this.#releaseCommitDialog();
     await this.#keepChoices();
+    this.hold.end();
     const result = await super.close(options);
     const key = this.actor?.uuid ?? this.actor?.id;
     if (key && CharacterBuilderApp.#instances.get(key) === this) {
@@ -1861,6 +1870,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const key = this.actor?.uuid ?? this.actor?.id;
     if (CharacterBuilderApp.#instances.get(key) === this) CharacterBuilderApp.#instances.delete(key);
     this.#releaseCommitDialog();
+    this.hold.end();
     await super.close();
   }
 

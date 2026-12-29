@@ -361,18 +361,28 @@ test("the Level Up screen counts the bonus and keeps the swaps optional", async 
   const { LevelUpDraftManager } = await import("../scripts/services/level-up-draft-manager.mjs");
   CONFIG.DND5E.spellcasting = { runes: { slots: false, prepares: true, getAvailableLevels: () => [1] } };
   CONFIG.DND5E.spellProgression = { runes: { type: "runes" } };
-  dnd5e.registry = { spellLists: { ready: true, forType: () => ({ indexes: [] }) } };
+  // Nine spells on the list, six of them prepared: every place of level 4, with the bonus.
+  const list = ["alder", "birch", "cedar", "ebony", "fern", "gorse", "hazel", "ivy", "juniper"].map(id => spell(id, 1));
+  const catalog = new SourceRegistry();
+  for (const option of list) {
+    catalog.byUuid.set(option.uuid, option);
+    catalog.byKey.set(`spell:${option.name}`, [option]);
+  }
+  catalog.isUuidAllowed = () => true;
+  dnd5e.registry = { spellLists: { ready: true, forType: () => ({ indexes: list.map(({ uuid, system }) => ({ uuid, system })) }) } };
+  const prepared = list.slice(0, 6).map(({ name }) => ({ _id: `${name}0000000000000000`.slice(0, 16), type: "spell", name,
+    system: { identifier: name, level: 1, sourceItem: "class:seer", method: "runes", prepared: 1 } }));
   const character = (levels, prof) => {
     const cls = seer();
     Object.assign(cls.system, { levels, spellcasting: { progression: "runes", ability: "wis", preparation: { formula: "@scale.seer.max-prepared" } } });
     cls.system.advancement.scale = { _id: "scale", type: "ScaleValue", configuration: { identifier: "max-prepared", scale: { 1: { value: 4 }, 5: { value: 6 } } } };
     cls.effects = [{ flags: { "phantyr-mecanicas": { archcasterPreparation: { featId: "feat" } } } }];
-    return new FakeActor([cls, ash, bog], { prof });
+    return new FakeActor([cls, ash, bog, ...prepared], { prof });
   };
   const original = LevelUpDraftManager.getState;
   LevelUpDraftManager.getState = () => ({ nativeComplete: true, selectedClassId: "seerClass0000000", sourceClassLevel: 4, targetClassLevel: 5, targetCharacterLevel: 5 });
   try {
-    const context = await LevelUpRulesService.buildContext(character(4, 2), character(5, 3), new SourceRegistry());
+    const context = await LevelUpRulesService.buildContext(character(4, 2), character(5, 3), catalog);
     // Two from the class table and one because the proficiency bonus went up.
     assert.equal(context.spellCount, 3);
     assert.equal(context.hasChoices, true);

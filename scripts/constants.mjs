@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.13.1";
-export const MODULE_BUILD = "release-0.13.1";
+export const MODULE_VERSION = "0.13.2";
+export const MODULE_BUILD = "release-0.13.2";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -437,6 +437,7 @@ export function defaultSettings() {
     enableAbilityScoreImprovement: true,
     enableEpicBoons: true,
     enableGrantEpicBoons: false,
+    epicBoonsOnlyForEligible: true,
     allowSpellScrollScribing: true,
     chargeWizardScribingCosts: true,
     requireArcanaCheckForSpellScrollScribing: true,

@@ -17,6 +17,9 @@ export class ScreenHold {
   #select = null;
   #bound = new WeakSet();
   #choice = null;
+  #now = false;
+  #ended = false;
+  #free = null;
 
   constructor(app) {
     this.#app = app;
@@ -40,6 +43,9 @@ export class ScreenHold {
     }
     this.#waiting = false;
     this.#drawing += 1;
+    this.#now = now;
+    this.#ended = false;
+    if (now) this.#free?.();
     const choice = this.#choice;
     try {
       return await draw();
@@ -50,8 +56,25 @@ export class ScreenHold {
     }
   }
 
+  /**
+   * A draw takes a moment to prepare. The player may press a button or open a list meanwhile, so the window waits
+   * here, just before the new screen replaces the old one. What the player does goes into the next draw.
+   */
+  async ready() {
+    while (!this.#now && !this.#ended && this.active) await new Promise(resolve => { this.#free = resolve; });
+    this.#free = null;
+  }
+
+  /** The window closes: nothing waits for the player any more. */
+  end() {
+    this.#waiting = false;
+    this.#ended = true;
+    this.#free?.();
+  }
+
   /** What held the screen may be over: draw if something waits. */
   release() {
+    if (!this.active) this.#free?.();
     if (!this.#waiting || this.#drawing || this.active) return;
     this.#waiting = false;
     if (this.#app.element?.isConnected) this.#app.render({ force: true });
@@ -75,8 +98,10 @@ export class ScreenHold {
       // The click comes after the pointer is up.
       const ended = () => setTimeout(end, 0);
       const timer = setTimeout(end, LONGEST_PRESS);
-      this.#pressed?.();
+      // In this order: a fast second press must not let a draw through between the two.
+      const previous = this.#pressed;
       this.#pressed = end;
+      previous?.();
       view.addEventListener("pointerup", ended, true);
       view.addEventListener("pointercancel", ended, true);
       // The menu of an ordinary dropdown belongs to the browser, which tells only that it changed or lost the focus.
