@@ -1,6 +1,6 @@
 export const MODULE_ID = "dnd5e-character-builder";
-export const MODULE_VERSION = "0.13.1";
-export const MODULE_BUILD = "release-0.13.1";
+export const MODULE_VERSION = "0.13.2";
+export const MODULE_BUILD = "release-0.13.2";
 export const DRAFT_FOLDER_NAME = "Character Builder Drafts";
 
 export const SOURCE_DEFINITIONS = {
@@ -61,6 +61,8 @@ export const DEFAULT_CUSTOM_BACKGROUND_GOLD = 50;
 export function normalizeCustomBackgroundGold(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : DEFAULT_CUSTOM_BACKGROUND_GOLD;
 }
+/** Manual accepts the highest score of the rules. The Background bonus still stops at 20. */
+export const MANUAL_ABILITY_MAXIMUM = 30;
 export const POINT_BUY_BUDGET = 27;
 export const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 
@@ -435,6 +437,7 @@ export function defaultSettings() {
     enableAbilityScoreImprovement: true,
     enableEpicBoons: true,
     enableGrantEpicBoons: false,
+    epicBoonsOnlyForEligible: true,
     allowSpellScrollScribing: true,
     chargeWizardScribingCosts: true,
     requireArcanaCheckForSpellScrollScribing: true,

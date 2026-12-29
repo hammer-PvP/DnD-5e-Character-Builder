@@ -63,3 +63,20 @@ test("a slot class that comes later gives the slots back to these spells", () =>
   assert.equal(again.system.method, "tide");
   assert.equal(again.flags[MODULE_ID].slotMethod, "spell");
 });
+
+test("an activity that would ask for a spell slot stops asking when the class has none", () => {
+  const scaled = (id, method, origin) => {
+    const row = spell(id, 1, origin, { method });
+    row.system.activities = { hit: { type: "attack", consumption: { spellSlot: true, scaling: { allowed: true, max: "" } } }, look: { type: "utility" } };
+    return row;
+  };
+  const allowed = row => row.system.activities.hit.consumption.scaling.allowed;
+  const rows = commit([cls("tidecaller", "tide"), species(), scaled("own", "tide"), scaled("kinly", "spell", "kin"), scaled("inborn", "innate", "kin")]);
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, allowed(row)])), { own: false, kinly: false, inborn: true });
+  assert.equal(rows.own.system.activities.hit.consumption.spellSlot, true);
+  // The spell of the species returns to the slots of a class that came later, and so does its scaling.
+  const later = commit([cls("tidecaller", "tide"), cls("mage", "full", 1), species(), item({ ...rows.kinly, id: "kinly" })]).kinly;
+  assert.equal(later.system.method, "spell");
+  assert.equal(allowed(later), true);
+  assert.equal(allowed(commit([cls("mage", "full"), scaled("bolt", "spell")]).bolt), true);
+});

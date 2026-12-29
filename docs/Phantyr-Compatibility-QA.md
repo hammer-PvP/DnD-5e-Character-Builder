@@ -1,6 +1,6 @@
 # Phantyr Compatibility — GM QA Guide (Experimental)
 
-This page is for testing Character Builder **0.13.1** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
+This page is for testing Character Builder **0.13.2** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
 
 ## How to test safely
 
@@ -21,7 +21,7 @@ This page is for testing Character Builder **0.13.1** with **Foundry VTT 14.371*
 ## Limitations of this RC
 
 - **No full Foundry runtime test was available for this build.** Local Node.js isolated tests validate the registered spellcasting contract, the actual Xamã class fixture, creation choices and level-up context. They do not validate Phantyr's casting hooks, all Activities or the native AdvancementManager in a live world.
-- The exact cadence for changing prepared spells is **not defined by the basic native spellcasting progression metadata**. This RC supports preparation selection during creation and Level Up plus numeric preparation limits. It does **not** newly claim to support Xamã preparation changes through Character Keeper Long Rest. Native rules/GM handling remain authoritative until a compatible cadence contract is identified.
+- The cadence for changing prepared spells is **not defined by the native spellcasting progression metadata**. Character Builder treats a class with its own registered progression and a prepared list as one that prepares again after a Long Rest, in Character Keeper.
 - **Ancestralidade Compartilhada** and **Arquiconjurador** are configured by Character Builder only on its own drafts, using the trait list and data of the installed Phantyr files. A feat added by hand outside Character Builder still opens Phantyr's window. If those files change shape, Character Builder blocks the step with a message instead of guessing.
 - Phantyr's **Legado ancestral** higher-circle access, special casting restrictions, multiclass interactions and ritual casting are not certified by this build. Validate those independently; preserve native source grants and Activities.
 

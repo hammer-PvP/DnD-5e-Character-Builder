@@ -195,7 +195,11 @@
                     </div>
                     <div class="cb-settings-toggle">
                       <label><input type="checkbox" name="enableGrantEpicBoons" {{checked settings.enableGrantEpicBoons}}> Enable Grant Epic Boons</label>
-                      <p class="hint">Allow the GM to grant pending Epic Boon choices to eligible level 20 Player Characters. Requires Enable Epic Boons.</p>
+                      <p class="hint">Allow the GM to grant pending Epic Boon choices to Player Characters. Requires Enable Epic Boons.</p>
+                    </div>
+                    <div class="cb-settings-toggle">
+                      <label><input type="checkbox" name="epicBoonsOnlyForEligible" {{checked settings.epicBoonsOnlyForEligible}}> Only for Eligible Characters</label>
+                      <p class="hint">Grant Epic Boons only to level 20 characters. Turn it off to reward an epic deed at any level. Only the level is waived: the other prerequisites and the repeat protection stay.</p>
                     </div>
                   </div>
                   <p class="hint">Native D&amp;D5e choice lists remain untouched. Character Builder validates the returned choice before it is applied.</p>

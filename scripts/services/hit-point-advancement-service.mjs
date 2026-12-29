@@ -154,7 +154,10 @@ export class HitPointAdvancementService {
       hpMethod: result?.method ?? "roll",
       hpResult: foundry.utils.deepClone(result)
     };
-    await LevelUpDraftManager.setState(draft, patch);
+    // The screen calls this on every draw: write only what differs.
+    if (Object.entries(patch).some(([key, value]) => JSON.stringify(value ?? null) !== JSON.stringify(state[key] ?? null))) {
+      await LevelUpDraftManager.setState(draft, patch);
+    }
     return lock;
   }
 

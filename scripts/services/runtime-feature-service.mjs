@@ -371,7 +371,7 @@ export class RuntimeFeatureService {
     if (RestDecisionAssistanceService.isRecoveryAction(actionId)) {
       return RestDecisionAssistanceService.applyPreparedRecovery(actor, actionId, payload, transactionId, session);
     }
-    if (actionId === "sorcerous-restoration") {
+    if (RestDecisionAssistanceService.isPostRestAction(actionId)) {
       return RestDecisionAssistanceService.applyPostRestNative(actor, actionId, transactionId);
     }
     if (LongRestSpellPreparationService.isActionId(actionId)) {

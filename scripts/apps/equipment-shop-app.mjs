@@ -1,6 +1,8 @@
 import { MODULE_ID } from "../constants.mjs";
 import { ShopService } from "../services/shop-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
+import { ScreenHold } from "../utils/screen-hold.mjs";
+import { connected, OFFLINE } from "../utils/pending-state.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -18,7 +20,13 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.cartScroll = 0;
     this.localCart = null;
     this.checkoutBusy = false;
-    this.cartBusy = false;
+    this.cartQueue = Promise.resolve();
+    this.hold = new ScreenHold(this);
+  }
+
+  /** The list and its buttons stay under the mouse while the player clicks. */
+  render(options = {}) {
+    return this.hold.draw(() => super.render(options));
   }
 
   static DEFAULT_OPTIONS = {
@@ -60,6 +68,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
       message: "Complete or close this window to return to the previous Character Builder screen."
     });
     const root = this.element;
+    this.hold.bind(root);
     root.querySelector('[name="shopSearch"]')?.addEventListener("input", event => {
       this.searchQuery = event.currentTarget.value;
       this.#applyFilters({ resetScroll: true });
@@ -121,39 +130,44 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     return super._onClose(options);
   }
 
-  async #changeQuantity(event) {
+  /** Every click counts: they are done one after the other, and the cart is saved with the equipment. */
+  #changeQuantity(event) {
     event.preventDefault();
-    if (this.checkoutBusy || this.cartBusy) return;
+    if (this.checkoutBusy) return;
     // The event target is only valid during synchronous event dispatch.
     const { action, uuid } = event.currentTarget.dataset;
-    this.cartBusy = true;
+    this.hold.choice("Shopping cart");
+    this.cartQueue = this.cartQueue.then(() => this.#applyQuantity(action, uuid));
+  }
+
+  async #applyQuantity(action, uuid) {
     try {
       const allowed = await this.parentApp?.requestCreationStageEdit?.("equipment", {
         choiceLabel: "Shop purchases"
       });
       if (allowed === false) return;
-      this.#rememberScroll();
       const delta = action === "shop-remove"
         ? -(this.localCart.find(row => row.uuid === uuid)?.quantity ?? 0)
         : action === "shop-decrease" ? -1 : 1;
       this.localCart = await ShopService.changePendingQuantity(this.draft, this.registry, this.localCart, uuid, delta);
-      await this.render({ force: true });
     } catch (error) {
       ui.notifications.warn(error.message);
-      this.render({ force: true });
-    } finally {
-      this.cartBusy = false;
     }
+    this.#rememberScroll();
+    this.render({ force: true });
   }
 
   async #checkout(event) {
     event.preventDefault();
-    if (this.checkoutBusy || this.cartBusy) return;
+    if (this.checkoutBusy) return;
+    if (!connected()) return ui.notifications.warn(OFFLINE);
     this.checkoutBusy = true;
     this.#rememberScroll();
     try {
+      await this.cartQueue;
       const result = await ShopService.checkout(this.draft, this.registry, this.localCart ?? []);
       ui.notifications.info(`Shop Checkout completed. ${ShopService.formatCp(result.remainingCp)} remains.`);
+      this.hold.end();
       await super.close();
       this.parentApp?.render({ force: true });
     } catch (error) {
@@ -164,7 +178,14 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     }
   }
 
+  async _renderHTML(context, options) {
+    const parts = await super._renderHTML(context, options);
+    await this.hold.ready();
+    return parts;
+  }
+
   async close(options = {}) {
+    this.hold.end();
     const result = await super.close(options);
     this.parentApp?.render?.({ force: true });
     return result;

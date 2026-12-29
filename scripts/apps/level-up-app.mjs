@@ -12,7 +12,9 @@ import { LevelUpChoiceReader, assertAnswered, storeAnswer } from "../services/le
 import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { abilityRows, invocationAsks, pendingView, progressionView } from "../utils/level-up-choice-view.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
-import { StepProgress } from "../utils/step-progress.mjs";
+import { needsReload, StepProgress } from "../utils/step-progress.mjs";
+import { ScreenHold } from "../utils/screen-hold.mjs";
+import { connected, OFFLINE, workMark } from "../utils/pending-state.mjs";
 import { captureForm, formSource, restoreForm, swapReason } from "../utils/level-up-form.mjs";
 import { isSpellQuestion, LevelUpStageService } from "../services/level-up-stage-service.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
@@ -48,6 +50,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.registry = new SourceRegistry();
     this.busy = false;
     this.progress = new StepProgress(this);
+    this.hold = new ScreenHold(this);
+    this.recovered = false;
     this.commitDialog = null;
     this.commitInProgress = false;
     this.commitTransactionToken = null;
@@ -88,6 +92,8 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const eligibility = LevelUpService.eligibility(this.actor);
     if (!eligibility.ready) throw new Error(eligibility.reason || "Level Up is not available for this Actor.");
     this.draft ??= await LevelUpDraftManager.getOrCreate(this.actor);
+    if (!this.recovered) await LevelUpAdvancementService.recover(this.draft);
+    this.recovered = true;
     await HitPointAdvancementService.hydrateLockedRoll(this.actor, this.draft);
     await this.registry.load();
 
@@ -219,6 +225,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (state.step !== "advancements" || state.nativeComplete) return {};
     try {
       const reading = await this.choiceReader.progression(this.draft, this.registry, state, this.#identity(state));
+      CreationPlanService.place(state, reading?.questions ?? []);
       return { progression: reading ? await progressionView(reading, this.registry, this.optionPreviews, Number(state.targetClassLevel)) : null };
     } catch (error) {
       console.error(`${MODULE_ID} | The choices of this level could not be read.`, error);
@@ -244,7 +251,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async #pendingQuestions(state, rules) {
     const own = await this.choiceReader.features(this.draft, this.registry, state);
     const invocations = await this.choiceReader.invocations(this.draft, this.registry, state, this.#invocationPicks(rules));
-    return [...own?.questions ?? [], ...invocations];
+    return CreationPlanService.place(state, [...own?.questions ?? [], ...invocations]);
   }
 
   /** Class Features and Spells: which of them this level has, and what each one shows. */
@@ -316,15 +323,16 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  /** One dropdown, checkbox or card changed. The answer is saved, and the questions are read again. */
-  async #storeChoice(control) {
+  /** One dropdown, checkbox or card changed. The screen follows at once, and Continue saves the answers together. */
+  #storeChoice(control) {
     if (this.busy) return this.render({ force: true });
     const { choiceKey: key, index } = control.dataset;
-    const controls = [...this.element.querySelectorAll("[data-choice-key]")].filter(row => row.dataset.choiceKey === key);
-    const selected = controls.filter(row => !["checkbox", "radio"].includes(row.type) || row.checked).map(row => row.value).filter(Boolean);
+    const lists = [...this.element.querySelectorAll("[data-choice-key]")]
+      .filter(row => row.dataset.choiceKey === key && (!["checkbox", "radio"].includes(row.type) || row.checked)).map(row => row.value);
+    this.hold.choice(control.getAttribute("aria-label") || "Choice");
     this.pendingFocus = control.matches("select") ? { key, index } : null;
     this.#rememberForm();
-    await storeAnswer(this.draft, key, selected);
+    storeAnswer(this.draft, key, lists);
     this.render({ force: true });
   }
 
@@ -334,14 +342,22 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return reading?.questions.find(question => question.key === key) ?? null;
   }
 
+  /** Clicks on cards and points are done one after the other: each counts from what the previous one left. */
+  #inTurn(change) {
+    const turn = Promise.resolve(this.turn).then(change);
+    this.turn = turn.catch(() => null);
+    return turn;
+  }
+
   /** A card shows its text. It is also chosen, unless something blocks it. */
   async #pickOption(key, value) {
     const question = await this.#currentQuestion(key);
     const option = question?.options.find(row => row.value === value);
     if (!option) return;
+    this.hold.choice(question.title);
     if (this.optionPreviews.get(key) !== value) this.paneScroll?.delete("advancements|.cb-level-browser-detail");
     this.optionPreviews.set(key, value);
-    if (!option.reason && !question.selected.includes(value)) await storeAnswer(this.draft, key, [value]);
+    if (!option.reason && !question.selected.includes(value)) storeAnswer(this.draft, key, [value]);
     this.render({ force: true });
   }
 
@@ -349,15 +365,17 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const question = await this.#currentQuestion(key);
     const row = question && abilityRows(question).find(entry => entry.key === ability);
     if (!row || !(delta > 0 ? row.canAdd : row.canRemove)) return;
+    this.hold.choice("Ability Score");
     const selected = [...question.selected];
     if (delta > 0) selected.push(ability);
     else selected.splice(selected.lastIndexOf(ability), 1);
-    await storeAnswer(this.draft, key, selected);
+    storeAnswer(this.draft, key, selected, { repeat: true });
     this.render({ force: true });
   }
 
   _onRender() {
     const root = this.element;
+    this.hold.bind(root);
     bindIconPickers(root);
     const list = root.querySelector(".cb-multiclass-list");
     if (list) {
@@ -447,10 +465,26 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.element?.querySelector("[data-spell-selection-root]")) this.choiceForm = captureForm(this.element);
   }
 
-  /** Remember what is marked, on the draft too, before the screen changes. */
-  async #saveForm() {
+  /** Remember what is marked before the screen changes. The next write takes it to the draft. */
+  #saveForm() {
     this.#rememberForm();
-    await LevelUpDraftManager.setState(this.draft, { choiceForm: [...this.choiceForm ?? []] });
+    LevelUpDraftManager.stageState(this.draft, { choiceForm: [...this.choiceForm ?? []] });
+  }
+
+  /**
+   * Behind the notice, one screen goes to the draft. The first write sends every choice of the screen together, and
+   * marks the work as unfinished: after a lost connection, `LevelUpAdvancementService.recover` undoes what was half done.
+   */
+  #save(label, work) {
+    return this.progress.run(label, async () => {
+      await this.turn;
+      await LevelUpDraftManager.setState(this.draft, { working: workMark("level") });
+      try {
+        return await work();
+      } finally {
+        if (LevelUpDraftManager.getState(this.draft).working) await LevelUpDraftManager.setState(this.draft, { working: null });
+      }
+    });
   }
 
   #filterSpellOptions(event) {
@@ -508,18 +542,20 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           await this.progress.run("Restarting Class Selection", () => this.#restartClassSelection());
           break;
         case "run-native":
-          await this.progress.run("Saving Class Progression", () => this.#runNativeAdvancements());
+          await this.#save("Saving Class Progression", () => this.#runNativeAdvancements());
           break;
         case "pick-option":
-          await this.#pickOption(target.dataset.key, target.dataset.value);
+          await this.#inTurn(() => this.#pickOption(target.dataset.key, target.dataset.value));
           break;
         case "ability-point":
-          await this.#abilityPoint(target.dataset.key, target.dataset.ability, Number(target.dataset.delta));
+          await this.#inTurn(() => this.#abilityPoint(target.dataset.key, target.dataset.ability, Number(target.dataset.delta)));
           break;
         case "save-features":
-          await this.progress.run("Saving Class Features", () => this.#saveFeatures());
+          this.#saveForm();
+          await this.#save("Saving Class Features", () => this.#saveFeatures());
           break;
         case "go-step":
+          this.#saveForm();
           await this.progress.run("Going back", () => this.#goStep(target.dataset.step));
           break;
         case "open-subclass-source": {
@@ -533,14 +569,18 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
           break;
         }
         case "save-additional":
-          if (!this.#askAboutOpenPlaces()) await this.progress.run("Saving Spells", () => this.#saveSpells());
+          if (this.#askAboutOpenPlaces()) break;
+          this.#saveForm();
+          await this.#save("Saving Spells", () => this.#saveSpells());
           break;
         case "keep-choosing":
           this.#hideOpenPlaces();
           this.element.querySelector("[data-open-places-allowed]:not(.complete)")?.scrollIntoView({ block: "start" });
           break;
         case "continue-open-places":
-          if (!this.element.querySelector('[data-action="save-additional"]')?.disabled) await this.progress.run("Saving Spells", () => this.#saveSpells());
+          if (this.element.querySelector('[data-action="save-additional"]')?.disabled) break;
+          this.#saveForm();
+          await this.#save("Saving Spells", () => this.#saveSpells());
           break;
         case "commit":
           await this.#commit();
@@ -630,6 +670,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
       choiceAnswers: [],
+      choicePlaces: [],
       choiceForm: [],
       menu: null,
       screen: null,
@@ -678,6 +719,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       hpMethod: state.restartClassSelection ? null : (lockedResult ? "roll" : null),
       hpResult: state.restartClassSelection ? null : lockedResult,
       choiceAnswers: [],
+      choicePlaces: [],
       choiceForm: [],
       menu: null,
       screen: null,
@@ -694,7 +736,9 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.choiceForm = null;
   }
 
+  /** Written at once, not on Continue: leaving the game must not give another roll. */
   async #resolveHitPoints(method) {
+    if (!connected()) return ui.notifications.warn(OFFLINE);
     this.busy = true;
     this.render({ force: true });
     await HitPointAdvancementService.resolve(this.draft, this.registry, method);
@@ -744,7 +788,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #saveFeatures() {
-    await this.#saveForm();
     this.busy = true;
     await this.#assertAnswered(false);
     const later = await this.choiceReader.later(this.draft, this.registry, LevelUpDraftManager.getState(this.draft));
@@ -760,7 +803,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #saveSpells() {
-    await this.#saveForm();
     this.busy = true;
     await this.#assertAnswered(true);
     await this.#applyRules("spells");
@@ -788,7 +830,6 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await LevelUpDraftManager.setState(this.draft, { step });
       return;
     }
-    await this.#saveForm();
     this.busy = true;
     this.progress.step(30, "Restoring the draft");
     await LevelUpAdvancementService.reopen(this.draft, step === "advancements" ? "progression" : step);
@@ -929,6 +970,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.commitTransactionToken = null;
       this.commitDialog = null;
       this.#releaseCommitDialog();
+      this.hold.end();
       await super.close();
       try {
         const sheet = this.actor.sheet;
@@ -1060,7 +1102,14 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** While a screen changes, the window draws once, when the next screen is ready. */
   render(options = {}) {
-    return this.progress.holdsRender ? Promise.resolve(this) : super.render(options);
+    if (this.progress.holdsRender || needsReload()) return Promise.resolve(this);
+    return this.hold.draw(() => super.render(options), { now: this.progress.active || this.busy || Boolean(this.commitDialog) });
+  }
+
+  async _renderHTML(context, options) {
+    const parts = await super._renderHTML(context, options);
+    await this.hold.ready();
+    return parts;
   }
 
   async close(options = {}) {
@@ -1070,7 +1119,32 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return this;
     }
     this.#releaseCommitDialog();
+    await this.#keepChoices();
+    this.hold.end();
     return super.close(options);
+  }
+
+  /** Closing the window keeps what is marked. Without a connection, the draft stays at its last confirmed point. */
+  async #keepChoices() {
+    if (!this.draft || this.progress.active || !connected() || !game.actors.get(this.draft.id)) return;
+    this.#rememberForm();
+    const { choiceForm, step } = LevelUpDraftManager.getState(this.draft);
+    const form = [...this.choiceForm ?? []];
+    if (step === "choices" && JSON.stringify(form) !== JSON.stringify(choiceForm ?? [])) LevelUpDraftManager.stageState(this.draft, { choiceForm: form });
+    if (!LevelUpDraftManager.hasPendingState(this.draft)) return;
+    try {
+      await LevelUpDraftManager.setState(this.draft, {});
+    } catch (error) {
+      console.error(`${MODULE_ID} | The open choices could not be saved.`, error);
+      ui.notifications.warn("The choices of this screen could not be saved. The Level Up stays at its last confirmed point.");
+    }
+  }
+
+  /** The connection dropped in the middle of a save. */
+  async connectionLost() {
+    this.#releaseCommitDialog();
+    this.hold.end();
+    await super.close();
   }
 
   #reviewContext(state) {
@@ -1883,6 +1957,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (active === "spells" && !complete.features && !this.returnedToFeatures) {
       // A choice of Class Features stopped being valid, or a new one opened: show it.
       this.returnedToFeatures = true;
+      this.#saveForm();
       this.#goStep("features").catch(error => ui.notifications.error(error.message));
       return;
     }

@@ -19,6 +19,7 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { RulesCompatibilityService } from "./rules-compatibility-service.mjs";
 import { normalizedAdvancementName, repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
+import { interrupted, workMark } from "../utils/pending-state.mjs";
 
 /** Decisions of CB itself, stored with the answers. */
 export const DECISIONS = Object.freeze({ hero: "decision/identity", hunter: "decision/ranger-6", legacy: "decision/ebon-blade" });
@@ -250,10 +251,34 @@ export class LevelUpAdvancementService {
     await LevelUpDraftManager.setState(draft, { spellsRecorded: true });
   }
 
+  /**
+   * A save that the connection or a reload interrupted left its mark. Every record that the save made has the same
+   * mark, and the oldest one is the draft before it: the draft goes back there, with the answers of the player.
+   */
+  static async recover(draft) {
+    const { working, choiceAnswers, choicePlaces, choiceForm, menu, hpMethod, hpResult } = LevelUpDraftManager.getState(draft);
+    if (!interrupted(working)) return false;
+    const record = working.record ? CreationPlanService.record(draft, working.record)
+      : [BASE, FEATURES, SPELLS].map(name => CreationPlanService.record(draft, name)).find(row => row?.state?.working?.id === working.id);
+    if (record) {
+      await this.#replace(draft, record);
+      await this.#replaceState(draft, { ...record.state, choiceAnswers: choiceAnswers ?? [], choicePlaces: choicePlaces ?? [],
+        choiceForm: choiceForm ?? [], hpMethod, hpResult,
+        ...(working.record && working.stage !== "progression" ? { screen: working.stage, menu, spellsRecorded: false } : {}) });
+    } else await LevelUpDraftManager.setState(draft, { working: null });
+    ui.notifications.info("The last save was interrupted. This Level Up is back at the last confirmed point: confirm the open screen again.");
+    return true;
+  }
+
+  static async #replaceState(draft, state) {
+    await draft.update({ [`flags.${MODULE_ID}.levelUpState`]: foundry.data.operators.ForcedReplacement.create({ ...state, working: null }) });
+    LevelUpDraftManager.dropPendingState(draft);
+  }
+
   /** Back to Class Progression, Class Features or Spells. The answers, what was marked and the Hit Die stay. */
   static async reopen(draft, stage) {
     const state = LevelUpDraftManager.getState(draft);
-    const { choiceAnswers, choiceForm, menu, hpMethod, hpResult } = state;
+    const { choiceAnswers, choicePlaces, choiceForm, menu, hpMethod, hpResult } = state;
     // Nothing of the later screen is on the draft yet.
     if (stage !== "progression" && state.step === "choices" && !state.spellsRecorded && (stage === "spells" || !state.featuresApplied)) {
       await LevelUpDraftManager.setState(draft, { screen: stage });
@@ -262,15 +287,17 @@ export class LevelUpAdvancementService {
     const name = stage === "progression" ? BASE : stage === "features" && state.featuresApplied ? FEATURES : SPELLS;
     const record = CreationPlanService.record(draft, name);
     if (!record) throw new Error("There is nothing to go back to. Use Restart Class Selection instead.");
+    await LevelUpDraftManager.setState(draft, { working: workMark(stage, { record: name }) });
     const before = this.#snapshot(draft);
     try {
       await this.#replace(draft, record);
-      await draft.update({ [`flags.${MODULE_ID}.levelUpState`]: foundry.data.operators.ForcedReplacement.create({
-        ...record.state, choiceAnswers: choiceAnswers ?? [], choiceForm: choiceForm ?? [], hpMethod, hpResult,
+      await this.#replaceState(draft, {
+        ...record.state, choiceAnswers: choiceAnswers ?? [], choicePlaces: choicePlaces ?? [], choiceForm: choiceForm ?? [], hpMethod, hpResult,
         ...(stage === "progression" ? {} : { screen: stage, menu, spellsRecorded: false })
-      }) });
+      });
     } catch (error) {
       await this.#restore(draft, before);
+      await LevelUpDraftManager.setState(draft, { working: null });
       throw error;
     }
   }

@@ -1,10 +1,13 @@
 import { MODULE_ID, DRAFT_FOLDER_NAME } from "../constants.mjs";
 import { ActorCommitService } from "./actor-commit-service.mjs";
 import { TemporaryActorService } from "./temporary-actor-service.mjs";
+import { PendingState } from "../utils/pending-state.mjs";
 
 export class DraftManager {
   static #pendingByActor = new Map();
-  static #abilityArrayPendingByDraft = new Map();
+  // Array Ability assignments are complete values: a key that a new value leaves out would bring back the previous
+  // owner of a slot after a move, or after choosing the real “— Select —” option.
+  static #state = new PendingState("buildState", ["abilityArraySlots", "abilitySlotAssignments", "baseAbilities"]);
 
   static getOrCreate(actor) {
     const key = actor?.uuid ?? actor?.id;
@@ -87,6 +90,7 @@ export class DraftManager {
         selectedClassUuid: null,
         selectedClassIdentity: "standard",
         choiceAnswers: [],
+        choicePlaces: [],
         sourceFeatAnswers: [],
         appliedOrigin: null,
         appliedClass: null,
@@ -132,59 +136,22 @@ export class DraftManager {
     return ActorCommitService.commit(actor, draft, options);
   }
 
+  /** The Build State as the screen shows it: what is on the server, and the choices that still wait for Continue. */
   static getBuildState(draft) {
-    return foundry.utils.deepClone(draft.getFlag(MODULE_ID, "buildState") ?? {});
+    return this.#state.read(draft);
   }
 
-  static async setBuildState(draft, changes) {
-    const current = this.getBuildState(draft);
-    const next = foundry.utils.mergeObject(current, changes, {
-      inplace: false,
-      insertKeys: true,
-      insertValues: true,
-      overwrite: true
-    });
-
-    // Most Build Plan branches are intentionally merged so unrelated stage
-    // state survives a focused update. A few branches represent complete,
-    // authoritative snapshots and must never retain keys omitted by the new
-    // value. Array Ability assignments are one such branch: retaining a
-    // removed Ability resurrects the previous slot owner after a move or after
-    // choosing the real “— Select —” option.
-    const replaceKeys = new Set(["abilityArraySlots", "abilitySlotAssignments", "baseAbilities"]);
-    for (const [key, value] of Object.entries(changes ?? {})) {
-      const plainObject = value && value.constructor === Object;
-      if (replaceKeys.has(key) || (plainObject && Object.keys(value).length === 0)) {
-        next[key] = foundry.utils.deepClone(value);
-      }
-    }
-    await draft.setFlag(MODULE_ID, "buildState", next);
-    return next;
+  /** Keep a choice of the current stage. The next `setBuildState` writes it together with everything else. */
+  static stageBuildState(draft, changes) {
+    return this.#state.stage(draft, changes);
   }
 
-  /**
-   * Serialize Array Ability mutations per Draft. The mutator always receives
-   * the latest persisted Build State after every earlier select operation has
-   * completed, so an old render cannot write a stale snapshot over a newer
-   * selection.
-   */
-  static mutateAbilityArrayState(draft, mutator) {
-    const key = draft?.uuid ?? draft?.id;
-    if (!key) return Promise.reject(new Error("A Draft is required to update Ability Array slots."));
-    if (typeof mutator !== "function") return Promise.reject(new TypeError("Ability Array mutator must be a function."));
+  static hasPendingState(draft) {
+    return this.#state.pending(draft);
+  }
 
-    const previous = this.#abilityArrayPendingByDraft.get(key) ?? Promise.resolve();
-    const operation = previous.catch(() => undefined).then(async () => {
-      const current = this.getBuildState(draft);
-      const changes = await mutator(foundry.utils.deepClone(current));
-      if (!changes) return current;
-      return this.setBuildState(draft, changes);
-    }).finally(() => {
-      if (this.#abilityArrayPendingByDraft.get(key) === operation) this.#abilityArrayPendingByDraft.delete(key);
-    });
-
-    this.#abilityArrayPendingByDraft.set(key, operation);
-    return operation;
+  static setBuildState(draft, changes) {
+    return this.#state.write(draft, changes);
   }
 
   static #linkedDraft(actor) {

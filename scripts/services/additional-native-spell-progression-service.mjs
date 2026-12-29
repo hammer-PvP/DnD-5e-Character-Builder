@@ -106,6 +106,8 @@ export class AdditionalNativeSpellProgressionService {
     const resource = this.#soleResource(actor, casters);
     const slots = method => Boolean(globalThis.CONFIG?.DND5E?.spellcasting?.[method]?.slots);
     const hasSlots = casters.some(item => slots(this.spellMethod(item.system.spellcasting.progression)));
+    const resources = new Set(casters.map(item => this.registration(item.system.spellcasting.progression))
+      .filter(row => row?.method.slots === false).map(row => row.methodKey));
     for (const row of itemData) {
       if (row.type !== "spell" || !(Number(row.system?.level) > 0)) continue;
       const flags = row.flags?.[MODULE_ID] ?? {};
@@ -113,15 +115,36 @@ export class AdditionalNativeSpellProgressionService {
         // A slot class came later. The spell returns to what its source gave.
         row.system.method = flags.slotMethod;
         flags.slotMethod = null;
+        this.#slotScaling(row, true);
         continue;
       }
+      if (resources.has(row.system.method)) this.#slotScaling(row, false);
       const item = actor.items.get(row._id);
       if (!resource?.levels.has(Number(row.system.level)) || !slots(row.system.method) || !item
         || isCastCopy(item) || !independentSource(item, actor)) continue;
       row.flags ??= {};
       row.flags[MODULE_ID] = { ...flags, slotMethod: row.system.method };
       row.system.method = resource.methodKey;
+      this.#slotScaling(row, false);
     }
+  }
+
+  /**
+   * LIMITATION (D&D5e 6.1): an activity with "Allow Scaling" asks for a spell slot, also when the method
+   * of the spell has none, and then nothing can cast it. Some books turn it on for a few spells. The
+   * module of the resource scales the damage by itself. `scalingOff` keeps what this changed.
+   */
+  static #slotScaling(row, allowed) {
+    const activities = row.system.activities ?? {};
+    const own = row.flags?.[MODULE_ID]?.scalingOff ?? [];
+    const ids = allowed ? own.filter(id => activities[id]) : Object.keys(activities).filter(id => activities[id].consumption?.scaling?.allowed);
+    if (!ids.length) return;
+    for (const id of ids) {
+      activities[id].consumption ??= {};
+      activities[id].consumption.scaling = { ...activities[id].consumption.scaling, allowed };
+    }
+    row.flags ??= {};
+    row.flags[MODULE_ID] = { ...row.flags[MODULE_ID], scalingOff: allowed ? [] : [...new Set([...own, ...ids])] };
   }
 
   static maximumSpellLevel(progression, classLevel, actor = null) {

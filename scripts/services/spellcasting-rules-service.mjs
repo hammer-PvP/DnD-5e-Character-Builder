@@ -44,7 +44,10 @@ export class SpellcastingRulesService {
     if (chosen && !this.#native(cls)) return { ...chosen, source: "gm" };
     const text = this.#text(cls);
     const cadence = SPELLBOOK.test(text) ? null : Object.keys(SENTENCES).find(key => SENTENCES[key].test(text));
-    if (cadence && !this.#native(cls)) return { ...this.#rule(cadence), source: "book" };
+    // A class with its own progression and a prepared list receives the whole list, like a Cleric. Its book may
+    // be in another language, so without a sentence that says otherwise it also changes them like a Cleric.
+    if (this.#native(cls)) return { cadence: cadence === longRestReplaceOne ? cadence : longRest, access: "fullList", source: "registered" };
+    if (cadence) return { ...this.#rule(cadence), source: "book" };
     if (SPELL_PREPARATION_CADENCE_BY_CLASS[identifier]) {
       return { ...this.#rule(SPELL_PREPARATION_CADENCE_BY_CLASS[identifier]), source: "table" };
     }

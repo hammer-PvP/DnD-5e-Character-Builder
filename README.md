@@ -1,4 +1,4 @@
-# Character Builder 0.13.1
+# Character Builder 0.13.2
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 
@@ -69,7 +69,8 @@ libWrapper coordinates the module's required D&D5e method wrapper with other pac
 ### Guide your players
 
 - The menu on the left shows the steps, and one button, **Continue to**, opens the next one. A finished step can be opened again.
-- Closing the window keeps the draft. The player continues from the same place later.
+- Choices appear at once and **Continue** saves them. Closing the window saves what is marked and keeps the draft, and the player continues from the same place later.
+- If the connection drops, the step returns to the last confirmed point. Rolled results stay.
 - An option that the character cannot take stays visible with the reason, such as a missing prerequisite.
 - A rolled Hit Die is locked, even when the player restarts the Level Up. Only the GM can reset it.
 - When a book does not appear, check the content sources, the player's access to the pack and the progression model.
@@ -95,7 +96,7 @@ The module distinguishes:
 
 - **Feat:** every feat except the generic two-point Ability Score Improvement option, including feats that grant +1 to an Ability Score;
 - **ASI +2:** only the generic Ability Score Improvement option that grants two points;
-- **Epic Boon:** its own configured and level-gated category.
+- **Epic Boon:** its own configured category. The GM can waive the level for a gift, with **Only for Eligible Characters**.
 
 Character Builder checks the completed choice on the draft against the GM’s feat settings. Its source priority applies to supported advancement pickers. Independently opened Compendium Browsers keep their normal behavior.
 
@@ -266,7 +267,9 @@ The separate **Short Rest Homebrew Cooldown** setting uses Foundry server time a
 
 ### Epic Boon Gifts
 
-When enabled, Game Masters can grant pending Epic Boons to eligible level-20 Player Characters through the same progression tools used for Level Ups.
+When enabled, Game Masters can grant pending Epic Boons to Player Characters through the same progression tools used for Level Ups.
+
+**Only for Eligible Characters** is on by default and keeps the grant for level 20. Turn it off to reward an epic deed at any level: the Tool shows the level of each character and warns before the grant. Only the level is waived. The other prerequisites of the boon and the protection against taking it twice still apply, and the Epic Boon of level 19 still comes with the Level Up. A character with an open Level Up finishes it first.
 
 Pending gifts can be revoked before redemption. Applied boons remain on the Actor even if future grants are disabled.
 
@@ -347,6 +350,8 @@ Every list shows the icon of each option, and the reason when an option is block
 **Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
+
+With **Manual** entry, type a score from 1 to 30 and press **Tab** or **Enter** to go to the next ability. A number outside the limits shows a warning and leaves the other scores as they are. The Background increase still stops at 20.
 
 With **Roll** selected, each button in **Rolled Sets** shows its label and all six results in one row. If the GM allows more sets than fit, scroll horizontally through that row. Select a set and use the usual six Ability dropdowns.
 
@@ -445,7 +450,7 @@ The player may perform a change or continue the rest without changing anything. 
 
 #### Long Rest Spell Preparation
 
-Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
+Character Keeper offers **Prepare <Class> Spells** at a Long Rest for the full-refresh classes **Cleric, Druid, and Wizard**. A class with its own casting resource and a prepared list, such as the Xamã, uses the same action, unless its text allows only one change. Paladin and Ranger use the separate **Replace <Class> Spell** one-for-one Long Rest action. While one of them has open places in its prepared list, the action is **Prepare <Class> Spells** instead: it fills those places and replaces at most one spell that is already prepared. The world setting **Manage Long Rest Spell Preparation with Character Keeper** is enabled by default. While enabled, players make those ordinary preparation changes through Character Keeper; direct sheet preparation also remains subject to the Player Sheet Integrity preparation-authority rule. GM and authorized Character Builder transactions remain unrestricted. The staged change is written to the Actor only after the native Long Rest actually completes. Cancelling D&D5e or Rest Recovery before completion leaves the live prepared list unchanged.
 
 Each class is isolated on a multiclass Actor. Cleric, Druid, Paladin, and Ranger review their own ordinary class spell Items; Wizard reviews only level 1+ Wizard spells actually present in that Wizard's spellbook. Cantrips are outside this interface. Always Prepared and other feature-granted spells are shown as locked context and do not count against the ordinary prepared-spell limit. Wizard Savant acquisitions remain ordinary spellbook spells and therefore remain valid preparation candidates.
 
@@ -466,6 +471,7 @@ For Short Rests, Character Keeper also surfaces optional decisions that are easy
 - **Arcane Recovery** and Circle of the Land **Natural Recovery** share one spell-slot selection interface. It reads the Actor's actual derived level 1–5 spell-slot maximums, enforces the feature's combined-level budget, and consumes the native Item/Activity use tracker rather than creating a Character Builder resource.
 - **Sorcerous Restoration** stages the player's intent and, only after the authoritative Short Rest succeeds, invokes the native **Restore Sorcery Points** Activity. D&D5e remains responsible for the formula and Font of Magic consumption.
 - Use **Magical Cunning** directly from the Warlock sheet when you want to perform the rite. The normal Short Rest restores Pact Magic through D&D5e.
+- **Features that end a Short Rest.** A feature with a native **End of Short Rest** activation that gives something back, such as *Recuperação Espiritual* when its module supplies one, is offered when it has a use available and something was spent. The player uses it or keeps it. The feature's own activity runs after the Short Rest succeeds. Phantyr 1.4.0 does not have this activation, so nothing is offered there.
 
 ### Wizard Spellbook Management
 

@@ -9,7 +9,11 @@ import { AdvancementCompletionGateService } from "./advancement-completion-gate-
 /**
  * GM-granted Epic Boon rewards. A grant only creates a pending permission.
  * The player chooses an official Epic Boon and D&D5e applies its native
- * Advancements directly to the live level-20 Actor.
+ * Advancements directly to the live Actor.
+ *
+ * D&D5e only lets a level 19 character take these feats, and the rules give
+ * extra ones at level 20. With "Only for Eligible Characters" off, the GM may
+ * grant one earlier. The grant records it, and only the level is waived.
  */
 export class EpicBoonService {
   static PENDING_FLAG = "pendingEpicBoonGift";
@@ -18,6 +22,10 @@ export class EpicBoonService {
 
   static settings() {
     return LevelUpService.settings();
+  }
+
+  static onlyForEligible(settings = this.settings()) {
+    return settings.epicBoonsOnlyForEligible !== false;
   }
 
   static pending(actor) {
@@ -36,7 +44,9 @@ export class EpicBoonService {
       return { eligible: false, reason: "Complete Character Creation first." };
     }
     const level = LevelUpService.actorLevel(actor);
-    if (level !== 20) return { eligible: false, reason: "Available only for level 20 characters." };
+    if (level < 20 && this.onlyForEligible(settings)) {
+      return { eligible: false, reason: "Available only for level 20 characters." };
+    }
     if (this.pending(actor)?.available) return { eligible: false, reason: "Epic Boon already pending." };
     return { eligible: true, reason: "Ready for an Epic Boon grant." };
   }
@@ -56,7 +66,8 @@ export class EpicBoonService {
       grantId,
       grantedAt: Date.now(),
       grantedBy: game.user.id,
-      characterLevel: 20,
+      characterLevel: LevelUpService.actorLevel(actor),
+      ...(LevelUpService.actorLevel(actor) < 20 ? { levelWaived: true } : {}),
       ...(metadata.batchId ? { batchId: metadata.batchId } : {}),
       ...(metadata.idempotencyToken ? { idempotencyToken: metadata.idempotencyToken } : {})
     };
@@ -78,7 +89,13 @@ export class EpicBoonService {
     if (!actor.isOwner) throw new Error("You do not own this Actor.");
     const pending = this.pending(actor);
     if (!pending?.available) throw new Error("This Actor has no pending Epic Boon.");
-    if (LevelUpService.actorLevel(actor) !== 20) throw new Error("Epic Boon gifts can be claimed only at character level 20.");
+    if (LevelUpService.actorLevel(actor) < 20 && !pending.levelWaived) {
+      throw new Error("Epic Boon gifts can be claimed only at character level 20.");
+    }
+    // The open Level Up works on a copy of these Items. A Boon added now would make its commit fail.
+    if (LevelUpService.eligibility(actor).hasDraft) {
+      throw new Error("Finish or reset the pending Level Up before you claim the Epic Boon.");
+    }
     if (this.#activeClaims.has(actor.id)) throw new Error("An Epic Boon choice is already open for this Actor.");
 
     this.#activeClaims.add(actor.id);
@@ -201,7 +218,9 @@ export class EpicBoonService {
       return `${candidate.name} is already owned and cannot be selected more than once.`;
     }
     const prerequisites = await candidate.system?.assertPrerequisites?.(actor, {
-      level: LevelUpService.actorLevel(actor)
+      level: this.pending(actor)?.levelWaived
+        ? Math.max(LevelUpService.actorLevel(actor), Number(candidate.system?.prerequisites?.level ?? 0))
+        : LevelUpService.actorLevel(actor)
     });
     if (Array.isArray(prerequisites) && prerequisites.length) return prerequisites.join(" ");
     return null;

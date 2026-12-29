@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
 
 const RECOVERY_ACTIONS = new Set(["arcane-recovery", "natural-recovery"]);
+const REST_ACTIVITY_PREFIX = "rest-activity-";
 const NATIVE_ACTIVITY_NAMES = Object.freeze({
   "sorcerous-restoration": "Restore Sorcery Points",
 
@@ -21,7 +22,13 @@ export class RestDecisionAssistanceService {
 
   static isManagedAction(actionId) {
     const id = String(actionId ?? "");
-    return RECOVERY_ACTIONS.has(id) || id === "sorcerous-restoration";
+    return RECOVERY_ACTIONS.has(id) || this.isPostRestAction(id);
+  }
+
+  /** The native activity of the feature does everything, right after the rest. */
+  static isPostRestAction(actionId) {
+    const id = String(actionId ?? "");
+    return id === "sorcerous-restoration" || id.startsWith(REST_ACTIVITY_PREFIX);
   }
 
   static async actions(actor, restType, session = null) {
@@ -82,6 +89,19 @@ export class RestDecisionAssistanceService {
       );
     }
 
+    // Any other feature whose native activity happens at the end of a Short Rest and gives something back.
+    for (const feature of actor.items) {
+      if (feature.type !== "feat" || this.isManagedAction(feature.system?.identifier)) continue;
+      for (const activity of this.#activities(feature)) {
+        const id = `${REST_ACTIVITY_PREFIX}${feature.id}-${activity.id}`;
+        if (!this.#recoversAtShortRest(activity)) continue;
+        if (!session?.operations?.[id] && !this.#restActivityReady(actor, feature, activity)) continue;
+        add(id, feature, "native-rest-feature",
+          "Give back what you spent, after the Short Rest, through the source-native D&D5e Activity. Leave it unconfirmed to keep the use.",
+          { nativeActivityName: activity.name || feature.name, postRestNative: true, order: 14 });
+      }
+    }
+
     // Magical Cunning is an independent action initiated from the sheet.
     return rows;
   }
@@ -133,6 +153,13 @@ export class RestDecisionAssistanceService {
       if (!feature) throw new Error("Sorcerous Restoration is no longer present on this Actor.");
       if (!this.#itemUseAvailable(feature)) throw new Error("Sorcerous Restoration has no use remaining.");
       if (!this.#fontOfMagicMissing(actor)) throw new Error("No expended Sorcery Points are available to restore.");
+      return true;
+    }
+
+    if (this.isPostRestAction(id)) {
+      const { feature, activity } = this.#restActivity(actor, id);
+      if (!activity) throw new Error("This feature is no longer present on this Actor.");
+      if (!this.#restActivityReady(actor, feature, activity)) throw new Error(`${feature.name} has no use remaining, or nothing to give back.`);
       return true;
     }
 
@@ -266,7 +293,7 @@ export class RestDecisionAssistanceService {
   }
 
   static async applyPostRestNative(actor, actionId, transactionId = null) {
-    if (actionId !== "sorcerous-restoration") throw new Error(`Unsupported post-rest native decision: ${actionId}`);
+    if (actionId !== "sorcerous-restoration") return this.#applyRestActivity(actor, actionId, transactionId);
     const feature = this.#feature(actor, actionId);
     if (!feature) throw new Error("Sorcerous Restoration is no longer present on this Actor.");
     if (!this.#fontOfMagicMissing(actor)) {
@@ -277,6 +304,60 @@ export class RestDecisionAssistanceService {
     }
     const result = await this.#invokeActivity(feature, NATIVE_ACTIVITY_NAMES[actionId]);
     return { changed: result !== false && result !== null, actionId, native: true, transactionId };
+  }
+
+  static async #applyRestActivity(actor, actionId, transactionId) {
+    const { feature, activity } = this.#restActivity(actor, actionId);
+    if (!activity?.use) throw new Error("The feature for this Short Rest is no longer present on this Actor.");
+    // The rest itself may have given everything back. The use is kept then.
+    if (!this.#restActivityReady(actor, feature, activity)) return { changed: false, actionId, skipped: "nothing-to-recover", transactionId };
+    const result = await activity.use({});
+    return { changed: Boolean(result), actionId, native: true, transactionId };
+  }
+
+  static #restActivity(actor, actionId) {
+    for (const feature of actor?.items ?? []) {
+      if (!String(actionId).startsWith(`${REST_ACTIVITY_PREFIX}${feature.id}-`)) continue;
+      return { feature, activity: this.#activities(feature).find(row => actionId === `${REST_ACTIVITY_PREFIX}${feature.id}-${row.id}`) ?? null };
+    }
+    return { feature: null, activity: null };
+  }
+
+  static #activities(feature) {
+    const activities = feature?.system?.activities;
+    return [...(activities?.values?.() ?? Object.values(activities ?? {}))];
+  }
+
+  /** A native "End of Short Rest" activity that gives uses back: D&D5e writes that as a negative consumption. */
+  static #recoversAtShortRest(activity) {
+    return activity?.activation?.type === "shortRest"
+      && this.#activityConsumptionTargets(activity).some(target => this.#restores(activity, target));
+  }
+
+  static #restores(activity, target) {
+    return target?.type === "itemUses" && this.#evaluateScalar(activity.item?.actor, target.value) < 0;
+  }
+
+  /** The activity has a use left, and something that it gives back was spent. */
+  static #restActivityReady(actor, feature, activity) {
+    const targets = this.#activityConsumptionTargets(activity);
+    const pays = target => {
+      const uses = target.type === "activityUses" ? activity.uses
+        : target.type === "itemUses" ? this.#usesItem(actor, feature, target)?.system?.uses : null;
+      const cost = this.#evaluateScalar(actor, target.value);
+      return !uses || cost <= 0 || this.#evaluateScalar(actor, uses.max) - Number(uses.spent ?? 0) >= cost;
+    };
+    return targets.every(pays) && targets.some(target => this.#restores(activity, target)
+      && Number(this.#usesItem(actor, feature, target)?.system?.uses?.spent ?? 0) > 0);
+  }
+
+  /** The Item of a consumption target: this feature, an Item id, or "type:identifier". */
+  static #usesItem(actor, feature, target) {
+    const key = String(target.target ?? "");
+    if (!key) return feature;
+    const [type, identifier] = key.split(":");
+    return actor.items.get(key) ?? actor.items.find(item => item.system?.identifier === (identifier ?? type)
+      && (!identifier || item.type === type)) ?? null;
   }
 
   static #recoveryEligible(actor, actionId, feature, session) {

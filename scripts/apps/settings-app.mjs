@@ -171,7 +171,9 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       });
     });
     root.querySelector('[name="rollMode"]')?.addEventListener("change", () => this.#refreshRollSettings());
-    root.querySelector('[name="enableEpicBoons"]')?.addEventListener("change", () => this.#refreshEpicBoonSettings());
+    for (const name of ["enableEpicBoons", "enableGrantEpicBoons"]) {
+      root.querySelector(`[name="${name}"]`)?.addEventListener("change", () => this.#refreshEpicBoonSettings());
+    }
     root.querySelector('[name="halfLongRestRecoveryOnShortRest"]')?.addEventListener("change", () => this.#refreshShortRestHomebrewSettings());
     root.querySelector('[data-action="browse-level-up-sound"]')?.addEventListener("click", event => this.#browseLevelUpSound(event));
     root.querySelector('[data-action="test-level-up-sound"]')?.addEventListener("click", event => this.#testLevelUpSound(event));
@@ -267,6 +269,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       enableEpicBoons: form.querySelector('[name="enableEpicBoons"]')?.checked ?? true,
       enableGrantEpicBoons: (form.querySelector('[name="enableEpicBoons"]')?.checked ?? true)
         && (form.querySelector('[name="enableGrantEpicBoons"]')?.checked ?? false),
+      epicBoonsOnlyForEligible: form.querySelector('[name="epicBoonsOnlyForEligible"]')?.checked ?? true,
       allowSpellScrollScribing: form.querySelector('[name="allowSpellScrollScribing"]')?.checked ?? true,
       chargeWizardScribingCosts: form.querySelector('[name="chargeWizardScribingCosts"]')?.checked ?? true,
       requireArcanaCheckForSpellScrollScribing: form.querySelector('[name="requireArcanaCheckForSpellScrollScribing"]')?.checked ?? true,
@@ -473,8 +476,12 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     const enabled = this.element?.querySelector?.('[name="enableEpicBoons"]')?.checked ?? true;
     const grant = this.element?.querySelector?.('[name="enableGrantEpicBoons"]');
     if (!grant) return;
-    grant.disabled = !enabled;
-    grant.closest("label")?.classList.toggle("disabled", !enabled);
+    const only = this.element.querySelector('[name="epicBoonsOnlyForEligible"]');
+    for (const [input, active] of [[grant, enabled], [only, enabled && grant.checked]]) {
+      if (!input) continue;
+      input.disabled = !active;
+      input.closest("label")?.classList.toggle("disabled", !active);
+    }
   }
 
   #refreshMulticlassRequirements() {
