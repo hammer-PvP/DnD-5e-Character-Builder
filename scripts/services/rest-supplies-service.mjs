@@ -151,7 +151,7 @@ export class RestSuppliesService {
       const {kind,capacity,activity,selectable,reason}=info;
       const selectedCount=counts.get(item.id)??0;
       const runtime=item.getFlag?.("dnd5e-item-creator","runtime")?.consumable ?? item.flags?.["dnd5e-item-creator"]?.runtime?.consumable;
-      const benefit=[activity?.type==="heal"?`Healing: ${activity.healing?.formula ?? t("CB.RestSupplies.NativeRoll")}`:"",...Array.from(item.effects??[]).map(e=>e.name),runtime?.config?.durationValue?`${runtime.config.durationValue} ${runtime.config.durationMode}`:""].filter(Boolean).join(" · ");
+      const benefit=[activity?.type==="heal"?t("CB.RestSupplies.HealingBenefit",{formula:activity.healing?.formula ?? t("CB.RestSupplies.NativeRoll")}):"",...Array.from(item.effects??[]).map(e=>e.name),runtime?.config?.durationValue?`${runtime.config.durationValue} ${runtime.config.durationMode}`:""].filter(Boolean).join(" · ");
       return [{id:item.id,name:item.name,img:item.img,quantity:item.system.quantity,capacity,...kind,unclassified:!kind.nutrition&&!kind.hydration,selectable,selected:selectedCount>0,selectedCount,reason,benefit}];
     }).sort((a,b)=>a.name.localeCompare(b.name));
   }

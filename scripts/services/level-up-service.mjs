@@ -179,7 +179,7 @@ export class LevelUpService {
       checks.push({
         identifier,
         qualified,
-        requirements: alternatives.map(group => group.map(ability => ability.toUpperCase()).join(" and ")).join(" or ")
+        requirements: alternatives.map(group => group.map(ability => ability.toUpperCase()).join(t("CB.Common.ListAnd"))).join(t("CB.Common.ListOr"))
       });
     }
     const failed = checks.filter(check => !check.qualified);

@@ -1144,7 +1144,7 @@ export class LevelUpRulesService {
       const prerequisiteQualified = meetsItemPrerequisites(prerequisiteIdentifiers, startingPrerequisites);
       let disabledReason = "";
       if (!levelQualified) disabledReason = t("CB.Common.RequiresWarlockLevel", { minimumLevel });
-      else if (!prerequisiteQualified) disabledReason = t("CB.Common.Requires", { prerequisiteLabels: prerequisiteLabels.join(" or ") });
+      else if (!prerequisiteQualified) disabledReason = t("CB.Common.Requires", { prerequisiteLabels: prerequisiteLabels.join(t("CB.Common.ListOr")) });
       else if (alreadyKnown) disabledReason = t("CB.Common.AlreadyKnown");
       return {
         uuid,
@@ -1160,14 +1160,14 @@ export class LevelUpRulesService {
         prerequisiteIdentifiers,
         prerequisiteIdentifiersString: prerequisiteIdentifiers.join("|"),
         prerequisiteLabels,
-        prerequisiteLabelsString: prerequisiteLabels.join(" or "),
+        prerequisiteLabelsString: prerequisiteLabels.join(t("CB.Common.ListOr")),
         alreadyKnown,
         levelQualified,
         prerequisiteQualified,
         disabled: Boolean(disabledReason),
         disabledReason,
         displayLabel: document.name,
-        detailMeta: (minimumLevel > 0 ? (prerequisiteLabels.length ? t("CB.LevelUpRules.WarlockLevelEldritchInvocationRequires", { minimumLevel, prerequisiteLabels: prerequisiteLabels.join(" or ") }) : t("CB.LevelUpRules.WarlockLevelEldritchInvocation", { minimumLevel })) : (prerequisiteLabels.length ? t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocationRequires", { prerequisiteLabels: prerequisiteLabels.join(" or ") }) : t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocation")))
+        detailMeta: (minimumLevel > 0 ? (prerequisiteLabels.length ? t("CB.LevelUpRules.WarlockLevelEldritchInvocationRequires", { minimumLevel, prerequisiteLabels: prerequisiteLabels.join(t("CB.Common.ListOr")) }) : t("CB.LevelUpRules.WarlockLevelEldritchInvocation", { minimumLevel })) : (prerequisiteLabels.length ? t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocationRequires", { prerequisiteLabels: prerequisiteLabels.join(t("CB.Common.ListOr")) }) : t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocation")))
       };
     }).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
 

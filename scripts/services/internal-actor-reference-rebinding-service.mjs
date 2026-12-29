@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RAW_UUID = /(?<![\w.])Actor\.([a-zA-Z0-9]{16})(?:\.Item\.([a-zA-Z0-9]{16}))?(?:\.(Activity|ActiveEffect)\.([a-zA-Z0-9]{16}))?(?![\w.])/g;
 const PATHS = new Set(["actor", "item", "activity", "effect"]);
@@ -132,6 +133,6 @@ export class InternalActorReferenceRebindingService {
   }
 
   static verify(actor,draftId) {
-    if (draftId && this.scan(actor,{draftId}).length) throw new Error("A character reference still points to the temporary draft.");
+    if (draftId && this.scan(actor,{draftId}).length) throw new Error(t("CB.InternalActorReference.StillPointsToTheDraft"));
   }
 }

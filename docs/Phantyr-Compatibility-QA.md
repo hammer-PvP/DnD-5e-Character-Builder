@@ -1,6 +1,6 @@
 # Phantyr Compatibility — GM QA Guide (Experimental)
 
-This page is for testing Character Builder **0.13.3** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
+This page is for testing Character Builder **0.14.0** with **Foundry VTT 14.371**, **D&D5e 6.1.2**, **Phantyr Mecânicas 1.4.0** and **Phantyr Cenário 1.4.0**. It does not change either Phantyr module. The official PHB and its spell source must also be installed/enabled.
 
 ## How to test safely
 

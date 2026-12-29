@@ -1286,7 +1286,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
     set("spell", card.dataset.spellName);
     set("level", card.dataset.levelLabel);
     set("source", card.dataset.sourceItemName);
-    set("rules-cost", `${card.dataset.rulesCostGp} GP`);
+    set("rules-cost", t("CB.Common.CoinGP", { amount: card.dataset.rulesCostGp }));
     set("effective-cost", card.dataset.costLabel);
     set("available", card.dataset.availableGpLabel);
     set("remaining", card.dataset.remainingGpLabel);

@@ -2161,8 +2161,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       confirm.dataset.action = saved ? "continue" : "save-spell-access";
       confirm.disabled = !allowed || !saved && !allComplete;
       confirm.querySelector("i").className = `fa-solid ${saved || allComplete ? "fa-circle-check" : "fa-circle-half-stroke"}`;
-      confirm.querySelector("[data-confirm-note]").textContent = saved ? "This stage is complete" : !allowed ? "Complete the previous stages first"
-        : left ? `${left} spell${left === 1 ? "" : "s"} left` : "Everything is chosen";
+      confirm.querySelector("[data-confirm-note]").textContent = saved ? t("CB.CharacterBuilder.ThisStageIsComplete") : !allowed ? t("CB.CharacterBuilder.CompleteThePreviousStagesFirst")
+        : left ? tn("CB.CharacterBuilder.SpellsLeft", left, { left }) : t("CB.Common.EverythingIsChosen");
     }
     return allComplete;
   }

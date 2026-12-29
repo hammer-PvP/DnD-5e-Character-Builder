@@ -837,7 +837,7 @@ export class RuntimeFeatureService {
         rulesCostGp,
         effectiveCostGp,
         displayCostGp: effectiveCostGp,
-        costLabel: chargeCosts ? `${effectiveCostGp} GP` : t("CB.RuntimeFeature.0GPRulesCostGPWaived", { rulesCostGp }),
+        costLabel: chargeCosts ? t("CB.Common.CoinGP", { amount: effectiveCostGp }) : t("CB.RuntimeFeature.0GPRulesCostGPWaived", { rulesCostGp }),
         affordable: remainingCp >= 0,
         availableGpLabel: this.#formatGpFromCp(availableCp),
         remainingGpLabel: remainingCp >= 0 ? this.#formatGpFromCp(remainingCp) : t("CB.RuntimeFeature.InsufficientCurrency"),
@@ -1941,7 +1941,7 @@ export class RuntimeFeatureService {
 
   static #formatGpFromCp(cp) {
     const value = Number(cp ?? 0) / 100;
-    return Number.isInteger(value) ? `${value} GP` : t("CB.RuntimeFeature.GPEquivalent", { toFixed: value.toFixed(2).replace(/\.00$/, "") });
+    return Number.isInteger(value) ? t("CB.Common.CoinGP", { amount: value }) : t("CB.RuntimeFeature.GPEquivalent", { toFixed: value.toFixed(2).replace(/\.00$/, "") });
   }
 
   static #escapeHtml(value) {

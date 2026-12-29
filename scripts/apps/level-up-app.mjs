@@ -855,7 +855,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const notice = this.element.querySelector("[data-open-places]");
     const count = this.#openPlaces();
     if (!notice || !count) return false;
-    notice.querySelector("[data-open-places-text]").textContent = `You can still prepare ${count} more spell${count === 1 ? "" : "s"}. An empty place can also be filled after a Long Rest.`;
+    notice.querySelector("[data-open-places-text]").textContent = tn("CB.LevelUp.YouCanStillPrepare", count, { count });
     notice.hidden = false;
     notice.querySelector("button")?.focus({ preventScroll: true });
     return true;
@@ -1622,8 +1622,10 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const waits = !open.length && canSwap && active === "features";
       const notice = row.querySelector("[data-invocation-target-notice]");
       notice.hidden = open.length > 0;
-      notice.querySelector("span").textContent = `You have no ${taken.size ? "other " : ""}Warlock cantrip that ${cantripRequirements[identifier] ?? t("CB.InvocationTarget.AnyCantrip")}. ${waits
-        ? t("CB.LevelUp.YouCanGoOnAndChoose") : t("CB.LevelUp.ChooseAnotherInvocationInClassFeatures")}`;
+      notice.querySelector("span").textContent = t(taken.size ? "CB.LevelUp.NoOtherWarlockCantripThat" : "CB.LevelUp.NoWarlockCantripThat", {
+        requirement: cantripRequirements[identifier] ?? t("CB.InvocationTarget.AnyCantrip"),
+        next: waits ? t("CB.LevelUp.YouCanGoOnAndChoose") : t("CB.LevelUp.ChooseAnotherInvocationInClassFeatures")
+      });
       row.querySelector("[data-invocation-target-count]").textContent = `${select.value ? 1 : 0} / 1`;
       row.querySelector(".cb-choice-field").classList.toggle("complete", Boolean(select.value));
       mark(row, select.value || waits, 1);

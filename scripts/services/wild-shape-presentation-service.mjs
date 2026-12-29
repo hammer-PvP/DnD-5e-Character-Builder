@@ -21,7 +21,7 @@ export class WildShapePresentationService {
     const groups=new Map();
     for (const item of this.rows(rows)) {
       const id=this.crLabel(item.cr);
-      const group=groups.get(id) ?? {id,label:`CR ${id}`,items:[]};
+      const group=groups.get(id) ?? {id,label:t("CB.Common.CR",{crLabel:id}),items:[]};
       group.items.push(item);groups.set(id,group);
     }
     return [...groups.values()];

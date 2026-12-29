@@ -62,7 +62,7 @@ test("every text that the module asks for exists, and none is left over", () => 
   const known = key => key in words || `${key}.other` in words;
   assert.deepEqual([...asked].filter(key => key !== "CB.ChoiceInstructions" && !known(key)), []);
   // These two groups build the end of the key in the code. Their own tests read them.
-  const built = /^CB\.(Badge|ChoiceInstructions)\./;
+  const built = /^CB\.(Badge|ChoiceInstructions|Ordinal)\./;
   assert.deepEqual(Object.keys(words).filter(key => !built.test(key) && !asked.has(key) && !asked.has(key.replace(FORMS, ""))), []);
 });
 
@@ -107,6 +107,10 @@ test("the templates hold no text of their own", () => {
   for (const { path, text } of templates) {
     const visible = text.replace(/{{!--[\s\S]*?--}}|{{[\s\S]*?}}/g, "\u0001").replace(/<[^>]*>/g, "\n").replace(/&\w+;/g, " ");
     for (const line of visible.split("\n")) if (/[A-Za-z]{2}/.test(line)) left.push(`${path}: ${line.trim()}`);
+    // Words in an attribute, or given to a partial.
+    for (const [whole, , value] of text.matchAll(/\b(?:placeholder|title|aria-label|alt|data-tooltip|label|text|hint)=(["'])((?:{{[\s\S]*?}}|(?!\1)[\s\S])*)\1/g)) {
+      if (/[A-Za-z]{2}/.test(value.replace(/{{[\s\S]*?}}/g, ""))) left.push(`${path}: ${whole}`);
+    }
   }
   assert.deepEqual(left, []);
 });
@@ -133,4 +137,39 @@ test("a rejected choice is recognized by its mark, not by its words", async () =
   assert.equal(isChoiceProblem(new Error("Outro erro")), false);
   assert.equal(isChoiceProblem(advancementError("x"), { advancement: true }), true);
   assert.equal(lockedError("x").safetyLocked, true);
+});
+
+test("the Brazilian Portuguese file follows the English file", async () => {
+  const translated = JSON.parse(await readFile(join(root, "lang/pt-BR.json"), "utf8"));
+  assert.deepEqual(Object.keys(translated).sort(), Object.keys(words).sort());
+  const list = (text, pattern) => (text.match(pattern) ?? []).sort();
+  const wrong = [];
+  for (const [key, text] of Object.entries(words)) {
+    const other = translated[key];
+    const same = pattern => assert.deepEqual(list(other, pattern), list(text, pattern));
+    try {
+      assert.ok(other.trim());
+      assert.deepEqual(fields(other), fields(text));
+      same(/<\/?(?:strong|em|br|p|code|span|kbd)\b/g);
+      // `icon-picker` splits an option at this mark, and some texts join two others.
+      same(/ — /g);
+      for (const edge of [/^\s*/, /\s*$/]) assert.equal(edge.exec(other)[0], edge.exec(text)[0]);
+    } catch { wrong.push(key); }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("the manifest offers each language file, and every language file is in the manifest", async () => {
+  const manifest = JSON.parse(await readFile(join(root, "module.json"), "utf8"));
+  assert.deepEqual(manifest.languages.map(entry => entry.path).sort(), (await readdir(join(root, "lang"))).map(name => `lang/${name}`).sort());
+});
+
+test("the code writes no words of its own on a screen", () => {
+  const left = [];
+  for (const { path, text } of scripts) {
+    for (const match of text.matchAll(/\.(?:textContent|innerText|title|placeholder)\s*=\s*(["'`])((?:(?!\1).)*)\1/g)) {
+      if (/[A-Za-z]{2}/.test(match[2].split("${")[0])) left.push(`${path}: ${match[2]}`);
+    }
+  }
+  assert.deepEqual(left, []);
 });

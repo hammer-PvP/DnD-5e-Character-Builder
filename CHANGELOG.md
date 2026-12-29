@@ -1,3 +1,18 @@
+## 0.14.0 — Brazilian Portuguese
+
+Character Builder now speaks Brazilian Portuguese. It follows the language that each person chose in Foundry, so there is nothing to turn on in the module.
+
+**Before you update:** back up your world. Finished characters are not changed by the update.
+
+- **Everything that Character Builder says is translated:** creation, Level Up, the shop, Character Keeper, the settings, the tutorial, the notices and the chat messages.
+- **The language belongs to each person.** In Foundry, open **Game Settings > Configure Settings > Core > Language Preference** and choose **Português (Brasil)**. A GM in Portuguese and a player in English can share a table.
+- **Names stay as the books give them.** Classes, subclasses, features, spells and items keep their names, so the screens match the sheet. The names of skills, conditions and other parts of D&D5e follow the language of the D&D5e system.
+- **Labels on the character sheet** appear in the language of the person who looks at them. A chat message keeps the language of the person who sent it.
+- **Buttons and columns** have room for longer words.
+- **In English**, some last texts moved to the language file, such as the search fields of Level Up. Their words are the same.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.13.3 — Ready for other languages
 
 The texts of Character Builder moved from the code to its language file. Nothing looks or works differently: this version prepares the translation to Brazilian Portuguese, which comes next.

@@ -328,7 +328,7 @@ export class MetamagicService {
         prerequisitesString: prerequisites.join("|"),
         prerequisiteKeys,
         prerequisiteKeysString: prerequisiteKeys.join("|"),
-        prerequisiteLabels: prerequisites.map(key => itemPrerequisiteLabel(key)).join(" or "),
+        prerequisiteLabels: prerequisites.map(key => itemPrerequisiteLabel(key)).join(t("CB.Common.ListOr")),
         sourceId: preferred?.sourceId ?? registry.sourceForUuid(uuid)?.sourceId ?? "unknown",
         sourceLabel: preferred?.sourceLabel ?? registry.sourceForUuid(uuid)?.sourceLabel ?? t("CB.Metamagic.Source"),
         sourceRank: preferred?.sourceRank ?? registry.sourceRankForUuid(uuid),

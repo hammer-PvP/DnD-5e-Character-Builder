@@ -658,7 +658,7 @@ export class LevelUpFeatureService {
     const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}">${t("CB.LevelUpFeature.CR", { rowName: escape(row.name), crLabel: escape(row.crLabel), sourceLabel: escape(row.sourceLabel) })}</option>`).join("");
     return foundry.applications.api.DialogV2.wait({
       window: { title: t("CB.LevelUpFeature.WildShapeKnownForms"), modal: true },
-      content: `<select name="form" aria-label="Known Wild Shape Form">${options}</select>`,
+      content: `<select name="form" aria-label="${t("CB.LevelUpFeature.KnownWildShapeForm")}">${options}</select>`,
       buttons: [
         { action: "select", label: t("CB.LevelUpFeature.SelectForm"), default: true, callback: (_event, button) => new FormData(button.form).get("form") },
         { action: "cancel", label: t("CB.Common.Cancel"), callback: () => null }

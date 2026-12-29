@@ -1,4 +1,4 @@
-# Character Builder 0.13.3
+# Character Builder 0.14.0
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 
@@ -26,6 +26,10 @@ This guide has three parts: [what to know before you start](#before-you-start), 
 - **Official content for the characters.** The **Player's Handbook (2024)** module is the recommended base. Without it, the free SRD 5.2 included in the D&D5e system supplies a smaller set of classes, species, feats and spells.
 
 Other content modules work together with the Player's Handbook, such as **World of Warcraft**, whose class variants appear inside the class that they are based on. Character Builder reads the structure of the content, so a module that uses the native D&D5e data does not need special support. SRD 5.1 and compatible 2014 content use the 2014 progression rules.
+
+### Language
+
+Character Builder is available in **English** and **Brazilian Portuguese**. It uses the language that each person chose in Foundry, under **Game Settings > Configure Settings > Core > Language Preference**. The names of classes, features, spells and items come from the books and stay as they are there.
 
 ## For the Game Master
 

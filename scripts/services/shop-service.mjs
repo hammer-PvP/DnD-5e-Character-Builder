@@ -248,7 +248,7 @@ export class ShopService {
       existingCurrencyLabel: this.formatCp(Number(shop.existingCurrencyCp ?? 0)),
       classGoldLabel: this.formatCp(Number(shop.classGoldCp ?? 0)),
       backgroundGoldLabel: this.formatCp(Number(shop.backgroundGoldCp ?? 0)),
-      bonusGoldLabel: `${Number(shop.bonusGold ?? 0)} GP`,
+      bonusGoldLabel: t("CB.Common.CoinGP", { amount: Number(shop.bonusGold ?? 0) }),
       totalBudgetLabel: this.formatCp(totalBudgetCp),
       spentLabel: this.formatCp(spentCp),
       remainingLabel: this.formatCp(Math.max(0, remainingCp)),
@@ -591,20 +591,20 @@ export class ShopService {
     const parts = [];
     const pp = Math.floor(remaining / CURRENCY_CP.pp);
     if (pp) {
-      parts.push(`${pp} PP`);
+      parts.push(t("CB.Common.CoinPP", { amount: pp }));
       remaining -= pp * CURRENCY_CP.pp;
     }
     const gp = Math.floor(remaining / CURRENCY_CP.gp);
     if (gp) {
-      parts.push(`${gp} GP`);
+      parts.push(t("CB.Common.CoinGP", { amount: gp }));
       remaining -= gp * CURRENCY_CP.gp;
     }
     const sp = Math.floor(remaining / CURRENCY_CP.sp);
     if (sp) {
-      parts.push(`${sp} SP`);
+      parts.push(t("CB.Common.CoinSP", { amount: sp }));
       remaining -= sp * CURRENCY_CP.sp;
     }
-    if (remaining || !parts.length) parts.push(`${remaining} CP`);
+    if (remaining || !parts.length) parts.push(t("CB.Common.CoinCP", { amount: remaining }));
     return parts.join(" · ");
   }
 

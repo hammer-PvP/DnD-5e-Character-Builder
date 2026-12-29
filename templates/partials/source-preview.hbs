@@ -26,7 +26,7 @@
     <h3>{{preview.warcraft.heading}}</h3>
     {{{preview.warcraft.rules}}}
     {{#each preview.warcraft.levels}}
-    <h4>{{dnd5eCharacterBuilderText "CB.Common.Level" level=level}}</h4><ul>{{{html}}}</ul>
+    <h4>{{dnd5eCharacterBuilderText "CB.Common.CharacterLevelLabel" level=level}}</h4><ul>{{{html}}}</ul>
     {{/each}}
     <details><summary>{{dnd5eCharacterBuilderText "CB.SourcePreview.ClassDetails" baseName=preview.warcraft.baseName}}</summary>{{{preview.description}}}</details>
   </section>

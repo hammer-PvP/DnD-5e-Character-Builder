@@ -623,7 +623,6 @@ export class RestDecisionAssistanceService {
   }
 
   static #spellLevelLabel(level) {
-    const suffix = level === 1 ? "st" : level === 2 ? "nd" : level === 3 ? "rd" : "th";
-    return t("CB.RestDecisionAssistance.SpellLevel", { level, ordinal: `${level}${suffix}` });
+    return t("CB.RestDecisionAssistance.SpellLevel", { level, ordinal: t(`CB.Ordinal.${level}`) });
   }
 }

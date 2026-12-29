@@ -81,7 +81,7 @@ export class AdvancementCompletionGateService {
   static assertItemPrerequisites(draft, previousItems = []) {
     const [invalid] = newMissingItemPrerequisites([...draft.items], [...previousItems]);
     if (!invalid) return;
-    const alternatives = itemPrerequisites(invalid).map(key => itemPrerequisiteLabel(key)).join(" or ");
+    const alternatives = itemPrerequisites(invalid).map(key => itemPrerequisiteLabel(key)).join(t("CB.Common.ListOr"));
     throw optionError(t("CB.AdvancementCompletionGate.MissingPrerequisiteRequires", { invalidName: invalid.name, alternatives }));
   }
 

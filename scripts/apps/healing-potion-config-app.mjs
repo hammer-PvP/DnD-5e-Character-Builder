@@ -67,7 +67,7 @@ export class HealingPotionConfigApp extends HandlebarsApplicationMixin(Applicati
     event.currentTarget?.classList?.remove?.("dragover");
     try {
       const data = TextEditor.getDragEventData(event);
-      if (String(data?.type ?? "") !== "Item" || !data?.uuid) throw new Error("Drop an Item from the World or a Compendium.");
+      if (String(data?.type ?? "") !== "Item" || !data?.uuid) throw new Error(t("CB.HealingPotionConfig.DropAnItemFromTheWorld"));
       const item = await fromUuid(data.uuid);
       if (!item || item.documentName !== "Item") throw new Error(t("CB.HealingPotionConfig.TheDroppedItemCouldNotBe"));
       const inspection = HealingPotionAssistanceService.inspectSource(item);

@@ -108,7 +108,7 @@ export class CreationStepGateService {
 
   static #join(values) {
     if (values.length < 2) return values[0] ?? t("CB.CreationStepGate.TheRequiredPreviousStep");
-    if (values.length === 2) return `${values[0]} and ${values[1]}`;
+    if (values.length === 2) return values.join(t("CB.Common.ListAnd"));
     return t("CB.CreationStepGate.And", { values: values.slice(0, -1).join(", "), values2: values.at(-1) });
   }
 }

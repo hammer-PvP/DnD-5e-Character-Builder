@@ -34,7 +34,7 @@ export class SurvivalStatusApp extends HandlebarsApplicationMixin(ApplicationV2)
         const valid = fields.every(f=>f.value.trim()!=="" && f.checkValidity() && Number.isSafeInteger(Number(f.value)));
         const total = current.other + fields.filter(f=>f.name.endsWith(".levels")).reduce((n,f)=>n+Number(f.value),0);
         const warning = root.querySelector("[data-survival-preview-warning]");
-        root.querySelector("[data-survival-preview]").textContent = valid ? `${total}/6` : "Invalid values";
+        root.querySelector("[data-survival-preview]").textContent = valid ? `${total}/6` : t("CB.SurvivalStatus.InvalidValues");
         warning.textContent = !valid || total>6 ? t("CB.SurvivalStatus.EnterValidWholeNumbersTotalExhaustion") : total===6 ? t("CB.SurvivalStatus.WarningExhaustionLevel6ResultsIn") : "";
         warning.hidden = !warning.textContent;
         root.querySelector('[data-action="save"]').disabled = this.busy || !valid || total>6;

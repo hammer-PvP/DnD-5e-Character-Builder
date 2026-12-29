@@ -58,7 +58,7 @@ export class RestSuppliesExplorerApp extends HandlebarsApplicationMixin(Applicat
     for(const b of root.querySelectorAll('[data-filter]'))b.classList.toggle("active",b.dataset.filter===this.filter);
     const supplied=RestSuppliesService.preview(this.actor,this.session,this.ids),settings=SurvivalManagementService.settings();
     for(const key of ["nutrition","hydration"]){const el=root.querySelector(`[data-status="${key}"]`);if(el){el.textContent=!settings[key].enabled?t("CB.RestSuppliesExplorer.Disabled"):supplied[key]?t("CB.RestSuppliesExplorer.Satisfied"):t("CB.RestSuppliesExplorer.NotSatisfied");el.classList.toggle("satisfied",supplied[key]);}}
-    root.querySelector('[data-selection-count]').textContent=`${this.ids.length} serving(s) selected`;
+    root.querySelector('[data-selection-count]').textContent=t("CB.RestSuppliesExplorer.ServingsSelected", { count: this.ids.length });
     const status=root.querySelector('[data-selection-status]');const ok=Object.keys(settings).every(k=>!settings[k].enabled||supplied[k]);status.textContent=ok?t("CB.RestSuppliesExplorer.AllEnabledNeedsSatisfiedYouMay"):t("CB.RestSuppliesExplorer.YouMayConfirmAPartialOr");
     const missing=this.ids.some(id=>!map.get(id)?.selectable||(counts.get(id)??0)>map.get(id).capacity);
     root.querySelector('[data-confirm]').disabled=missing;
