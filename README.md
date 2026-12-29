@@ -1,4 +1,4 @@
-# Character Builder 0.13.2
+# Character Builder 0.13.3
 
 **Character Builder** guides D&D 5e character creation, Level Up, multiclassing and rests in Foundry Virtual Tabletop 14. The Game Master chooses the books and the rules of the campaign, and the players make their choices in screens that show only what their characters can take.
 

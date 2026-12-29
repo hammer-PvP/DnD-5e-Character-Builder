@@ -1,3 +1,15 @@
+## 0.13.3 — Ready for other languages
+
+The texts of Character Builder moved from the code to its language file. Nothing looks or works differently: this version prepares the translation to Brazilian Portuguese, which comes next.
+
+**Before you update:** back up your world. Finished characters are not changed by the update.
+
+- **Every window, notice and chat message** now reads its words from `lang/en.json`.
+- **The rules no longer read those words.** Hidden options, returning to the right screen after a refused choice, and the locks of Character Keeper use internal marks, so a translation cannot break them.
+- **Labels on the character sheet** stay stored in English, because everyone shares the sheet. Only what each person sees will follow their language.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.13.2 — Faster choices, safer saves, and rests for the Xamã
 
 Choices respond at once, a lost connection no longer leaves a step half-saved, and the Xamã prepares spells and recovers in Character Keeper.
