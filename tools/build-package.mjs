@@ -1,7 +1,7 @@
 /**
  * Build the installable package: node tools/build-package.mjs <test|public> [output folder]
  * Writes dnd5e-character-builder.zip, an identical copy of its module.json, and the delivery:
- * character-builder-<version>.zip, one file that holds these two.
+ * "CB v<version>.zip", one file that holds these two.
  * It only writes files. It never publishes. Needs the `zip` command.
  */
 import { execFileSync } from "node:child_process";
@@ -73,7 +73,7 @@ export function build(channel, output = path.join(ROOT, "dist", channel)) {
   const zip = path.join(output, ZIP_NAME);
   fs.rmSync(zip, { force: true });
   execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: staging });
-  const delivery = path.join(output, `character-builder-${manifest.version}.zip`);
+  const delivery = path.join(output, `CB v${manifest.version}.zip`);
   fs.rmSync(delivery, { force: true });
   execFileSync("zip", ["-q", "-X", delivery, ZIP_NAME, "module.json"], { cwd: output });
   return { zip, manifest: path.join(output, "module.json"), delivery, staging, version: manifest.version };

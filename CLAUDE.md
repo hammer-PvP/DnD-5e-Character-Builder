@@ -55,11 +55,12 @@ npm run package:public   # writes dist/public/, publishes nothing
 
 - A version change touches `module.json` (`version`, `download`), `scripts/constants.mjs` (`MODULE_VERSION`, `MODULE_BUILD`), the title of `README.md`, of `Leiame.md` and of the manual, `docs/Phantyr-Compatibility-QA.md`, and a new entry at the top of `CHANGELOG.md`.
 - A release has two assets: `dnd5e-character-builder.zip` (with `module.json` at the root of the ZIP) and `module.json`. The two `module.json` files must be identical.
-- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module. It also writes `character-builder-X.Y.Z.zip`, which holds the two assets and nothing else.
-- Deliver only `character-builder-X.Y.Z.zip` to the maintainer. They extract it, upload the content of the installable ZIP to `main` and attach the two assets to the release. Do not prepare a separate package for `main` or a text for the release.
+- `tools/build-package.mjs` builds both assets and leaves out everything that is not part of the module. It also writes `CB vX.Y.Z.zip`, which holds the two assets and nothing else.
+- Deliver only `CB vX.Y.Z.zip` to the maintainer. They extract it, upload the content of the installable ZIP to `main` and attach the two assets to the release. Do not prepare a separate package for `main` or a text for the release.
+- `main` holds only what reaches the user: the content of the installable ZIP. This guide, `tests/`, `tools/`, `package.json` and the unused files stay on the working branch. Never bring them to `main`, and never merge the branch into it.
 - The release has no text of its own, so the entry in `CHANGELOG.md` must say everything that the version adds, changes and fixes. The `changelog` field of the public `module.json` points to that file.
 - Users install from `releases/latest`. Any full release reaches everyone who updates.
-- The order is fixed: work on a branch, automated tests, test build, the maintainer's test in Foundry, the maintainer's approval, and only then `main` and the public release. Never merge to `main` or publish a full release before that approval.
+- The order is fixed: work on a branch, automated tests, test build, the maintainer's test in Foundry, the maintainer's approval, and only then `main` and the public release. Nothing goes to `main` and no full release is published before that approval.
 - The maintainer does not work with pull requests. Write to them about the test version, approval and publication, and do not ask them to review or merge code.
 
 ### Test channel
@@ -80,7 +81,7 @@ Foundry checks for updates at the `manifest` URL inside the *installed* `module.
 3. Publish to the single GitHub pre-release tagged `test-channel`: move the tag to the source commit, replace the ZIP first and `module.json` last, and write the version and commit in its notes. Keep it marked as a pre-release.
 4. Check that `releases/latest` still serves the previous public version, and that the test `manifest` URL serves the new one.
 5. Give the maintainer a short list of basic checks for Foundry. They install once from the test `manifest` URL. If Foundry asks whether to keep the local manifest URL or use the one from its package listing, keep the local one.
-6. After the maintainer approves, set the final version on the branch, run the tests, merge to `main`, and run `npm run package:public` from that commit. Compare it with the tested build: only version text, changelog text and the four fields above may differ. Create the `vX.Y.Z` release as a draft, attach both assets, then publish it as latest.
+6. After the maintainer approves, set the final version on the branch, run the tests, and run `npm run package:public` from that commit. Compare it with the tested build: only version text, changelog text and the four fields above may differ. Deliver `CB vX.Y.Z.zip`; the maintainer updates `main` and publishes the `vX.Y.Z` release as latest.
 
 Notes:
 

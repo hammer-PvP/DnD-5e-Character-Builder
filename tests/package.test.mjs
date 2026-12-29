@@ -108,7 +108,7 @@ test("the package is complete and holds only module files", () => {
       assert.ok(!fs.existsSync(path.join(result.staging, file)), file);
     }
     assert.ok(fs.statSync(result.zip).size > 0);
-    assert.equal(path.basename(result.delivery), `character-builder-${manifest.version}.zip`);
+    assert.equal(path.basename(result.delivery), `CB v${manifest.version}.zip`);
     const delivered = execFileSync("unzip", ["-Z1", result.delivery], { encoding: "utf8" }).trim().split("\n").sort();
     assert.deepEqual(delivered, ["dnd5e-character-builder.zip", "module.json"]);
   } finally {
