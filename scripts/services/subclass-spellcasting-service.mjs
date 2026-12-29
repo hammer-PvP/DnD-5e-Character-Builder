@@ -1,4 +1,5 @@
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
+import { t } from "../utils/i18n.mjs";
 /**
  * Resolves spellcasting introduced by a subclass of a non-spellcasting class.
  * Native D&D5e 6.x spellcasting, Spell List registry and ScaleValue records
@@ -108,7 +109,7 @@ export class SubclassSpellcastingService {
   static async spellList(caster, draft, newLevel) {
     if (!caster) return null;
     const registry = globalThis.dnd5e?.registry?.spellLists;
-    if (!registry) throw new Error("The D&D5e spell-list registry is unavailable.");
+    if (!registry) throw new Error(t("CB.Common.TheDD5eSpellListRegistry"));
     for (let attempt = 0; attempt < 20 && !registry.ready; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 50));
     }

@@ -2,6 +2,7 @@ import { advancementError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { independentSource } from "../utils/spell-source.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Semantic identity is identifier, while entitlement coverage requires actual
  * native receipts or explicit CB ownership. Never infer identity from a name. */
@@ -80,7 +81,7 @@ export class CantripAcquisitionService {
     const matching=rows.filter(record=>Object.values(record.configuration.choices??{})
       .filter(row=>!row.replacement).reduce((n,row)=>n+Number(row.count??0),0)===grant.count);
     if(matching.length>1 && matching.some(record=>this.receipts(actor,owner,record,{nativeOnly}).length))
-      throw new Error(`${owner.name} has multiple equivalent-looking cantrip acquisitions. Review its source before selecting additional cantrips.`);
+      throw new Error(t("CB.CantripAcquisition.HasMultipleEquivalentLookingCantripAcquisitions", { ownerName: owner.name }));
     if(matching.length!==1)return [];
     return this.receipts(actor,owner,matching[0],{nativeOnly});
   }
@@ -108,12 +109,12 @@ export class CantripAcquisitionService {
       }
     }
     if(matches.length>1&&matches.some(({owner,record,key})=>this.receipts(actor,owner,record,{level:key,nativeOnly:true}).length))
-      throw new Error(`${cls.name} contains ambiguous native cantrip choices for its ScaleValue. Review the source rather than adding a duplicate choice.`);
+      throw new Error(t("CB.CantripAcquisition.ContainsAmbiguousNativeCantripChoicesFor", { clsName: cls.name }));
     if(matches.length!==1)return 0;
     const {owner,record,key}=matches[0];
     const receipts=this.receipts(actor,owner,record,{level:key,nativeOnly:true});
     const covered=new Set(receipts.map(item=>this.identifier(item))).size;
-    if(covered&&covered!==delta)throw advancementError(`${cls.name} has an incomplete native cantrip acquisition; reopen the Advancement rather than grant duplicate choices.`);
+    if(covered&&covered!==delta)throw advancementError(t("CB.CantripAcquisition.HasAnIncompleteNativeCantripAcquisition", { clsName: cls.name }));
     return covered;
   }
 
@@ -145,7 +146,7 @@ export class CantripAcquisitionService {
       group.push(item);groups.set(key,group);
     }
     return [...groups].filter(([,items])=>items.length>1).map(([key,items])=>({
-      kind:"cantrip-duplicate",title:`${items[0].name} — Duplicate cantrip in the same class progression`,
+      kind:"cantrip-duplicate",title:t("CB.CantripAcquisition.DuplicateCantripInTheSameClass", { itemsName: items[0].name }),
       data:{token:key,expected:1,actual:0,duplicateCount:items.length-1,itemIds:items.map(item=>item.id)}
     }));
   }

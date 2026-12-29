@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const MAGE_ARMOR_IDENTIFIER = "mage-armor";
 const ARMOR_OF_SHADOWS_IDENTIFIER = "armor-of-shadows";
@@ -81,13 +82,13 @@ export class MageArmorAssistanceService {
 
     const targetResult = this.#resolveUseTarget(activity, messageConfig, mode);
     if (!targetResult.actor) {
-      ui.notifications.warn(targetResult.message ?? "Select one eligible target for Mage Armor before casting it.");
+      ui.notifications.warn(targetResult.message ?? t("CB.MageArmorAssistance.SelectOneEligibleTargetForMage"));
       return false;
     }
 
     const armor = this.#equippedBodyArmor(targetResult.actor);
     if (armor) {
-      ui.notifications.warn(`${targetResult.actor.name} cannot receive Mage Armor while wearing ${armor.name}.`);
+      ui.notifications.warn(t("CB.MageArmorAssistance.CannotReceiveMageArmorWhileWearing", { actorName: targetResult.actor.name, armorName: armor.name }));
       return false;
     }
 
@@ -123,7 +124,7 @@ export class MageArmorAssistanceService {
 
     const armor = this.#equippedBodyArmor(target);
     if (armor) {
-      ui.notifications.warn(`${target.name} cannot receive Mage Armor while wearing ${armor.name}.`);
+      ui.notifications.warn(t("CB.MageArmorAssistance.CannotReceiveMageArmorWhileWearing2", { targetName: target.name, armorName: armor.name }));
       this.#recordAudit(target, {
         ruleId: MAGE_ARMOR_IDENTIFIER,
         action: "Mage Armor application blocked because body armor was equipped",
@@ -135,7 +136,7 @@ export class MageArmorAssistanceService {
 
     const source = await this.#resolveNativeSource(activity, context);
     if (!source.effect) {
-      ui.notifications.warn("Mage Armor was cast, but its native Active Effect could not be located.");
+      ui.notifications.warn(t("CB.MageArmorAssistance.MageArmorWasCastButIts"));
       this.#recordAudit(activity.actor, {
         ruleId: MAGE_ARMOR_IDENTIFIER,
         action: "Native Mage Armor Active Effect was not found on the source Item",
@@ -165,7 +166,7 @@ export class MageArmorAssistanceService {
 
     const activeGM = game.users?.activeGM;
     if (!activeGM) {
-      ui.notifications.warn("Mage Armor could not be applied automatically because no active GM can update the selected target.");
+      ui.notifications.warn(t("CB.MageArmorAssistance.MageArmorCouldNotBeApplied"));
       return;
     }
     game.socket.emit(SOCKET_CHANNEL, {
@@ -316,10 +317,10 @@ export class MageArmorAssistanceService {
       .filter(Boolean);
     const unique = [...new Map(actors.map(actor => [actor.uuid ?? actor.id, actor])).values()];
     if (!unique.length) {
-      return { actor: null, message: "Select one willing creature as the target of Mage Armor before casting it." };
+      return { actor: null, message: t("CB.MageArmorAssistance.SelectOneWillingCreatureAsThe") };
     }
     if (unique.length > 1) {
-      return { actor: null, message: "Mage Armor affects only one creature per casting. Keep exactly one target selected." };
+      return { actor: null, message: t("CB.MageArmorAssistance.MageArmorAffectsOnlyOneCreature") };
     }
     return { actor: unique[0] };
   }

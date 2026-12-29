@@ -11,6 +11,7 @@ import { featChoiceOptions, ABILITY_SCORES } from "./feat-choice-options.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { NativeItemChoiceService } from "./native-item-choice-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const values = value => Array.from(value ?? []);
 /** `item.advancement` of D&D5e is a plain object with indexes, and not a list. */
@@ -149,7 +150,7 @@ export class CreationChoiceSession {
       if (elsewhere) return this.#defer(step);
       if (!this.dry) return false;
       this.#ask({ base, key: `${base}/native`, kind: "native", advancement, level: flow.level, count: 0, options: [],
-        hint: "This choice opens in the D&D5e window when you confirm." });
+        hint: t("CB.CreationChoice.ThisChoiceOpensInTheD") });
       return {};
     }
     const open = [...this.questions.values()].some(question => question.base === base && !question.complete);
@@ -254,13 +255,13 @@ export class CreationChoiceSession {
       const parts = key.split(":");
       const parent = parts.length > 2 ? parts.slice(0, -1).join(":") : "";
       return { value: key, label: Trait.keyLabel(key) || key, group: parent ? Trait.keyLabel(parent) || "" : "",
-        reason: reason || (chosen.has(key) ? "Already chosen here" : "") };
+        reason: reason || (chosen.has(key) ? t("CB.Common.AlreadyChosenHere") : "") };
     };
     const ask = (id, count, keys, pool, title = null) => {
       const options = [...keys].map(key => option(key));
       if (["default", "mastery"].includes(configuration.mode)) {
         // Shown so that the player sees why a listed option cannot be picked.
-        options.push(...pool.filter(key => owned.has(key) && !keys.has(key)).map(key => option(key, "You already have it")));
+        options.push(...pool.filter(key => owned.has(key) && !keys.has(key)).map(key => option(key, t("CB.Common.YouAlreadyHaveIt"))));
       }
       options.sort((left, right) => left.group.localeCompare(right.group, game.i18n.lang) || left.label.localeCompare(right.label, game.i18n.lang));
       const open = options.filter(row => !row.reason);
@@ -272,7 +273,7 @@ export class CreationChoiceSession {
       const question = this.#ask({ base, key: `${base}/${id}`, kind: "trait", mode: configuration.mode, advancement, level, count, options, title,
         // Resilient and the like: the saving throw of the ability that the feat raised.
         preset: count === 1 ? this.#raised(advancement.item).map(value => `saves:${value}`).filter(value => keys.has(value)) : [],
-        hint: waiting ? "More options appear as you choose the proficiencies that this one builds on." : "",
+        hint: waiting ? t("CB.CreationChoice.MoreOptionsAppearAsYouChoose") : "",
         trait: configuration.mode === "mastery" ? "mastery" : String(options[0]?.value ?? values(advancement.representedTraits())[0] ?? "").split(":")[0] });
       for (const value of question.selected) chosen.add(value);
       return 0;
@@ -287,7 +288,7 @@ export class CreationChoiceSession {
       const types = [...advancement.representedTraits()];
       const keys = new Set(values((await advancement.actorSelected()).available)
         .filter(key => types.includes(key.split(":")[0])));
-      ask("r", replacements, keys, [], "Replacement for a proficiency you already have");
+      ask("r", replacements, keys, [], t("CB.CreationChoice.ReplacementForAProficiencyYouAlready"));
     }
     if (granted.length) this.traits.push({ mode: configuration.mode, keys: granted, owners: this.chain(advancement.item) });
     return { chosen: [...chosen] };
@@ -331,7 +332,7 @@ export class CreationChoiceSession {
       if ([...this.questions.values()].some(row => row.kind === "asi" && !row.complete && row.owners.at(-1).id === item.id)) return undefined;
     }
     // Any other feat that raises an ability and grants spells usually ties both together: suggest that ability.
-    const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: "Spellcasting Ability", hint,
+    const question = this.#ask({ base, key: `${base}/ability`, kind: "ability", advancement, level, count: 1, title: t("CB.Common.SpellcastingAbility"), hint,
       preset: raised.length === 1 ? raised : [],
       options: abilities.map(value => ({ value, label: label(CONFIG.DND5E.abilities[value]?.label) || value })) });
     this.#abilities.set(shared, question.selected[0]);
@@ -370,17 +371,17 @@ export class CreationChoiceSession {
       const holder = document.system.prerequisites?.repeatable ? null : owned.get(`${document.type}:${document.system.identifier}`);
       return { value: document.uuid, uuid: document.uuid, label: document.name, img: document.img, group: "", level: levelInChoice(document, configuration),
         note: document.type === "spell" ? notes.get(document.system.identifier) ?? "" : "",
-        reason: holder ? `You already have it from ${holder}`
+        reason: holder ? t("CB.CreationChoice.YouAlreadyHaveItFrom", { holder })
           : NativeItemChoiceService.unavailable(clone, { owner: advancement.item, id: advancement.id, record: advancement }, document, level) };
     }).sort(byLevelThenName(option => option.level, option => option.label));
     if (new Set(options.map(option => option.level)).size > 1) {
       const spells = documents.every(document => document.type === "spell");
-      for (const option of options) option.group = spells ? (option.level ? `Level ${option.level} Spells` : "Cantrips")
-        : option.level ? `Level ${option.level}+` : "No Level Prerequisite";
+      for (const option of options) option.group = spells ? (option.level ? t("CB.CreationChoice.LevelSpells", { level: option.level }) : t("CB.Common.Cantrips"))
+        : option.level ? t("CB.CreationChoice.Level", { level: option.level }) : t("CB.Common.NoLevelPrerequisite");
     }
     const question = this.#ask({ base, key: `${base}/items`, kind: "item", itemType: configuration.type, advancement, level, count, options });
     if (question.count < count) Object.assign(question, { complete: false,
-      error: `The enabled sources offer only ${question.count} of the ${count} required.` });
+      error: t("CB.CreationChoice.TheEnabledSourcesOfferOnlyOf", { count: question.count, count2: count }) });
     return { selected: question.selected, ability: this.#ability({ advancement, level, base }) };
   }
 
@@ -401,7 +402,7 @@ export class CreationChoiceSession {
     // On Level Up the spell itself arrives with the answer, so the question names it.
     const names = this.settings && spellAbilities(advancement).length
       ? (await Promise.all(selected.map(uuid => fromUuid(uuid)))).filter(document => document?.type === "spell").map(document => document.name) : [];
-    return { selected, ability: this.#ability({ advancement, level, base, hint: names.length ? `You gain ${names.join(", ")}.` : "" }) };
+    return { selected, ability: this.#ability({ advancement, level, base, hint: names.length ? t("CB.CreationChoice.YouGain", { names: names.join(", ") }) : "" }) };
   }
 
   async _AbilityScoreImprovement({ advancement, level, base }) {
@@ -411,8 +412,8 @@ export class CreationChoiceSession {
     const options = await featChoiceOptions(this.manager.clone, { registry: this.registry, settings: this.settings, level: this.level,
       epic: advancement.isEpicBoon, recommended: advancement.configuration.recommendation });
     const question = this.#ask({ base, key: `${base}/feat`, kind: "item", itemType: "feat", advancement, level, count: 1, options,
-      title: advancement.isEpicBoon ? "Epic Boon" : "Feat" });
-    if (!question.count) Object.assign(question, { complete: false, error: "The GM settings and the enabled sources offer no option here." });
+      title: advancement.isEpicBoon ? t("CB.Common.EpicBoon") : t("CB.CreationChoice.Feat") });
+    if (!question.count) Object.assign(question, { complete: false, error: t("CB.CreationChoice.TheGMSettingsAndTheEnabled") });
     const [selected] = question.selected;
     if (!selected) return { type: null };
     return selected === ABILITY_SCORES ? this.#improvement({ advancement, level, base }) : { type: "feat", uuid: selected };
@@ -431,7 +432,7 @@ export class CreationChoiceSession {
     const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
       .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), current: current(value),
         notOffered: locked.has(value),
-        reason: locked.has(value) ? "Not offered here" : current(value) + (fixed[value] ?? 0) >= maximum(value) ? "Already at its maximum" : "" }));
+        reason: locked.has(value) ? t("CB.CreationChoice.NotOfferedHere") : current(value) + (fixed[value] ?? 0) >= maximum(value) ? t("CB.CreationChoice.AlreadyAtItsMaximum") : "" }));
     // A character with every offered ability at its maximum has fewer points to place.
     const room = options.filter(row => !row.reason)
       .reduce((sum, row) => sum + Math.min(cap, maximum(row.value) - row.current - (fixed[row.value] ?? 0)), 0);
@@ -461,7 +462,7 @@ export class CreationChoiceSession {
   async _Size({ advancement, level, base }) {
     const sizes = values(advancement.configuration.sizes);
     if (sizes.length < 2) return null;
-    const question = this.#ask({ base, key: `${base}/size`, kind: "size", advancement, level, count: 1, title: "Size",
+    const question = this.#ask({ base, key: `${base}/size`, kind: "size", advancement, level, count: 1, title: t("CB.CreationChoice.Size"),
       options: sizes.map(value => ({ value, label: label(CONFIG.DND5E.actorSizes[value]?.label) || value })) });
     return { size: question.selected[0] ?? sizes[0] };
   }
@@ -502,7 +503,7 @@ export class CreationChoiceService {
    * those questions forward, to the screen where the species is configured.
    */
   static async readFirstLevel(actor, { registry, answers, sources }) {
-    const data = { name: "Level 1", type: "class", system: { identifier: "character-builder-first-level", levels: 1, advancement: {} } };
+    const data = { name: t("CB.CreationChoice.Level1"), type: "class", system: { identifier: "character-builder-first-level", levels: 1, advancement: {} } };
     const owned = new Set(actor.items.map(item => item.id));
     const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources, later: true });
     return { questions, traits, items: granted.filter(row => !owned.has(row.id)) };
@@ -510,7 +511,7 @@ export class CreationChoiceService {
 
   static async #run(actor, data, kind, { registry, answers, sources, species = null, later = false }) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
     const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, dry: true });
     if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
@@ -554,7 +555,7 @@ export class CreationChoiceService {
     return new Promise((resolve, reject) => {
       const heartbeat = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => reject(new Error("D&D5e did not finish reading this choice. See the browser console (F12).")), STALL_MS);
+        timer = setTimeout(() => reject(new Error(t("CB.CreationChoice.DD5eDidNotFinishReading"))), STALL_MS);
       };
       session.onStep = heartbeat;
       session.onError = reject;

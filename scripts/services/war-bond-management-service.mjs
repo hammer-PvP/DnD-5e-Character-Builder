@@ -1,5 +1,6 @@
 import { optionError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Eldritch Knight War Bond maintenance around D&D5e's source-native Enchant
@@ -70,10 +71,10 @@ export class WarBondManagementService {
   static async context(actor, { featureItemId = null, activityId = null } = {}) {
     const feature = this.feature(actor, featureItemId);
     const activity = this.activity(feature, activityId);
-    if (!feature || !activity) throw new Error("The source-native War Bond / Bond with Weapon Activity could not be found.");
+    if (!feature || !activity) throw new Error(t("CB.WarBondManagement.TheSourceNativeWarBondBond"));
 
     const max = this.#usesMax(feature);
-    if (!Number.isFinite(max) || max <= 0) throw new Error("War Bond does not currently expose a valid native bond capacity.");
+    if (!Number.isFinite(max) || max <= 0) throw new Error(t("CB.WarBondManagement.WarBondDoesNotCurrentlyExpose"));
     const spent = Math.max(0, Math.min(max, Number(feature.system?.uses?.spent ?? 0)));
     const bonds = this.appliedEnchantments(actor, activity);
     const validCount = bonds.length;
@@ -112,7 +113,7 @@ export class WarBondManagementService {
         uuid: weapon.uuid,
         name: weapon.name,
         img: weapon.img,
-        typeLabel: String(weapon.system?.type?.value ?? "Weapon"),
+        typeLabel: String(weapon.system?.type?.value ?? t("CB.WarBondManagement.Weapon")),
         magical: weapon.system?.properties?.has?.("mgc") ?? false,
         search: String(weapon.name ?? "").toLowerCase()
       }))
@@ -142,24 +143,24 @@ export class WarBondManagementService {
     const feature = this.feature(actor, context.featureItemId);
     const activity = this.activity(feature, context.activityId);
     const weapon = actor?.items?.get?.(weaponId);
-    if (!weapon || weapon.type !== "weapon") throw new Error("The selected weapon is no longer in this Actor's inventory.");
-    if (context.slots.some(slot => slot.weaponId === weapon.id)) throw new Error(`${weapon.name} is already bound by this War Bond.`);
+    if (!weapon || weapon.type !== "weapon") throw new Error(t("CB.WarBondManagement.TheSelectedWeaponIsNoLonger"));
+    if (context.slots.some(slot => slot.weaponId === weapon.id)) throw new Error(t("CB.WarBondManagement.IsAlreadyBoundByThisWar", { weaponName: weapon.name }));
 
     const brokenAvailable = context.brokenCount > 0;
     const freeAvailable = context.freeCount > 0;
-    if (replaceBroken && !brokenAvailable) throw new Error("That broken War Bond slot is no longer available.");
+    if (replaceBroken && !brokenAvailable) throw new Error(t("CB.WarBondManagement.ThatBrokenWarBondSlotIs"));
     if (!replaceBroken && !freeAvailable) {
-      if (brokenAvailable) throw new Error("No free War Bond slot remains. Drop the weapon onto the Broken Bond slot to replace it, or release a bond first.");
-      throw new Error("War Bond is at its native maximum. Break a bond before binding another weapon.");
+      if (brokenAvailable) throw new Error(t("CB.WarBondManagement.NoFreeWarBondSlotRemains"));
+      throw new Error(t("CB.WarBondManagement.WarBondIsAtItsNative"));
     }
 
     const errors = this.enchantmentErrors(activity, weapon);
-    if (errors.length) throw optionError(errors.map(error => error?.message ?? String(error)).filter(Boolean).join(" ") || "That weapon is not eligible for War Bond.");
+    if (errors.length) throw optionError(errors.map(error => error?.message ?? String(error)).filter(Boolean).join(" ") || t("CB.WarBondManagement.ThatWeaponIsNotEligibleFor"));
     const profile = activity.availableEnchantments?.[0]?._id ?? activity.availableEnchantments?.[0]?.id ?? null;
-    if (!profile) throw new Error("The source-native War Bond enchantment profile could not be resolved.");
+    if (!profile) throw new Error(t("CB.WarBondManagement.TheSourceNativeWarBondEnchantment"));
 
     const enchantment = await activity.applyEnchantment(profile, weapon, { strict: true });
-    if (!enchantment) throw new Error(`D&D5e did not apply War Bond to ${weapon.name}.`);
+    if (!enchantment) throw new Error(t("CB.WarBondManagement.DD5eDidNotApplyWar", { weaponName: weapon.name }));
 
     const afterValid = context.validCount + 1;
     const afterBroken = Math.max(0, context.brokenCount - (replaceBroken ? 1 : 0));
@@ -172,7 +173,7 @@ export class WarBondManagementService {
     const feature = this.feature(actor, context.featureItemId);
     const activity = this.activity(feature, context.activityId);
     const bond = this.appliedEnchantments(actor, activity).find(row => row.effect.uuid === effectUuid || row.effect.id === effectUuid);
-    if (!bond) throw new Error("That War Bond is no longer present.");
+    if (!bond) throw new Error(t("CB.WarBondManagement.ThatWarBondIsNoLonger"));
     await bond.effect.delete({ characterBuilderRuntimeManagement: true, characterBuilderWarBond: true });
     const afterValid = Math.max(0, context.validCount - 1);
     await this.#setSpent(feature, Math.min(context.max, afterValid + context.brokenCount));
@@ -181,7 +182,7 @@ export class WarBondManagementService {
 
   static async releaseBroken(actor, { featureItemId = null, activityId = null } = {}) {
     const context = await this.context(actor, { featureItemId, activityId });
-    if (!context.brokenCount) throw new Error("No broken War Bond slot remains to release.");
+    if (!context.brokenCount) throw new Error(t("CB.WarBondManagement.NoBrokenWarBondSlotRemains"));
     const feature = this.feature(actor, context.featureItemId);
     await this.#setSpent(feature, Math.min(context.max, context.validCount + context.brokenCount - 1));
     return { changed: true, released: 1 };

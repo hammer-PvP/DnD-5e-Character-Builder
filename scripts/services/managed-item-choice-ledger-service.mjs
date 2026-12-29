@@ -2,6 +2,7 @@ import { advancementError } from "../utils/errors.mjs";
 import { writeAdvancementRecords, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Reconciles a CB-handled ItemChoice with *real* Items already created by CB.
@@ -24,7 +25,7 @@ export class ManagedItemChoiceLedgerService {
     if (!managed.length) return { advancement: next, mapped: [], skipped: true };
     const mapped = [];
     for (const { items, level, advancementId, original = null, originalLevel = null } of acquisitions) {
-      if (!items?.length) throw new Error(`No selected spells to record for ${owner.name}.`);
+      if (!items?.length) throw new Error(t("CB.ManagedItemChoiceLedger.NoSelectedSpellsToRecordFor", { ownerName: owner.name }));
       const matches = managed.flatMap(([id, advancement]) => {
         if (advancementId && id !== advancementId) return [];
         const descriptor = ManagedAdvancementRegistry.descriptor(advancement, { owner, classIdentifier, workflow });
@@ -39,7 +40,7 @@ export class ManagedItemChoiceLedgerService {
         });
       });
       if (matches.length !== 1) {
-        throw new Error(`Expected one matching spell ItemChoice on ${owner.name}, found ${matches.length}.`);
+        throw new Error(t("CB.ManagedItemChoiceLedger.ExpectedOneMatchingSpellItemChoiceOn", { ownerName: owner.name, matchesCount: matches.length }));
       }
       const [{ id, advancement, key }] = matches;
       const value = advancement.value ??= {};
@@ -49,7 +50,7 @@ export class ManagedItemChoiceLedgerService {
       for (const item of items) {
         const uuid = this.#sourceUuid(item);
         if (item.type !== "spell" || !item.id || !uuid || Object.hasOwn(row, item.id)) {
-          throw new Error(`Invalid or duplicate spell acquisition for ${owner.name}.`);
+          throw new Error(t("CB.ManagedItemChoiceLedger.InvalidOrDuplicateSpellAcquisitionFor", { ownerName: owner.name }));
         }
         row[item.id] = uuid;
         mapped.push({ itemId: item.id, advancementId: id });
@@ -64,13 +65,13 @@ export class ManagedItemChoiceLedgerService {
         if (originalRows.length > 1 || inferred == null || Number(inferred) >= Number(key)
           || !advancement.configuration.choices[inferred]
           || !this.#sourceUuid(original)) {
-          throw new Error(`Cannot resolve the original spell acquisition level on ${owner.name}.`);
+          throw new Error(t("CB.ManagedItemChoiceLedger.CannotResolveTheOriginalSpellAcquisition", { ownerName: owner.name }));
         }
         const replacement = items[0].id;
-        if (replacement === original.id) throw new Error(`A spell cannot replace itself on ${owner.name}.`);
+        if (replacement === original.id) throw new Error(t("CB.ManagedItemChoiceLedger.ASpellCannotReplaceItselfOn", { ownerName: owner.name }));
         const history = value.replaced[key];
         if (history && (history.original !== original.id || history.replacement !== replacement)) {
-          throw new Error(`A spell replacement is already recorded for ${owner.name} at level ${key}.`);
+          throw new Error(t("CB.ManagedItemChoiceLedger.ASpellReplacementIsAlreadyRecorded", { ownerName: owner.name, key }));
         }
         // Keep the historical original for the native reverse operation.
         value.added[inferred] ??= {};
@@ -87,7 +88,7 @@ export class ManagedItemChoiceLedgerService {
       }
     }
     if (new Set(mapped.map(row => row.itemId)).size !== mapped.length) {
-      throw new Error(`A spell Item was assigned more than once on ${owner.name}.`);
+      throw new Error(t("CB.ManagedItemChoiceLedger.ASpellItemWasAssignedMore", { ownerName: owner.name }));
     }
     return { advancement: next, mapped };
   }
@@ -152,12 +153,12 @@ export class ManagedItemChoiceLedgerService {
     const records = readAdvancementRecords(owner);
     const ledger = records[id]?.value?.added?.[descriptor.choiceKey];
     if (!Object.hasOwn(ledger ?? {}, original.id)) {
-      if (original.getFlag?.("dnd5e", "advancementOrigin") === origin) throw new Error("The original subclass cantrip is missing from its native acquisition ledger.");
+      if (original.getFlag?.("dnd5e", "advancementOrigin") === origin) throw new Error(t("CB.ManagedItemChoiceLedger.TheOriginalSubclassCantripIsMissing"));
       return false;
     }
     if (original.getFlag?.("dnd5e", "advancementOrigin") !== origin || !replacement || replacement.type !== "spell"
-      || Number(replacement.system?.level) !== 0 || !actor.items.get(replacement.id) || !this.#sourceUuid(replacement)) throw new Error("Cannot safely reconcile the subclass cantrip replacement.");
-    if (replacement.getFlag?.("dnd5e", "advancementOrigin") && replacement.getFlag("dnd5e", "advancementOrigin") !== origin) throw new Error("The replacement belongs to another acquisition.");
+      || Number(replacement.system?.level) !== 0 || !actor.items.get(replacement.id) || !this.#sourceUuid(replacement)) throw new Error(t("CB.ManagedItemChoiceLedger.CannotSafelyReconcileTheSubclassCantrip"));
+    if (replacement.getFlag?.("dnd5e", "advancementOrigin") && replacement.getFlag("dnd5e", "advancementOrigin") !== origin) throw new Error(t("CB.ManagedItemChoiceLedger.TheReplacementBelongsToAnotherAcquisition"));
     delete ledger[original.id];
     ledger[replacement.id] = this.#sourceUuid(replacement);
     await actor.updateEmbeddedDocuments("Item", [{ _id: replacement.id, "flags.dnd5e.advancementOrigin": origin,
@@ -168,7 +169,7 @@ export class ManagedItemChoiceLedgerService {
 
   static async reconcile(actor, owner, acquisitions, options = {}) {
     if (acquisitions.some(({ items }) => items.some(item => !actor.items.get(item.id)))) {
-      throw new Error(`A selected spell is missing from the draft for ${owner.name}.`);
+      throw new Error(t("CB.ManagedItemChoiceLedger.ASelectedSpellIsMissingFrom", { ownerName: owner.name }));
     }
     const plan = this.plan(owner, acquisitions, options);
     if (plan.skipped) return { reconciled: 0, advancementIds: [], legacyFallback: true };
@@ -178,7 +179,7 @@ export class ManagedItemChoiceLedgerService {
       const origin = `${owner.id}.${advancementId}`;
       const previous = item.getFlag("dnd5e", "advancementOrigin");
       if (previous && previous !== origin) {
-        throw advancementError(`A selected spell already belongs to another native Advancement on ${owner.name}.`);
+        throw advancementError(t("CB.ManagedItemChoiceLedger.ASelectedSpellAlreadyBelongsTo", { ownerName: owner.name }));
       }
       return previous !== origin || item.getFlag("dnd5e", "advancementRoot") !== (root || origin);
     }).map(({ itemId, advancementId }) => ({
@@ -205,12 +206,12 @@ export class ManagedItemChoiceLedgerService {
         || Object.keys(actualReplaced).length !== replacementKeys.length
         || replacementKeys.some(key => ["level", "original", "replacement"]
           .some(field => actualReplaced[key]?.[field] !== expectedReplaced[key][field]))) {
-        throw advancementError(`The native Advancement ledger did not retain the CB selection for ${owner.name}.`);
+        throw advancementError(t("CB.ManagedItemChoiceLedger.TheNativeAdvancementLedgerDidNot", { ownerName: owner.name }));
       }
     }
     for (const { itemId, advancementId } of plan.mapped) {
       if (String(actor.items.get(itemId)?.getFlag("dnd5e", "advancementOrigin") ?? "") !== `${owner.id}.${advancementId}`) {
-        throw advancementError(`The selected spell ${itemId} lost its native Advancement origin.`);
+        throw advancementError(t("CB.ManagedItemChoiceLedger.TheSelectedSpellLostItsNative", { itemId }));
       }
     }
     return { reconciled: plan.mapped.length, advancementIds: [...new Set(plan.mapped.map(row => row.advancementId))] };

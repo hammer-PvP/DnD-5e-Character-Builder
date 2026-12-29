@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { activeWarcraft, warcraftChoices } from "./warcraft-progression-service.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
+import { t } from "../utils/i18n.mjs";
 
 // The optional book provides the rules text and links in the installed language.
 const PLAYING_PAGES = {
@@ -55,14 +56,14 @@ export async function levelThreeIdentity(cls, sourceUuid, registry, selected) {
     const changes = await Promise.all(Object.entries(swaps).map(async ([key, uuid]) => {
       const original = baseFeatures.find(item => item.system.identifier === key)?.name ?? key.replaceAll("-", " ");
       const replacement = await fromUuid(uuid);
-      return replacement ? replacement.name + " replaces " + original + "." : "Replaces " + original + ".";
+      return replacement ? t("CB.WarcraftClassPreview.Replaces", { replacementName: replacement.name, original }) : t("CB.WarcraftClassPreview.Replaces2", { original });
     }));
     const gains = baseFeatures.filter(item => !swaps[item.system.identifier]).map(item => item.name);
-    if (gains.length) changes.push("Gain " + gains.join(", ") + ".");
+    if (gains.length) changes.push(t("CB.WarcraftClassPreview.Gain", { gains: gains.join(", ") }));
     if (!changes.length) changes.push(hero
-      ? "Your class is named " + row.name + " and uses " + baseName + " features at this level."
-      : "Continue the " + baseName + " progression.");
-    row.source = hero ? "World of Warcraft" : "D&D";
+      ? t("CB.WarcraftClassPreview.YourClassIsNamedAndUses", { rowName: row.name, baseName })
+      : t("CB.WarcraftClassPreview.ContinueTheProgression", { baseName }));
+    row.source = hero ? t("CB.Common.WorldOfWarcraft") : "D&D";
     row.detail = changes.join(" ");
   }
   return choices;
@@ -97,7 +98,7 @@ export async function warcraftClassPreview(base, selection, registry, { multicla
   for (const swaps of [hero.replacedClassFeatures, hero.replacedSubclassFeatures]) {
     for (const [level, pairs] of Object.entries(swaps ?? {})) {
       for (const [original, replacement] of Object.entries(pairs)) {
-        add(Number(level), escape(original.replaceAll("-", " ")) + " → @UUID[" + replacement + "]");
+        add(Number(level), t("CB.WarcraftClassPreview.UUID", { original: escape(original.replaceAll("-", " ")), replacement }) + "]");
       }
     }
   }
@@ -105,9 +106,9 @@ export async function warcraftClassPreview(base, selection, registry, { multicla
   const levels = await Promise.all([...byLevel].sort(([a], [b]) => a - b).map(async ([level, links]) => ({
     level, html: await enrich([...links].map(link => "<li>" + link + "</li>").join(""), base.document)
   })));
-  return { ...base, name, img: hero.img, sourceLabel: module.title ?? "World of Warcraft", advancements: [],
+  return { ...base, name, img: hero.img, sourceLabel: module.title ?? t("CB.Common.WorldOfWarcraft"), advancements: [],
     sourceDocumentUuid: book?.visible !== false ? book?.uuid : null,
-    warcraft: { heading: "Becoming " + (/^[aeiou]/i.test(name) ? "an " : "a ") + name,
+    warcraft: { heading: (/^[aeiou]/i.test(name) ? t("CB.WarcraftClassPreview.BecomingAn", { name }) : t("CB.WarcraftClassPreview.BecomingA", { name })),
       rules: book?.text?.content && book.visible !== false ? await enrich(book.text.content, book) : "",
       baseName: base.name, levels } };
 }

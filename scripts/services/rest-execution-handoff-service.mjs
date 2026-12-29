@@ -4,6 +4,7 @@ import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { RestAccessService } from "./rest-access-service.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
 import { GlobalRestService } from "./global-rest-service.mjs";
+import { t } from "../utils/i18n.mjs";
 const REST_RECOVERY_MODULE_ID = "rest-recovery";
 const REST_RECOVERY_APP_CLASS = "rest-recovery-rest-workflow";
 const DISCOVERY_FAILSAFE_MS = 5000;
@@ -32,9 +33,9 @@ export class RestExecutionHandoffService {
   }
 
   static async execute(actor, restType, restConfig = {}, { sessionId = null, preparedByKeeper = false } = {}) {
-    if (!actor || actor.type !== "character") throw new Error("A Player Character Actor is required to start a rest.");
+    if (!actor || actor.type !== "character") throw new Error(t("CB.RestExecutionHandoff.APlayerCharacterActorIsRequired"));
     const key = actor.uuid ?? actor.id;
-    if (this.#executing.has(key)) throw new Error("A native rest is already executing for this character.");
+    if (this.#executing.has(key)) throw new Error(t("CB.RestExecutionHandoff.ANativeRestIsAlreadyExecuting"));
     this.#executing.add(key);
     try { return await this.#execute(actor, restType, restConfig, sessionId, preparedByKeeper); }
     finally { this.#executing.delete(key); }
@@ -45,11 +46,11 @@ export class RestExecutionHandoffService {
     const managed = RestAccessService.enabled();
     const grant = managed ? RestAccessService.entry(actor, type) : null;
     const session = RestSessionService.get(actor);
-    if (managed && (!grant?.available || !session?.id || session.id !== sessionId || session.grantId !== grant.grantId || session.nativeRestCompleted)) throw new Error("The rest authorization is missing, stale, or already used.");
-    if (session?.nativeExecutionPending && !session.nativeRestCompleted && !(preparedByKeeper && session.id === sessionId && session.nativeExecutionStage === "preparing")) throw lockedError("Native rest is safety-locked after an interrupted execution. A GM must review it.");
+    if (managed && (!grant?.available || !session?.id || session.id !== sessionId || session.grantId !== grant.grantId || session.nativeRestCompleted)) throw new Error(t("CB.RestExecutionHandoff.TheRestAuthorizationIsMissingStale"));
+    if (session?.nativeExecutionPending && !session.nativeRestCompleted && !(preparedByKeeper && session.id === sessionId && session.nativeExecutionStage === "preparing")) throw lockedError(t("CB.RestExecutionHandoff.NativeRestIsSafetyLockedAfter"));
     if (managed && !session?.nativeExecutionPending) RestAccessService.assertMayStart(actor, type, grant.grantId);
     if (grant?.scope === "global") CalendarIntegrationService.requireActive(grant.calendarId);
-    if (managed && this.restRecoveryActive()) throw new Error("Disable Rest Recovery before using GM-managed rests. Character Builder now manages rest timing directly.");
+    if (managed && this.restRecoveryActive()) throw new Error(t("CB.RestExecutionHandoff.DisableRestRecoveryBeforeUsingGM"));
     const provider = this.provider();
     const config = {
       ...this.#cloneConfig(restConfig),
@@ -103,20 +104,20 @@ export class RestExecutionHandoffService {
             const previous = game.messages.get(session.nativeRequestId);
             const valid = previous instanceof Message && previous.getFlag("dnd5e-character-builder", "restGrantId") === grant.grantId;
             config.request = valid ? previous : await ChatMessage.create({
-              type: "request", flavor: `Character Builder — ${RestAccessService.label(type)} authorization`,
+              type: "request", flavor: t("CB.RestExecutionHandoff.CharacterBuilderAuthorization", { type: RestAccessService.label(type) }),
               speaker: ChatMessage.getSpeaker({ actor }),
               flags: { "dnd5e-character-builder": { restGrantId: grant.grantId } },
               system: { handler: "rest", button: { icon: CONFIG.DND5E.restTypes[type].icon ?? "fa-solid fa-bed", label: RestAccessService.label(type) },
                 data: { type, advanceTime: false, advanceBastionTurn: false }, targets: [{ actor: actor.uuid }] }
             });
-            if (!(config.request instanceof Message)) throw new Error("Could not create the native rest request. No rest was executed.");
+            if (!(config.request instanceof Message)) throw new Error(t("CB.RestExecutionHandoff.CouldNotCreateTheNativeRest"));
             await RestSessionService.update(actor, { nativeRequestId: config.request.id }, sessionId);
           }
           await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStage: "executing", nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id }, sessionId);
         }
         if (!managed && session?.id) await RestSessionService.update(actor, { nativeExecutionPending: true, nativeExecutionStage: "executing", nativeExecutionStartedAt: Date.now(), nativeExecutionStartedBy: game.user.id }, sessionId);
         if (sessionId) RestSessionService.assertCurrent(actor, sessionId);
-        if (managed && RestAccessService.entry(actor, type)?.grantId !== grant.grantId) throw new Error("The rest authorization expired before native execution.");
+        if (managed && RestAccessService.entry(actor, type)?.grantId !== grant.grantId) throw new Error(t("CB.RestExecutionHandoff.TheRestAuthorizationExpiredBeforeNative"));
         const result = await actor.initiateRest(config);
         if (session?.id) {
           if (completed) await RestSessionService.markNativeRestCompleted(actor, result, sessionId);
@@ -132,7 +133,7 @@ export class RestExecutionHandoffService {
   static async #executeRestRecovery(actor, type, config, { sessionId }) {
     const key = `${actor.id}:${type}`;
     if (this.#pending.has(key)) {
-      throw new Error(`A ${type === "short" ? "Short" : "Long"} Rest handoff is already pending for ${actor.name}.`);
+      throw new Error((type === "short" ? t("CB.RestExecutionHandoff.AShortRestHandoffIsAlready", { actorName: actor.name }) : t("CB.RestExecutionHandoff.ALongRestHandoffIsAlready", { actorName: actor.name })));
     }
 
     let resolveWait;
@@ -201,7 +202,7 @@ export class RestExecutionHandoffService {
             provider: REST_RECOVERY_MODULE_ID,
             result: null,
             sessionId,
-            reason: "Rest Recovery closed as completed, but D&D5e did not report restCompleted."
+            reason: t("CB.RestExecutionHandoff.RestRecoveryClosedAsCompletedBut")
           }), COMPLETION_FAILSAFE_MS);
         }
         return;
@@ -214,7 +215,7 @@ export class RestExecutionHandoffService {
         provider: REST_RECOVERY_MODULE_ID,
         result: null,
         sessionId,
-        reason: "Rest Recovery was closed before completing the rest."
+        reason: t("CB.RestExecutionHandoff.RestRecoveryWasClosedBeforeCompleting")
       });
     });
 
@@ -227,7 +228,7 @@ export class RestExecutionHandoffService {
         provider: REST_RECOVERY_MODULE_ID,
         result: null,
         sessionId,
-        reason: "Rest Recovery did not open a rest workflow. The rest may have been blocked by another rule or module."
+        reason: t("CB.RestExecutionHandoff.RestRecoveryDidNotOpenA")
       });
     }, DISCOVERY_FAILSAFE_MS);
 

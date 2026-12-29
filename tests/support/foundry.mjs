@@ -23,10 +23,12 @@ globalThis.foundry = {
 };
 globalThis.Hooks = { on: () => 0, once: () => 0, off() {}, call: () => true, callAll: () => true };
 globalThis.CONFIG = { DND5E: { spellcasting: {}, spellProgression: {} } };
+const words = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../../lang/en.json", import.meta.url), "utf8"));
 globalThis.game = {
   user: { isGM: true }, users: [], actors: new Map(), modules: new Map(),
   settings: { get: () => ({}) },
-  i18n: { lang: "en", localize: key => key, format: key => key }
+  i18n: { lang: "en", localize: key => words[key] ?? key,
+    format: (key, data = {}) => (words[key] ?? key).replace(/{[^}]+}/g, field => data[field.slice(1, -1)]) }
 };
 globalThis.ui = { notifications: { warn() {}, error() {}, info() {} } };
 

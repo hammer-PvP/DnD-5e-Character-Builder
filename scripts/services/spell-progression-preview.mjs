@@ -1,3 +1,4 @@
+import { t } from "../utils/i18n.mjs";
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
 
 // Mirror D&D5e computeProgression. A class learns from its own progression,
@@ -16,8 +17,8 @@ export function spellPreview(actor, cls, state, config=CONFIG.DND5E.spellcasting
   if (key==="pact") {
     const pact=l=>Object.entries(config.pact?.table ?? {}).filter(([k])=>Number(k)<=l).at(-1)?.[1] ?? {};
     if (!pact(next).level) return [];
-    add("Pact slot level",pact(old).level,pact(next).level);
-    add("Pact slots",pact(old).slots,pact(next).slots);
+    add(t("CB.SpellProgression.PactSlotLevel"),pact(old).level,pact(next).level);
+    add(t("CB.SpellProgression.PactSlots"),pact(old).slots,pact(next).slots);
     return lines;
   }
   const table=config.spell?.table, rules=config.spell?.progression;
@@ -34,10 +35,10 @@ export function spellPreview(actor, cls, state, config=CONFIG.DND5E.spellcasting
     },0);
     return table[Math.min(effective,table.length)-1] ?? [];
   }
-  add(cls.name+" · Highest spell level",slots(old).length,slots(next).length);
+  add(t("CB.SpellProgression.HighestLevel",{className:cls.name}),slots(old).length,slots(next).length);
   const a=slots(old,true),b=slots(next,true);
   b.forEach((count,i)=>{
-    if (count!==(a[i]??0)) add((others.length?"Shared slots":"Spell slots")+" · Level "+(i+1),String(a[i]??0),count);
+    if (count!==(a[i]??0)) add(t(others.length?"CB.SpellProgression.SharedSlots":"CB.SpellProgression.Slots",{level:i+1}),String(a[i]??0),count);
   });
   return lines;
 }

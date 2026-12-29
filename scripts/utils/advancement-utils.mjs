@@ -1,5 +1,6 @@
 import { advancementError } from "./errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "./i18n.mjs";
 
 /**
  * Return the display/name field for a D&D5e Advancement without touching the
@@ -108,13 +109,13 @@ export async function writeAdvancementRecords(owner, records, options = {}) {
   await owner.update({ "system.advancement": replacement }, options);
   const persisted = owner.toObject().system?.advancement ?? {};
   if (advancementRecordKey(persisted) !== expected) {
-    throw advancementError(`The Advancement records on ${owner.name} could not be saved as intended.`);
+    throw advancementError(t("CB.AdvancementUtils.TheAdvancementRecordsOnCouldNot", { ownerName: owner.name }));
   }
 }
 
 export async function writeAdvancementValue(owner, id, value, options) {
   const records = readAdvancementRecords(owner);
-  if (!records[id]) throw advancementError(`The Advancement ${id} no longer exists on ${owner.name}.`);
+  if (!records[id]) throw advancementError(t("CB.AdvancementUtils.TheAdvancementNoLongerExistsOn", { id, ownerName: owner.name }));
   records[id].value = value;
   return writeAdvancementRecords(owner, records, options);
 }
@@ -223,7 +224,7 @@ export function weaponMasteryLabel(value) {
   const document = weaponMasteryDocument(key.includes(".") ? key : configured);
   const label = document?.name ?? (typeof configured === "object" ? configured?.label : null);
   if (label) return globalThis.game.i18n.localize(label);
-  return base ? base.replace(/(^|\s)\S/g, character => character.toUpperCase()) : "Unavailable Weapon";
+  return base ? base.replace(/(^|\s)\S/g, character => character.toUpperCase()) : t("CB.AdvancementUtils.UnavailableWeapon");
 }
 
 /** The embedded Item owning each native Weapon Mastery Trait is also its write target. */

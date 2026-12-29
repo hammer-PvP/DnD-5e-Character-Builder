@@ -1,3 +1,4 @@
+import { t } from "./i18n.mjs";
 function record(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -100,7 +101,7 @@ export function fieldChanges(before, after) {
 export async function reconcileEmbeddedDocuments(parent, type, desired, options, originalIds = null, generatedStarts = null) {
   const collection = parent.getEmbeddedCollection(type);
   const targets = new Map(desired.map(row => [row._id, row]));
-  if (targets.size !== desired.length || desired.some(row => !row._id)) throw new Error(`Invalid ${type} transaction IDs.`);
+  if (targets.size !== desired.length || desired.some(row => !row._id)) throw new Error(t("CB.EmbeddedDocumentUtils.InvalidTransactionIDs", { type }));
   const remove = collection.filter(doc => !targets.has(doc.id) && (!originalIds || originalIds.has(doc.id))).map(doc => doc.id);
   const create = [];
   const update = [];
@@ -116,7 +117,7 @@ export async function reconcileEmbeddedDocuments(parent, type, desired, options,
     await parent.createEmbeddedDocuments(type, create, { ...options, keepId: true, keepEmbeddedIds: true });
     for (const row of create) {
       const current = collection.get(row._id);
-      if (!current) throw new Error(`Could not create required ${type} ${row.name ?? row._id}.`);
+      if (!current) throw new Error(t("CB.EmbeddedDocumentUtils.CouldNotCreateRequired", { type, rowName: row.name ?? row._id }));
       const actual = documentFields(current.toObject(), type);
       const expected = documentFields(row, type);
       // D&D5e EnchantmentData._preCreate supplies getEffectStart on applied profiles.
@@ -128,18 +129,18 @@ export async function reconcileEmbeddedDocuments(parent, type, desired, options,
         generatedStarts?.set(row, actual.start);
       }
       const missing = missingField(actual, expected);
-      if (missing) throw new Error(`Created ${type} ${row.name ?? row._id} does not match the draft at ${missing}.`);
+      if (missing) throw new Error(t("CB.EmbeddedDocumentUtils.CreatedDoesNotMatchTheDraft", { type, rowName: row.name ?? row._id, missing }));
     }
   }
   if (update.length) {
     await parent.updateEmbeddedDocuments(type, update, options);
     for (const { _id, ...patch } of update) {
       const current = collection.get(_id);
-      if (!current) throw new Error(`Missing updated ${type} ${_id}.`);
+      if (!current) throw new Error(t("CB.EmbeddedDocumentUtils.MissingUpdated", { type, id: _id }));
       const remaining = Object.keys(difference(current, targets.get(_id), type));
       const incomplete = remaining.find(key => Object.keys(patch).some(path =>
         key === path || key.startsWith(path + ".") || path.startsWith(key + ".")));
-      if (incomplete) throw new Error(`A requested ${type} change was not applied to ${current.name ?? _id} (${incomplete}).`);
+      if (incomplete) throw new Error(t("CB.EmbeddedDocumentUtils.ARequestedChangeWasNotApplied", { type, currentName: current.name ?? _id, incomplete }));
     }
   }
   if (type === "Item") {
@@ -153,6 +154,6 @@ export async function reconcileEmbeddedDocuments(parent, type, desired, options,
   }
   if (remove.length) {
     await parent.deleteEmbeddedDocuments(type, remove, { ...options, deleteContents: false });
-    if (remove.some(id => collection.has(id))) throw new Error(`Could not remove required ${type} documents.`);
+    if (remove.some(id => collection.has(id))) throw new Error(t("CB.EmbeddedDocumentUtils.CouldNotRemoveRequiredDocuments", { type }));
   }
 }

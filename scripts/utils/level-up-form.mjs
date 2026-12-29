@@ -1,3 +1,4 @@
+import { t } from "./i18n.mjs";
 /**
  * What the player marked in Class Features and Spells, by field name. The screens are
  * rendered again after many answers, and the two of them are one form, so the marks are
@@ -36,7 +37,7 @@ export function formSource(form) {
 /** Why a half-filled optional swap blocks the step, or an empty string when both sides agree. */
 export function swapReason(remove, add) {
   if (Boolean(remove?.value) === Boolean(add?.value)) return "";
-  const [chosen, missing, side] = remove?.value ? [remove, "what takes its place", "With"] : [add, "what it replaces", "Replace"];
+  const [chosen, missing, side] = remove?.value ? [remove, t("CB.LevelUpForm.WhatTakesItsPlace"), t("CB.Common.With")] : [add, t("CB.LevelUpForm.WhatItReplaces"), t("CB.Common.Replace")];
   const name = String(chosen.dataset?.baseLabel ?? chosen.textContent ?? "").trim();
-  return `${name} is only half of a swap. Choose ${missing} in “${side}”, or set both sides to “No replacement”.`;
+  return t("CB.LevelUpForm.IsOnlyHalfOfASwap", { name, missing, side });
 }

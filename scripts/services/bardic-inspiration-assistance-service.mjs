@@ -3,6 +3,7 @@ import { ProtectedTransactionDialogService } from "./protected-transaction-dialo
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { SharedRollResolutionQueueService } from "./shared-roll-resolution-queue-service.mjs";
 import { EffectSourceResolver } from "./effect-source-resolver.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "bardic-inspiration-post-failure";
 const SOURCE_IDENTIFIER = "bardic-inspiration";
@@ -177,7 +178,7 @@ export class BardicInspirationAssistanceService {
               ? metadata.success
               : (typeof context.succeeded === "boolean" ? context.succeeded : nativeSuccess);
             const adjustments = metadata?.used === true && Number.isFinite(Number(metadata.bonus))
-              ? [{ source: "Bardic Inspiration", bonus: Number(metadata.bonus) }]
+              ? [{ source: t("CB.BardicInspirationAssistance.BardicInspiration"), bonus: Number(metadata.bonus) }]
               : [];
 
             return {
@@ -228,7 +229,7 @@ export class BardicInspirationAssistanceService {
     }
 
     if (!this.#canConsumeLocally(effect, actor) && !game.users?.activeGM) {
-      ui.notifications.warn("Bardic Inspiration is available, but no active GM can authorize consuming the effect.");
+      ui.notifications.warn(t("CB.BardicInspirationAssistance.BardicInspirationIsAvailableButNo"));
       return false;
     }
 
@@ -267,7 +268,7 @@ export class BardicInspirationAssistanceService {
       const liveEffect = actor.effects?.get?.(effect.id)
         ?? this.#effects(actor).find(row => row.id === effect.id);
       if (!liveEffect || liveEffect.disabled || liveEffect.isSuppressed) {
-        ui.notifications.warn("Bardic Inspiration is no longer available on this character.");
+        ui.notifications.warn(t("CB.BardicInspirationAssistance.BardicInspirationIsNoLongerAvailable"));
         return false;
       }
 
@@ -285,7 +286,7 @@ export class BardicInspirationAssistanceService {
       this.#consumedEffects.add(lockKey);
       const consumed = await this.#consumeEffect(liveEffect, actor);
       if (!consumed) {
-        ui.notifications.error("Bardic Inspiration was rolled, but its effect could not be removed. Ask the GM to remove it manually.");
+        ui.notifications.error(t("CB.BardicInspirationAssistance.BardicInspirationWasRolledButIts"));
       }
 
       this.#markRoll(roll, {
@@ -335,16 +336,16 @@ export class BardicInspirationAssistanceService {
   }
 
   static async #confirmUse({ actor, sourceActor, die, kind, roll }) {
-    const actorName = foundry.utils.escapeHTML(actor.name ?? "This character");
-    const bardName = foundry.utils.escapeHTML(sourceActor?.name ?? "the source Bard");
+    const actorName = foundry.utils.escapeHTML(actor.name ?? t("CB.BardicInspirationAssistance.ThisCharacter"));
+    const bardName = foundry.utils.escapeHTML(sourceActor?.name ?? t("CB.BardicInspirationAssistance.TheSourceBard"));
     const rollLabel = foundry.utils.escapeHTML(this.#rollLabel(kind));
     const total = foundry.utils.escapeHTML(String(roll.total ?? ""));
     const dieLabel = foundry.utils.escapeHTML(die.formula);
     const content = `
       <section class="cb-bardic-inspiration-confirmation">
         <div class="cb-bardic-roll-total"><span>${rollLabel}</span><strong>${total}</strong></div>
-        <p><strong>${actorName}</strong> has Bardic Inspiration from <strong>${bardName}</strong>: <strong>${dieLabel}</strong>.</p>
-        <p>Wait for the GM's ruling, then use the die if you need it or keep it for a later eligible D20 Test.</p>
+        <p>${t("CB.BardicInspirationAssistance.HasBardicInspirationFrom", { actorName, bardName, dieLabel })}</p>
+        <p>${t("CB.BardicInspirationAssistance.WaitForTheGMsRulingThen")}</p>
       </section>`;
 
     return ProtectedTransactionDialogService.confirm({
@@ -358,13 +359,13 @@ export class BardicInspirationAssistanceService {
           "cb-protected-transaction-dialog",
           "cb-bardic-inspiration-dialog"
         ],
-        window: { title: "Bardic Inspiration", modal: false },
+        window: { title: t("CB.BardicInspirationAssistance.BardicInspiration"), modal: false },
         content,
-        yes: { label: `Use ${die.formula}`, icon: "fa-solid fa-dice" },
-        no: { label: "Keep", icon: "fa-solid fa-shield-heart" }
+        yes: { label: t("CB.BardicInspirationAssistance.Use", { formula: die.formula }), icon: "fa-solid fa-dice" },
+        no: { label: t("CB.BardicInspirationAssistance.Keep"), icon: "fa-solid fa-shield-heart" }
       },
       fallback: () => globalThis.Dialog?.confirm?.({
-        title: "Bardic Inspiration",
+        title: t("CB.BardicInspirationAssistance.BardicInspiration"),
         content,
         defaultYes: false
       }) ?? false
@@ -469,10 +470,10 @@ export class BardicInspirationAssistanceService {
 
   static async #rollDie(formula, actor, originalRoll) {
     const RollClass = globalThis.Roll ?? CONFIG.Dice?.BasicRoll ?? foundry.dice?.Roll;
-    if (!RollClass) throw new Error("Foundry Roll class is unavailable.");
+    if (!RollClass) throw new Error(t("CB.BardicInspirationAssistance.FoundryRollClassIsUnavailable"));
     const roll = new RollClass(formula, actor.getRollData?.() ?? {}, {
       rollMode: originalRoll?.options?.rollMode,
-      flavor: "Bardic Inspiration"
+      flavor: t("CB.BardicInspirationAssistance.BardicInspiration")
     });
     await roll.evaluate();
     return roll;
@@ -481,14 +482,14 @@ export class BardicInspirationAssistanceService {
   static async #postResult({
     actor, sourceActor, roll, bonusRoll, kind, originalTotal, bonusTotal, finalTotal, target, success, consumed
   }) {
-    const escapedActor = foundry.utils.escapeHTML(actor.name ?? "Character");
-    const escapedBard = foundry.utils.escapeHTML(sourceActor?.name ?? "Bard");
+    const escapedActor = foundry.utils.escapeHTML(actor.name ?? t("CB.Common.Character"));
+    const escapedBard = foundry.utils.escapeHTML(sourceActor?.name ?? t("CB.BardicInspirationAssistance.Bard"));
     const escapedType = foundry.utils.escapeHTML(this.#rollLabel(kind));
     const publicFlavor = `
       <section class="cb-bardic-inspiration-result">
-        <p><strong>${escapedActor}</strong> used Bardic Inspiration from <strong>${escapedBard}</strong> on a ${escapedType}.</p>
+        <p>${t("CB.BardicInspirationAssistance.UsedBardicInspirationFromOnA", { escapedActor, escapedBard, escapedType })}</p>
         <p><strong>${originalTotal}</strong> + <strong>${bonusTotal}</strong> = <strong>${finalTotal}</strong></p>
-        ${consumed ? "" : "<p><strong>Warning:</strong> the effect could not be removed automatically.</p>"}
+        ${consumed ? "" : `<p>${t("CB.BardicInspirationAssistance.WarningTheEffectCouldNotBe")}</p>`}
       </section>`;
     const speaker = ChatMessage.getSpeaker({ actor });
     const rollMode = roll?.options?.rollMode ?? CONFIG.Dice?.BasicRoll?.getMessageMode?.();
@@ -519,13 +520,13 @@ export class BardicInspirationAssistanceService {
 
     const gmRecipients = ChatMessage.getWhisperRecipients?.("GM") ?? [];
     if (!gmRecipients.length) return;
-    const resultLabel = success === true ? "Success" : success === false ? "Failure" : "Outcome requires GM adjudication";
-    const targetLine = target != null ? `<br>Target: <strong>${target}</strong>` : "";
+    const resultLabel = success === true ? t("CB.Common.Success") : success === false ? t("CB.Common.Failure") : t("CB.BardicInspirationAssistance.OutcomeRequiresGMAdjudication");
+    const targetLine = target != null ? `<br>${t("CB.BardicInspirationAssistance.Target", { target })}` : "";
     await ChatMessage.create({
       speaker,
       whisper: gmRecipients.map(user => user.id ?? user),
       content: `<section class="cb-bardic-inspiration-gm-result">
-        <p><strong>GM Resolution — Bardic Inspiration</strong></p>
+        <p><strong>${t("CB.BardicInspirationAssistance.GMResolutionBardicInspiration")}</strong></p>
         <p>${escapedActor}: ${originalTotal} + ${bonusTotal} = <strong>${finalTotal}</strong>${targetLine}<br><strong>${resultLabel}</strong></p>
       </section>`,
       flags: {
@@ -563,7 +564,7 @@ export class BardicInspirationAssistanceService {
     const response = new Promise(resolve => {
       const timeout = setTimeout(() => {
         this.#pendingResponses.delete(requestId);
-        resolve({ ok: false, error: "The active GM did not complete the effect removal request." });
+        resolve({ ok: false, error: t("CB.BardicInspirationAssistance.TheActiveGMDidNotComplete") });
       }, RESPONSE_TIMEOUT_MS);
       this.#pendingResponses.set(requestId, { resolve, timeout });
     });
@@ -579,17 +580,17 @@ export class BardicInspirationAssistanceService {
   }
 
   static async #handleConsumeRequest(payload) {
-    if (!this.enabled()) return this.#sendConsumeResponse(payload, { ok: false, error: "Rule disabled." });
+    if (!this.enabled()) return this.#sendConsumeResponse(payload, { ok: false, error: t("CB.BardicInspirationAssistance.RuleDisabled") });
     const requester = game.users?.get?.(payload.requesterId);
     const actor = await globalThis.fromUuid?.(payload.actorUuid);
     if (!requester || !actor?.testUserPermission?.(requester, OWNER_LEVEL)) {
-      return this.#sendConsumeResponse(payload, { ok: false, error: "Requester does not own the Actor." });
+      return this.#sendConsumeResponse(payload, { ok: false, error: t("CB.BardicInspirationAssistance.RequesterDoesNotOwnTheActor") });
     }
     const effect = actor.effects?.get?.(payload.effectId);
     if (!effect) return this.#sendConsumeResponse(payload, { ok: true, alreadyRemoved: true });
     const source = await this.#resolveEffectSource(effect);
     if (!this.#isNativeBardicSource(source.item, effect) || !source.actor || !this.#bardLevel(source.actor)) {
-      return this.#sendConsumeResponse(payload, { ok: false, error: "Effect is not a native Bardic Inspiration." });
+      return this.#sendConsumeResponse(payload, { ok: false, error: t("CB.BardicInspirationAssistance.EffectIsNotANativeBardic") });
     }
     await effect.delete({ characterBuilderRulesAssistance: true, bardicInspirationConsumed: true });
     this.#sendConsumeResponse(payload, { ok: true });
@@ -652,12 +653,12 @@ export class BardicInspirationAssistanceService {
 
   static #rollLabel(kind) {
     return {
-      attack: "attack roll",
-      ability: "ability check",
-      skill: "skill check",
-      tool: "tool check",
-      save: "saving throw"
-    }[kind] ?? "D20 Test";
+      attack: t("CB.BardicInspirationAssistance.AttackRoll"),
+      ability: t("CB.BardicInspirationAssistance.AbilityCheck"),
+      skill: t("CB.BardicInspirationAssistance.SkillCheck"),
+      tool: t("CB.BardicInspirationAssistance.ToolCheck"),
+      save: t("CB.BardicInspirationAssistance.SavingThrow")
+    }[kind] ?? t("CB.BardicInspirationAssistance.D20Test");
   }
 
   static #effects(actor) {

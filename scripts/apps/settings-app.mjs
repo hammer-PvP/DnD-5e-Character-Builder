@@ -15,6 +15,7 @@ import { PlayerSheetIntegritySettingsService } from "../services/player-sheet-in
 import { PlayerSheetIntegrityConfigApp } from "./player-sheet-integrity-config-app.mjs";
 import { RestAccessService } from "../services/rest-access-service.mjs";
 import { LevelUpReadySoundService } from "../services/level-up-ready-sound-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -26,7 +27,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     classes: ["dnd5e-character-builder", "character-builder", "settings-app"],
     tag: "form",
     position: { width: 900, height: 820 },
-    window: { title: "Character Builder Settings", resizable: true }
+    window: { title: "CB.Settings.CharacterBuilderSettings", resizable: true }
   };
 
   static PARTS = {
@@ -126,10 +127,10 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
           // Update just the source summary; preserve unsaved Settings inputs.
           const summary = this.element?.querySelector('[data-source-summary]');
           const labels = this.element?.querySelector('[data-source-priority-labels]');
-          if (summary) summary.textContent = `${enabled.length} enabled content sources.`;
-          if (labels) labels.textContent = enabled.length ? `Priority: ${enabled.slice(0, 4).map(row => row.label).join(" → ")}` : "No installed source is currently enabled.";
+          if (summary) summary.textContent = t("CB.Settings.EnabledContentSources2", { enabledCount: enabled.length });
+          if (labels) labels.textContent = enabled.length ? t("CB.Settings.Priority2", { enabled: enabled.slice(0, 4).map(row => row.label).join(" → ") }) : t("CB.Common.NoInstalledSourceIsCurrentlyEnabled");
         }, { once: true });
-        ModalStackService.renderChild(this, app, { force: true }, { label: "Content Sources" });
+        ModalStackService.renderChild(this, app, { force: true }, { label: t("CB.Settings.ContentSources") });
       } catch (error) {
         ui.notifications.error(error.message);
       }
@@ -138,8 +139,8 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       event.preventDefault();
       const sourcesApp = new ContentSourcesApp(this);
       ModalStackService.renderChild(this, sourcesApp, { force: true }, {
-        label: "Source Priority",
-        message: "Complete or close Source Priority to return to Character Builder Settings."
+        label: t("CB.Common.SourcePriority"),
+        message: t("CB.Settings.CompleteOrCloseSourcePriorityTo")
       });
     });
     root.querySelector('[data-action="restore-defaults"]')?.addEventListener("click", event => this.#restoreDefaults(event));
@@ -152,8 +153,8 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       event.preventDefault();
       const integrityApp = new PlayerSheetIntegrityConfigApp(this);
       ModalStackService.renderChild(this, integrityApp, { force: true }, {
-        label: "Configure Sheet Integrity",
-        message: "Save or close Configure Sheet Integrity to return to Character Builder Settings."
+        label: t("CB.Common.ConfigureSheetIntegrity"),
+        message: t("CB.Settings.SaveOrCloseConfigureSheetIntegrity")
       });
     });
     root.querySelectorAll('[name^="hpMethod."]').forEach(input => {
@@ -195,7 +196,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
 
     if (!game.user.isGM) {
       await SplashTutorialService.setSuppressed(tutorialSuppressed);
-      ui.notifications.info("Character Builder tutorial preference saved.");
+      ui.notifications.info(t("CB.Settings.CharacterBuilderTutorialPreferenceSaved"));
       await this.close();
       if (!tutorialSuppressed) setTimeout(() => SplashTutorialService.openNow(), 150);
       return;
@@ -210,7 +211,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     const rawCustomBackgroundGold = form.querySelector('[name="customBackgroundGold"]')?.value?.trim() ?? "";
     const customBackgroundGold = Number(rawCustomBackgroundGold);
     if (!rawCustomBackgroundGold || !Number.isSafeInteger(customBackgroundGold) || customBackgroundGold < 0) {
-      return ui.notifications.error("Custom Background Gold Amount must be a non-negative whole number.");
+      return ui.notifications.error(t("CB.Settings.CustomBackgroundGoldAmountMustBe"));
     }
     const rawShopBonusGold = Number(form.querySelector('[name="shopBonusGold"]')?.value ?? 0);
     const shopBonusGold = Number.isFinite(rawShopBonusGold)
@@ -311,41 +312,41 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     });
 
     for (const rule of Object.values(settings.survivalManagement)) {
-      if (!Number.isInteger(rule.grace) || rule.grace < 0 || rule.grace > 365 || !Number.isInteger(rule.penalty) || rule.penalty < 1 || rule.penalty > 6) return ui.notifications.error("Invalid survival grace period or exhaustion penalty.");
-      if (rule.enabled && !settings.gmManagedRestAccess) return ui.notifications.error("Survival Management requires GM-Managed Rest Availability.");
+      if (!Number.isInteger(rule.grace) || rule.grace < 0 || rule.grace > 365 || !Number.isInteger(rule.penalty) || rule.penalty < 1 || rule.penalty > 6) return ui.notifications.error(t("CB.Settings.InvalidSurvivalGracePeriodOrExhaustion"));
+      if (rule.enabled && !settings.gmManagedRestAccess) return ui.notifications.error(t("CB.Settings.SurvivalManagementRequiresGMManagedRest"));
     }
     const { shortMinutes, longMinutes, startHour } = settings.restManagement;
-    if (![shortMinutes, longMinutes].every(v => Number.isInteger(v) && v >= 1 && v <= 10080) || !Number.isInteger(startHour) || startHour < 0 || startHour > 23) return ui.notifications.error("Invalid rest duration or start of day.");
+    if (![shortMinutes, longMinutes].every(v => Number.isInteger(v) && v >= 1 && v <= 10080) || !Number.isInteger(startHour) || startHour < 0 || startHour > 23) return ui.notifications.error(t("CB.Settings.InvalidRestDurationOrStartOf"));
     if (!Object.values(settings.abilityMethods).some(Boolean)) {
-      return ui.notifications.error("Enable at least one Ability Score method.");
+      return ui.notifications.error(t("CB.Settings.EnableAtLeastOneAbilityScore"));
     }
     if (settings.abilityMethods.customArray
       && customArray.some(value => !Number.isInteger(value) || value < 1 || value > 20)) {
-      return ui.notifications.error("Every Custom Array slot must be a whole number from 1 to 20.");
+      return ui.notifications.error(t("CB.Settings.EveryCustomArraySlotMustBe"));
     }
     if (!["single", "limited", "unlimited"].includes(rollMode)) {
-      return ui.notifications.error("Choose a valid Ability Score roll mode.");
+      return ui.notifications.error(t("CB.Settings.ChooseAValidAbilityScoreRoll"));
     }
     if (rollMode === "limited" && (!Number.isInteger(rawRollLimit) || rawRollLimit < 1)) {
-      return ui.notifications.error("Limited Rolls requires a positive whole-number set limit.");
+      return ui.notifications.error(t("CB.Settings.LimitedRollsRequiresAPositiveWhole"));
     }
     if (!Object.hasOwn(RULES_MODES, settings.rulesMode)) {
-      return ui.notifications.error("Choose a valid rules progression model.");
+      return ui.notifications.error(t("CB.Settings.ChooseAValidRulesProgressionModel"));
     }
     if (!enabledHpMethods.length) {
-      return ui.notifications.error("Enable at least one Hit Point advancement method.");
+      return ui.notifications.error(t("CB.Settings.EnableAtLeastOneHitPoint"));
     }
     if (!['xp', 'milestone', 'free'].includes(settings.levelUpMode)) {
-      return ui.notifications.error("Choose a valid Level Up mode.");
+      return ui.notifications.error(t("CB.Settings.ChooseAValidLevelUpMode"));
     }
     if (settings.levelUpReadySound) {
       const AudioHelper = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
       if (AudioHelper?.hasAudioExtension && !AudioHelper.hasAudioExtension(settings.levelUpReadySound)) {
-        return ui.notifications.error("Level Up Ready Sound must be a supported audio file.");
+        return ui.notifications.error(t("CB.Settings.LevelUpReadySoundMustBe"));
       }
     }
     if (!Number.isInteger(rawShortRestCooldown) || rawShortRestCooldown < 0 || rawShortRestCooldown > 10080) {
-      return ui.notifications.error("Short Rest Homebrew Cooldown must be a whole number from 0 to 10080 minutes.");
+      return ui.notifications.error(t("CB.Settings.ShortRestHomebrewCooldownMustBe"));
     }
 
     await SplashTutorialService.setSuppressed(tutorialSuppressed);
@@ -355,7 +356,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     await game.settings.set(MODULE_ID, "settings", settings);
     const integrityReconciliation = await PlayerSheetIntegrityService.onSettingsChanged(previousStoredRaw, settings);
     if (integrityReconciliation?.preparedSpellsChanged) {
-      ui.notifications.info(`${integrityReconciliation.preparedSpellsChanged} excess prepared spell${integrityReconciliation.preparedSpellsChanged === 1 ? " was" : "s were"} automatically unprepared by the newly enabled Prepared Spell Limit.`);
+      ui.notifications.info(tn("CB.Settings.ExcessPreparedSpellsWereAutomaticallyUnprepared", integrityReconciliation.preparedSpellsChanged, { preparedSpellsChanged: integrityReconciliation.preparedSpellsChanged }));
     }
     if (previousManagedRestAccess && settings.gmManagedRestAccess !== true) {
       try { await RestAccessService.clearAllGrants(); }
@@ -364,9 +365,9 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
     await RulesAssistanceService.refresh();
     if (previousRulesMode !== settings.rulesMode) {
       const result = await RulesCompatibilityService.applyWorldPolicy();
-      if (result.failed) ui.notifications.warn(`Rules mode saved, but ${result.failed} Class Items could not be normalized.`);
+      if (result.failed) ui.notifications.warn(t("CB.Settings.RulesModeSavedButClassItems", { failed: result.failed }));
     }
-    ui.notifications.info("Character Builder settings saved.");
+    ui.notifications.info(t("CB.Settings.CharacterBuilderSettingsSaved"));
     await this.close();
     if (!tutorialSuppressed) setTimeout(() => SplashTutorialService.openNow(), 150);
   }
@@ -381,7 +382,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       ?? foundry.applications?.apps?.FilePicker
       ?? globalThis.FilePicker;
     if (!FilePicker?.fromButton || !button || !input) {
-      return ui.notifications.error("Foundry File Picker is unavailable.");
+      return ui.notifications.error(t("CB.Settings.FoundryFilePickerIsUnavailable"));
     }
     const picker = FilePicker.fromButton(button);
     picker.callback = path => {
@@ -418,7 +419,7 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
   refreshPlayerSheetIntegritySummary(settings = null) {
     const summary = PlayerSheetIntegritySettingsService.summary(settings);
     const element = this.element?.querySelector?.("[data-player-sheet-integrity-summary]");
-    if (element) element.textContent = `${summary.enabledCount} of ${summary.totalCount} integrity protections enabled. Unprepared casting: ${summary.unpreparedSpellUsageLabel}.`;
+    if (element) element.textContent = t("CB.Settings.OfIntegrityProtectionsEnabledUnpreparedCasting2", { enabledCount: summary.enabledCount, totalCount: summary.totalCount, unpreparedSpellUsageLabel: summary.unpreparedSpellUsageLabel });
     const usage = this.element?.querySelector?.('[name="unpreparedSpellUsage"]');
     if (usage) usage.value = summary.unpreparedSpellUsageMode;
   }
@@ -433,9 +434,9 @@ export class CharacterBuilderSettingsApp extends HandlebarsApplicationMixin(Appl
       this._settingsScrollTop = 0;
       await this.render({ force: true });
       const userSummary = result.resetUserPreferences
-        ? ` Individual preferences were reset for ${result.resetUsers} user${result.resetUsers === 1 ? "" : "s"}${result.failedUsers ? `; ${result.failedUsers} failed` : ""}.`
+        ? ` ${(result.failedUsers ? tn("CB.Settings.IndividualPreferencesWereResetForUsers", result.resetUsers, { resetUsers: result.resetUsers, failedUsers: result.failedUsers }) : tn("CB.Settings.IndividualPreferencesWereResetForUsers2", result.resetUsers, { resetUsers: result.resetUsers }))}`
         : "";
-      ui.notifications.info(`Character Builder settings were restored to the defaults for the installed version.${userSummary}`);
+      ui.notifications.info(t("CB.Settings.CharacterBuilderSettingsWereRestoredTo", { userSummary }));
     } catch (error) {
       console.error(`${MODULE_ID} | Could not restore current-version defaults.`, error);
       ui.notifications.error(error.message);

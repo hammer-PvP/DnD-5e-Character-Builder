@@ -2,7 +2,7 @@
 <div class="cb-pact-tome-heading">
   <img src="{{pact.invocationImg}}" alt="">
   <div>
-    <h3>Pact of the Tome</h3>
+    <h3>{{localize "CB.Common.PactOfTheTome"}}</h3>
     <p>{{pact.note}}</p>
   </div>
 </div>
@@ -11,8 +11,8 @@
 <section class="cb-pact-tome-list {{#if managed}}cb-managed-selection-section{{/if}}"
   {{#if managed}}{{#if places}}data-pick-places{{/if}} data-managed-selection-section data-required="{{pact.cantripCount}}"{{else}}data-spell-selection data-maximum="{{pact.cantripCount}}"{{/if}}>
   <div class="cb-inline-heading">
-    <h4>Book of Shadows Cantrips</h4>
-    <input type="search" placeholder="Search Pact of the Tome Cantrips" data-filter-target="#{{idPrefix}}-cantrips">
+    <h4>{{localize "CB.Common.BookOfShadowsCantrips"}}</h4>
+    <input type="search" placeholder="{{localize 'CB.PactOfTheTomeSelection.SearchPactOfTheTomeCantrips'}}" data-filter-target="#{{idPrefix}}-cantrips">
     <span {{#if managed}}data-managed-selection-count{{else}}data-selection-count{{/if}}>{{pact.selectedCantripCount}} / {{pact.cantripCount}}</span>
   </div>
   <div id="{{idPrefix}}-cantrips" class="cb-spell-groups">
@@ -24,14 +24,14 @@
         {{#if ../../managed}}
         <article class="cb-keeper-radio-card cb-keeper-tome-card {{#if disabled}}disabled{{/if}}"
           data-search="{{search}}" data-spell-option title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
-          <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}Select {{name}}{{/if}}">
+          <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.cantrips'}}" value="{{identifier}}"
               data-managed-selection-control data-spell-identifier="{{identifier}}"
               data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
               {{checked checked}} {{#if disabled}}disabled{{/if}}>
           </label>
           <button type="button" class="cb-keeper-detail-zone" data-action="open-document" data-uuid="{{uuid}}"
-            title="{{#if disabled}}{{disabledReason}}{{else}}Open {{name}} details{{/if}}" {{#if disabled}}disabled{{/if}}>
+            title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}{{/if}}" {{#if disabled}}disabled{{/if}}>
             <img src="{{img}}" alt="">
             <span><strong>{{name}}</strong><small>{{#if disabled}}{{disabledReason}}{{else}}{{levelLabel}}{{/if}}</small></span>
             <i class="fa-solid fa-book-open" aria-hidden="true"></i>
@@ -40,13 +40,13 @@
         {{else}}
         <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}"
           data-search="{{search}}" data-spell-option title="{{disabledReason}}">
-          <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}Select {{name}}{{/if}}">
+          <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.cantrips'}}" value="{{identifier}}"
               data-spell-identifier="{{identifier}}"
               data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
               {{checked checked}} {{#if disabled}}disabled{{/if}}>
           </label>
-          <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
+          <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
             <img src="{{img}}" alt="">
             <span><strong>{{name}}</strong><small>{{#if disabled}}{{disabledReason}}{{else}}{{levelLabel}}{{/if}}</small></span>
           </button>
@@ -62,8 +62,8 @@
 <section class="cb-pact-tome-list {{#if managed}}cb-managed-selection-section{{/if}}"
   {{#if managed}}{{#if places}}data-pick-places{{/if}} data-managed-selection-section data-required="{{pact.ritualCount}}"{{else}}data-spell-selection data-maximum="{{pact.ritualCount}}"{{/if}}>
   <div class="cb-inline-heading">
-    <h4>Level 1 Ritual Spells</h4>
-    <input type="search" placeholder="Search Level 1 Ritual Spells" data-filter-target="#{{idPrefix}}-rituals">
+    <h4>{{localize "CB.Common.Level1RitualSpells"}}</h4>
+    <input type="search" placeholder="{{localize 'CB.PactOfTheTomeSelection.SearchLevel1RitualSpells'}}" data-filter-target="#{{idPrefix}}-rituals">
     <span {{#if managed}}data-managed-selection-count{{else}}data-selection-count{{/if}}>{{pact.selectedRitualCount}} / {{pact.ritualCount}}</span>
   </div>
   <div id="{{idPrefix}}-rituals" class="cb-spell-groups">
@@ -75,14 +75,14 @@
         {{#if ../../managed}}
         <article class="cb-keeper-radio-card cb-keeper-tome-card {{#if disabled}}disabled{{/if}}"
           data-search="{{search}}" data-spell-option title="{{disabledReason}}" {{#if disabled}}aria-disabled="true"{{/if}}>
-          <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}Select {{name}}{{/if}}">
+          <label class="cb-keeper-select-zone" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.rituals'}}" value="{{identifier}}"
               data-managed-selection-control data-spell-identifier="{{identifier}}"
               data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
               {{checked checked}} {{#if disabled}}disabled{{/if}}>
           </label>
           <button type="button" class="cb-keeper-detail-zone" data-action="open-document" data-uuid="{{uuid}}"
-            title="{{#if disabled}}{{disabledReason}}{{else}}Open {{name}} details{{/if}}" {{#if disabled}}disabled{{/if}}>
+            title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}{{/if}}" {{#if disabled}}disabled{{/if}}>
             <img src="{{img}}" alt="">
             <span><strong>{{name}}</strong><small>{{#if disabled}}{{disabledReason}}{{else}}{{levelLabel}}{{/if}}</small></span>
             <i class="fa-solid fa-book-open" aria-hidden="true"></i>
@@ -91,13 +91,13 @@
         {{else}}
         <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}"
           data-search="{{search}}" data-spell-option title="{{disabledReason}}">
-          <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}Select {{name}}{{/if}}">
+          <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
             <input type="checkbox" name="{{dnd5eCharacterBuilderConcat ../../fieldPrefix '.rituals'}}" value="{{identifier}}"
               data-spell-identifier="{{identifier}}"
               data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
               {{checked checked}} {{#if disabled}}disabled{{/if}}>
           </label>
-          <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}} details">
+          <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
             <img src="{{img}}" alt="">
             <span><strong>{{name}}</strong><small>{{#if disabled}}{{disabledReason}}{{else}}{{levelLabel}}{{/if}}</small></span>
           </button>

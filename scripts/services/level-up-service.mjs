@@ -1,4 +1,5 @@
 import { MODULE_ID, MULTICLASS_PRIMARY_ABILITIES, defaultSettings } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export class LevelUpService {
   static settings() {
@@ -53,56 +54,56 @@ export class LevelUpService {
     };
 
     if (!actor || actor.type !== "character") {
-      result.reason = "Level Up is available only for Player Character Actors.";
+      result.reason = t("CB.LevelUp.LevelUpIsAvailableOnlyFor");
       return result;
     }
     if (actor.getFlag?.(MODULE_ID, "commitSafetyLock")) {
-      result.reason = "Character Builder is locked for this Actor because a previous Level Up rollback could not be verified. A GM must restore or inspect the Actor before continuing.";
+      result.reason = t("CB.LevelUp.CharacterBuilderIsLockedForThis");
       return result;
     }
     if (!actor.isOwner) {
-      result.reason = "You do not own this Actor.";
+      result.reason = t("CB.Common.YouDoNotOwnThisActor");
       return result;
     }
     if (!actor.items.some(item => item.type === "class")) {
-      result.reason = "Complete level 1 character creation before using Level Up.";
+      result.reason = t("CB.LevelUp.CompleteLevel1CharacterCreationBefore");
       return result;
     }
     if (level >= 20) {
-      result.reason = "This character is already level 20.";
+      result.reason = t("CB.LevelUp.ThisCharacterIsAlreadyLevel20");
       return result;
     }
     if (hasDraft) {
       result.ready = true;
-      result.reason = "Resume the pending Level Up.";
+      result.reason = t("CB.LevelUp.ResumeThePendingLevelUp");
       return result;
     }
 
     if (settings.levelUpMode === "free") {
       result.ready = true;
-      result.reason = "Free Level Up is enabled.";
+      result.reason = t("CB.LevelUp.FreeLevelUpIsEnabled");
       return result;
     }
 
     if (settings.levelUpMode === "xp") {
       result.ready = Number.isFinite(result.xpRequired) && result.xpValue >= result.xpRequired;
       result.reason = result.ready
-        ? `The Actor has reached the level ${level + 1} XP threshold.`
-        : `${result.xpValue.toLocaleString()} / ${Number.isFinite(result.xpRequired) ? result.xpRequired.toLocaleString() : "—"} XP.`;
+        ? t("CB.LevelUp.TheActorHasReachedTheLevel", { level: level + 1 })
+        : t("CB.LevelUp.XP", { xpValue: result.xpValue.toLocaleString(), xpRequired: Number.isFinite(result.xpRequired) ? result.xpRequired.toLocaleString() : "—" });
       return result;
     }
 
     result.ready = Boolean(result.grant?.available);
     result.reason = result.ready
-      ? `Level Up was granted by the GM for character level ${level + 1}.`
-      : "The GM has not granted this Actor a Milestone Level Up.";
+      ? t("CB.LevelUp.LevelUpWasGrantedByThe", { level: level + 1 })
+      : t("CB.LevelUp.TheGMHasNotGrantedThis");
     return result;
   }
 
   static async grant(actor, metadata = {}) {
-    if (!game.user.isGM) throw new Error("Only the GM can grant a Milestone Level Up.");
+    if (!game.user.isGM) throw new Error(t("CB.LevelUp.OnlyTheGMCanGrantA"));
     const level = this.actorLevel(actor);
-    if (level >= 20) throw new Error("This character is already level 20.");
+    if (level >= 20) throw new Error(t("CB.LevelUp.ThisCharacterIsAlreadyLevel20"));
 
     const targetCharacterLevel = level + 1;
     const grant = {
@@ -133,7 +134,7 @@ export class LevelUpService {
   }
 
   static async revoke(actor) {
-    if (!game.user.isGM) throw new Error("Only the GM can revoke a Milestone Level Up.");
+    if (!game.user.isGM) throw new Error(t("CB.LevelUp.OnlyTheGMCanRevokeA"));
     await actor.unsetFlag(MODULE_ID, "levelUpGrant");
   }
 
@@ -163,7 +164,7 @@ export class LevelUpService {
         qualified: true,
         checks: [],
         enforced: false,
-        message: "Multiclass prerequisites are disabled by the GM."
+        message: t("CB.LevelUp.MulticlassPrerequisitesAreDisabledByThe")
       };
     }
     const checks = [];
@@ -187,8 +188,8 @@ export class LevelUpService {
       checks,
       enforced: true,
       message: failed.length
-        ? `Multiclass prerequisites are not met: ${failed.map(check => `${check.identifier} requires ${check.requirements} 13`).join("; ")}.`
-        : "Multiclass prerequisites are met."
+        ? t("CB.LevelUp.MulticlassPrerequisitesAreNotMet", { failed: failed.map(check => t("CB.LevelUp.Requires13", { identifier: check.identifier, requirements: check.requirements })).join("; ") })
+        : t("CB.LevelUp.MulticlassPrerequisitesAreMet")
     };
   }
 }

@@ -14,6 +14,8 @@ import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mj
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import { independentSource, knownSpellNotes } from "../utils/spell-source.mjs";
+import { badgeText } from "../utils/badge-text.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const LAND_SPELLS = Object.freeze({
   arid: {
@@ -94,8 +96,8 @@ export class LevelUpFeatureService {
         const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         spellSections.push(this.#spellSection({
           id: "magical-discoveries",
-          title: "Magical Discoveries",
-          note: "Choose two cantrips or leveled spells from the Cleric, Druid, or Wizard lists. Leveled spells must be available to this Bard level. These spells are always prepared and do not count against normal Bard prepared spells.",
+          title: t("CB.LevelUpFeature.MagicalDiscoveries"), ownerLabel: "Magical Discoveries",
+          note: t("CB.LevelUpFeature.ChooseTwoCantripsOrLeveledSpells"),
           count: 2,
           pool: pool.filter(option => Number(option.system?.level ?? 0) <= maximumSpellLevel),
           selected: saved.spells?.["magical-discoveries"] ?? [],
@@ -108,8 +110,8 @@ export class LevelUpFeatureService {
         const pool = await this.#spellListUnion(["cleric", "druid", "wizard"], registry, draft);
         replacementSections.push(this.#featureSpellReplacement({
           id: "magical-discoveries",
-          title: "Optional Magical Discoveries Replacement",
-          note: "Replace at most one active Magical Discoveries spell with another eligible option.",
+          title: t("CB.LevelUpFeature.OptionalMagicalDiscoveriesReplacement"), ownerLabel: "Optional Magical Discoveries Replacement",
+          note: t("CB.LevelUpFeature.ReplaceAtMostOneActiveMagical"),
           draft,
           pool: pool.filter(option => Number(option.system?.level ?? 0) <= maximumSpellLevel),
           category: "magical-discoveries",
@@ -127,8 +129,8 @@ export class LevelUpFeatureService {
       if (arcanumLevel && arcanumFeature) {
         spellSections.push(this.#spellSection({
           id: `mystic-arcanum-${arcanumLevel}`,
-          title: `Mystic Arcanum — Spell Level ${arcanumLevel}`,
-          note: `Choose exactly one level ${arcanumLevel} Warlock spell. It is separate from Pact Magic and is cast once per Long Rest without a Pact Slot.`,
+          title: t("CB.LevelUpFeature.MysticArcanumSpellLevel", { arcanumLevel }), ownerLabel: `Mystic Arcanum — Spell Level ${arcanumLevel}`,
+          note: t("CB.LevelUpFeature.ChooseExactlyOneLevelWarlockSpell", { arcanumLevel }),
           count: 1,
           pool: pool.filter(option => Number(option.system?.level ?? 0) === arcanumLevel),
           selected: saved.spells?.[`mystic-arcanum-${arcanumLevel}`] ?? [],
@@ -143,8 +145,8 @@ export class LevelUpFeatureService {
       if (arcanumFeature && oldClassLevel >= 11) {
         replacementSections.push(this.#featureSpellReplacement({
           id: "mystic-arcanum",
-          title: "Optional Mystic Arcanum Replacement",
-          note: "Replace at most one Mystic Arcanum. The new spell must have the same spell level as the selected Arcanum.",
+          title: t("CB.LevelUpFeature.OptionalMysticArcanumReplacement"), ownerLabel: "Optional Mystic Arcanum Replacement",
+          note: t("CB.LevelUpFeature.ReplaceAtMostOneMysticArcanum"),
           draft,
           pool: pool.filter(option => Number(option.system?.level ?? 0) >= 6),
           category: "mystic-arcanum",
@@ -160,8 +162,8 @@ export class LevelUpFeatureService {
       if (mastery && oldClassLevel < 18 && newClassLevel >= 18) {
         targetSpellSections.push(this.#targetSpellSection({
           id: "spell-mastery-1",
-          title: "Spell Mastery — Level 1 Spell",
-          note: "Choose a level 1 Wizard spell in this spellbook with a casting time of an Action.",
+          title: t("CB.LevelUpFeature.SpellMasteryLevel1Spell"), ownerLabel: "Spell Mastery — Level 1 Spell",
+          note: t("CB.LevelUpFeature.ChooseALevel1WizardSpell"),
           count: 1,
           items: await this.#wizardSpellbookTargets(draft, cls, { level: 1, actionOnly: true, pendingSpellOptions }),
           selected: saved.targets?.["spell-mastery-1"] ?? [],
@@ -172,8 +174,8 @@ export class LevelUpFeatureService {
         }));
         targetSpellSections.push(this.#targetSpellSection({
           id: "spell-mastery-2",
-          title: "Spell Mastery — Level 2 Spell",
-          note: "Choose a level 2 Wizard spell in this spellbook with a casting time of an Action.",
+          title: t("CB.LevelUpFeature.SpellMasteryLevel2Spell"), ownerLabel: "Spell Mastery — Level 2 Spell",
+          note: t("CB.LevelUpFeature.ChooseALevel2WizardSpell"),
           count: 1,
           items: await this.#wizardSpellbookTargets(draft, cls, { level: 2, actionOnly: true, pendingSpellOptions }),
           selected: saved.targets?.["spell-mastery-2"] ?? [],
@@ -188,8 +190,8 @@ export class LevelUpFeatureService {
       if (signature && oldClassLevel < 20 && newClassLevel >= 20) {
         targetSpellSections.push(this.#targetSpellSection({
           id: "signature-spells",
-          title: "Signature Spells",
-          note: "Choose two different level 3 Wizard spells in this spellbook. Native Signature preparation and first/second use trackers are preserved.",
+          title: t("CB.LevelUpFeature.SignatureSpells"), ownerLabel: "Signature Spells",
+          note: t("CB.LevelUpFeature.ChooseTwoDifferentLevel3Wizard"),
           count: 2,
           items: await this.#wizardSpellbookTargets(draft, cls, { level: 3, pendingSpellOptions }),
           selected: saved.targets?.["signature-spells"] ?? [],
@@ -225,10 +227,11 @@ export class LevelUpFeatureService {
         const settled = this.#settledCantrips(state, grant, missingCount, pool);
         spellSections.push(this.#spellSection({
           id: sectionId,
-          title: repair ? `Repair Missing ${grant.featureName} Cantrip` : grant.featureName,
+          title: repair ? t("CB.LevelUpFeature.RepairMissingCantrip", { featureName: grant.featureName }) : grant.featureName,
+          ownerLabel: repair ? `Repair Missing ${grant.featureName} Cantrip` : grant.featureName,
           note: repair
-            ? `This Actor owns ${grant.featureName} but is missing ${missingCount} feature-owned additional ${cls.name} cantrip acquisition${missingCount === 1 ? "" : "s"}. Choose only the missing cantrip${missingCount === 1 ? "" : "s"} without changing normal class cantrips.`
-            : `Choose ${missingCount === 1 ? "one" : missingCount} additional ${cls.name} cantrip${missingCount === 1 ? "" : "s"} granted by ${grant.featureName}. This does not consume a normal ${cls.name} cantrip choice.`,
+            ? tn("CB.LevelUpFeature.ThisActorOwnsButIsMissing", missingCount, { featureName: grant.featureName, missingCount, clsName: cls.name })
+            : tn("CB.LevelUpFeature.ChooseAdditionalCantripsGrantedByThis", missingCount, { missingCount: missingCount === 1 ? "one" : missingCount, clsName: cls.name, featureName: grant.featureName }),
           count: missingCount,
           pool,
           selected: settled ?? saved.spells?.[sectionId] ?? [],
@@ -265,8 +268,8 @@ export class LevelUpFeatureService {
       if (huntersPrey && (oldClassLevel < 3 && newClassLevel >= 3 || !huntersPrey.getFlag(MODULE_ID, "managedFeatureChoice"))) {
         optionSections.push(this.#optionSection({
           id: "hunters-prey",
-          title: "Hunter's Prey",
-          note: "Choose the active Hunter's Prey option. Rest-based changes belong to Runtime Character Management.",
+          title: t("CB.Common.HuntersPrey"),
+          note: t("CB.LevelUpFeature.ChooseTheActiveHuntersPreyOption"),
           featureItemId: huntersPrey.id,
           selected: saved.options?.["hunters-prey"] ?? huntersPrey.getFlag(MODULE_ID, "managedFeatureChoice")?.value ?? "",
           options: [
@@ -279,8 +282,8 @@ export class LevelUpFeatureService {
       if (defensive && (oldClassLevel < 7 && newClassLevel >= 7 || !defensive.getFlag(MODULE_ID, "managedFeatureChoice"))) {
         optionSections.push(this.#optionSection({
           id: "defensive-tactics",
-          title: "Defensive Tactics",
-          note: "Choose the active Defensive Tactics option. Rest-based changes belong to Runtime Character Management.",
+          title: t("CB.Common.DefensiveTactics"),
+          note: t("CB.LevelUpFeature.ChooseTheActiveDefensiveTacticsOption"),
           featureItemId: defensive.id,
           selected: saved.options?.["defensive-tactics"] ?? defensive.getFlag(MODULE_ID, "managedFeatureChoice")?.value ?? "",
           options: [
@@ -351,7 +354,7 @@ export class LevelUpFeatureService {
       const key = this.#cantripKey(grant);
       const count = Math.min(grant.count, options.length);
       const selected = (CreationPlanService.answers(state).get(key) ?? []).filter(value => options.some(option => option.value === value)).slice(0, count);
-      return { base: key, key, kind: "item", itemType: "spell", title: count === 1 ? "Cantrip" : "Cantrips", hint: "", count, optional: false, options, selected,
+      return { base: key, key, kind: "item", itemType: "spell", title: count === 1 ? t("CB.Common.Cantrip") : t("CB.Common.Cantrips"), hint: "", count, optional: false, options, selected,
         owners: session.chain(actor.items.get(grant.featureItemId)), beside: true, error: "", complete: selected.length === count };
     });
   }
@@ -370,7 +373,7 @@ export class LevelUpFeatureService {
         const duplicate = values.find(identifier => normalClassCantrips.has(identifier)
           || additionalClassCantripSelections.has(identifier));
         if (duplicate) {
-          throw new Error(`${section.title} must grant a different cantrip from the character's other ${cls.name} cantrip choices.`);
+          throw new Error(t("CB.LevelUpFeature.MustGrantADifferentCantripFrom", { title: section.title, clsName: cls.name }));
         }
         for (const identifier of values) additionalClassCantripSelections.add(identifier);
       }
@@ -397,7 +400,7 @@ export class LevelUpFeatureService {
         const identifier = String(id).slice("pending:".length);
         return draft.items.find(item => item.type === "spell" && item.system?.identifier === identifier);
       });
-      if (chosen.some(item => !item)) throw new Error(`${section.title} contains a spell that no longer exists after Level Up spell creation.`);
+      if (chosen.some(item => !item)) throw new Error(t("CB.LevelUpFeature.ContainsASpellThatNoLonger", { title: section.title }));
       for (let index = 0; index < chosen.length; index++) {
         await this.#applyTargetSpell(draft, cls, section, chosen[index], state, index);
       }
@@ -408,17 +411,17 @@ export class LevelUpFeatureService {
       const removeId = String(formData.get(`levelUp.featureReplace.${section.id}.remove`) ?? "");
       const addValue = String(formData.get(`levelUp.featureReplace.${section.id}.add`) ?? "");
       if (Boolean(removeId) !== Boolean(addValue)) {
-        throw new Error(`Choose both sides of ${section.title}, or leave both blank.`);
+        throw new Error(t("CB.Common.ChooseBothSidesOfOrLeave", { title: section.title }));
       }
       if (!removeId) continue;
       const existing = section.existing.find(row => row.id === removeId);
       const option = section.options.find(row => row.identifier === addValue);
-      if (!existing || !option) throw new Error(`${section.title} contains an ineligible spell.`);
+      if (!existing || !option) throw new Error(t("CB.LevelUpFeature.ContainsAnIneligibleSpell", { title: section.title }));
       if (section.sameLevel && Number(existing.level) !== Number(option.system?.level ?? 0)) {
-        throw new Error(`${section.title} requires a replacement spell of level ${existing.level}.`);
+        throw new Error(t("CB.LevelUpFeature.RequiresAReplacementSpellOfLevel", { title: section.title, level: existing.level }));
       }
       const oldSpell = draft.items.get(removeId);
-      if (!oldSpell) throw new Error(`The spell selected for ${section.title} no longer exists.`);
+      if (!oldSpell) throw new Error(t("CB.LevelUpFeature.TheSpellSelectedForNoLonger", { title: section.title }));
       const originalLevel = (oldSpell.getFlag(MODULE_ID, "featureSpellOwners") ?? [])
         .find(owner => owner.featureItemId === section.featureItemId && owner.category === section.category)
         ?.acquiredAtClassLevel;
@@ -450,9 +453,9 @@ export class LevelUpFeatureService {
 
     for (const section of context.optionSections) {
       const value = String(formData.get(`levelUp.featureOption.${section.id}`) ?? "");
-      if (!section.options.some(option => option.value === value)) throw new Error(`Choose ${section.title}.`);
+      if (!section.options.some(option => option.value === value)) throw new Error(t("CB.LevelUpFeature.Choose", { title: section.title }));
       const feature = draft.items.get(section.featureItemId);
-      if (!feature) throw new Error(`${section.title} feature Item is missing.`);
+      if (!feature) throw new Error(t("CB.LevelUpFeature.FeatureItemIsMissing", { title: section.title }));
       const selected = section.options.find(option => option.value === value);
       await feature.setFlag(MODULE_ID, "managedFeatureChoice", {
         value,
@@ -470,7 +473,7 @@ export class LevelUpFeatureService {
     if (context.wildShape.count > 0) {
       const values = [...new Set(formData.getAll("levelUp.wildShapeForms").map(String))];
       const feature = draft.items.get(context.wildShape.featureItemId);
-      if (!feature) throw new Error("Wild Shape feature Item is missing.");
+      if (!feature) throw new Error(t("CB.LevelUpFeature.WildShapeFeatureItemIsMissing"));
       const additions = await this.saveKnownWildShapeForms(feature, context.wildShape, values);
       featureChoices.wildShapeForms = values;
       if (context.wildShape.repairCount) {
@@ -485,7 +488,7 @@ export class LevelUpFeatureService {
       ? String(formData.get("levelUp.land") ?? "")
       : context.land.current;
     if (context.land.required && !Object.keys(LAND_SPELLS).includes(selectedLand)) {
-      throw new Error("Choose a Circle of the Land environment.");
+      throw new Error(t("CB.LevelUpFeature.ChooseACircleOfTheLand"));
     }
     if (context.land.native && selectedLand) {
       const result = await RuntimeFeatureService.reconcileLand(draft, registry, selectedLand, state.transactionId, {
@@ -652,13 +655,13 @@ export class LevelUpFeatureService {
   static async chooseWildShapeForm(forms) {
     if (!forms.length) return null;
     const escape = foundry.utils.escapeHTML;
-    const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}">${escape(row.name)} · CR ${escape(row.crLabel)} · ${escape(row.sourceLabel)}</option>`).join("");
+    const options = WildShapePresentationService.rows(forms).map(row => `<option value="${escape(row.uuid)}">${t("CB.LevelUpFeature.CR", { rowName: escape(row.name), crLabel: escape(row.crLabel), sourceLabel: escape(row.sourceLabel) })}</option>`).join("");
     return foundry.applications.api.DialogV2.wait({
-      window: { title: "Wild Shape — Known Forms", modal: true },
+      window: { title: t("CB.LevelUpFeature.WildShapeKnownForms"), modal: true },
       content: `<select name="form" aria-label="Known Wild Shape Form">${options}</select>`,
       buttons: [
-        { action: "select", label: "Select Form", default: true, callback: (_event, button) => new FormData(button.form).get("form") },
-        { action: "cancel", label: "Cancel", callback: () => null }
+        { action: "select", label: t("CB.LevelUpFeature.SelectForm"), default: true, callback: (_event, button) => new FormData(button.form).get("form") },
+        { action: "cancel", label: t("CB.Common.Cancel"), callback: () => null }
       ],
       close: () => null
     });
@@ -673,7 +676,7 @@ export class LevelUpFeatureService {
   }
 
   static async saveKnownWildShapeForms(feature, context, values) {
-    this.#validateExact(values, context.count, context.options, "Known Wild Shape Forms", "uuid");
+    this.#validateExact(values, context.count, context.options, t("CB.Common.KnownWildShapeForms"), "uuid");
     const valid = new Set(context.validUuids);
     const seen = new Set();
     const existing = (feature.getFlag(MODULE_ID, "knownWildShapeForms") ?? []).filter(row => {
@@ -694,7 +697,7 @@ export class LevelUpFeatureService {
     const scales = WildShapeEligibilityService.resolve(draft, cls, newClassLevel);
     if (!scales.tracked) return this.#emptyWildShape();
     const maxCr = scales.maxCr;
-    if (maxCr === null) throw new Error("Wild Shape CR is missing or invalid.");
+    if (maxCr === null) throw new Error(t("CB.LevelUpFeature.WildShapeCRIsMissingOr"));
     const flyAllowed = scales.flyAllowed;
     const { forms, invalidForms, identities } = await this.#knownWildShapeForms(feature, scales);
     const validExisting = new Set(forms.map(row => row.uuid));
@@ -705,10 +708,10 @@ export class LevelUpFeatureService {
     const options = (await RuntimeFeatureService.wildShapeBeastOptions(scales))
       .filter(option => !identities.has(`${option.name.toLowerCase()}:${option.cr}`)).map(option => ({ ...option, checked: selected.includes(option.uuid) }));
     const repairText = repairCount
-      ? ` Replace ${repairCount} incompatible stored form${repairCount === 1 ? "" : "s"}: ${invalidForms.map(row => row.name).join(", ")}.`
+      ? ` ${tn("CB.LevelUpFeature.ReplaceIncompatibleStoredForms", repairCount, { repairCount, invalidForms: invalidForms.map(row => row.name).join(", ") })}`
       : "";
     const growthText = growthCount
-      ? ` Choose ${growthCount} newly learned form${growthCount === 1 ? "" : "s"}.`
+      ? ` ${tn("CB.LevelUpFeature.ChooseNewlyLearnedForms", growthCount, { growthCount })}`
       : "";
     return {
       featureItemId: feature.id,
@@ -722,7 +725,7 @@ export class LevelUpFeatureService {
       flyAllowed,
       options,
       groups: WildShapePresentationService.crGroups(options),
-      note: `${repairText}${growthText} Maximum CR ${this.#crLabel(maxCr)}.${flyAllowed ? " Flying forms are eligible." : " Flying forms are not eligible yet."}${options.length < count ? " Not enough eligible creatures in enabled Content Sources. Enable a Beast Actor compendium or ask the GM to review its data." : ""}`.trim()
+      note: (flyAllowed ? (options.length < count ? t("CB.LevelUpFeature.MaximumCRFlyingFormsAreEligible", { repairText, growthText, maxCr: this.#crLabel(maxCr) }) : t("CB.LevelUpFeature.MaximumCRFlyingFormsAreEligible2", { repairText, growthText, maxCr: this.#crLabel(maxCr) })) : (options.length < count ? t("CB.LevelUpFeature.MaximumCRFlyingFormsAreNot", { repairText, growthText, maxCr: this.#crLabel(maxCr) }) : t("CB.LevelUpFeature.MaximumCRFlyingFormsAreNotEligible", { repairText, growthText, maxCr: this.#crLabel(maxCr) }))).trim()
     };
   }
 
@@ -739,8 +742,8 @@ export class LevelUpFeatureService {
       const identity = `${document?.name?.toLowerCase()}:${cr}`;
       if (!WildShapeEligibilityService.eligible(document, limits) || identities.has(identity)) {
         invalidForms.push({
-          uuid: row?.uuid ?? "", name: row?.name ?? document?.name ?? "Unknown form",
-          reason: document ? "This form is ineligible or already known." : "The source document can no longer be resolved."
+          uuid: row?.uuid ?? "", name: row?.name ?? document?.name ?? t("CB.LevelUpFeature.UnknownForm"),
+          reason: document ? t("CB.LevelUpFeature.ThisFormIsIneligibleOrAlready") : t("CB.LevelUpFeature.TheSourceDocumentCanNoLonger")
         });
       } else {
         forms.push({ uuid: row.uuid, name: document.name, cr, fly });
@@ -762,11 +765,11 @@ export class LevelUpFeatureService {
     for (const value of Object.keys(LAND_SPELLS)) {
       previews.push({
         value,
-        label: this.#humanize(value),
+        label: badgeText(this.#humanize(value)),
         selected: resolved === value,
         levels: landState.choiceId
           ? (await RuntimeFeatureService.nativeLandSpellGroups(registry, landState, value))
-            .map(({ level, spells }) => ({ level, label: `Druid Level ${level}`, spells }))
+            .map(({ level, spells }) => ({ level, label: t("CB.LevelUpFeature.DruidLevel", { level }), spells }))
           : await this.#landProgressionCards(value, registry)
       });
     }
@@ -778,16 +781,16 @@ export class LevelUpFeatureService {
       native: Boolean(landState.choiceId),
       required,
       current,
-      currentLabel: this.#humanize(current),
+      currentLabel: badgeText(this.#humanize(current)),
       selected: resolved,
-      selectedLabel: this.#humanize(resolved),
+      selectedLabel: badgeText(this.#humanize(resolved)),
       options: previews.map(({ value, label, selected }) => ({ value, label, selected })),
       previews,
       gains: previews.map(({ value, label, levels }) => ({ value, label,
         spells: levels.filter(row => oldClassLevel < row.level && newClassLevel >= row.level).flatMap(row => row.spells) })),
       newSpells,
       hasAutomatic: newSpells.some(row => row.spells.length),
-      note: "Choose the land whose Circle Spells are always prepared. Later Long Rest changes belong to Runtime Character Management."
+      note: t("CB.LevelUpFeature.ChooseTheLandWhoseCircleSpells")
     };
   }
 
@@ -811,12 +814,12 @@ export class LevelUpFeatureService {
           img: option.img,
           level: Number(option.system?.level ?? 0),
           levelLabel: this.#levelLabel(option.system?.level),
-          sourceLabel: option.sourceLabel ?? option.source?.label ?? "Enabled Source"
+          sourceLabel: option.sourceLabel ?? option.source?.label ?? t("CB.Common.EnabledSource")
         });
       }
       levels.push({
         level: Number(level),
-        label: `Druid Level ${level}`,
+        label: t("CB.LevelUpFeature.DruidLevel", { level }),
         spells
       });
     }
@@ -838,11 +841,11 @@ export class LevelUpFeatureService {
         if (!registry.isUuidAllowed(uuid)) {
           const source = await fromUuid(configuredUuid);
           const preferred = source?.system?.identifier ? registry.preferredOption("spell", source.system.identifier) : null;
-          if (!preferred) throw new Error(`A required ${this.#humanize(land)} Circle Spell is unavailable from enabled sources.`);
+          if (!preferred) throw new Error(t("CB.LevelUpFeature.ARequiredCircleSpellIsUnavailable", { land: badgeText(this.#humanize(land)) }));
           uuid = preferred.uuid;
         }
         const option = registry.findOption(uuid) ?? await this.#optionFromUuid(uuid, registry);
-        if (!option) throw new Error(`A required ${this.#humanize(land)} Circle Spell is unavailable from enabled sources.`);
+        if (!option) throw new Error(t("CB.LevelUpFeature.ARequiredCircleSpellIsUnavailable", { land: badgeText(this.#humanize(land)) }));
 
         // Circle Spells are durable grants. Once an exact Land owner exists,
         // later Druid levels must not re-add that owner merely because the spell
@@ -860,7 +863,7 @@ export class LevelUpFeatureService {
 
         const section = {
           id: `circle-land-${land}`,
-          title: `${this.#humanize(land)} Land Spells`,
+          title: t("CB.LevelUpFeature.LandSpells", { land: badgeText(this.#humanize(land)) }), ownerLabel: `${this.#humanize(land)} Land Spells`,
           category: "circle-of-the-land-spells",
           featureItemId: feature.id,
           alwaysPrepared: true,
@@ -895,7 +898,7 @@ export class LevelUpFeatureService {
   }
 
   static async #ensureFeatureSpell(draft, cls, section, option, state) {
-    if (!option) throw new Error(`${section.title} contains an unavailable spell.`);
+    if (!option) throw new Error(t("CB.LevelUpFeature.ContainsAnUnavailableSpell", { title: section.title }));
     const owner = this.#ownerRecord(cls, section, state, option);
     let spell = draft.items.find(item => item.type === "spell"
       && item.system?.identifier === option.identifier
@@ -908,7 +911,7 @@ export class LevelUpFeatureService {
     let created = false;
     if (!spell) {
       const document = await fromUuid(option.uuid);
-      if (!document) throw new Error(`Unable to load ${option.name}.`);
+      if (!document) throw new Error(t("CB.Common.UnableToLoad", { optionName: option.name }));
       const data = document.toObject();
       delete data._id;
       data.system ??= {};
@@ -1046,7 +1049,7 @@ export class LevelUpFeatureService {
       : this.subclassCaster(cls.actor, cls.system?.identifier)?.subclass?.id ?? null;
     return {
       category: section.category,
-      label: section.title,
+      label: section.ownerLabel ?? section.title,
       classIdentifier: cls.system?.identifier,
       classItemId: cls.id,
       subclassItemId,
@@ -1124,7 +1127,7 @@ export class LevelUpFeatureService {
 
   static async #classSpellPool(identifier, registry, draft) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
-    if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
+    if (!spellLists) throw new Error(t("CB.Common.TheDD5eSpellListRegistry"));
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
     const list = spellLists.forType("class", identifier);
     if (!list) return [];
@@ -1180,7 +1183,7 @@ export class LevelUpFeatureService {
     }
     return [...levels.entries()].sort(([a], [b]) => a - b).map(([level, rows]) => ({
       level,
-      label: level === 0 ? "Cantrips — Spell Level 0" : `Spell Level ${level}`,
+      label: level === 0 ? t("CB.Common.CantripsSpellLevel0") : t("CB.Common.SpellLevel", { level }),
       groups: registry.groupOptions(rows),
       count: rows.length
     }));
@@ -1222,10 +1225,10 @@ export class LevelUpFeatureService {
   }
 
   static #validateExact(selected, expected, options, label, key = "identifier") {
-    if (selected.length !== expected) throw new Error(`${label} requires exactly ${expected} selection${expected === 1 ? "" : "s"}.`);
+    if (selected.length !== expected) throw new Error(tn("CB.LevelUpFeature.RequiresExactlySelections", expected, { label, expected }));
     const allowed = new Set(options.filter(option => !option.disabled).map(option => String(option[key])));
     const invalid = selected.find(value => !allowed.has(String(value)));
-    if (invalid) throw new Error(`${label} contains an unavailable selection.`);
+    if (invalid) throw new Error(t("CB.LevelUpFeature.ContainsAnUnavailableSelection", { label }));
   }
 
   static #spellAbility(classIdentifier, section) {
@@ -1235,7 +1238,7 @@ export class LevelUpFeatureService {
 
   static #levelLabel(level) {
     const value = Number(level ?? 0);
-    return value === 0 ? "Cantrip" : `Level ${value}`;
+    return value === 0 ? t("CB.Common.Cantrip") : t("CB.Common.Level2", { value });
   }
 
   static #humanize(value) {

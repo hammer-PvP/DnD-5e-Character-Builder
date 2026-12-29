@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const QUEUE_SYMBOL = Symbol.for("dnd5e.roll-resolution-queue.v1");
 const DEFAULT_PRIORITY = 1000;
@@ -49,7 +50,7 @@ export class SharedRollResolutionQueueService {
     target,
     succeeded
   } = {}) {
-    if (typeof execute !== "function") throw new TypeError("A roll-resolution provider requires an execute function.");
+    if (typeof execute !== "function") throw new TypeError(t("CB.SharedRollResolutionQueue.ARollResolutionProviderRequiresAn"));
     const state = this.#state();
     const key = this.#rollKey(state, roll, rollKey);
     const completed = this.#completed(state, key);
@@ -564,7 +565,7 @@ export class SharedRollResolutionQueueService {
     return adjustments
       .filter(entry => entry && typeof entry === "object")
       .map(entry => ({
-        source: String(entry.source ?? "Unknown Adjustment"),
+        source: String(entry.source ?? t("CB.SharedRollResolutionQueue.UnknownAdjustment")),
         bonus: this.#finiteNumber(entry.bonus) ?? 0
       }));
   }

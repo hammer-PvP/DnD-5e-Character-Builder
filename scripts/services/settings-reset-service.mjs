@@ -1,6 +1,7 @@
 import { MODULE_ID, MODULE_VERSION, defaultSettings } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { ProtectedTransactionDialogService } from "./protected-transaction-dialog-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RESET_WORD = "RESET";
 const RESET_DIALOG_CLASS = "cb-settings-reset-dialog";
@@ -16,7 +17,7 @@ const USER_PREFERENCE_FLAGS = Object.freeze([
  */
 export class SettingsResetService {
   static async confirmAndRestore() {
-    if (!game.user?.isGM) throw new Error("Only a GM can restore Character Builder defaults.");
+    if (!game.user?.isGM) throw new Error(t("CB.SettingsReset.OnlyAGMCanRestoreCharacter"));
 
     let resetUserPreferences = false;
     const renderHook = Hooks.on("renderApplicationV2", app => {
@@ -27,16 +28,16 @@ export class SettingsResetService {
 
     const content = `
       <section class="cb-settings-reset-confirmation">
-        <p><strong>This restores all Character Builder settings to the defaults defined by version ${foundry.utils.escapeHTML(MODULE_VERSION)}.</strong></p>
-        <p>Characters, Items, levels, progress records, transactions, Drafts, and campaign data will not be deleted or modified.</p>
+        <p><strong>${t("CB.SettingsReset.ThisRestoresAllCharacterBuilderSettings", { MODULEVERSION: foundry.utils.escapeHTML(MODULE_VERSION) })}</strong></p>
+        <p>${t("CB.SettingsReset.CharactersItemsLevelsProgressRecordsTransactions")}</p>
         <label class="cb-settings-reset-user-option">
           <input type="checkbox" name="cbResetUserPreferences">
-          <span>Also reset individual user preferences</span>
+          <span>${t("CB.SettingsReset.AlsoResetIndividualUserPreferences")}</span>
         </label>
-        <p class="hint">This includes each user's splash-tutorial suppression and tutorial revision state. The separate “Show Splash Tutorial to Everyone Once” action is not triggered.</p>
+        <p class="hint">${t("CB.SettingsReset.ThisIncludesEachUsersSplashTutorial")}</p>
         <label class="cb-settings-reset-typed-confirmation">
-          <span>Type <strong>${RESET_WORD}</strong> to continue:</span>
-          <input type="text" name="cbResetConfirmation" autocomplete="off" spellcheck="false" aria-label="Type RESET to continue">
+          <span>${t("CB.SettingsReset.TypeToContinue", { RESETWORD: RESET_WORD })}</span>
+          <input type="text" name="cbResetConfirmation" autocomplete="off" spellcheck="false" aria-label="${t("CB.SettingsReset.TypeRESETToContinue")}">
         </label>
       </section>`;
 
@@ -51,11 +52,11 @@ export class SettingsResetService {
             "cb-protected-transaction-dialog",
             RESET_DIALOG_CLASS
           ],
-          window: { title: "Reset Character Builder Settings?" },
+          window: { title: t("CB.SettingsReset.ResetCharacterBuilderSettings") },
           modal: true,
           content,
           yes: {
-            label: "Reset Settings",
+            label: t("CB.SettingsReset.ResetSettings"),
             icon: "fa-solid fa-rotate-left",
             callback: (_event, button) => {
               const form = button?.form;
@@ -65,7 +66,7 @@ export class SettingsResetService {
               return true;
             }
           },
-          no: { label: "Cancel", icon: "fa-solid fa-xmark" }
+          no: { label: t("CB.Common.Cancel"), icon: "fa-solid fa-xmark" }
         },
         fallback: () => this.#legacyConfirm(content).then(result => {
           resetUserPreferences = result.resetUserPreferences;
@@ -80,7 +81,7 @@ export class SettingsResetService {
   }
 
   static async restoreCurrentVersionDefaults({ resetUserPreferences = false } = {}) {
-    if (!game.user?.isGM) throw new Error("Only a GM can restore Character Builder defaults.");
+    if (!game.user?.isGM) throw new Error(t("CB.SettingsReset.OnlyAGMCanRestoreCharacter"));
 
     // This is the complete and only world configuration branch restored here.
     // Progression ledgers, tutorial broadcast revision, Actors, Items, Scenes,
@@ -143,12 +144,12 @@ export class SettingsResetService {
         resolve({ confirmed, resetUserPreferences });
       };
       new Dialog({
-        title: "Reset Character Builder Settings?",
+        title: t("CB.SettingsReset.ResetCharacterBuilderSettings"),
         content,
         buttons: {
-          cancel: { label: "Cancel", callback: () => finish(false) },
+          cancel: { label: t("CB.Common.Cancel"), callback: () => finish(false) },
           reset: {
-            label: "Reset Settings",
+            label: t("CB.SettingsReset.ResetSettings"),
             callback: html => {
               const typed = String(html.find('[name="cbResetConfirmation"]').val() ?? "").trim();
               if (typed !== RESET_WORD) return finish(false);

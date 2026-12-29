@@ -3,6 +3,7 @@ import { CreationChoiceSession, CreationChoiceService } from "./creation-choice-
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * An Eldritch Invocation can bring choices of its own, such as a feat and the spells of that feat.
@@ -26,7 +27,7 @@ export class InvocationChoiceService {
   /** `removed` are the choices that Character Builder handles itself, such as the spells of Pact of the Tome. */
   static createManager(draft, document, classIdentifier, registry) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const data = SourceResolver.filterAdvancementPools(document.toObject(), registry);
     delete data._id;
     const { removed } = ManagedFeatureAdvancementBridge.suppressData(data, { workflow: "levelUp", classIdentifier: String(classIdentifier ?? "") });

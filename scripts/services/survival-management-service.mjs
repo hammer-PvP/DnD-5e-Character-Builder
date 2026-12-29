@@ -2,6 +2,7 @@ import { lockedError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 /** Day-based survival ledger. World calendar, not rest count, is authoritative. */
 export class SurvivalManagementService {
@@ -17,12 +18,12 @@ export class SurvivalManagementService {
     return session?.restType === "long" && session.grant?.scope === "global" && (session.survivalPlan != null || Object.values(this.settings()).some(s=>s.enabled));
   }
   static dayAt(calendar, time) {
-    if (!Number.isFinite(time)) throw new Error("Invalid survival event time.");
+    if (!Number.isFinite(time)) throw new Error(t("CB.SurvivalManagement.InvalidSurvivalEventTime"));
     const d = calendar.days;
     const c = calendar.timeToComponents(time);
     const span = d.hoursPerDay * d.minutesPerHour * d.secondsPerMinute;
     const elapsed = (c.hour * d.minutesPerHour + c.minute) * d.secondsPerMinute + c.second;
-    if (!Number.isFinite(time) || !Number.isFinite(span) || span <= 0 || !Number.isFinite(elapsed)) throw new Error("Cannot resolve the survival calendar day.");
+    if (!Number.isFinite(time) || !Number.isFinite(span) || span <= 0 || !Number.isFinite(elapsed)) throw new Error(t("CB.SurvivalManagement.CannotResolveTheSurvivalCalendarDay"));
     return Math.floor((time - elapsed + 0.000001) / span);
   }
   static total(actor) { return Math.max(0, Math.min(6, Number(actor.system?.attributes?.exhaustion) || 0)); }
@@ -43,26 +44,26 @@ export class SurvivalManagementService {
     const rows = ["nutrition", "hydration"].filter(key => settings[key].enabled).map(key => {
       const rule = settings[key], row = state[key];
       const severity = row.days > rule.grace ? "deprived" : row.days > 0 ? "risk" : "healthy";
-      return {key, name:key === "nutrition" ? "Nutrition" : "Hydration", days:row.days, levels:row.levels,
-        text:`${row.days} consecutive ${row.days === 1 ? "day" : "days"} without ${key === "nutrition" ? "food" : "drinks"}`,
-        severity, label:severity === "deprived" ? (key === "nutrition" ? "Malnourished" : "Dehydrated") : severity === "risk" ? "At Risk" : "Healthy",
+      return {key, name:key === "nutrition" ? t("CB.Common.Nutrition") : t("CB.Common.Hydration"), days:row.days, levels:row.levels,
+        text:tn(key === "nutrition" ? "CB.Survival.DaysWithoutFood" : "CB.Survival.DaysWithoutDrinks", row.days, { count: row.days }),
+        severity, label:severity === "deprived" ? (key === "nutrition" ? t("CB.SurvivalManagement.Malnourished") : t("CB.SurvivalManagement.Dehydrated")) : severity === "risk" ? t("CB.SurvivalManagement.AtRisk") : t("CB.SurvivalManagement.Healthy"),
         firstPenalty:rule.grace+1};
     });
     const severity = rows.some(r=>r.severity === "deprived") ? "deprived" : rows.some(r=>r.severity === "risk") ? "risk" : "healthy";
-    return { rows, severity, label:severity === "deprived" ? "Deprived" : severity === "risk" ? "At Risk" : "Healthy", nutrition:state.nutrition, hydration:state.hydration, total, other:Math.max(0,total-state.nutrition.levels-state.hydration.levels), segments:Array.from({length:6},(_,i)=>({filled:i<total})), calendar:CalendarIntegrationService.status() };
+    return { rows, severity, label:severity === "deprived" ? t("CB.SurvivalManagement.Deprived") : severity === "risk" ? t("CB.SurvivalManagement.AtRisk") : t("CB.SurvivalManagement.Healthy"), nutrition:state.nutrition, hydration:state.hydration, total, other:Math.max(0,total-state.nutrition.levels-state.hydration.levels), segments:Array.from({length:6},(_,i)=>({filled:i<total})), calendar:CalendarIntegrationService.status() };
   }
   static async correct(actor, corrections) {
-    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error("Only the active GM may correct survival status.");
-    if (actor.getFlag(MODULE_ID,"restManagementSession")) throw new Error("Finish or resolve the pending Character Keeper session first.");
+    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error(t("CB.SurvivalManagement.OnlyTheActiveGMMayCorrect"));
+    if (actor.getFlag(MODULE_ID,"restManagementSession")) throw new Error(t("CB.SurvivalManagement.FinishOrResolveThePendingCharacter"));
     const state = this.state(actor), previousTotal = this.total(actor);
     const other = Math.max(0, previousTotal-state.nutrition.levels-state.hydration.levels);
     for (const key of ["nutrition","hydration"]) {
       const {days,levels} = corrections[key] ?? {};
-      if (!Number.isSafeInteger(days) || days < 0 || !Number.isInteger(levels) || levels < 0 || levels > 6) throw new Error("Enter valid non-negative days and Exhaustion levels (0–6).");
+      if (!Number.isSafeInteger(days) || days < 0 || !Number.isInteger(levels) || levels < 0 || levels > 6) throw new Error(t("CB.SurvivalManagement.EnterValidNonNegativeDaysAnd"));
       state[key] = {...state[key], days, levels, satisfied:days === 0};
     }
     const total = other+state.nutrition.levels+state.hydration.levels;
-    if (total > 6) throw new Error("Total Exhaustion cannot exceed 6. Other sources are preserved.");
+    if (total > 6) throw new Error(t("CB.SurvivalManagement.TotalExhaustionCannotExceed6Other"));
     await this.setTotal(actor,total);
     await actor.setFlag(MODULE_ID,this.FLAG,state);
     return this.status(actor);
@@ -74,7 +75,7 @@ export class SurvivalManagementService {
     for (const key of ["nutrition","hydration"]) {
       const rule = settings[key], row = next[key];
       if (!rule.enabled) continue;
-      if (row.day != null && day < row.day) throw new Error("Calendar time moved backwards. Ask the GM to review survival tracking before resting.");
+      if (row.day != null && day < row.day) throw new Error(t("CB.SurvivalManagement.CalendarTimeMovedBackwardsAskThe"));
       const previous = row.day ?? day-1;
       const gap = day-previous;
       // Days skipped since the last recorded rest have no supply record. They
@@ -109,7 +110,7 @@ export class SurvivalManagementService {
     if (!this.applies(session)) return session;
     const clock = CalendarIntegrationService.requireActive(session.grant.calendarId);
     const state = this.state(actor);
-    if (state.calendarId && state.calendarId !== clock.id) throw new Error("Survival history belongs to another calendar. A GM must review the actor's survival ledger.");
+    if (state.calendarId && state.calendarId !== clock.id) throw new Error(t("CB.SurvivalManagement.SurvivalHistoryBelongsToAnotherCalendar"));
     const day = this.dayAt(clock.calendar, session.grant.worldTimeTo);
     const settings = this.settings();
     const projection = this.project(state, settings, day, supplied, this.total(actor));
@@ -119,9 +120,9 @@ export class SurvivalManagementService {
   static async setTotal(actor, target) {
     const delta = target - this.total(actor);
     if (!delta) return;
-    if (typeof actor.toggleStatusEffect !== "function") throw new Error("The native Exhaustion condition API is unavailable.");
+    if (typeof actor.toggleStatusEffect !== "function") throw new Error(t("CB.SurvivalManagement.TheNativeExhaustionConditionAPIIs"));
     await actor.toggleStatusEffect("exhaustion", { levels: delta });
-    if (this.total(actor) !== target) throw new Error("Native Exhaustion update could not be confirmed. GM review is required.");
+    if (this.total(actor) !== target) throw new Error(t("CB.SurvivalManagement.NativeExhaustionUpdateCouldNotBe"));
   }
   static recoveryPlan(state, plan, total, externallyBlocked = false) {
     const next = structuredClone(state);
@@ -140,10 +141,10 @@ export class SurvivalManagementService {
     if (actor.getFlag(MODULE_ID,this.FLAG)?.lastEventId === session.grant.eventId) return RestSessionService.update(actor,{survivalApplied:true});
     let journal = session.survivalJournal;
     if (journal) {
-      if (this.total(actor) !== journal.target) throw lockedError("Survival Exhaustion update is safety-locked after an interruption. GM review is required.");
+      if (this.total(actor) !== journal.target) throw lockedError(t("CB.SurvivalManagement.SurvivalExhaustionUpdateIsSafetyLocked"));
     } else {
       const state = this.state(actor);
-      if (state.calendarId && state.calendarId !== plan.calendarId) throw new Error("Survival ledger calendar mismatch.");
+      if (state.calendarId && state.calendarId !== plan.calendarId) throw new Error(t("CB.SurvivalManagement.SurvivalLedgerCalendarMismatch"));
       const before = this.total(actor);
       // Respect independently applied native starvation/dehydration conditions.
       const blocked = Boolean(actor.hasConditionEffect?.("malnourished") || actor.hasConditionEffect?.("dehydrated"));

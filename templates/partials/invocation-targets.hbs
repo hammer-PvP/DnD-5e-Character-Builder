@@ -2,13 +2,13 @@
 {{#each targetRows}}
 <div class="cb-invocation-retarget" data-invocation-retarget="{{id}}" data-identifier="{{identifier}}" data-current-acquisition="{{currentAcquisition}}" data-current-identifier="{{currentIdentifier}}" data-stale="{{stale}}" {{#unless stale}}hidden{{/unless}}>
   <img src="{{img}}" alt="">
-  <div><strong>{{name}}</strong><small>{{#if stale}}It has no cantrip to improve. You may choose one now.{{else}}{{currentName}} leaves with this swap. Choose the cantrip it improves now.{{/if}} It needs a Warlock cantrip that {{requirement}}.</small></div>
-  <select name="levelUp.invocationTarget.{{id}}" data-invocation-retarget-select aria-label="New target of {{name}}">
-    <option value=""{{#if stale}} data-none{{/if}}>{{#if stale}}Leave without a target{{else}}Choose the new target{{/if}}</option>
+  <div><strong>{{name}}</strong><small>{{#if stale}}{{localize "CB.InvocationTargets.ItHasNoCantripToImprove"}}{{else}}{{dnd5eCharacterBuilderText "CB.InvocationTargets.LeavesWithThisSwapChooseThe" currentName=currentName}}{{/if}} {{dnd5eCharacterBuilderText "CB.InvocationTargets.ItNeedsAWarlockCantripThat" requirement=requirement}}</small></div>
+  <select name="levelUp.invocationTarget.{{id}}" data-invocation-retarget-select aria-label="{{dnd5eCharacterBuilderText 'CB.InvocationTargets.NewTargetOf' name=name}}">
+    <option value=""{{#if stale}} data-none{{/if}}>{{#if stale}}{{localize "CB.InvocationTargets.LeaveWithoutATarget"}}{{else}}{{localize "CB.InvocationTargets.ChooseTheNewTarget"}}{{/if}}</option>
     {{#each options}}
     <option value="{{identifier}}" data-img="{{img}}" data-pending-channels="{{pendingChannelsString}}" data-has-existing-acquisition="{{hasExistingAcquisition}}" data-acquisition-bindings="{{acquisitionBindingsString}}" data-base-label="{{name}}" {{#unless eligible}}disabled{{/unless}} {{#if (dnd5eCharacterBuilderEq ../selected identifier)}}selected{{/if}}>{{name}}</option>
     {{/each}}
   </select>
-  <p class="cb-notice" data-invocation-retarget-notice hidden><i class="fa-solid fa-triangle-exclamation"></i> You have no other Warlock cantrip that {{requirement}}. {{name}} stays known but gives no benefit until it has a target. To give it one now, learn or swap in a cantrip that fits. You can also go on without a target and choose it when you gain another Warlock level.</p>
+  <p class="cb-notice" data-invocation-retarget-notice hidden><i class="fa-solid fa-triangle-exclamation"></i> {{dnd5eCharacterBuilderText "CB.InvocationTargets.YouHaveNoOtherWarlockCantrip" requirement=requirement name=name}}</p>
 </div>
 {{/each}}

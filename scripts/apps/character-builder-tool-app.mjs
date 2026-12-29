@@ -6,6 +6,7 @@ import { ProgressionToolService } from "../services/progression-tool-service.mjs
 import { RestAccessService } from "../services/rest-access-service.mjs";
 import { PartyGroupService } from "../services/party-group-service.mjs";
 import { ProtectedTransactionDialogService } from "../services/protected-transaction-dialog-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -22,7 +23,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     classes: ["dnd5e-character-builder", "character-builder", "character-builder-tool", "standard-form"],
     tag: "form",
     position: { width: 680, height: 720 },
-    window: { title: "Character Builder Tool", resizable: true }
+    window: { title: "CB.Common.CharacterBuilderTool", resizable: true }
   };
 
   static PARTS = {
@@ -30,7 +31,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
   };
 
   async _prepareContext() {
-    if (!game.user.isGM) throw new Error("Only a GM can use the Character Builder Tool.");
+    if (!game.user.isGM) throw new Error(t("CB.Common.OnlyAGMCanUseThe"));
     const settings = LevelUpService.settings();
     const mode = settings.levelUpMode;
     const epicBoonEnabled = Boolean(settings.enableEpicBoons && settings.enableGrantEpicBoons);
@@ -52,13 +53,13 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
         const granted = Boolean(actor.getFlag(MODULE_ID, "levelUpGrant")?.available);
         const pendingEpicBoon = Boolean(EpicBoonService.pending(actor)?.available);
         const levelUpDisabledReason = !created
-          ? "Complete Character Creation first."
+          ? t("CB.Common.CompleteCharacterCreationFirst")
           : level >= 20
-            ? "Character is already level 20."
+            ? t("CB.Common.CharacterIsAlreadyLevel20")
             : mode === "milestone" && (hasDraft || hpLocked)
-              ? "Finish or reset the pending Level Up first."
+              ? t("CB.Common.FinishOrResetThePendingLevel")
               : mode === "milestone" && granted
-                ? "Level Up already granted."
+                ? t("CB.CharacterBuilderTool.LevelUpAlreadyGranted")
                 : "";
         const boonEligibility = EpicBoonService.grantEligibility(actor);
         const levelUpEligible = mode !== "free" && !levelUpDisabledReason;
@@ -71,16 +72,16 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
         const disabledReason = selectable
           ? ""
           : pendingEpicBoon
-            ? "Epic Boon already pending."
-            : levelUpDisabledReason || (epicBoonEnabled ? boonEligibility.reason : "No available progression action.");
+            ? t("CB.Common.EpicBoonAlreadyPending")
+            : levelUpDisabledReason || (epicBoonEnabled ? boonEligibility.reason : t("CB.CharacterBuilderTool.NoAvailableProgressionAction"));
         const status = pendingEpicBoon
-          ? "Epic Boon Pending"
+          ? t("CB.CharacterBuilderTool.EpicBoonPending2")
           : epicBoonEligible
-            ? "Epic Boon Ready"
+            ? t("CB.CharacterBuilderTool.EpicBoonReady")
             : levelUpEligible
-              ? "Ready"
+              ? t("CB.CharacterBuilderTool.Ready")
               : restEligible
-                ? "Rest Controls"
+                ? t("CB.CharacterBuilderTool.RestControls")
                 : disabledReason;
         return {
           id: actor.id,
@@ -121,9 +122,9 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
       })),
       hasPartyGroups: partyGroups.length > 0,
       defaultPartyGroupId: this.defaultPartyGroupId,
-      defaultPartyGroupName: defaultPartyGroup?.name ?? "All Characters",
+      defaultPartyGroupName: defaultPartyGroup?.name ?? t("CB.CharacterBuilderTool.AllCharacters"),
       selectedPartyGroupId: this.partyGroupId,
-      selectedPartyGroupName: selectedPartyGroup?.name ?? "All Characters",
+      selectedPartyGroupName: selectedPartyGroup?.name ?? t("CB.CharacterBuilderTool.AllCharacters"),
       selectedPartyIsGroup: Boolean(selectedPartyGroup),
       busy: this.busy
     };
@@ -154,8 +155,8 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     this.defaultPartyGroupId = PartyGroupService.group(requested)?.id ?? "";
     await game.settings.set(MODULE_ID, "defaultPartyGroupId", this.defaultPartyGroupId);
     ui.notifications.info(this.defaultPartyGroupId
-      ? `Default Character Builder Group set to ${PartyGroupService.group(this.defaultPartyGroupId)?.name ?? "the selected Group"}.`
-      : "Default Character Builder Group cleared; the Tool will open with All Characters.");
+      ? t("CB.CharacterBuilderTool.DefaultCharacterBuilderGroupSetTo", { name: PartyGroupService.group(this.defaultPartyGroupId)?.name ?? t("CB.CharacterBuilderTool.TheSelectedGroup") })
+      : t("CB.CharacterBuilderTool.DefaultCharacterBuilderGroupClearedThe"));
     await this.render({ force: true });
   }
 
@@ -168,7 +169,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
   #openPartyGroup(event) {
     event.preventDefault();
     const group = PartyGroupService.group(this.partyGroupId);
-    if (!group) return ui.notifications.warn("Select a D&D5e Group first.");
+    if (!group) return ui.notifications.warn(t("CB.CharacterBuilderTool.SelectADD5eGroupFirst"));
     group.sheet?.render?.(true);
   }
 
@@ -266,20 +267,20 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     if (this.busy) return;
     if (LevelUpService.settings().levelUpMode === "free") return;
     const actors = this.#selectedActors("levelUp");
-    if (!actors.length) return ui.notifications.warn("Select at least one character eligible for this progression action.");
+    if (!actors.length) return ui.notifications.warn(t("CB.CharacterBuilderTool.SelectAtLeastOneCharacterEligible"));
 
     const xpMode = this.element.querySelector(".cb-tool-shell")?.dataset.mode === "xp";
     const totalXp = Math.trunc(Number(this.element.querySelector('[name="totalXp"]')?.value ?? 0));
     const preview = ProgressionToolService.previewXp(totalXp, actors.length);
-    if (xpMode && preview.xpPerActor <= 0) return ui.notifications.warn("Enter enough XP to grant at least 1 XP to every selected eligible character.");
+    if (xpMode && preview.xpPerActor <= 0) return ui.notifications.warn(t("CB.CharacterBuilderTool.EnterEnoughXPToGrantAt"));
 
     const content = xpMode
-      ? `<p>Distribute <strong>${preview.xpPerActor.toLocaleString()} XP</strong> to each of <strong>${actors.length}</strong> eligible characters?</p><p>Total distributed: ${preview.totalDistributed.toLocaleString()} XP.<br>Unassigned remainder: ${preview.remainder.toLocaleString()} XP.</p>`
-      : `<p>Grant one Level Up to <strong>${actors.length}</strong> selected eligible character${actors.length === 1 ? "" : "s"}?</p>`;
+      ? `<p>${t("CB.CharacterBuilderTool.DistributeXPToEachOfEligible", { xpPerActor: preview.xpPerActor.toLocaleString(), actorsCount: actors.length })}</p><p>${t("CB.CharacterBuilderTool.TotalDistributedXP", { totalDistributed: preview.totalDistributed.toLocaleString() })}<br>${t("CB.CharacterBuilderTool.UnassignedRemainderXP", { remainder: preview.remainder.toLocaleString() })}</p>`
+      : `<p>${tn("CB.CharacterBuilderTool.GrantOneLevelUpToSelected", actors.length, { actorsCount: actors.length })}</p>`;
     const confirmed = await this.#confirm({
-      title: xpMode ? "Confirm XP Distribution" : "Confirm Level Up Grants",
+      title: xpMode ? t("CB.CharacterBuilderTool.ConfirmXPDistribution") : t("CB.CharacterBuilderTool.ConfirmLevelUpGrants"),
       content,
-      yes: xpMode ? "Distribute XP" : "Grant Level Ups"
+      yes: xpMode ? t("CB.CharacterBuilderTool.DistributeXP") : t("CB.CharacterBuilderTool.GrantLevelUps")
     });
     if (!confirmed) return;
 
@@ -292,17 +293,17 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
     event.preventDefault();
     if (this.busy) return;
     const actors = this.#selectedActors("epicBoon");
-    if (!actors.length) return ui.notifications.warn("Select at least one character that can receive an Epic Boon.");
+    if (!actors.length) return ui.notifications.warn(t("CB.CharacterBuilderTool.SelectAtLeastOneCharacterThat"));
 
-    const names = actors.map(actor => `<li>${foundry.utils.escapeHTML(actor.name)} (level ${LevelUpService.actorLevel(actor)})</li>`).join("");
+    const names = actors.map(actor => `<li>${t("CB.CharacterBuilderTool.Level", { actorName: foundry.utils.escapeHTML(actor.name), actor: LevelUpService.actorLevel(actor) })}</li>`).join("");
     const early = actors.filter(actor => LevelUpService.actorLevel(actor) < 20).length;
     const warning = early
-      ? `<p><strong>Below level 20: ${early}.</strong> The rules give this reward at level 20. An early Epic Boon ignores only the level requirement, and the character still chooses the Boon of level 19 during Level Up.</p>`
+      ? `<p>${t("CB.CharacterBuilderTool.BelowLevel20TheRulesGive", { early })}</p>`
       : "";
     const confirmed = await this.#confirm({
-      title: "Confirm Epic Boon Grants",
-      content: `<p>Are you sure you want to grant an Epic Boon to <strong>${actors.length}</strong> selected character${actors.length === 1 ? "" : "s"}?</p><ul>${names}</ul>${warning}`,
-      yes: "Grant Epic Boons"
+      title: t("CB.CharacterBuilderTool.ConfirmEpicBoonGrants"),
+      content: `<p>${tn("CB.CharacterBuilderTool.AreYouSureYouWantTo", actors.length, { actorsCount: actors.length })}</p><ul>${names}</ul>${warning}`,
+      yes: t("CB.CharacterBuilderTool.GrantEpicBoons")
     });
     if (!confirmed) return;
 
@@ -330,18 +331,18 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
       const failures = result.results.filter(row => !row.ok);
       const summary = result.results.map(row => `${row.ok ? "✓" : "✗"} ${row.name}: ${row.message}`).join("\n");
       if (failures.length) {
-        ui.notifications.warn(`${successes} character(s) updated; ${failures.length} failed. See console for details.`, { permanent: true });
+        ui.notifications.warn(t("CB.CharacterBuilderTool.CharacterSUpdatedFailedSeeConsole", { successes, failuresCount: failures.length }), { permanent: true });
         console.warn(`${MODULE_ID} | Character Builder Tool partial result\n${summary}`, result);
       } else if (epicBoon) {
-        ui.notifications.info(`Granted an Epic Boon to ${successes} character(s).`);
+        ui.notifications.info(t("CB.CharacterBuilderTool.GrantedAnEpicBoonToCharacter", { successes }));
       } else if (restType) {
-        const verb = restAction === "revoke" ? "Revoked" : "Granted";
-        const suffix = restAction === "revoke" ? "from" : "to";
-        ui.notifications.info(`${verb} ${RestAccessService.label(restType)} ${suffix} ${successes} character(s).`);
+        ui.notifications.info(restAction === "revoke"
+          ? t("CB.CharacterBuilderTool.RevokedFromCharacterS", { restType: RestAccessService.label(restType), successes })
+          : t("CB.CharacterBuilderTool.GrantedToCharacterS", { restType: RestAccessService.label(restType), successes }));
       } else {
         ui.notifications.info(xpMode
-          ? `Distributed ${result.xpPerActor.toLocaleString()} XP to ${successes} character(s).`
-          : `Granted Level Up to ${successes} character(s).`);
+          ? t("CB.CharacterBuilderTool.DistributedXPToCharacterS", { xpPerActor: result.xpPerActor.toLocaleString(), successes })
+          : t("CB.CharacterBuilderTool.GrantedLevelUpToCharacterS", { successes }));
       }
       refreshAfter = true;
     } catch (error) {
@@ -373,7 +374,7 @@ export class CharacterBuilderToolApp extends HandlebarsApplicationMixin(Applicat
         window: { title, modal: true },
         content,
         yes: { label: yes, icon: "fa-solid fa-check" },
-        no: { label: "Cancel", icon: "fa-solid fa-xmark" }
+        no: { label: t("CB.Common.Cancel"), icon: "fa-solid fa-xmark" }
       },
       fallback: () => Dialog.confirm({ title, content, yes: () => true, no: () => false, defaultYes: false })
     });

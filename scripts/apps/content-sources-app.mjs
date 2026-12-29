@@ -1,20 +1,21 @@
 import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "../services/content-source-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
+import { t } from "../utils/i18n.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 export class ContentSourcesApp extends HandlebarsApplicationMixin(ApplicationV2) {
   constructor(parentApp=null,options={}) { super(options); this.parentApp=parentApp; this.dragged=null; this.busy=false; }
   static DEFAULT_OPTIONS = {
     id:"character-builder-content-sources", classes:["dnd5e-character-builder","character-builder","content-sources-app"],
-    tag:"form", position:{width:780,height:700}, window:{title:"Character Builder Source Priority",resizable:true,modal:true}
+    tag:"form", position:{width:780,height:700}, window:{title:"CB.ContentSources.CharacterBuilderSourcePriority",resizable:true,modal:true}
   };
   static PARTS={main:{template:`modules/${MODULE_ID}/templates/content-sources.hbs`}};
   async _prepareContext() {
-    if (!game.user.isGM) throw new Error("Only the GM can configure source priority.");
+    if (!game.user.isGM) throw new Error(t("CB.ContentSources.OnlyTheGMCanConfigureSource"));
     return {sources:ContentSourceService.orderedSources().map((row,index)=>({...row,position:index+1}))};
   }
   _onRender() {
-    this.modalStackToken ??= ModalStackService.beginRoot(this,{ownerApp:this.parentApp,ownerElement:this.parentApp?.element,label:"Source Priority"});
+    this.modalStackToken ??= ModalStackService.beginRoot(this,{ownerApp:this.parentApp,ownerElement:this.parentApp?.element,label:t("CB.Common.SourcePriority")});
     const root=this.element, list=root.querySelector(".cb-content-source-list");
     const renumber=()=>[...list.querySelectorAll("[data-source-id]")].forEach((r,i)=>r.querySelector("[data-rank]").textContent=i+1);
     root.querySelector('[data-action="cancel"]')?.addEventListener("click",()=>this.close());
@@ -24,7 +25,7 @@ export class ContentSourcesApp extends HandlebarsApplicationMixin(ApplicationV2)
         await ContentSourceService.savePriority([...list.querySelectorAll("[data-source-id]")].map(r=>r.dataset.sourceId));
         const rows=ContentSourceService.orderedSources();
         const labels=this.parentApp?.element?.querySelector("[data-source-priority-labels]");
-        if(labels) labels.textContent=rows.length?`Priority: ${rows.slice(0,4).map(row=>row.label).join(" → ")}`:"No installed source is currently enabled.";
+        if(labels) labels.textContent=rows.length?t("CB.ContentSources.Priority", { rows: rows.slice(0,4).map(row=>row.label).join(" → ") }):t("CB.Common.NoInstalledSourceIsCurrentlyEnabled");
         await this.close();
       } catch(error) {ui.notifications.error(error.message);this.busy=false;}
     });

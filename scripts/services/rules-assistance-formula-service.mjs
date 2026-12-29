@@ -1,3 +1,4 @@
+import { t } from "../utils/i18n.mjs";
 /**
  * Pure helpers used by the runtime rules-assistance layer.
  *
@@ -53,13 +54,13 @@ export class RulesAssistanceFormulaService {
    */
   static maximizeNumericDice(formula) {
     const source = String(formula ?? "");
-    if (!source.trim()) return { formula: source, changed: false, compatible: false, reason: "No healing formula was found." };
+    if (!source.trim()) return { formula: source, changed: false, compatible: false, reason: t("CB.RulesAssistanceFormula.NoHealingFormulaWasFound") };
 
     // Any die whose face count is not a literal integer is deliberately outside
     // this assistance contract.
     const dynamicDie = /(?:\d+|@[A-Za-z0-9_.]+|\([^()]+\))?d(?:@|\()/i;
     if (dynamicDie.test(source)) {
-      return { formula: source, changed: false, compatible: false, reason: "The formula uses a dynamic die size that cannot be maximized safely." };
+      return { formula: source, changed: false, compatible: false, reason: t("CB.RulesAssistanceFormula.TheFormulaUsesADynamicDie") };
     }
 
     let found = false;
@@ -81,7 +82,7 @@ export class RulesAssistanceFormulaService {
         return `${die}${modifiers ?? ""}min${maximum}`;
       }
     );
-    if (!found) return { formula: source, changed: false, compatible: false, reason: "The healing formula contains no numeric dice to maximize." };
+    if (!found) return { formula: source, changed: false, compatible: false, reason: t("CB.RulesAssistanceFormula.TheHealingFormulaContainsNoNumeric") };
     return { formula: result, changed, compatible: true };
   }
 

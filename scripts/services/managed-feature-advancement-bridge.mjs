@@ -1,6 +1,7 @@
 import { advancementError } from "../utils/errors.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * The D&D5e 6.1 manager adds synthetic steps when ItemGrant/ItemChoice creates
@@ -48,7 +49,7 @@ export class ManagedFeatureAdvancementBridge {
       const conflict = this.nativeChoiceConflict(toCreate, session);
       if (!conflict) return;
       console.error("dnd5e-character-builder | Managed native Advancement would duplicate a Character Builder choice.", conflict);
-      ui.notifications.error(`Cannot complete native Advancements: ${conflict.owner} still contains a native choice managed by Character Builder. No changes were applied.`);
+      ui.notifications.error(t("CB.ManagedFeatureAdvancementBridge.CannotCompleteNativeAdvancementsStillContains", { owner: conflict.owner }));
       return false;
     });
     this.#active.add(session);
@@ -100,7 +101,7 @@ export class ManagedFeatureAdvancementBridge {
     if (Object.keys(removed).length) {
       const ForcedReplacement = foundry.data?.operators?.ForcedReplacement;
       if (typeof ForcedReplacement?.create !== "function") {
-        throw advancementError("Cannot safely intercept managed Advancements: Foundry ForcedReplacement is unavailable.");
+        throw advancementError(t("CB.ManagedFeatureAdvancementBridge.CannotSafelyInterceptManagedAdvancementsFoundry"));
       }
       // Replace the whole keyed collection, rather than merging its keys.
       // This is transient and scoped to the new Item being granted on the
@@ -113,7 +114,7 @@ export class ManagedFeatureAdvancementBridge {
       const actual = item.toObject().system?.advancement ?? {};
       const remaining = Object.keys(removed).filter(id => Object.hasOwn(actual, id));
       if (remaining.length) {
-        throw advancementError(`Managed Advancement interception did not remove ${remaining.length} native choice(s) from ${item.name ?? item.system?.identifier ?? "Item"}.`);
+        throw advancementError(t("CB.ManagedFeatureAdvancement.ChoicesNotRemoved", { count: remaining.length, item: item.name ?? item.system?.identifier ?? "Item" }));
       }
     }
     return { removed };

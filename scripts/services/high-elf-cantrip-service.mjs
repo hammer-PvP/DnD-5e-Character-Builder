@@ -1,6 +1,7 @@
 import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { writeAdvancementValue, repairAdvancementRecords, hasSerializedAdvancementReplacement, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const LINEAGE_IDENTIFIERS = new Set(["elven-lineage-high-elf", "high-elf"]);
 const ACTION_ID = "replace-high-elf-cantrip";
@@ -31,9 +32,9 @@ export class HighElfCantripService {
     if (!current) return null;
     return {
       id: ACTION_ID,
-      label: "High Elf — Replace Cantrip",
+      label: t("CB.HighElfCantrip.HighElfReplaceCantrip"),
       kind: this.kind,
-      description: "Replace the cantrip granted by High Elf lineage with one different cantrip from the Wizard spell list.",
+      description: t("CB.HighElfCantrip.ReplaceTheCantripGrantedByHigh"),
       img: lineage.img ?? current.img ?? "icons/svg/upgrade.svg",
       featureItemId: lineage.id,
       complete: Boolean(session?.completedActionIds?.includes(ACTION_ID)),
@@ -128,7 +129,7 @@ export class HighElfCantripService {
       newUuid: operation?.newUuid ?? "",
       options: pool.map(option => ({
         ...option,
-        levelLabel: "Wizard Cantrip",
+        levelLabel: t("CB.HighElfCantrip.WizardCantrip"),
         disabled: false
       }))
     };
@@ -137,21 +138,21 @@ export class HighElfCantripService {
   static async validate(actor, registry, payload = {}) {
     const lineage = this.lineage(actor);
     const current = this.currentCantrip(actor, lineage);
-    if (!lineage || !current) throw new Error("The current High Elf lineage cantrip could not be identified by provenance.");
+    if (!lineage || !current) throw new Error(t("CB.HighElfCantrip.TheCurrentHighElfLineageCantrip"));
     if (String(payload?.oldItemId ?? "") !== String(current.id)) {
-      throw new Error("The High Elf cantrip changed before this replacement could be confirmed. Reopen the option and try again.");
+      throw new Error(t("CB.HighElfCantrip.TheHighElfCantripChangedBefore"));
     }
 
     const source = await this.#sourceSpell(registry, payload?.newUuid);
     if (!source || source.type !== "spell" || Number(source.system?.level ?? -1) !== 0) {
-      throw new Error("Choose a valid Wizard cantrip.");
+      throw new Error(t("CB.Common.ChooseAValidWizardCantrip"));
     }
     if (String(source.system?.identifier ?? "") === String(current.system?.identifier ?? "")) {
-      throw new Error("Choose a different Wizard cantrip for the High Elf lineage.");
+      throw new Error(t("CB.HighElfCantrip.ChooseADifferentWizardCantripFor"));
     }
     const pool = await this.#wizardCantripPool(registry, actor);
     if (!pool.some(option => option.uuid === source.uuid)) {
-      throw new Error("The replacement must be a Wizard cantrip from an enabled source.");
+      throw new Error(t("CB.Common.TheReplacementMustBeAWizard"));
     }
     return true;
   }
@@ -162,7 +163,7 @@ export class HighElfCantripService {
     await repairAdvancementRecords(actor, { ownerId: lineage.id });
     const oldSpell = this.currentCantrip(actor, lineage);
     const source = await this.#sourceSpell(registry, payload?.newUuid);
-    if (!lineage || !oldSpell || !source) throw new Error("The High Elf cantrip replacement could not be resolved.");
+    if (!lineage || !oldSpell || !source) throw new Error(t("CB.HighElfCantrip.TheHighElfCantripReplacementCould"));
 
     const data = source.toObject();
     delete data._id;
@@ -246,11 +247,11 @@ export class HighElfCantripService {
         characterBuilderRuntimeManagement: true,
         characterBuilderHighElfCantripReplacement: true
       });
-      if (!created) throw new Error("D&D5e did not create the replacement High Elf cantrip.");
+      if (!created) throw new Error(t("CB.HighElfCantrip.DD5eDidNotCreateThe"));
 
       if (oldGrant) {
         if (!await this.#relinkNativeGrant(actor, oldGrant, oldSpell.id, created.id)) {
-          throw new Error("The High Elf ItemGrant ledger could not be relinked to the replacement cantrip.");
+          throw new Error(t("CB.HighElfCantrip.TheHighElfItemGrantLedgerCould"));
         }
       }
 
@@ -392,7 +393,7 @@ export class HighElfCantripService {
 
 
   static #abilityLabel(ability) {
-    return ({ int: "Intelligence", wis: "Wisdom", cha: "Charisma" })[String(ability ?? "").toLowerCase()]
+    return ({ int: t("CB.Common.Intelligence"), wis: t("CB.Common.Wisdom"), cha: t("CB.Common.Charisma") })[String(ability ?? "").toLowerCase()]
       ?? String(ability ?? "").toUpperCase();
   }
 

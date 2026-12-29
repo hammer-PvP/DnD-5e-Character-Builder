@@ -5,6 +5,7 @@ import { ContentSourceService } from "./content-source-service.mjs";
 import { ContentIdentityService } from "./content-identity-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const normalized = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const key = item => ContentIdentityService.key(item) ?? item.uuid;
@@ -34,11 +35,11 @@ export class NativeAdvancementChoiceGridService {
     section.dataset.cbCandidateKind = spec.kind;
     const heading = document.createElement("div");
     heading.className = "cb-native-candidates-heading";
-    heading.textContent = "Available choices";
+    heading.textContent = t("CB.NativeAdvancementChoiceGrid.AvailableChoices");
     const search = document.createElement("input");
     search.type = "search";
-    search.placeholder = "Search eligible choices…";
-    search.setAttribute("aria-label", "Search eligible choices");
+    search.placeholder = t("CB.NativeAdvancementChoiceGrid.SearchEligibleChoices");
+    search.setAttribute("aria-label", t("CB.NativeAdvancementChoiceGrid.SearchEligibleChoices2"));
     search.dataset.cbCandidateSearch = "true";
     search.value = state.candidateQuery ?? "";
     const grid = document.createElement("div");
@@ -46,7 +47,7 @@ export class NativeAdvancementChoiceGridService {
     const status = document.createElement("small");
     status.className = "cb-native-candidates-status";
     status.setAttribute("role", "status");
-    status.textContent = "Loading choices from enabled sources…";
+    status.textContent = t("CB.NativeAdvancementChoiceGrid.LoadingChoicesFromEnabledSources");
     section.append(heading, search, grid, status);
     browse.before(section);
     const view = { flow, step, section, browse, search, grid, status, spec, hidden: [] };
@@ -111,7 +112,7 @@ export class NativeAdvancementChoiceGridService {
       if (!this.#current(manager, state, view)) return;
       for (const row of view.hidden) row.classList.remove("cb-native-mirror");
       view.search.hidden = true;
-      status.textContent = "Could not load inline choices. Use the native browser below.";
+      status.textContent = t("CB.NativeAdvancementChoiceGrid.CouldNotLoadInlineChoicesUse");
       const request = state.candidateRequest;
       if (!request?.warned) {
         if (request) request.warned = true;
@@ -186,7 +187,7 @@ export class NativeAdvancementChoiceGridService {
       toggle.type = "button";
       toggle.className = "cb-native-candidate-select";
       toggle.dataset.cbCandidateSelect = item.uuid;
-      toggle.title = `Select ${item.name}`;
+      toggle.title = t("CB.NativeAdvancementChoiceGrid.Select", { itemName: item.name });
       toggle.setAttribute("aria-label", toggle.title);
       const checkbox = document.createElement("span");
       checkbox.className = "cb-native-square";
@@ -196,7 +197,7 @@ export class NativeAdvancementChoiceGridService {
       details.type = "button";
       details.className = "cb-native-candidate-details";
       details.dataset.cbCandidateDetails = item.uuid;
-      details.title = `View ${item.name}`;
+      details.title = t("CB.NativeAdvancementChoiceGrid.View", { itemName: item.name });
       const img = document.createElement("img");
       img.src = item.img || "icons/svg/item-bag.svg";
       img.alt = "";
@@ -213,9 +214,9 @@ export class NativeAdvancementChoiceGridService {
     }
     grid.replaceChildren(cards);
     search.hidden = !eligible.length && !query;
-    status.textContent = (visible.length ? visible.length + " available here"
-      : preferred.length ? "See choices above" : eligible.length ? "No matching choices" : "No additional choices")
-      + (view.skipped ? " · Some items could not be checked. Use the native browser below." : "");
+    status.textContent = (visible.length ? t("CB.NativeAdvancementChoiceGrid.AvailableHere", { visibleCount: visible.length })
+      : preferred.length ? t("CB.NativeAdvancementChoiceGrid.SeeChoicesAbove") : eligible.length ? t("CB.NativeAdvancementChoiceGrid.NoMatchingChoices") : t("CB.NativeAdvancementChoiceGrid.NoAdditionalChoices"))
+      + (view.skipped ? ` ${t("CB.NativeAdvancementChoiceGrid.SomeItemsCouldNotBeChecked")}` : "");
   }
 
   static async onClick(manager, state, target) {
@@ -239,7 +240,7 @@ export class NativeAdvancementChoiceGridService {
       const current = Candidates.describe(flow);
       if (!current || JSON.stringify([current, [...ContentSourceService.rankMap()]]) !== state.candidateRequest?.signature
         || !Candidates.eligible(item, flow, current, NativeFeatChoiceGuard.settings(), { showMessage: true })) {
-        ui.notifications.warn("This choice is no longer available. Review the updated options.");
+        ui.notifications.warn(t("CB.NativeAdvancementChoiceGrid.ThisChoiceIsNoLongerAvailable"));
         this.reset(state);
         this.sync(manager, view.step, state);
         return;
@@ -257,7 +258,7 @@ export class NativeAdvancementChoiceGridService {
       if (manager.step?.flow === flow && state.candidates === view) await flow.render();
     } catch (error) {
       console.warn("dnd5e-character-builder | Native choice action failed.", error);
-      ui.notifications.error("Unable to complete this choice. Check the native selection before continuing.");
+      ui.notifications.error(t("CB.NativeAdvancementChoiceGrid.UnableToCompleteThisChoiceCheck"));
     } finally { state.transition = false; }
   }
 }

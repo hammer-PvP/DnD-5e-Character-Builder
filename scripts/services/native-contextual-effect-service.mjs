@@ -4,6 +4,7 @@ import { ContextualRollModifierService } from "./contextual-roll-modifier-servic
 import { EffectLifecycleService } from "./effect-lifecycle-service.mjs";
 import { EffectSourceResolver } from "./effect-source-resolver.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RUNTIME_RULE_ID = "contextual-roll-modifiers";
 
@@ -25,7 +26,7 @@ const OFFICIAL_EFFECT_ADAPTERS = Object.freeze([
     modifiers: Object.freeze([
       Object.freeze({
         id: "incoming-attack-minus-1d4",
-        label: "Blade Ward",
+        get label() { return t("CB.NativeContextualEffect.BladeWard"); },
         rollTypes: Object.freeze(["attack"]),
         relation: "incoming",
         operation: "formula",

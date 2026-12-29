@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { DASCompatibilityService } from "./das-compatibility-service.mjs";
+import { t } from "../utils/i18n.mjs";
 const DAS_ID = "dnd5e-combat";
 
 /** One-way projection of committed CB Wild Shape selections onto the DAS Actor. */
@@ -29,7 +30,7 @@ export class DASKnownFormsSyncService {
     try { return await this.sync(actor); }
     catch (error) {
       console.warn(`${MODULE_ID} | Could not synchronize committed Wild Shape forms for ${actor?.name}.`, error);
-      globalThis.ui?.notifications?.warn?.(`DAS Wild Shape synchronization failed for ${actor?.name ?? "character"}. The CB selections were preserved.`);
+      globalThis.ui?.notifications?.warn?.(t("CB.DasKnownFormsSync.DASWildShapeSynchronizationFailedFor", { actorName: actor?.name ?? "character" }));
       return false;
     }
   }

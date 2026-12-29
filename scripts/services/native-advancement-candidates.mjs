@@ -1,6 +1,7 @@
 import { missingFeatLevel } from "./warcraft-content-compatibility.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Read-only adapter. Restrict the native index before resolving any Item documents. */
 export class NativeAdvancementCandidates {
@@ -35,7 +36,7 @@ export class NativeAdvancementCandidates {
 
   static async load(spec) {
     const browser = globalThis.dnd5e?.applications?.CompendiumBrowser;
-    if (!browser?.fetch) throw new Error("D&D5e Compendium Browser unavailable.");
+    if (!browser?.fetch) throw new Error(t("CB.NativeAdvancementCandidates.DD5eCompendiumBrowserUnavailable"));
     // fetch merges every filter key into the projection. Never project a parent
     // alongside its children (system.type and system.type.value conflict in V14).
     const fields = spec.kind === "subclass" ? ["system.classIdentifier"]

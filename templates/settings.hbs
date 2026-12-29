@@ -2,11 +2,11 @@
   <header class="cb-app-header cb-settings-header">
     <i class="fa-solid fa-arrow-up-right-dots"></i>
     <div>
-      <h1>Character Builder</h1>
+      <h1>{{localize "CB.Common.CharacterBuilder"}}</h1>
       {{#if isGM}}
-      <p>Configure Character Builder rules, content sources, character creation, Level Up, and Character Keeper behavior.</p>
+      <p>{{localize "CB.Settings.ConfigureCharacterBuilderRulesContentSources"}}</p>
       {{else}}
-      <p>Manage the Character Builder splash tutorial for your user.</p>
+      <p>{{localize "CB.Settings.ManageTheCharacterBuilderSplashTutorial"}}</p>
       {{/if}}
     </div>
   </header>
@@ -14,75 +14,75 @@
   <div class="cb-settings-body">
     <div class="cb-settings-grid">
       <fieldset class="cb-settings-wide cb-tutorial-settings">
-              <legend>Splash Tutorial</legend>
+              <legend>{{localize "CB.Settings.SplashTutorial"}}</legend>
               <div class="cb-settings-toggle">
-                <label><input type="checkbox" name="tutorialSuppressed" {{checked tutorialSuppressed}}> Don't Show Splash Tutorial</label>
-                <p class="hint">Prevent the tutorial from opening automatically for this user. The guide can still be opened manually.</p>
+                <label><input type="checkbox" name="tutorialSuppressed" {{checked tutorialSuppressed}}> {{localize "CB.Settings.DontShowSplashTutorial"}}</label>
+                <p class="hint">{{localize "CB.Settings.PreventTheTutorialFromOpeningAutomatically"}}</p>
               </div>
               <div class="cb-tutorial-settings-actions">
                 <button type="button" data-action="open-tutorial">
-                  <i class="fa-solid fa-book-open-reader"></i> Open Splash Tutorial
+                  <i class="fa-solid fa-book-open-reader"></i> {{localize "CB.Settings.OpenSplashTutorial"}}
                 </button>
                 {{#if isGM}}
                 <button type="button" class="gold-button" data-action="force-tutorial">
-                  <i class="fa-solid fa-users-viewfinder"></i> Show Splash Tutorial to Everyone Once
+                  <i class="fa-solid fa-users-viewfinder"></i> {{localize "CB.Settings.ShowSplashTutorialToEveryoneOnce"}}
                 </button>
                 {{/if}}
               </div>
               {{#if isGM}}
-              <p class="hint">The GM action is a one-time trigger. It clears tutorial suppression for online users immediately and for offline users at their next login.</p>
+              <p class="hint">{{localize "CB.Settings.TheGMActionIsAOne"}}</p>
               {{/if}}
             </fieldset>
 
       {{#if isGM}}
       <fieldset class="cb-settings-wide cb-content-source-summary-card">
-              <legend>Content Sources</legend>
+              <legend>{{localize "CB.Settings.ContentSources"}}</legend>
               <div class="cb-content-source-summary-layout">
                 <div>
-                  <p data-source-summary>{{enabledSourceCount}} enabled content sources.</p>
-                  <p class="hint" data-source-priority-labels>{{#if enabledSourceLabels}}Priority: {{enabledSourceLabels}}{{else}}No installed source is currently enabled.{{/if}}</p>
-                  <p class="hint">D&D5e controls enabled Item and Actor compendiums for both the system and Character Builder. Source Priority selects preferred equivalent content only.</p>
+                  <p data-source-summary>{{dnd5eCharacterBuilderText "CB.Settings.EnabledContentSources" enabledSourceCount=enabledSourceCount}}</p>
+                  <p class="hint" data-source-priority-labels>{{#if enabledSourceLabels}}{{dnd5eCharacterBuilderText "CB.Settings.Priority" enabledSourceLabels=enabledSourceLabels}}{{else}}{{localize "CB.Common.NoInstalledSourceIsCurrentlyEnabled"}}{{/if}}</p>
+                  <p class="hint">{{localize "CB.Settings.DD5eControlsEnabledItemAnd"}}</p>
                 </div>
                 <div>
                   <button type="button" class="gold-button" data-action="configure-sources">
-                    <i class="fa-solid fa-books"></i> Configure Content Sources
+                    <i class="fa-solid fa-books"></i> {{localize "CB.Settings.ConfigureContentSources"}}
                   </button>
                   <button type="button" data-action="configure-source-priority">
-                    <i class="fa-solid fa-sort"></i> Source Priority
+                    <i class="fa-solid fa-sort"></i> {{localize "CB.Common.SourcePriority"}}
                   </button>
                 </div>
               </div>
             </fieldset>
 
       <fieldset class="cb-settings-wide cb-rules-mode-setting">
-              <legend>Rules Progression Model</legend>
+              <legend>{{localize "CB.Settings.RulesProgressionModel"}}</legend>
               <div class="form-group cb-settings-form-group">
-                <label>Rules Generation</label>
+                <label>{{localize "CB.Settings.RulesGeneration"}}</label>
                 <select name="rulesMode">
                   {{#each rulesModes}}
                   <option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>
                   {{/each}}
                 </select>
               </div>
-              <p class="hint"><strong>Modern D&amp;D:</strong> subclass selection is held until Class level 3. Native subclass Advancements originally assigned to levels 1 or 2 are delivered together when the subclass is chosen at level 3.</p>
-              <p class="hint"><strong>D&amp;D 5th Edition (2014):</strong> preserves the levels declared by the selected Class and Subclass documents, including subclasses chosen before level 3.</p>
+              <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.ModernDDSubclassSelectionIs"}}</p>
+              <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.DD5thEdition2014Preserves"}}</p>
             </fieldset>
 
       <div class="cb-settings-columns">
         <div class="cb-settings-column">
           <fieldset>
-                  <legend>Ability Score Methods</legend>
+                  <legend>{{localize "CB.Settings.AbilityScoreMethods"}}</legend>
                   <div class="cb-settings-inline-options">
-                    <label><input type="checkbox" name="pointBuy" {{checked settings.abilityMethods.pointBuy}}> Point Buy</label>
-                    <label><input type="checkbox" name="standardArray" {{checked settings.abilityMethods.standardArray}}> Standard Array</label>
-                    <label><input type="checkbox" name="customArray" {{checked settings.abilityMethods.customArray}}> Custom Array</label>
-                    <label><input type="checkbox" name="roll" {{checked settings.abilityMethods.roll}}> Roll</label>
-                    <label><input type="checkbox" name="manual" {{checked settings.abilityMethods.manual}}> Manual Entry</label>
+                    <label><input type="checkbox" name="pointBuy" {{checked settings.abilityMethods.pointBuy}}> {{localize "CB.Common.PointBuy"}}</label>
+                    <label><input type="checkbox" name="standardArray" {{checked settings.abilityMethods.standardArray}}> {{localize "CB.Common.StandardArray"}}</label>
+                    <label><input type="checkbox" name="customArray" {{checked settings.abilityMethods.customArray}}> {{localize "CB.Common.CustomArray"}}</label>
+                    <label><input type="checkbox" name="roll" {{checked settings.abilityMethods.roll}}> {{localize "CB.Common.Roll"}}</label>
+                    <label><input type="checkbox" name="manual" {{checked settings.abilityMethods.manual}}> {{localize "CB.Settings.ManualEntry"}}</label>
                   </div>
 
                   <div class="cb-settings-subsection">
-                    <h3>Custom Array</h3>
-                    <p class="hint">Configure six independent slots. Each slot can be assigned to any Ability Score once, even when two slots contain the same value.</p>
+                    <h3>{{localize "CB.Common.CustomArray"}}</h3>
+                    <p class="hint">{{localize "CB.Settings.ConfigureSixIndependentSlotsEachSlot"}}</p>
                     <div class="cb-custom-array-grid">
                       {{#each settings.customArray}}
                       <label>
@@ -91,57 +91,57 @@
                       </label>
                       {{/each}}
                     </div>
-                    <p class="hint"><strong>Suggested Array — Dungeon Dudes:</strong> 17, 15, 13, 12, 10, 8.</p>
-                    <button type="button" data-action="apply-suggested-array">Apply Suggested Array</button>
+                    <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.SuggestedArrayDungeonDudes1715"}}</p>
+                    <button type="button" data-action="apply-suggested-array">{{localize "CB.Settings.ApplySuggestedArray"}}</button>
                   </div>
 
                   <div class="cb-settings-subsection">
-                    <h3>Roll Ability Scores</h3>
+                    <h3>{{localize "CB.Settings.RollAbilityScores"}}</h3>
                     <div class="form-group cb-settings-form-group">
-                      <label>Roll Mode</label>
+                      <label>{{localize "CB.Settings.RollMode"}}</label>
                       <select name="rollMode">
-                        <option value="single" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "single")}}selected{{/if}}>Single Roll</option>
-                        <option value="limited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "limited")}}selected{{/if}}>Limited Rolls</option>
-                        <option value="unlimited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "unlimited")}}selected{{/if}}>Unlimited Rolls</option>
+                        <option value="single" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "single")}}selected{{/if}}>{{localize "CB.Settings.SingleRoll"}}</option>
+                        <option value="limited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "limited")}}selected{{/if}}>{{localize "CB.Settings.LimitedRolls"}}</option>
+                        <option value="unlimited" {{#if (dnd5eCharacterBuilderEq settings.rollAbilityScores.mode "unlimited")}}selected{{/if}}>{{localize "CB.Settings.UnlimitedRolls"}}</option>
                       </select>
-                      <p class="hint">Limited Rolls counts every complete set, including the first.</p>
+                      <p class="hint">{{localize "CB.Settings.LimitedRollsCountsEveryCompleteSet"}}</p>
                     </div>
                     <label class="cb-roll-limit-setting">
-                      <span>Complete Sets Allowed</span>
+                      <span>{{localize "CB.Settings.CompleteSetsAllowed"}}</span>
                       <input type="number" name="rollLimit" value="{{settings.rollAbilityScores.limit}}" min="1" step="1">
                     </label>
                   </div>
                 </fieldset>
 
           <fieldset>
-                  <legend>Starting Equipment Shop</legend>
+                  <legend>{{localize "CB.Common.StartingEquipmentShop"}}</legend>
                   <div class="form-group cb-settings-form-group">
-                    <label>Shop Bonus Gold</label>
+                    <label>{{localize "CB.Settings.ShopBonusGold"}}</label>
                     <input type="number" name="shopBonusGold" value="{{settings.shopBonusGold}}" min="0" step="1">
-                    <p class="hint">Additional GP added to the Draft as soon as character creation begins. It remains available whether or not the player opens the Shop.</p>
+                    <p class="hint">{{localize "CB.Settings.AdditionalGPAddedToTheDraft"}}</p>
                   </div>
                   <div class="form-group cb-settings-form-group">
-                    <label>Custom Background Gold Amount</label>
+                    <label>{{localize "CB.Settings.CustomBackgroundGoldAmount"}}</label>
                     <input type="number" name="customBackgroundGold" value="{{settings.customBackgroundGold}}" min="0" step="1" required>
-                    <p class="hint">Starting GP granted by a newly selected Custom Background (default 50 GP). Set to 0 to disable this grant. Class equipment and Shop Bonus Gold are separate.</p>
+                    <p class="hint">{{localize "CB.Settings.StartingGPGrantedByANewly"}}</p>
                   </div>
                 </fieldset>
 
           <fieldset>
-                  <legend>Hit Point Advancement</legend>
-                  <p class="hint">Choose the allowed methods. A Roll remains locked to the pending Actor and target level.</p>
+                  <legend>{{localize "CB.Settings.HitPointAdvancement"}}</legend>
+                  <p class="hint">{{localize "CB.Settings.ChooseTheAllowedMethodsARoll"}}</p>
                   <div class="cb-settings-inline-options">
-                    <label><input type="checkbox" name="hpMethod.roll" {{checked settings.hitPointAdvancement.methods.roll}}> Roll Hit Die</label>
-                    <label><input type="checkbox" name="hpMethod.average" {{checked settings.hitPointAdvancement.methods.average}}> Average</label>
-                    <label><input type="checkbox" name="hpMethod.maximum" {{checked settings.hitPointAdvancement.methods.maximum}}> Maximum Hit Die</label>
+                    <label><input type="checkbox" name="hpMethod.roll" {{checked settings.hitPointAdvancement.methods.roll}}> {{localize "CB.Settings.RollHitDie"}}</label>
+                    <label><input type="checkbox" name="hpMethod.average" {{checked settings.hitPointAdvancement.methods.average}}> {{localize "CB.Common.Average"}}</label>
+                    <label><input type="checkbox" name="hpMethod.maximum" {{checked settings.hitPointAdvancement.methods.maximum}}> {{localize "CB.Settings.MaximumHitDie"}}</label>
                   </div>
-                  <label class="cb-settings-block-option"><input type="checkbox" name="minimumAverageOnRoll" {{checked settings.hitPointAdvancement.minimumAverageOnRoll}}> Use the class average whenever a locked roll is lower.</label>
+                  <label class="cb-settings-block-option"><input type="checkbox" name="minimumAverageOnRoll" {{checked settings.hitPointAdvancement.minimumAverageOnRoll}}> {{localize "CB.Settings.UseTheClassAverageWheneverA"}}</label>
                   <div class="form-group cb-settings-form-group">
-                    <label>Default Method</label>
+                    <label>{{localize "CB.Settings.DefaultMethod"}}</label>
                     <select name="hpDefaultMethod">
-                      <option value="roll" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "roll")}}selected{{/if}}>Roll</option>
-                      <option value="average" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "average")}}selected{{/if}}>Average</option>
-                      <option value="maximum" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "maximum")}}selected{{/if}}>Maximum</option>
+                      <option value="roll" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "roll")}}selected{{/if}}>{{localize "CB.Common.Roll"}}</option>
+                      <option value="average" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "average")}}selected{{/if}}>{{localize "CB.Common.Average"}}</option>
+                      <option value="maximum" {{#if (dnd5eCharacterBuilderEq settings.hitPointAdvancement.defaultMethod "maximum")}}selected{{/if}}>{{localize "CB.Common.Maximum"}}</option>
                     </select>
                   </div>
                 </fieldset>
@@ -149,96 +149,96 @@
         </div>
         <div class="cb-settings-column">
           <fieldset>
-                  <legend>Level Up Availability</legend>
+                  <legend>{{localize "CB.Settings.LevelUpAvailability"}}</legend>
                   <div class="form-group cb-settings-form-group">
-                    <label>Advancement Method</label>
+                    <label>{{localize "CB.Settings.AdvancementMethod"}}</label>
                     <select name="levelUpMode">
-                      <option value="xp" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "xp")}}selected{{/if}}>Experience Points</option>
-                      <option value="milestone" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "milestone")}}selected{{/if}}>Milestone — GM Grant Required</option>
-                      <option value="free" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "free")}}selected{{/if}}>Free Level Up</option>
+                      <option value="xp" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "xp")}}selected{{/if}}>{{localize "CB.Settings.ExperiencePoints"}}</option>
+                      <option value="milestone" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "milestone")}}selected{{/if}}>{{localize "CB.Settings.MilestoneGMGrantRequired"}}</option>
+                      <option value="free" {{#if (dnd5eCharacterBuilderEq settings.levelUpMode "free")}}selected{{/if}}>{{localize "CB.Settings.FreeLevelUp"}}</option>
                     </select>
-                    <p class="hint">XP unlocks Level Up at the next character-level threshold. Milestone requires a GM grant. Free Level Up keeps the sheet button available and sets XP to the new character level’s threshold on commit.</p>
+                    <p class="hint">{{localize "CB.Settings.XPUnlocksLevelUpAtThe"}}</p>
                   </div>
                   <div class="form-group cb-settings-form-group cb-level-up-ready-sound-setting">
-                    <label>Level Up Ready Sound</label>
+                    <label>{{localize "CB.Settings.LevelUpReadySound"}}</label>
                     <div class="cb-settings-file-row">
-                      <input type="text" name="levelUpReadySound" value="{{settings.levelUpReadySound}}" placeholder="No sound configured">
+                      <input type="text" name="levelUpReadySound" value="{{settings.levelUpReadySound}}" placeholder="{{localize 'CB.Settings.NoSoundConfigured'}}">
                       <button type="button" data-action="browse-level-up-sound" data-target="levelUpReadySound" data-type="audio">
-                        <i class="fa-solid fa-folder-open"></i> Browse
+                        <i class="fa-solid fa-folder-open"></i> {{localize "CB.Settings.Browse"}}
                       </button>
                       <button type="button" data-action="test-level-up-sound">
-                        <i class="fa-solid fa-volume-high"></i> Test
+                        <i class="fa-solid fa-volume-high"></i> {{localize "CB.Settings.Test"}}
                       </button>
                     </div>
-                    <p class="hint">Played through Foundry's Interface Sounds channel when the selected Level Up method changes this Actor from not ready to ready: crossing the next XP threshold in XP mode, or receiving a GM Level Up grant in Milestone mode. Leave empty for no sound.</p>
+                    <p class="hint">{{localize "CB.Settings.PlayedThroughFoundrysInterfaceSoundsChannel"}}</p>
                   </div>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="allowMulticlassing" {{checked settings.allowMulticlassing}}> Enable Multiclass</label>
-                    <p class="hint">Allow players to add a new Class during Level Up.</p>
+                    <label><input type="checkbox" name="allowMulticlassing" {{checked settings.allowMulticlassing}}> {{localize "CB.Settings.EnableMulticlass"}}</label>
+                    <p class="hint">{{localize "CB.Settings.AllowPlayersToAddANew"}}</p>
                   </div>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="enforceMulticlassRequirements" {{checked settings.enforceMulticlassRequirements}}> Enforce Multiclass Requirements</label>
-                    <p class="hint">Apply official prerequisites. Disabling this option does not enable Multiclass by itself.</p>
+                    <label><input type="checkbox" name="enforceMulticlassRequirements" {{checked settings.enforceMulticlassRequirements}}> {{localize "CB.Settings.EnforceMulticlassRequirements"}}</label>
+                    <p class="hint">{{localize "CB.Settings.ApplyOfficialPrerequisitesDisablingThisOption"}}</p>
                   </div>
                   <div class="cb-settings-policy-grid">
                     <div class="cb-settings-toggle">
-                      <label><input type="checkbox" name="enableFeats" {{checked settings.enableFeats}}> Enable Feats</label>
-                      <p class="hint">Allow optional Feat choices, including Feats that grant a +1 Ability Score increase. Mandatory source grants remain unchanged.</p>
+                      <label><input type="checkbox" name="enableFeats" {{checked settings.enableFeats}}> {{localize "CB.Settings.EnableFeats"}}</label>
+                      <p class="hint">{{localize "CB.Settings.AllowOptionalFeatChoicesIncludingFeats"}}</p>
                     </div>
                     <div class="cb-settings-toggle">
-                      <label><input type="checkbox" name="enableAbilityScoreImprovement" {{checked settings.enableAbilityScoreImprovement}}> Enable Ability Score Improvement</label>
-                      <p class="hint">Allow the generic two-point Ability Score Improvement choice. Feat-granted +1 increases are controlled by Enable Feats.</p>
+                      <label><input type="checkbox" name="enableAbilityScoreImprovement" {{checked settings.enableAbilityScoreImprovement}}> {{localize "CB.Settings.EnableAbilityScoreImprovement"}}</label>
+                      <p class="hint">{{localize "CB.Settings.AllowTheGenericTwoPointAbility"}}</p>
                     </div>
                     <div class="cb-settings-toggle">
-                      <label><input type="checkbox" name="enableEpicBoons" {{checked settings.enableEpicBoons}}> Enable Epic Boons</label>
-                      <p class="hint">Allow optional Epic Boon choices. Existing Epic Boons are never removed.</p>
+                      <label><input type="checkbox" name="enableEpicBoons" {{checked settings.enableEpicBoons}}> {{localize "CB.Settings.EnableEpicBoons"}}</label>
+                      <p class="hint">{{localize "CB.Settings.AllowOptionalEpicBoonChoicesExisting"}}</p>
                     </div>
                     <div class="cb-settings-toggle">
-                      <label><input type="checkbox" name="enableGrantEpicBoons" {{checked settings.enableGrantEpicBoons}}> Enable Grant Epic Boons</label>
-                      <p class="hint">Allow the GM to grant pending Epic Boon choices to Player Characters. Requires Enable Epic Boons.</p>
+                      <label><input type="checkbox" name="enableGrantEpicBoons" {{checked settings.enableGrantEpicBoons}}> {{localize "CB.Settings.EnableGrantEpicBoons"}}</label>
+                      <p class="hint">{{localize "CB.Settings.AllowTheGMToGrantPending"}}</p>
                     </div>
                     <div class="cb-settings-toggle">
-                      <label><input type="checkbox" name="epicBoonsOnlyForEligible" {{checked settings.epicBoonsOnlyForEligible}}> Only for Eligible Characters</label>
-                      <p class="hint">Grant Epic Boons only to level 20 characters. Turn it off to reward an epic deed at any level. Only the level is waived: the other prerequisites and the repeat protection stay.</p>
+                      <label><input type="checkbox" name="epicBoonsOnlyForEligible" {{checked settings.epicBoonsOnlyForEligible}}> {{localize "CB.Settings.OnlyForEligibleCharacters"}}</label>
+                      <p class="hint">{{localize "CB.Settings.GrantEpicBoonsOnlyToLevel"}}</p>
                     </div>
                   </div>
-                  <p class="hint">Native D&amp;D5e choice lists remain untouched. Character Builder validates the returned choice before it is applied.</p>
+                  <p class="hint">{{localize "CB.Settings.NativeDD5eChoiceListsRemain"}}</p>
                 </fieldset>
 
           <fieldset>
-                  <legend>Character Keeper</legend>
+                  <legend>{{localize "CB.Common.CharacterKeeper"}}</legend>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="allowSpellScrollScribing" {{checked settings.allowSpellScrollScribing}}> Allow Spell Scroll Scribing</label>
-                    <p class="hint">Allow Wizards to copy eligible Spell Scrolls into their spellbooks through Character Keeper.</p>
+                    <label><input type="checkbox" name="allowSpellScrollScribing" {{checked settings.allowSpellScrollScribing}}> {{localize "CB.Settings.AllowSpellScrollScribing"}}</label>
+                    <p class="hint">{{localize "CB.Settings.AllowWizardsToCopyEligibleSpell"}}</p>
                   </div>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="chargeWizardScribingCosts" {{checked settings.chargeWizardScribingCosts}}> Charge Wizard Scribing Costs</label>
-                    <p class="hint">Deduct the official 50 GP per spell level. When disabled, the checkout still reports the rules cost but the effective cost is 0 GP.</p>
+                    <label><input type="checkbox" name="chargeWizardScribingCosts" {{checked settings.chargeWizardScribingCosts}}> {{localize "CB.Settings.ChargeWizardScribingCosts"}}</label>
+                    <p class="hint">{{localize "CB.Settings.DeductTheOfficial50GPPer"}}</p>
                   </div>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="requireArcanaCheckForSpellScrollScribing" {{checked settings.requireArcanaCheckForSpellScrollScribing}}> Require Arcana Check for Spell Scroll Scribing</label>
-                    <p class="hint">Require a public Intelligence (Arcana) check against DC 10 + spell level. When disabled, a confirmed eligible attempt succeeds automatically.</p>
+                    <label><input type="checkbox" name="requireArcanaCheckForSpellScrollScribing" {{checked settings.requireArcanaCheckForSpellScrollScribing}}> {{localize "CB.Settings.RequireArcanaCheckForSpellScroll"}}</label>
+                    <p class="hint">{{localize "CB.Settings.RequireAPublicIntelligenceArcanaCheck"}}</p>
                   </div>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="chargeScribingCostOnFailedCheck" {{checked settings.chargeScribingCostOnFailedCheck}}> Charge Scribing Cost on Failed Check</label>
-                    <p class="hint">When the Arcana check fails, consume the Spell Scroll and also charge the GP cost. When disabled, a failed check consumes the scroll but preserves the character's currency.</p>
+                    <label><input type="checkbox" name="chargeScribingCostOnFailedCheck" {{checked settings.chargeScribingCostOnFailedCheck}}> {{localize "CB.Settings.ChargeScribingCostOnFailedCheck"}}</label>
+                    <p class="hint">{{localize "CB.Settings.WhenTheArcanaCheckFailsConsume"}}</p>
                   </div>
 
                   <hr>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="manageSpellPreparationWithKeeper" {{checked settings.manageSpellPreparationWithKeeper}}> Manage Long Rest Spell Preparation with Character Keeper</label>
-                    <p class="hint"><strong>Enabled by default.</strong> Cleric, Druid, and Wizard prepare their ordinary level 1+ spells through Character Keeper at Long Rest; Paladin and Ranger replace one. While enabled, players cannot prepare or unprepare those spells directly from the sheet; the GM and authorized Character Builder transactions remain allowed. Disable this option to return manual sheet preparation to players and remove the Keeper preparation action.</p>
+                    <label><input type="checkbox" name="manageSpellPreparationWithKeeper" {{checked settings.manageSpellPreparationWithKeeper}}> {{localize "CB.Settings.ManageLongRestSpellPreparationWith"}}</label>
+                    <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.EnabledByDefaultClericDruidAnd"}}</p>
                   </div>
                   {{#if spellcastingRules.length}}
                   <details class="cb-spellcasting-rules">
-                    <summary>Prepared Spells by Class</summary>
-                    <p class="hint">Character Builder reads this rule from each class. Change it only when a book is read wrongly or your table plays in another way. A change applies from the next character or level; spells already on a sheet stay there.</p>
+                    <summary>{{localize "CB.Settings.PreparedSpellsByClass"}}</summary>
+                    <p class="hint">{{localize "CB.Settings.CharacterBuilderReadsThisRuleFrom"}}</p>
                     {{#each spellcastingRules}}
                     <label class="cb-spellcasting-rule">
                       <img src="{{img}}" alt="">
                       <span>{{name}}</span>
                       <select data-spellcasting-rule="{{identifier}}">
-                        <option value="" data-none>From the book</option>
+                        <option value="" data-none>{{localize "CB.Settings.FromTheBook"}}</option>
                         {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
                       </select>
                     </label>
@@ -248,28 +248,28 @@
 
                   <hr>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="gmManagedRestAccess" {{checked settings.gmManagedRestAccess}}> GM-Managed Rest Availability</label>
-                    <p class="hint"><strong>Optional; disabled by default.</strong> When enabled, Short Rest and Long Rest remain visible on character sheets but are locked until the GM grants that rest from Character Builder Tool. Each completed native rest consumes its grant. Disable this option to leave rests fully available under normal D&amp;D5e behavior.</p>
+                    <label><input type="checkbox" name="gmManagedRestAccess" {{checked settings.gmManagedRestAccess}}> {{localize "CB.Settings.GMManagedRestAvailability"}}</label>
+                    <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.OptionalDisabledByDefaultWhenEnabled"}}</p>
                   </div>
 
                   <section class="cb-settings-form-group">
-                    <h3>Rest Management Settings</h3>
-                    <label>Short Rest Duration (minutes) <input type="number" name="restManagement.shortMinutes" value="{{settings.restManagement.shortMinutes}}" min="1" max="10080" step="1"></label>
-                    <label>Long Rest Duration (hours) <input type="number" name="restManagement.longHours" value="{{longRestHours}}" min="0.016666666666666666" max="168" step="any"></label>
-                    <label>Start of Day (hour) <input type="number" name="restManagement.startHour" value="{{settings.restManagement.startHour}}" min="0" max="23" step="1"></label>
-                    <p class="hint">Only global grants advance World Time. Individual grants never advance the clock.</p>
+                    <h3>{{localize "CB.Settings.RestManagementSettings"}}</h3>
+                    <label>{{localize "CB.Settings.ShortRestDurationMinutes"}} <input type="number" name="restManagement.shortMinutes" value="{{settings.restManagement.shortMinutes}}" min="1" max="10080" step="1"></label>
+                    <label>{{localize "CB.Settings.LongRestDurationHours"}} <input type="number" name="restManagement.longHours" value="{{longRestHours}}" min="0.016666666666666666" max="168" step="any"></label>
+                    <label>{{localize "CB.Settings.StartOfDayHour"}} <input type="number" name="restManagement.startHour" value="{{settings.restManagement.startHour}}" min="0" max="23" step="1"></label>
+                    <p class="hint">{{localize "CB.Settings.OnlyGlobalGrantsAdvanceWorldTime"}}</p>
                   </section>
                   <section class="cb-settings-form-group">
-                    <h3>Survival Management Settings</h3>
-                    <p class="hint">Requires GM-managed global rests and an active native D&amp;D5e calendar. Individual administrative rests do not count survival days.</p>
-                    <label><input type="checkbox" name="requireSeparateSurvivalServings" {{checked settings.requireSeparateSurvivalServings}}> Require Separate Food and Drink Servings</label>
-                    <p class="hint">Off by default: one dual-purpose serving satisfies both needs. When enabled, separate servings are required.</p>
+                    <h3>{{localize "CB.Settings.SurvivalManagementSettings"}}</h3>
+                    <p class="hint">{{localize "CB.Settings.RequiresGMManagedGlobalRestsAnd"}}</p>
+                    <label><input type="checkbox" name="requireSeparateSurvivalServings" {{checked settings.requireSeparateSurvivalServings}}> {{localize "CB.Settings.RequireSeparateFoodAndDrinkServings"}}</label>
+                    <p class="hint">{{localize "CB.Settings.OffByDefaultOneDualPurpose"}}</p>
                     {{#each settings.survivalManagement}}
                     <fieldset>
-                      <legend>{{#if (dnd5eCharacterBuilderEq @key 'nutrition')}}Nutrition{{else}}Hydration{{/if}}</legend>
-                      <label><input type="checkbox" name="survivalManagement.{{@key}}.enabled" {{checked enabled}}> Enable management</label>
-                      <label>Grace period (days) <input type="number" name="survivalManagement.{{@key}}.grace" value="{{grace}}" min="0" max="365" step="1"></label>
-                      <label>Daily Exhaustion penalty <input type="number" name="survivalManagement.{{@key}}.penalty" value="{{penalty}}" min="1" max="6" step="1"></label>
+                      <legend>{{#if (dnd5eCharacterBuilderEq @key 'nutrition')}}{{localize "CB.Common.Nutrition"}}{{else}}{{localize "CB.Common.Hydration"}}{{/if}}</legend>
+                      <label><input type="checkbox" name="survivalManagement.{{@key}}.enabled" {{checked enabled}}> {{localize "CB.Settings.EnableManagement"}}</label>
+                      <label>{{localize "CB.Settings.GracePeriodDays"}} <input type="number" name="survivalManagement.{{@key}}.grace" value="{{grace}}" min="0" max="365" step="1"></label>
+                      <label>{{localize "CB.Settings.DailyExhaustionPenalty"}} <input type="number" name="survivalManagement.{{@key}}.penalty" value="{{penalty}}" min="1" max="6" step="1"></label>
                     </fieldset>
                     {{/each}}
                   </section>
@@ -278,49 +278,49 @@
                     <div>
                       <label class="cb-player-sheet-integrity-master-toggle">
                         <input type="checkbox" name="playerSheetIntegrity" {{checked settings.playerSheetIntegrity}}>
-                        <strong>Player Character Sheet Integrity</strong>
+                        <strong>{{localize "CB.Settings.PlayerCharacterSheetIntegrity"}}</strong>
                       </label>
-                      <p class="hint"><strong>Optional; disabled by default.</strong> Restrict selected groups of direct player-sheet changes while preserving normal gameplay use. Configure each protection package individually.</p>
-                      <p class="cb-player-sheet-integrity-count" data-player-sheet-integrity-summary>{{playerSheetIntegrityEnabledCount}} of {{playerSheetIntegrityRuleCount}} integrity protections enabled. Unprepared casting: {{unpreparedSpellUsageLabel}}.</p>
+                      <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.OptionalDisabledByDefaultRestrictSelected"}}</p>
+                      <p class="cb-player-sheet-integrity-count" data-player-sheet-integrity-summary>{{dnd5eCharacterBuilderText "CB.Settings.OfIntegrityProtectionsEnabledUnpreparedCasting" playerSheetIntegrityEnabledCount=playerSheetIntegrityEnabledCount playerSheetIntegrityRuleCount=playerSheetIntegrityRuleCount unpreparedSpellUsageLabel=unpreparedSpellUsageLabel}}</p>
                     </div>
                     <button type="button" data-action="configure-sheet-integrity">
-                      <i class="fa-solid fa-shield-halved"></i> Configure Integrity Rules
+                      <i class="fa-solid fa-shield-halved"></i> {{localize "CB.Settings.ConfigureIntegrityRules"}}
                     </button>
                   </div>
                   <hr>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="halfLongRestRecoveryOnShortRest" {{checked settings.halfLongRestRecoveryOnShortRest}}> Half Long-Rest Recovery on Short Rest</label>
-                    <p class="hint"><strong>Optional homebrew; disabled by default.</strong> After the native Short Rest completes, recover half of each eligible Long-Rest-only reserve, rounded down. Native Hit Dice, Short-Rest recovery, Pact Magic, and all other D&amp;D5e rest behavior continue normally.</p>
+                    <label><input type="checkbox" name="halfLongRestRecoveryOnShortRest" {{checked settings.halfLongRestRecoveryOnShortRest}}> {{localize "CB.Settings.HalfLongRestRecoveryOnShort"}}</label>
+                    <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.OptionalHomebrewDisabledByDefaultAfter"}}</p>
                   </div>
                   <div class="form-group cb-settings-form-group">
-                    <label>Short Rest Homebrew Cooldown</label>
+                    <label>{{localize "CB.Settings.ShortRestHomebrewCooldown"}}</label>
                     <input type="number" name="shortRestHomebrewCooldownMinutes" value="{{settings.shortRestHomebrewCooldownMinutes}}" min="0" max="10080" step="1">
-                    <p class="hint">Real server-time minutes before the additional homebrew recovery can occur again for the same Actor. The cooldown never blocks a native Short Rest. Set 0 to allow the homebrew recovery on every completed Short Rest; transaction locks still prevent duplicate clicks.</p>
+                    <p class="hint">{{localize "CB.Settings.RealServerTimeMinutesBeforeThe"}}</p>
                   </div>
-                  <p class="hint">Eligible reserves include normal Long-Rest spell slots, Long-Rest-only Item or Activity uses, and Actor resources marked Long Rest but not Short Rest. HP, Hit Dice, temporary HP, Death Saves, Exhaustion, spell preparation, effects, consumables, daily/dawn recovery, and resources already recovered on a Short Rest are excluded. Recovery is listed in chat for auditing.</p>
+                  <p class="hint">{{localize "CB.Settings.EligibleReservesIncludeNormalLongRest"}}</p>
 
                   <hr>
                   <div class="cb-settings-toggle">
-                    <label><input type="checkbox" name="blindSkillToolChecks" {{checked settings.blindSkillToolChecks}}> Blind Skill &amp; Tool Checks</label>
-                    <p class="hint"><strong>Optional immersion homebrew; disabled by default.</strong> Skill and Tool checks initiated by players keep the full native D&amp;D5e roll dialog, including Advantage, Disadvantage, abilities, and bonuses, but the final message is forced to Foundry's Blind GM visibility. The player's global Chat roll mode is never changed. Saving Throws, attacks, damage, Initiative, spell rolls, and GM-initiated checks remain untouched.</p>
+                    <label><input type="checkbox" name="blindSkillToolChecks" {{checked settings.blindSkillToolChecks}}> {{localize "CB.Settings.BlindSkillToolChecks"}}</label>
+                    <p class="hint">{{dnd5eCharacterBuilderHtml "CB.Settings.OptionalImmersionHomebrewDisabledByDefault"}}</p>
                   </div>
 
-                  <p class="hint">Optional Short Rest and Long Rest reconfiguration uses native D&amp;D5e recovery, then applies only the Character Keeper choices confirmed for that rest.</p>
+                  <p class="hint">{{localize "CB.Settings.OptionalShortRestAndLongRest"}}</p>
                 </fieldset>
 
           <fieldset>
-                  <legend>Rules Assistance</legend>
+                  <legend>{{localize "CB.Settings.RulesAssistance"}}</legend>
                   <div class="cb-rules-assistance-setting">
                     <div>
                       <label class="cb-rules-assistance-master-toggle">
                         <input type="checkbox" name="assistWithDiceAutomation" {{checked settings.assistWithDiceAutomation}}>
-                        <strong>Rules Automation Assistance</strong>
+                        <strong>{{localize "CB.Settings.RulesAutomationAssistance"}}</strong>
                       </label>
-                      <p class="hint">Helps automate selected rules and passive mechanics that are not fully handled by the D&amp;D5e system. Configure each assistance rule individually.</p>
-                      <p class="cb-rules-assistance-count" data-rules-assistance-summary>{{rulesAssistanceEnabledCount}} of {{rulesAssistanceRuleCount}} assistance rules enabled in CB. {{rulesAssistanceDelegatedCount}} managed by DAS.</p>
+                      <p class="hint">{{localize "CB.Settings.HelpsAutomateSelectedRulesAndPassive"}}</p>
+                      <p class="cb-rules-assistance-count" data-rules-assistance-summary>{{dnd5eCharacterBuilderText "CB.Settings.OfAssistanceRulesEnabledInCB" rulesAssistanceEnabledCount=rulesAssistanceEnabledCount rulesAssistanceRuleCount=rulesAssistanceRuleCount rulesAssistanceDelegatedCount=rulesAssistanceDelegatedCount}}</p>
                     </div>
                     <button type="button" data-action="configure-assistance-rules">
-                      <i class="fa-solid fa-sliders"></i> Configure Assistance Rules
+                      <i class="fa-solid fa-sliders"></i> {{localize "CB.Common.ConfigureAssistanceRules"}}
                     </button>
                   </div>
                 </fieldset>
@@ -329,21 +329,21 @@
       </div>
 
       <fieldset class="cb-settings-wide cb-settings-creation-prompt">
-              <legend>Creation Prompt</legend>
-              <label><input type="checkbox" name="promptOnCreate" {{checked settings.promptOnCreate}}> Ask whether to use Character Builder when a new Player Character Actor is created.</label>
-              <p class="hint">World setting, enabled by default. Disabling it suppresses only the automatic creation prompt; the Builder can still be opened manually and existing Actors are not changed.</p>
+              <legend>{{localize "CB.Settings.CreationPrompt"}}</legend>
+              <label><input type="checkbox" name="promptOnCreate" {{checked settings.promptOnCreate}}> {{localize "CB.Settings.AskWhetherToUseCharacterBuilder"}}</label>
+              <p class="hint">{{localize "CB.Settings.WorldSettingEnabledByDefaultDisabling"}}</p>
             </fieldset>
 
       <fieldset class="cb-settings-wide cb-settings-maintenance">
-              <legend>Maintenance</legend>
+              <legend>{{localize "CB.Common.Maintenance"}}</legend>
               <div class="cb-settings-maintenance-layout">
                 <div>
-                  <h3>Restore Current Version Defaults</h3>
-                  <p>Restore every Character Builder setting to the defaults declared by the currently installed version.</p>
-                  <p class="hint">This does not delete or modify characters, Items, levels, progress records, transactions, Drafts, or campaign data.</p>
+                  <h3>{{localize "CB.Settings.RestoreCurrentVersionDefaults"}}</h3>
+                  <p>{{localize "CB.Settings.RestoreEveryCharacterBuilderSettingTo"}}</p>
+                  <p class="hint">{{localize "CB.Settings.ThisDoesNotDeleteOrModify"}}</p>
                 </div>
                 <button type="button" class="cb-settings-reset-button" data-action="restore-defaults">
-                  <i class="fa-solid fa-rotate-left"></i> Restore Current Version Defaults
+                  <i class="fa-solid fa-rotate-left"></i> {{localize "CB.Settings.RestoreCurrentVersionDefaults"}}
                 </button>
               </div>
             </fieldset>
@@ -354,10 +354,10 @@
 
   <footer class="cb-footer cb-settings-footer">
     <button type="button" data-action="cancel">
-      <i class="fa-solid fa-xmark"></i> Cancel
+      <i class="fa-solid fa-xmark"></i> {{localize "CB.Common.Cancel"}}
     </button>
     <button type="button" class="gold-button" data-action="save">
-      <i class="fa-solid fa-floppy-disk"></i> Save Settings
+      <i class="fa-solid fa-floppy-disk"></i> {{localize "CB.Settings.SaveSettings"}}
     </button>
   </footer>
 </section>

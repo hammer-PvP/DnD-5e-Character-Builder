@@ -1,6 +1,7 @@
 import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "contextual-roll-modifiers";
 const PROTOCOL_SYMBOL = Symbol.for("dnd5e.contextual-roll-modifiers.v1");
@@ -76,10 +77,10 @@ export class ContextualRollModifierService {
   static registerProvider(provider) {
     const state = this.#ensureProtocol();
     if (!provider || typeof provider !== "object" || typeof provider.readEffect !== "function") {
-      throw new TypeError("A contextual roll modifier provider requires readEffect(effect).");
+      throw new TypeError(t("CB.ContextualRollModifier.AContextualRollModifierProviderRequires"));
     }
     const id = String(provider.id ?? "").trim();
-    if (!id) throw new TypeError("A contextual roll modifier provider requires a stable id.");
+    if (!id) throw new TypeError(t("CB.ContextualRollModifier.AContextualRollModifierProviderRequiresA"));
     state.providers.set(id, Object.freeze({ id, readEffect: provider.readEffect }));
     return () => state.providers.delete(id);
   }
@@ -266,7 +267,7 @@ export class ContextualRollModifierService {
     if (operation === "formula" && !formula) return null;
     return {
       id: String(raw.id ?? foundry.utils.randomID?.(12) ?? crypto.randomUUID()).trim(),
-      label: String(raw.label ?? "Contextual Modifier").trim(),
+      label: String(raw.label ?? t("CB.ContextualRollModifier.ContextualModifier")).trim(),
       rollTypes,
       relation,
       operation,

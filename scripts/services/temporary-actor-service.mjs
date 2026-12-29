@@ -1,5 +1,6 @@
 import { DRAFT_FOLDER_NAME, MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { SharedAncestryService } from "./shared-ancestry-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 const SOCKET_REQUEST = "temporaryActorRequest";
@@ -57,7 +58,7 @@ export class TemporaryActorService {
   }
 
   static async createSafetyBackup(sourceActor, { draftId = null, transactionToken = null } = {}) {
-    if (!transactionToken) throw new Error("A transaction token is required to create a safety backup.");
+    if (!transactionToken) throw new Error(t("CB.TemporaryActor.ATransactionTokenIsRequiredTo"));
     return this.#create("create-safety-backup", sourceActor, {
       draftId,
       transactionToken
@@ -77,8 +78,8 @@ export class TemporaryActorService {
   }
 
   static async #create(action, sourceActor, payload) {
-    if (!CREATE_ACTIONS.has(action)) throw new Error("Unsupported temporary Actor creation request.");
-    if (!sourceActor?.id) throw new Error("A source Actor is required.");
+    if (!CREATE_ACTIONS.has(action)) throw new Error(t("CB.TemporaryActor.UnsupportedTemporaryActorCreationRequest"));
+    if (!sourceActor?.id) throw new Error(t("CB.TemporaryActor.ASourceActorIsRequired"));
     const response = await this.#dispatch(action, {
       sourceActorId: sourceActor.id,
       ...payload
@@ -87,7 +88,7 @@ export class TemporaryActorService {
   }
 
   static async #delete(action, actorOrId, payload) {
-    if (!DELETE_ACTIONS.has(action)) throw new Error("Unsupported temporary Actor cleanup request.");
+    if (!DELETE_ACTIONS.has(action)) throw new Error(t("CB.TemporaryActor.UnsupportedTemporaryActorCleanupRequest"));
     const temporaryActorId = String(actorOrId?.id ?? actorOrId ?? "");
     if (!temporaryActorId) return true;
     await this.#dispatch(action, {
@@ -110,7 +111,7 @@ export class TemporaryActorService {
 
     const activeGM = this.#activeGM();
     if (!activeGM) {
-      throw new Error("A connected GM is required for Character Builder to create or clean up its protected temporary Actors.");
+      throw new Error(t("CB.TemporaryActor.AConnectedGMIsRequiredFor"));
     }
 
     const requestId = foundry.utils.randomID?.(24) ?? crypto.randomUUID();
@@ -125,7 +126,7 @@ export class TemporaryActorService {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.#pending.delete(requestId);
-        reject(new Error("The active GM did not complete the protected Character Builder Actor operation in time."));
+        reject(new Error(t("CB.TemporaryActor.TheActiveGMDidNotComplete")));
       }, REQUEST_TIMEOUT_MS);
       this.#pending.set(requestId, { resolve, reject, timeout });
       game.socket.emit(SOCKET_CHANNEL, request);
@@ -161,13 +162,13 @@ export class TemporaryActorService {
     clearTimeout(pending.timeout);
     this.#pending.delete(payload.requestId);
     if (payload.success) pending.resolve(payload.result ?? {});
-    else pending.reject(new Error(payload.error || "The GM rejected the protected Character Builder Actor operation."));
+    else pending.reject(new Error(payload.error || t("CB.TemporaryActor.TheGMRejectedTheProtectedCharacter")));
   }
 
   static async #execute(request) {
     const action = String(request?.action ?? "");
     if (!CREATE_ACTIONS.has(action) && !DELETE_ACTIONS.has(action)) {
-      throw new Error("The requested temporary Actor operation is not allowed.");
+      throw new Error(t("CB.TemporaryActor.TheRequestedTemporaryActorOperationIs"));
     }
     const lockKey = [action, request.sourceActorId ?? "", request.temporaryActorId ?? "", request.transactionToken ?? ""].join(":");
     const existing = this.#locks.get(lockKey);
@@ -192,7 +193,7 @@ export class TemporaryActorService {
           sourceActor.getFlag(MODULE_ID,"draftActorId") !== existing.id || existing.id === sourceActor.id ||
           !existing.getFlag(MODULE_ID,"isDraft") || existing.getFlag(MODULE_ID,"isLevelUpDraft") ||
           existing.getFlag(MODULE_ID,"sourceActorId") !== sourceActor.id)) {
-        throw new Error("The creation draft changed. Reopen Character Builder.");
+        throw new Error(t("CB.TemporaryActor.TheCreationDraftChangedReopenCharacter"));
       }
       if (existing && !request.replaceId) {
         await this.#linkSource(sourceActor, "draftActorId", existing.id);
@@ -222,14 +223,14 @@ export class TemporaryActorService {
         characterBuilderTemporaryActor: true,
         characterBuilderTemporaryKind: "character-draft"
       });
-      if (!draft) throw new Error("Character Builder could not create the Character Creation Draft.");
+      if (!draft) throw new Error(t("CB.TemporaryActor.CharacterBuilderCouldNotCreateThe"));
       // Keep the previous draft (and its rolls) until the replacement exists.
       try {
-        if (existing && sourceActor.getFlag(MODULE_ID,"draftActorId") !== existing.id) throw new Error("Draft changed during restart.");
+        if (existing && sourceActor.getFlag(MODULE_ID,"draftActorId") !== existing.id) throw new Error(t("CB.TemporaryActor.DraftChangedDuringRestart"));
         await this.#linkSource(sourceActor, "draftActorId", draft.id);
         if (existing) {
           await existing.delete({characterBuilderTemporaryActorCleanup:true});
-          if (game.actors.get(existing.id)) throw new Error("Could not discard the previous draft.");
+          if (game.actors.get(existing.id)) throw new Error(t("CB.TemporaryActor.CouldNotDiscardThePreviousDraft"));
         }
       } catch (error) {
         if (existing && game.actors.get(existing.id)) {
@@ -248,7 +249,7 @@ export class TemporaryActorService {
         return { actorId: existing.id, reused: true };
       }
       const levelUpState = foundry.utils.deepClone(request.levelUpState ?? {});
-      if (!levelUpState?.transactionId) throw new Error("The Level Up Draft request is missing its transaction identity.");
+      if (!levelUpState?.transactionId) throw new Error(t("CB.TemporaryActor.TheLevelUpDraftRequestIs"));
       const data = this.#cloneActorSource(sourceActor);
       levelUpState.sourceItemRevisions = Object.fromEntries(data.items.map(item => [item._id, item._stats?.modifiedTime ?? null]));
       delete data._id;
@@ -277,14 +278,14 @@ export class TemporaryActorService {
         characterBuilderTemporaryActor: true,
         characterBuilderTemporaryKind: "level-up-draft"
       });
-      if (!draft) throw new Error("Character Builder could not create the Level Up Draft.");
+      if (!draft) throw new Error(t("CB.TemporaryActor.CharacterBuilderCouldNotCreateTheLevel"));
       await this.#linkSource(sourceActor, "levelUpDraftId", draft.id);
       return { actorId: draft.id };
     }
 
     if (action === "create-safety-backup") {
       const token = String(request.transactionToken ?? "");
-      if (!token) throw new Error("The safety backup request is missing its transaction token.");
+      if (!token) throw new Error(t("CB.TemporaryActor.TheSafetyBackupRequestIsMissing"));
       const existing = game.actors.find(candidate => candidate.id !== sourceActor.id && candidate.getFlag(MODULE_ID, "commitSafetyBackup")
         && candidate.getFlag(MODULE_ID, "sourceActorId") === sourceActor.id
         && candidate.getFlag(MODULE_ID, "transactionToken") === token);
@@ -292,7 +293,7 @@ export class TemporaryActorService {
 
       const draft = request.draftId ? game.actors.get(request.draftId) : null;
       if (draft && draft.getFlag(MODULE_ID, "sourceActorId") !== sourceActor.id) {
-        throw new Error("The requested safety backup Draft does not belong to the source Actor.");
+        throw new Error(t("CB.TemporaryActor.TheRequestedSafetyBackupDraftDoes"));
       }
       const data = this.#cloneActorSource(sourceActor);
       delete data._id;
@@ -317,12 +318,12 @@ export class TemporaryActorService {
         characterBuilderTemporaryActor: true,
         characterBuilderTemporaryKind: "safety-backup"
       });
-      if (!backup) throw new Error("Character Builder could not create the pre-commit safety backup Actor.");
+      if (!backup) throw new Error(t("CB.TemporaryActor.CharacterBuilderCouldNotCreateThePre"));
       await SharedAncestryService.unprotect(backup, protectedIds);
       return { actorId: backup.id };
     }
 
-    throw new Error("Unsupported temporary Actor creation request.");
+    throw new Error(t("CB.TemporaryActor.UnsupportedTemporaryActorCreationRequest"));
   }
 
   static async #executeDelete(action, request) {
@@ -330,14 +331,14 @@ export class TemporaryActorService {
     if (!temporary) return { deleted: false, alreadyMissing: true };
     const sourceActorId = String(request.sourceActorId ?? temporary.getFlag(MODULE_ID, "sourceActorId") ?? "");
     const { sourceActor } = this.#validateRequester({ ...request, sourceActorId });
-    if (temporary.id === sourceActor.id) throw new Error("Refusing to delete the original source Actor as a temporary Actor.");
+    if (temporary.id === sourceActor.id) throw new Error(t("CB.TemporaryActor.RefusingToDeleteTheOriginalSource"));
     if (temporary.getFlag(MODULE_ID, "sourceActorId") !== sourceActor.id) {
-      throw new Error("The temporary Actor is not linked to the requested source Actor.");
+      throw new Error(t("CB.TemporaryActor.TheTemporaryActorIsNotLinked"));
     }
 
     if (action === "delete-character-draft") {
       if (!temporary.getFlag(MODULE_ID, "isDraft") || temporary.getFlag(MODULE_ID, "isLevelUpDraft")) {
-        throw new Error("The requested Actor is not a Character Creation Draft.");
+        throw new Error(t("CB.TemporaryActor.TheRequestedActorIsNotA"));
       }
       await temporary.delete({ characterBuilderTemporaryActorCleanup: true });
       if (sourceActor.getFlag(MODULE_ID, "draftActorId") === temporary.id) {
@@ -348,12 +349,12 @@ export class TemporaryActorService {
 
     if (action === "delete-level-up-draft") {
       if (!temporary.getFlag(MODULE_ID, "isLevelUpDraft")) {
-        throw new Error("The requested Actor is not a Level Up Draft.");
+        throw new Error(t("CB.TemporaryActor.TheRequestedActorIsNotALevel"));
       }
       const expectedTransaction = String(request.transactionId ?? "");
       const actualTransaction = String(temporary.getFlag(MODULE_ID, "levelUpState")?.transactionId ?? "");
       if (expectedTransaction && actualTransaction && expectedTransaction !== actualTransaction) {
-        throw new Error("The Level Up Draft transaction identity does not match the cleanup request.");
+        throw new Error(t("CB.TemporaryActor.TheLevelUpDraftTransactionIdentity"));
       }
       await temporary.delete({ characterBuilderTemporaryActorCleanup: true });
       if (sourceActor.getFlag(MODULE_ID, "levelUpDraftId") === temporary.id) {
@@ -364,32 +365,32 @@ export class TemporaryActorService {
 
     if (action === "delete-safety-backup") {
       if (!temporary.getFlag(MODULE_ID, "commitSafetyBackup")) {
-        throw new Error("The requested Actor is not a Character Builder safety backup.");
+        throw new Error(t("CB.TemporaryActor.TheRequestedActorIsNotACharacter"));
       }
       const expectedToken = String(request.transactionToken ?? "");
       const actualToken = String(temporary.getFlag(MODULE_ID, "transactionToken") ?? "");
       if (!expectedToken || expectedToken !== actualToken) {
-        throw new Error("The safety backup transaction token does not match the cleanup request.");
+        throw new Error(t("CB.TemporaryActor.TheSafetyBackupTransactionTokenDoes"));
       }
       const lock = sourceActor.getFlag(MODULE_ID, "commitSafetyLock");
       if (lock?.safetyBackupActorId === temporary.id || game.actors.some(actor => actor.getFlag(MODULE_ID, "commitSafetyLock")?.safetyBackupActorId === temporary.id
         || actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")?.safetyBackupActorId === temporary.id)) {
-        throw new Error("The safety backup is protected by an active rollback safety lock.");
+        throw new Error(t("CB.TemporaryActor.TheSafetyBackupIsProtectedBy"));
       }
       await temporary.delete({ characterBuilderSafetyBackupCleanup: true, characterBuilderTemporaryActorCleanup: true });
       return { deleted: true };
     }
 
-    throw new Error("Unsupported temporary Actor cleanup request.");
+    throw new Error(t("CB.TemporaryActor.UnsupportedTemporaryActorCleanupRequest"));
   }
 
   static #validateRequester(request) {
     const requester = game.users.get(String(request.requesterId ?? ""));
-    if (!requester) throw new Error("The requesting Foundry user could not be resolved.");
+    if (!requester) throw new Error(t("CB.Common.TheRequestingFoundryUserCouldNot"));
     const sourceActor = game.actors.get(String(request.sourceActorId ?? ""));
-    if (!sourceActor || sourceActor.type !== "character") throw new Error("The source Player Character Actor could not be resolved.");
+    if (!sourceActor || sourceActor.type !== "character") throw new Error(t("CB.TemporaryActor.TheSourcePlayerCharacterActorCould"));
     if (!requester.isGM && !this.#userOwnsActor(requester, sourceActor)) {
-      throw new Error("The requesting user does not own the source Actor.");
+      throw new Error(t("CB.TemporaryActor.TheRequestingUserDoesNotOwn"));
     }
     return { requester, sourceActor };
   }
@@ -445,7 +446,7 @@ export class TemporaryActorService {
       sorting: "a",
       flags: { [MODULE_ID]: { draftFolder: true } }
     });
-    if (!folder) throw new Error("Character Builder could not create its protected Draft folder.");
+    if (!folder) throw new Error(t("CB.TemporaryActor.CharacterBuilderCouldNotCreateIts"));
     return folder;
   }
 
@@ -456,7 +457,7 @@ export class TemporaryActorService {
       if (actor) return actor;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    throw new Error("The GM created the protected temporary Actor, but it was not synchronized to this client.");
+    throw new Error(t("CB.TemporaryActor.TheGMCreatedTheProtectedTemporary"));
   }
 
   static #activeGM() {

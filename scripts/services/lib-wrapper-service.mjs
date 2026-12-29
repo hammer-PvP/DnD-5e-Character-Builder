@@ -12,6 +12,7 @@ import { TransformationActorCleanupService } from "./transformation-actor-cleanu
 import { AmmunitionRequirementService } from "./ammunition-requirement-service.mjs";
 import { WeaponMasteryAssistanceService } from "./weapon-mastery-assistance-service.mjs";
 import { GlancingBlowsService } from "./glancing-blows-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const ADVANCEMENT_CLOSE_TARGET = "dnd5e.applications.advancement.AdvancementManager.prototype._onClose";
 const ACTOR_SHEET_ADD_TARGET = "dnd5e.applications.actor.BaseActorSheet.prototype._addDocument";
@@ -54,8 +55,8 @@ export class LibWrapperService {
     for (const [name, setup] of [["Pet Specialization", guardWarcraftItemGrantRender], ["Short Rest Hit Dice", registerRestDice], ["Beacon of Light", registerBeacon]]) {
       try { setup(api, MODULE_ID); }
       catch (error) {
-        console.error(MODULE_ID + " | Warcraft " + name, error);
-        if (game.user.isGM) ui.notifications.warn("Character Builder: Warcraft " + name + " could not initialize. " + error.message);
+        console.error(MODULE_ID+" | Warcraft " + name, error);
+        if (game.user.isGM) ui.notifications.warn(t("CB.LibWrapper.CharacterBuilderWarcraftCouldNotInitialize", { name, message: error.message }));
       }
     }
   }
@@ -178,7 +179,7 @@ export class LibWrapperService {
             if (upgraded) return upgraded.use(...args);
             if (LevelUpFeatureService.isTrackedWildShapeActivity(this) && this.item.isOwner && this.canUse
               && !(await LevelUpFeatureService.availableWildShapeForms(this)).length) {
-              ui.notifications.warn("Choose Known Wild Shape Forms through Level Up before using this activity.");
+              ui.notifications.warn(t("CB.LibWrapper.ChooseKnownWildShapeFormsThrough"));
               return;
             }
             return wrapped(...args);
@@ -195,7 +196,7 @@ export class LibWrapperService {
             const selected = message.getFlag("dnd5e", "transform.uuid");
             if (action === "transformActor" && selected && LevelUpFeatureService.isTrackedWildShapeActivity(this)
               && !(await LevelUpFeatureService.availableWildShapeForms(this)).some(row => row.uuid === selected)) {
-              ui.notifications.warn("This form is no longer a known Wild Shape form. Use Wild Shape again to choose a known form.");
+              ui.notifications.warn(t("CB.LibWrapper.ThisFormIsNoLongerA"));
               return;
             }
             return wrapped(event, target, message, ...args);
@@ -277,7 +278,7 @@ export class LibWrapperService {
   static addRecoveryControl(options) {
     if (options.some(option => option.classes === "cb-recover-level-up")) return;
     options.push({
-      label: "Recover Failed Level Up",
+      label: t("CB.Common.RecoverFailedLevelUp"),
       icon: "fa-solid fa-rotate-left",
       classes: "cb-recover-level-up",
       visible: target => Boolean(game.user.isGM && LibWrapperService.#actorFromDirectoryTarget(target)?.getFlag(MODULE_ID, "commitSafetyLock")?.safetyBackupActorId),

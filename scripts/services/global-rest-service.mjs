@@ -2,6 +2,7 @@ import { advancementError, lockedError } from "../utils/errors.mjs";
 import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestAccessService } from "./rest-access-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** One active GM coordinates a durable global rest event. Never automatically
  * repeat an ambiguous world-clock update after a crash. */
@@ -17,25 +18,25 @@ export class GlobalRestService {
   static actors() { return Array.from(game.actors ?? []).filter(actor => RestAccessService.eligibleActor(actor)); }
   static current() { return game.settings.get(MODULE_ID, this.KEY) ?? null; }
   static #assertGM() {
-    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error("Only the active GM may coordinate a global rest.");
-    if (!RestAccessService.enabled()) throw new Error("GM-Managed Rest Availability is disabled.");
-    if (game.modules?.get?.("rest-recovery")?.active) throw new Error("Disable Rest Recovery before granting a global rest.");
+    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error(t("CB.GlobalRest.OnlyTheActiveGMMayCoordinate"));
+    if (!RestAccessService.enabled()) throw new Error(t("CB.Common.GMManagedRestAvailabilityIsDisabled"));
+    if (game.modules?.get?.("rest-recovery")?.active) throw new Error(t("CB.Common.DisableRestRecoveryBeforeGrantingA"));
   }
   static plan(type, mode, worldTime, settings, calendar) {
-    if (!["short", "long"].includes(type)) throw new Error("Invalid rest type.");
+    if (!["short", "long"].includes(type)) throw new Error(t("CB.GlobalRest.InvalidRestType"));
     const allowed = type === "short" ? ["duration", "none"] : ["duration", "newDay", "none"];
-    if (!allowed.includes(mode)) throw advancementError("Invalid time advancement mode.");
-    if (!Number.isFinite(worldTime)) throw new Error("World Time is unavailable.");
+    if (!allowed.includes(mode)) throw advancementError(t("CB.GlobalRest.InvalidTimeAdvancementMode"));
+    if (!Number.isFinite(worldTime)) throw new Error(t("CB.GlobalRest.WorldTimeIsUnavailable"));
     const duration = type === "short" ? settings.shortMinutes : settings.longMinutes;
-    if (!Number.isInteger(duration) || duration <= 0) throw new Error("Invalid rest duration.");
+    if (!Number.isInteger(duration) || duration <= 0) throw new Error(t("CB.GlobalRest.InvalidRestDuration"));
     let seconds = mode === "none" ? 0 : duration * 60;
     if (mode === "newDay") {
       const c = calendar?.timeToComponents?.(worldTime + seconds);
       const days = calendar?.days;
-      if (!c || !days || !Number.isFinite(c.hour) || !Number.isFinite(c.minute) || !Number.isFinite(c.second)) throw new Error("Native calendar time components are unavailable.");
+      if (!c || !days || !Number.isFinite(c.hour) || !Number.isFinite(c.minute) || !Number.isFinite(c.second)) throw new Error(t("CB.GlobalRest.NativeCalendarTimeComponentsAreUnavailable"));
       const hourSeconds = days.minutesPerHour * days.secondsPerMinute;
       const daySeconds = days.hoursPerDay * hourSeconds;
-      if (!Number.isFinite(daySeconds) || daySeconds <= 0 || settings.startHour >= days.hoursPerDay) throw new Error("Start of day is incompatible with this calendar.");
+      if (!Number.isFinite(daySeconds) || daySeconds <= 0 || settings.startHour >= days.hoursPerDay) throw new Error(t("CB.GlobalRest.StartOfDayIsIncompatibleWith"));
       const elapsed = c.hour * hourSeconds + c.minute * days.secondsPerMinute + c.second;
       const offset = ((settings.startHour * hourSeconds - elapsed) % daySeconds + daySeconds) % daySeconds;
       seconds += offset;
@@ -45,13 +46,13 @@ export class GlobalRestService {
   static async grant(type, mode, { foodProvided = false, drinksProvided = false } = {}) {
     this.#assertGM();
     CalendarIntegrationService.requireActive();
-    if (this.#running) throw new Error("A global rest is already in progress.");
+    if (this.#running) throw new Error(t("CB.GlobalRest.AGlobalRestIsAlreadyIn"));
     this.#running = true;
     try {
       const previous = this.current();
-      if (previous?.id && previous.phase !== "complete") throw new Error("The previous global rest is incomplete. Resume it before creating another event.");
+      if (previous?.id && previous.phase !== "complete") throw new Error(t("CB.GlobalRest.ThePreviousGlobalRestIsIncomplete"));
       const actors = this.actors();
-      if (!actors.length) throw new Error("No eligible Player Characters.");
+      if (!actors.length) throw new Error(t("CB.Common.NoEligiblePlayerCharacters"));
       const clock = CalendarIntegrationService.requireActive();
       const plan = this.plan(type, mode, clock.worldTime, this.settings(), clock.calendar);
       let event = { id: foundry.utils.randomID(24), type, ...plan, calendarId: clock.id, phase: "prepared", actorIds: actors.map(a=>a.id),
@@ -61,9 +62,9 @@ export class GlobalRestService {
       event = { ...event, phase: "advancing" };
       await this.#save(event);
       const beforeAdvance = CalendarIntegrationService.requireActive(event.calendarId);
-      if (beforeAdvance.worldTime !== event.from) throw new Error("World Time changed while preparing the global rest. No additional advance was made.");
+      if (beforeAdvance.worldTime !== event.from) throw new Error(t("CB.GlobalRest.WorldTimeChangedWhilePreparingThe"));
       if (plan.seconds) await game.time.advance(plan.seconds);
-      if (Number(game.time.worldTime) !== plan.to) throw lockedError("World Time did not reach the planned value. Global rest is safety-locked for GM review.");
+      if (Number(game.time.worldTime) !== plan.to) throw lockedError(t("CB.GlobalRest.WorldTimeDidNotReachThe"));
       event = { ...event, phase: "granting" };
       await this.#save(event);
       return await this.#finish(event);
@@ -72,16 +73,16 @@ export class GlobalRestService {
   static async resume() {
     this.#assertGM();
     CalendarIntegrationService.requireActive();
-    if (this.#running) throw new Error("A global rest is already in progress.");
+    if (this.#running) throw new Error(t("CB.GlobalRest.AGlobalRestIsAlreadyIn"));
     this.#running = true;
     try {
       let event = this.current();
-      if (!event?.id || event.phase === "complete") throw new Error("No incomplete global rest.");
+      if (!event?.id || event.phase === "complete") throw new Error(t("CB.GlobalRest.NoIncompleteGlobalRest"));
       CalendarIntegrationService.requireActive(event.calendarId);
       if (event.phase === "prepared" && Number(game.time.worldTime) === event.from) {
         event = { ...event, phase: "advancing" }; await this.#save(event);
         const beforeAdvance = CalendarIntegrationService.requireActive(event.calendarId);
-        if (beforeAdvance.worldTime !== event.from) throw new Error("World Time changed while resuming the global rest. No additional advance was made.");
+        if (beforeAdvance.worldTime !== event.from) throw new Error(t("CB.GlobalRest.WorldTimeChangedWhileResumingThe"));
         if (event.seconds) await game.time.advance(event.seconds);
       }
       // If the operation died in the clock-write window, do not retry it.
@@ -89,7 +90,7 @@ export class GlobalRestService {
       if (event.phase === "advancing" && Number(game.time.worldTime) === event.to) {
         event = { ...event, phase: "granting" }; await this.#save(event);
       }
-      if (event.phase !== "granting") throw new Error(`Uncertain clock state for global rest ${event.id}; expected World Time ${event.to}. Review before proceeding. No automatic second advance was made.`);
+      if (event.phase !== "granting") throw new Error(t("CB.GlobalRest.UncertainClockStateForGlobalRest", { id: event.id, to: event.to }));
       return await this.#finish(event);
     } finally { this.#running = false; }
   }
@@ -101,7 +102,7 @@ export class GlobalRestService {
       CalendarIntegrationService.requireActive(event.calendarId);
       if (done.has(id) || skipped.has(id)) continue;
       const actor = game.actors.get(id);
-      if (!RestAccessService.eligibleActor(actor)) throw new Error(`Player Character ${id} is no longer eligible. Global rest remains incomplete.`);
+      if (!RestAccessService.eligibleActor(actor)) throw new Error(t("CB.GlobalRest.PlayerCharacterIsNoLongerEligible", { id }));
       const entry = RestAccessService.entry(actor, event.type);
       if (entry?.eventId !== event.id) {
         const grant = await RestAccessService.grant(actor, event.type, { eventId: event.id, scope: "global", duration: event.duration, calendarId: event.calendarId ?? null,

@@ -2,6 +2,7 @@ import { advancementError, optionError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * LIMITATION (Phantyr Mecânicas 1.4.0): the Shared Ancestry feat has no native
@@ -46,9 +47,9 @@ export class SharedAncestryService {
         "fieldEffects", "lineageEffects", "guardSrd61Grant", "convertLengthValue"]
         .filter(name => typeof source[name] !== "function");
       if (missing.length || !source.FEAT || !source.EXTRA_SKILL || !source.DRACONIC_ANCESTORS) {
-        throw new Error(`Missing: ${missing.join(", ") || "catalog constants"}.`);
+        throw new Error(t("CB.SharedAncestry.Missing", { missing: missing.join(", ") || t("CB.SharedAncestry.CatalogConstants") }));
       }
-      if (source.extraSkillAdvancement()._id !== source.EXTRA_SKILL) throw advancementError("Unexpected extra skill Advancement.");
+      if (source.extraSkillAdvancement()._id !== source.EXTRA_SKILL) throw advancementError(t("CB.SharedAncestry.UnexpectedExtraSkillAdvancement"));
       this.#source = source;
     } catch (error) {
       this.#loadError = error;
@@ -116,10 +117,10 @@ export class SharedAncestryService {
   static issue(draft) {
     const feats = this.#feats(draft);
     const pending = feats.find(item => this.isPending(item));
-    if (pending) return { ownerId: pending.id, title: `${pending.name} — Shared Ancestry choices` };
+    if (pending) return { ownerId: pending.id, title: t("CB.SharedAncestry.SharedAncestryChoices", { pendingName: pending.name }) };
     if (!this.#source || !draft.getFlag(MODULE_ID, "isDraft")) return null;
     const conflict = feats.find(item => item.flags?.[SOURCE_MODULE]?.[SETUP_FLAG]?.family === this.#family(draft));
-    return conflict ? { ownerId: conflict.id, title: `${conflict.name} — choose a trait from another species` } : null;
+    return conflict ? { ownerId: conflict.id, title: t("CB.SharedAncestry.ChooseATraitFromAnotherSpecies", { conflictName: conflict.name }) } : null;
   }
 
   /**
@@ -145,9 +146,9 @@ export class SharedAncestryService {
         const group = groups.get(option.profile.family) ?? { label: option.species.name, items: [] };
         groups.set(option.profile.family, group);
         const blocked = option.fields.some(field => !field.options.length);
-        const later = Number(option.profile.rootLevel ?? 0) > this.#level(draft) ? ` — from level ${option.profile.rootLevel}` : "";
+        const later = Number(option.profile.rootLevel ?? 0) > this.#level(draft) ? ` ${t("CB.SharedAncestry.FromLevel", { rootLevel: option.profile.rootLevel })}` : "";
         group.items.push({ value: option.profile.id, disabled: blocked,
-          label: `${option.trait.name}${later}${blocked ? " — no eligible choice" : ""}` });
+          label: `${option.trait.name}${later}${blocked ? ` ${t("CB.SharedAncestry.NoEligibleChoice")}` : ""}` });
         context.fields.push(...option.fields.map(field => ({ ...field, profile: option.profile.id,
           name: `${FIELD}.${option.profile.id}.${field.key}` })));
       }
@@ -160,18 +161,18 @@ export class SharedAncestryService {
 
   static async #options(draft, registry) {
     if (!this.#source) {
-      throw new Error(`The installed Phantyr Mecânicas version is not supported for this feat. ${this.#loadError?.message ?? ""}`.trim());
+      throw new Error(t("CB.SharedAncestry.TheInstalledPhantyrMecaNicasVersion", { message: this.#loadError?.message ?? "" }).trim());
     }
-    if (this.#feats(draft).length > 1) throw new Error("Keep only one Shared Ancestry feat on the character.");
+    if (this.#feats(draft).length > 1) throw new Error(t("CB.SharedAncestry.KeepOnlyOneSharedAncestryFeat"));
     const family = this.#family(draft);
-    if (!family) throw new Error("Shared Ancestry needs one species that Phantyr recognizes. Confirm the species first.");
+    if (!family) throw new Error(t("CB.SharedAncestry.SharedAncestryNeedsOneSpeciesThat"));
     await registry.load?.();
     const profiles = this.#source.eligibleProfiles(family);
     const resolved = await Promise.allSettled(profiles.map(profile => this.#resolve(profile, draft, registry)));
     const options = resolved.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
     if (!options.length) {
       throw resolved.find(result => result.status === "rejected")?.reason
-        ?? new Error("No Shared Ancestry trait is available from the enabled sources.");
+        ?? new Error(t("CB.SharedAncestry.NoSharedAncestryTraitIsAvailable"));
     }
     return { options, unavailable: resolved.filter(result => result.status === "rejected").length };
   }
@@ -188,14 +189,14 @@ export class SharedAncestryService {
     const fields = [];
     const damage = key => localize(CONFIG.DND5E.damageTypes[key]?.label) || key;
     if (profile.identifier === "draconic-ancestry") {
-      fields.push({ key: "dragon", label: "Dragon Ancestor", options: Object.entries(this.#source.DRACONIC_ANCESTORS)
+      fields.push({ key: "dragon", label: t("CB.SharedAncestry.DragonAncestor"), options: Object.entries(this.#source.DRACONIC_ANCESTORS)
         .map(([value, row]) => ({ value, label: `${row.label} — ${damage(row.damage)}` })) });
     } else if (profile.damageChoice) {
       const types = [...new Set(Object.values(this.#source.DRACONIC_ANCESTORS).map(row => row.damage))];
-      fields.push({ key: "damage", label: "Damage Type", options: types.map(value => ({ value, label: damage(value) })) });
+      fields.push({ key: "damage", label: t("CB.SharedAncestry.DamageType"), options: types.map(value => ({ value, label: damage(value) })) });
     }
     if (profile.mode === "legacy" || profile.chooseAbility) {
-      fields.push({ key: "ability", label: "Spellcasting Ability", options: SPELL_ABILITIES
+      fields.push({ key: "ability", label: t("CB.Common.SpellcastingAbility"), options: SPELL_ABILITIES
         .map(value => ({ value, label: localize(CONFIG.DND5E.abilities[value]?.label) || value })) });
     }
     for (const [index, advancement] of resolved.advances.entries()) {
@@ -234,7 +235,7 @@ export class SharedAncestryService {
 
   static #traitOptions(pool, draft) {
     const skills = this.#skillOptions(draft);
-    if (pool.some(key => !key.startsWith("skills:"))) throw new Error("This trait offers a proficiency that Character Builder cannot list yet.");
+    if (pool.some(key => !key.startsWith("skills:"))) throw new Error(t("CB.SharedAncestry.ThisTraitOffersAProficiencyThat"));
     return pool.includes("skills:*") ? skills : skills.filter(row => pool.includes(row.value));
   }
 
@@ -252,7 +253,7 @@ export class SharedAncestryService {
     const picked = [];
     for (const field of option.fields) {
       const value = String(formData.get(`${FIELD}.${option.profile.id}.${field.key}`) ?? "");
-      if (!field.options.some(row => row.value === value)) throw new Error(`Choose ${field.label} for ${option.trait.name}.`);
+      if (!field.options.some(row => row.value === value)) throw new Error(t("CB.SharedAncestry.ChooseFor", { label: field.label, traitName: option.trait.name }));
       if (!field.kind) { direct[field.key] = value; continue; }
       picked.push(value);
       const key = `${field.index}.${field.level}`;
@@ -261,8 +262,8 @@ export class SharedAncestryService {
       answers.set(key, answer);
     }
     const skill = String(formData.get(`${FIELD}.skill`) ?? "");
-    if (!this.#skillOptions(draft).some(row => row.value === skill)) throw new Error("Choose the extra skill proficiency for Shared Ancestry.");
-    if (new Set([...picked, skill]).size !== picked.length + 1) throw new Error("Choose different proficiencies for Shared Ancestry.");
+    if (!this.#skillOptions(draft).some(row => row.value === skill)) throw new Error(t("CB.SharedAncestry.ChooseTheExtraSkillProficiencyFor"));
+    if (new Set([...picked, skill]).size !== picked.length + 1) throw new Error(t("CB.SharedAncestry.ChooseDifferentProficienciesForSharedAncestry"));
     if (direct.dragon) direct.damage = this.#source.DRACONIC_ANCESTORS[direct.dragon].damage;
     return { answers: [...answers.values()], skill, ability: direct.ability, damageType: direct.damage, dragon: direct.dragon };
   }
@@ -273,7 +274,7 @@ export class SharedAncestryService {
     if (!feat) return;
     const { options } = await this.#options(draft, registry);
     const option = options.find(row => row.profile.id === String(formData.get(`${FIELD}.profile`) ?? ""));
-    if (!option) throw new Error("Choose a Shared Ancestry trait from another species.");
+    if (!option) throw new Error(t("CB.SharedAncestry.ChooseASharedAncestryTraitFrom"));
     const selection = this.#selection(option, draft, formData);
     const { profile, species, trait } = option;
     const randomID = () => foundry.utils.randomID();
@@ -287,11 +288,11 @@ export class SharedAncestryService {
     // unanswered one still there, D&D5e would restore it instead of applying the answer.
     await writeAdvancementRecords(feat, {}, { render: false });
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = Manager.forNewAdvancement(draft, feat.id, plan.advancements.map(data =>
       new CONFIG.DND5E.advancementTypes[data.type].documentClass(data, { parent: feat })),
     { automaticApplication: true, showVisualizer: false });
-    if (!manager.steps.length) throw advancementError("D&D5e did not prepare the Shared Ancestry Advancements.");
+    if (!manager.steps.length) throw advancementError(t("CB.SharedAncestry.DD5eDidNotPrepareThe"));
     // D&D5e applies answered steps without a window. Choices nested inside a
     // chosen feat keep the native window with the CB skin.
     for (const { flow } of manager.steps) {
@@ -324,7 +325,7 @@ export class SharedAncestryService {
     const start = option.profile.mode === "species-field" && !plan.selectedTrait ? 0 : 1;
     const answers = selection.answers.map(answer => {
       const target = plan.advancements[start + answer.index];
-      if (target?.type !== option.advances[answer.index].type) throw new Error("The Phantyr ancestry plan has an unexpected order.");
+      if (target?.type !== option.advances[answer.index].type) throw new Error(t("CB.SharedAncestry.ThePhantyrAncestryPlanHasAn"));
       return { id: target._id, level: answer.level, kind: answer.kind, values: answer.values,
         data: answer.kind === "trait" ? { chosen: answer.values } : { selected: answer.values } };
     });
@@ -357,7 +358,7 @@ export class SharedAncestryService {
     try {
       const result = await NativeAdvancementModalGuard.run(manager, { reservationToken });
       if (failure) throw failure;
-      if (!result.completed) throw optionError("The Shared Ancestry Advancement was cancelled.");
+      if (!result.completed) throw optionError(t("CB.SharedAncestry.TheSharedAncestryAdvancementWasCancelled"));
     } finally {
       for (const [event, id] of hooks) Hooks.off(event, id);
     }
@@ -371,6 +372,6 @@ export class SharedAncestryService {
       const saved = answer.kind === "trait" ? values(value?.chosen) : Object.values(value?.added?.[answer.level] ?? {});
       return answer.values.every(row => saved.includes(row));
     });
-    if (!complete) throw new Error("The Shared Ancestry choices were not saved completely.");
+    if (!complete) throw new Error(t("CB.SharedAncestry.TheSharedAncestryChoicesWereNot"));
   }
 }

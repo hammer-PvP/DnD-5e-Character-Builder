@@ -1,3 +1,4 @@
+import { t } from "../utils/i18n.mjs";
 /** Runtime interoperability based on the DAS automation tier and ownership policy.
  * The installed version is informational only, never a delegation gate.
  * Do not change DAS settings or the GM's persisted CB preferences.
@@ -26,10 +27,10 @@ export class DASCompatibilityService {
     } catch { level = null; operational = false; }
     const version = module?.version ?? "unknown";
     const prefix = `DAS ${version}`;
-    const label = !installed ? "DAS not installed" : !enabled ? `${prefix} — inactive`
-      : theater ? `${prefix} — Theatre of the Mind (automation paused)` : !operational ? `${prefix} — engine inactive`
-        : `${prefix} — ${level[0].toUpperCase()}${level.slice(1)} Automation`;
-    const versionNotice = enabled ? "Integration follows the active automation settings, not the DAS version." : "";
+    const label = !installed ? t("CB.DasCompatibility.DASNotInstalled") : !enabled ? t("CB.DasCompatibility.Inactive", { prefix })
+      : theater ? t("CB.DasCompatibility.TheatreOfTheMindAutomationPaused", { prefix }) : !operational ? t("CB.DasCompatibility.EngineInactive", { prefix })
+        : t("CB.DasCompatibility.Automation", { prefix, level: level[0].toUpperCase(), level2: level.slice(1) });
+    const versionNotice = enabled ? t("CB.DasCompatibility.IntegrationFollowsTheActiveAutomationSettings") : "";
     return { installed, enabled, operational, version, level, label, versionNotice };
   }
   static setting(key) {
@@ -81,8 +82,8 @@ export class DASCompatibilityService {
     if (!DialogV2?.wait) return false;
     this.#warningOpen = true;
     try {
-      await DialogV2.wait({ window: { title: "Weapon Mastery Compatibility", modal: true },
-        content: '<p>Please disable the following DAS setting to avoid conflicting Weapon Mastery management:</p><p><strong>DAS Core Settings → Combat → Weapons → Weapon Mastery: number and changes</strong></p><p>Character Builder manages Weapon Mastery selection. DAS Full manages combat execution.</p>',
+      await DialogV2.wait({ window: { title: t("CB.DasCompatibility.WeaponMasteryCompatibility"), modal: true },
+        content: `<p>${t("CB.DasCompatibility.PleaseDisableTheFollowingDASSetting")}</p><p><strong>${t("CB.DasCompatibility.DASCoreSettingsCombatWeaponsWeapon")}</strong></p><p>${t("CB.DasCompatibility.CharacterBuilderManagesWeaponMasterySelection")}</p>`,
         buttons: [{ action: "acknowledge", label: "OK", default: true }], rejectClose: false });
     } finally { this.#warningOpen = false; }
     return true;

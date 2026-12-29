@@ -2,6 +2,7 @@ import { MODULE_ID, DRAFT_FOLDER_NAME } from "../constants.mjs";
 import { ActorCommitService } from "./actor-commit-service.mjs";
 import { TemporaryActorService } from "./temporary-actor-service.mjs";
 import { PendingState } from "../utils/pending-state.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 export class DraftManager {
   static #pendingByActor = new Map();
@@ -11,7 +12,7 @@ export class DraftManager {
 
   static getOrCreate(actor) {
     const key = actor?.uuid ?? actor?.id;
-    if (!key) return Promise.reject(new Error("A source Actor is required to create a Character Builder Draft."));
+    if (!key) return Promise.reject(new Error(t("CB.Draft.ASourceActorIsRequiredTo")));
 
     const pending = this.#pendingByActor.get(key);
     if (pending) return pending;
@@ -114,11 +115,11 @@ export class DraftManager {
 
   static async restart(actor, draft) {
     if (!draft || this.#linkedDraft(actor)?.id !== draft.id || this.#recoverableDrafts(actor).length !== 1)
-      throw new Error("Verify the linked creation draft before restarting.");
+      throw new Error(t("CB.Draft.VerifyTheLinkedCreationDraftBefore"));
     const next = await TemporaryActorService.createCharacterDraft(actor, {
       replaceId:draft.id, buildState:this.#initialState(actor)
     });
-    if (!next || next.id === draft.id) throw new Error("Draft restart was not completed. Reopen the Builder.");
+    if (!next || next.id === draft.id) throw new Error(t("CB.Draft.DraftRestartWasNotCompletedReopen"));
     return next;
   }
 
@@ -204,7 +205,7 @@ export class DraftManager {
     });
     if (game.user.isGM) {
       ui.notifications.warn(
-        `Character Builder recovered one Draft for ${actor.name} and preserved ${orphanIds.length} older duplicate Draft${orphanIds.length === 1 ? "" : "s"} for GM inspection.`
+        tn("CB.Draft.CharacterBuilderRecoveredOneDraftFor", orphanIds.length, { actorName: actor.name, orphanIdsCount: orphanIds.length })
       );
     }
   }

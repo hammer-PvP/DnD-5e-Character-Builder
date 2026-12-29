@@ -1,25 +1,25 @@
 <div class="cb-shop-shell">
   <header class="cb-shop-header">
     <div>
-      <h1>Starting Equipment Shop</h1>
-      <p>Mundane starting gear from the 2024 Player’s Handbook, with SRD 5.2 as a fallback.</p>
+      <h1>{{localize "CB.Common.StartingEquipmentShop"}}</h1>
+      <p>{{localize "CB.EquipmentShop.MundaneStartingGearFromThe2024"}}</p>
     </div>
     <button type="button" class="cb-primary-continue cb-shop-return" data-action="return-equipment">
-      <i class="fa-solid fa-arrow-left"></i><span>Return to Equipment</span>
+      <i class="fa-solid fa-arrow-left"></i><span>{{localize "CB.EquipmentShop.ReturnToEquipment"}}</span>
     </button>
   </header>
 
   <div class="cb-shop-layout">
     <aside class="cb-shop-filters">
       <label class="cb-shop-search">
-        <span>Search Items</span>
-        <input type="search" name="shopSearch" value="{{searchQuery}}" placeholder="Search equipment..." autocomplete="off">
+        <span>{{localize "CB.EquipmentShop.SearchItems"}}</span>
+        <input type="search" name="shopSearch" value="{{searchQuery}}" placeholder="{{localize 'CB.EquipmentShop.SearchEquipment'}}" autocomplete="off">
       </label>
 
-      <nav class="cb-shop-categories" aria-label="Shop Categories">
+      <nav class="cb-shop-categories" aria-label="{{localize 'CB.EquipmentShop.ShopCategories'}}">
         <button type="button" class="cb-shop-category {{#if (dnd5eCharacterBuilderEq selectedCategory 'all')}}active{{/if}}"
                 data-action="shop-category" data-category="all">
-          <span>All Items</span><small>{{shop.items.length}}</small>
+          <span>{{localize "CB.EquipmentShop.AllItems"}}</span><small>{{shop.items.length}}</small>
         </button>
         {{#each shop.categories}}
         <details open class="cb-shop-category-group">
@@ -59,13 +59,13 @@
 
     <main class="cb-shop-catalog">
       <header class="cb-shop-catalog-header">
-        <div><h2>Items</h2><small data-category-path>{{selectedCategoryPath}}</small></div>
-        <span><strong data-visible-count>{{shop.items.length}}</strong> available</span>
+        <div><h2>{{localize "CB.EquipmentShop.Items"}}</h2><small data-category-path>{{selectedCategoryPath}}</small></div>
+        <span><strong data-visible-count>{{shop.items.length}}</strong> {{localize "CB.EquipmentShop.Available"}}</span>
       </header>
       <div class="cb-shop-items">
         {{#each shop.items}}
         <article class="cb-shop-item" data-shop-item data-search="{{search}}" data-categories="{{categoriesText}}">
-          <button type="button" class="cb-shop-item-details" data-action="shop-details" data-uuid="{{uuid}}" title="Open {{name}} details">
+          <button type="button" class="cb-shop-item-details" data-action="shop-details" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
             <img src="{{img}}" alt="">
             <span>
               <strong>{{name}}{{#if (dnd5eCharacterBuilderGt unitsPerPurchase 1)}} ({{unitsPerPurchase}}){{/if}}</strong>
@@ -75,29 +75,29 @@
           <div class="cb-shop-item-buy">
             <strong>{{priceLabel}}</strong>
             {{#if needsReview}}
-            <button type="button" disabled>Review Cart</button>
+            <button type="button" disabled>{{localize "CB.EquipmentShop.ReviewCart"}}</button>
             {{else if affordable}}
             <button type="button" data-action="shop-add" data-uuid="{{uuid}}">
-              <i class="fa-solid fa-cart-plus"></i> Add to Cart
+              <i class="fa-solid fa-cart-plus"></i> {{localize "CB.EquipmentShop.AddToCart"}}
             </button>
             {{else}}
-            <button type="button" disabled>Not Enough Gold</button>
+            <button type="button" disabled>{{localize "CB.EquipmentShop.NotEnoughGold"}}</button>
             {{/if}}
           </div>
         </article>
         {{/each}}
         {{#if shop.hasStock}}
-        <p class="cb-shop-empty-results" hidden>No items match your search and category.</p>
+        <p class="cb-shop-empty-results" hidden>{{localize "CB.EquipmentShop.NoItemsMatchYourSearchAnd"}}</p>
         {{else}}
-        <p class="cb-shop-empty-results">No starting gear is available. Ask the GM to enable the Equipment compendium for the 2024 Player’s Handbook or SRD 5.2 in D&amp;D5e Content Sources. You can continue with your Class and Background equipment.</p>
+        <p class="cb-shop-empty-results">{{localize "CB.EquipmentShop.NoStartingGearIsAvailableAsk"}}</p>
         {{/if}}
       </div>
     </main>
 
     <aside class="cb-shop-cart-panel">
       <header>
-        <h2>Pending Cart</h2>
-        <span>{{shop.cartCount}} items</span>
+        <h2>{{localize "CB.EquipmentShop.PendingCart"}}</h2>
+        <span>{{dnd5eCharacterBuilderText "CB.EquipmentShop.Items2" cartCount=shop.cartCount}}</span>
       </header>
 
       <div class="cb-shop-cart-items">
@@ -106,21 +106,21 @@
           <img src="{{img}}" alt="">
           <span class="cb-shop-cart-title">
             <strong>{{name}}</strong>
-            <small>{{priceLabel}}{{#if (dnd5eCharacterBuilderGt unitsPerPurchase 1)}} per {{unitsPerPurchase}}{{else}} each{{/if}}</small>
+            <small>{{#if (dnd5eCharacterBuilderGt unitsPerPurchase 1)}}{{dnd5eCharacterBuilderText "CB.EquipmentShop.Per" priceLabel=priceLabel unitsPerPurchase=unitsPerPurchase}}{{else}}{{dnd5eCharacterBuilderText "CB.EquipmentShop.Each" priceLabel=priceLabel}}{{/if}}</small>
           </span>
           {{#if reviewReason}}
-          <button type="button" data-action="shop-remove" data-uuid="{{uuid}}" aria-label="Remove all {{name}}">Remove ×{{quantity}}</button>
+          <button type="button" data-action="shop-remove" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.EquipmentShop.RemoveAll' name=name}}">{{dnd5eCharacterBuilderText "CB.EquipmentShop.Remove" quantity=quantity}}</button>
           {{else}}
           <div class="cb-shop-quantity">
-            <button type="button" data-action="shop-decrease" data-uuid="{{uuid}}" aria-label="Remove one {{name}}">−</button>
+            <button type="button" data-action="shop-decrease" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.EquipmentShop.RemoveOne' name=name}}">−</button>
             <output>{{quantity}}</output>
-            <button type="button" data-action="shop-increase" data-uuid="{{uuid}}" aria-label="Add one {{name}}">+</button>
+            <button type="button" data-action="shop-increase" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.EquipmentShop.AddOne' name=name}}">+</button>
           </div>
           {{/if}}
           <strong class="cb-shop-line-total">{{lineTotalLabel}}{{#if reviewReason}} · {{reviewReason}}{{/if}}</strong>
         </article>
         {{else}}
-        <p class="cb-shop-empty-cart">No pending purchases.</p>
+        <p class="cb-shop-empty-cart">{{localize "CB.EquipmentShop.NoPendingPurchases"}}</p>
         {{/each}}
       </div>
 
@@ -129,20 +129,20 @@
           <i class="fa-solid {{#if shop.checkoutRequired}}fa-cart-arrow-down{{else}}{{#if shop.checkoutComplete}}fa-circle-check{{else}}fa-circle-info{{/if}}{{/if}}"></i>
           <span>{{shop.checkoutMessage}}</span>
         </p>
-        {{#if shop.existingCurrencyCp}}<p><span>Existing Currency</span><strong>{{shop.existingCurrencyLabel}}</strong></p>{{/if}}
-        <p><span>Class Gold</span><strong>{{shop.classGoldLabel}}</strong></p>
-        <p><span>Background Gold</span><strong>{{shop.backgroundGoldLabel}}</strong></p>
-        <p><span>GM Bonus Gold</span><strong>{{shop.bonusGoldLabel}}</strong></p>
+        {{#if shop.existingCurrencyCp}}<p><span>{{localize "CB.EquipmentShop.ExistingCurrency"}}</span><strong>{{shop.existingCurrencyLabel}}</strong></p>{{/if}}
+        <p><span>{{localize "CB.EquipmentShop.ClassGold"}}</span><strong>{{shop.classGoldLabel}}</strong></p>
+        <p><span>{{localize "CB.EquipmentShop.BackgroundGold"}}</span><strong>{{shop.backgroundGoldLabel}}</strong></p>
+        <p><span>{{localize "CB.EquipmentShop.GMBonusGold"}}</span><strong>{{shop.bonusGoldLabel}}</strong></p>
         <hr>
-        <p><span>Total Budget</span><strong>{{shop.totalBudgetLabel}}</strong></p>
-        <p><span>Spent</span><strong>{{shop.spentLabel}}</strong></p>
+        <p><span>{{localize "CB.EquipmentShop.TotalBudget"}}</span><strong>{{shop.totalBudgetLabel}}</strong></p>
+        <p><span>{{localize "CB.EquipmentShop.Spent"}}</span><strong>{{shop.spentLabel}}</strong></p>
         <p class="cb-shop-remaining {{#if shop.overspent}}invalid{{/if}}">
-          <span>Remaining</span><strong>{{shop.remainingLabel}}</strong>
+          <span>{{localize "CB.EquipmentShop.Remaining"}}</span><strong>{{shop.remainingLabel}}</strong>
         </p>
         <button type="button" class="cb-shop-checkout" data-action="shop-checkout"
                 {{#if shop.needsReview}}disabled{{/if}} {{#if shop.overspent}}disabled{{/if}} {{#if checkoutBusy}}disabled{{/if}}>
           <i class="fa-solid fa-cash-register"></i>
-          <span><strong>Checkout</strong><small>Commit items and remaining currency</small></span>
+          <span><strong>{{localize "CB.EquipmentShop.Checkout"}}</strong><small>{{localize "CB.EquipmentShop.CommitItemsAndRemainingCurrency"}}</small></span>
         </button>
       </section>
     </aside>

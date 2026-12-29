@@ -8,6 +8,7 @@ import {
   itemPrerequisiteIndex, itemPrerequisiteKeys, itemPrerequisiteLabel, itemPrerequisites, meetsItemPrerequisites,
   normalizedAdvancementName, orderItemPrerequisites
 } from "../utils/advancement-utils.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
 
@@ -33,7 +34,7 @@ export class MetamagicService {
     const owner = source?.owner ?? cls;
     if (!advancement) {
       if (targetLevel >= 2) {
-        throw advancementError("The Sorcerer source does not contain the Metamagic ItemChoice Advancement required for this Level Up.");
+        throw advancementError(t("CB.Metamagic.TheSorcererSourceDoesNotContain"));
       }
       return this.emptyContext();
     }
@@ -68,7 +69,7 @@ export class MetamagicService {
         img: item.img,
         identifier: String(item.system?.identifier ?? this.#slug(item.name)),
         uuid: sourceUuid || item.uuid,
-        sourceLabel: source?.sourceLabel ?? source?.label ?? item.system?.source?.book ?? "Owned Metamagic",
+        sourceLabel: source?.sourceLabel ?? source?.label ?? item.system?.source?.book ?? t("CB.Metamagic.OwnedMetamagic"),
         description: await this.#enrichDescription(item),
         acquiredLevel: this.#findAdvancementItemLevel(advancement, item.id, targetLevel)
       };
@@ -84,9 +85,9 @@ export class MetamagicService {
     const options = pool.map(option => {
       const alreadyKnown = knownIdentifiers.has(option.identifier) || knownUuids.has(option.uuid);
       const checked = selectedUuids.has(option.uuid);
-      const reason = alreadyKnown ? "Already known"
-        : option.minimumLevel > targetLevel ? `Requires Sorcerer Level ${option.minimumLevel}`
-        : !meetsItemPrerequisites(option.prerequisites, ownedPrerequisites) ? `Requires ${option.prerequisiteLabels}`
+      const reason = alreadyKnown ? t("CB.Common.AlreadyKnown")
+        : option.minimumLevel > targetLevel ? t("CB.Common.RequiresSorcererLevel", { minimumLevel: option.minimumLevel })
+        : !meetsItemPrerequisites(option.prerequisites, ownedPrerequisites) ? t("CB.Common.Requires", { prerequisiteLabels: option.prerequisiteLabels })
         : "";
       return {
         ...option,
@@ -131,8 +132,8 @@ export class MetamagicService {
       },
       complete: selectionComplete && pairComplete,
       note: count
-        ? `Choose ${count} new Metamagic option${count === 1 ? "" : "s"}. Options already known remain visible but unavailable.`
-        : "This Sorcerer level allows one optional Metamagic replacement.",
+        ? tn("CB.Metamagic.ChooseNewMetamagicOptionsOptionsAlready", count, { count })
+        : t("CB.Metamagic.ThisSorcererLevelAllowsOneOptional"),
       warning: ""
     };
   }
@@ -148,44 +149,44 @@ export class MetamagicService {
 
     const selectedUuids = [...new Set(formData.getAll("levelUp.metamagic").map(String).filter(Boolean))];
     if (selectedUuids.length !== Number(context.count ?? 0)) {
-      throw new Error(`Choose exactly ${context.count} new Metamagic option${context.count === 1 ? "" : "s"}.`);
+      throw new Error(tn("CB.Metamagic.ChooseExactlyNewMetamagicOptions", context.count, { count: context.count }));
     }
 
     const byUuid = new Map(context.options.map(option => [option.uuid, option]));
     const selectedIdentifiers = new Set();
     for (const uuid of selectedUuids) {
       const option = byUuid.get(uuid);
-      if (!option) throw new Error("A selected Metamagic option is not available from the enabled sources.");
-      if (option.alreadyKnown) throw optionError(`${option.name} is already known and cannot be selected again.`);
-      if (selectedIdentifiers.has(option.identifier)) throw optionError(`${option.name} cannot be selected more than once.`);
+      if (!option) throw new Error(t("CB.Metamagic.ASelectedMetamagicOptionIsNot"));
+      if (option.alreadyKnown) throw optionError(t("CB.Metamagic.IsAlreadyKnownAndCannotBe", { optionName: option.name }));
+      if (selectedIdentifiers.has(option.identifier)) throw optionError(t("CB.Common.CannotBeSelectedMoreThanOnce", { optionName: option.name }));
       selectedIdentifiers.add(option.identifier);
     }
 
     const removeId = String(formData.get("levelUp.replaceMetamagic.remove") ?? "");
     const replacementUuid = String(formData.get("levelUp.replaceMetamagic.add") ?? "");
     if (Boolean(removeId) !== Boolean(replacementUuid)) {
-      throw new Error("Choose both sides of the optional Metamagic replacement, or leave both blank.");
+      throw new Error(t("CB.Metamagic.ChooseBothSidesOfTheOptional"));
     }
 
     const original = removeId
       ? context.replacement.existing.find(item => item.id === removeId)
       : null;
     if (removeId && (!context.replacement.available || !original)) {
-      throw optionError("The Metamagic option selected for replacement is not eligible.");
+      throw optionError(t("CB.Metamagic.TheMetamagicOptionSelectedForReplacement"));
     }
 
     const replacementOption = replacementUuid ? byUuid.get(replacementUuid) : null;
     if (replacementUuid && !replacementOption) {
-      throw new Error("The replacement Metamagic option is not available from the enabled sources.");
+      throw new Error(t("CB.Metamagic.TheReplacementMetamagicOptionIsNot"));
     }
     if (replacementOption?.alreadyKnown) {
-      throw new Error(`${replacementOption.name} is already known and cannot be used as a replacement.`);
+      throw new Error(t("CB.Metamagic.IsAlreadyKnownAndCannotBeUsed", { replacementOptionName: replacementOption.name }));
     }
     if (replacementOption && selectedIdentifiers.has(replacementOption.identifier)) {
-      throw new Error(`${replacementOption.name} is already selected as a new Metamagic option during this Level Up.`);
+      throw new Error(t("CB.Metamagic.IsAlreadySelectedAsANew", { replacementOptionName: replacementOption.name }));
     }
     if (replacementOption && original?.identifier === replacementOption.identifier) {
-      throw new Error("A Metamagic option cannot replace itself.");
+      throw new Error(t("CB.Metamagic.AMetamagicOptionCannotReplaceItself"));
     }
 
     const createdItemIds = [];
@@ -193,14 +194,14 @@ export class MetamagicService {
     const options = selectedUuids.map(uuid => byUuid.get(uuid));
     if (replacementOption) options.push(replacementOption);
     const aboveLevel = options.find(option => option.minimumLevel > Number(state.targetClassLevel));
-    if (aboveLevel) throw new Error(`${aboveLevel.name} requires Sorcerer level ${aboveLevel.minimumLevel}.`);
+    if (aboveLevel) throw new Error(t("CB.Metamagic.RequiresSorcererLevel", { aboveLevelName: aboveLevel.name, minimumLevel: aboveLevel.minimumLevel }));
     const survivingItems = draft.items.filter(item => item.id !== original?.id);
     const { ordered, pending } = orderItemPrerequisites(options.map(option => ({
       option, requires: option.prerequisites, provides: option.prerequisiteKeys
     })), itemPrerequisiteIndex(survivingItems).keys());
     if (pending.length) {
       const { option } = pending[0];
-      throw new Error(`${option.name} requires ${option.prerequisiteLabels}.`);
+      throw new Error(t("CB.Metamagic.Requires", { optionName: option.name, prerequisiteLabels: option.prerequisiteLabels }));
     }
 
     let replacementRecord = null;
@@ -329,9 +330,9 @@ export class MetamagicService {
         prerequisiteKeysString: prerequisiteKeys.join("|"),
         prerequisiteLabels: prerequisites.map(key => itemPrerequisiteLabel(key)).join(" or "),
         sourceId: preferred?.sourceId ?? registry.sourceForUuid(uuid)?.sourceId ?? "unknown",
-        sourceLabel: preferred?.sourceLabel ?? registry.sourceForUuid(uuid)?.sourceLabel ?? "Source",
+        sourceLabel: preferred?.sourceLabel ?? registry.sourceForUuid(uuid)?.sourceLabel ?? t("CB.Metamagic.Source"),
         sourceRank: preferred?.sourceRank ?? registry.sourceRankForUuid(uuid),
-        detailMeta: `Metamagic • ${preferred?.sourceLabel ?? registry.sourceForUuid(uuid)?.sourceLabel ?? "Enabled Source"}`,
+        detailMeta: t("CB.Metamagic.Metamagic", { sourceLabel: preferred?.sourceLabel ?? registry.sourceForUuid(uuid)?.sourceLabel ?? t("CB.Common.EnabledSource") }),
         description: await this.#enrichDescription(preferredDocument)
       });
     }
@@ -341,7 +342,7 @@ export class MetamagicService {
 
   static async #enrichDescription(document) {
     const raw = String(document?.system?.description?.value ?? "");
-    if (!raw) return "<p>No description is available from the selected source.</p>";
+    if (!raw) return `<p>${t("CB.Metamagic.NoDescriptionIsAvailableFromThe")}</p>`;
     try {
       return await TextEditorImplementation.enrichHTML(raw, {
         async: true,
@@ -355,12 +356,12 @@ export class MetamagicService {
   }
 
   static async #createOption(draft, cls, context, option, state, registry) {
-    if (!option) throw new Error("The selected Metamagic option is no longer available.");
+    if (!option) throw new Error(t("CB.Metamagic.TheSelectedMetamagicOptionIsNo"));
     const document = await fromUuid(option.uuid);
-    if (!document) throw new Error(`Unable to load ${option.name}.`);
+    if (!document) throw new Error(t("CB.Common.UnableToLoad", { optionName: option.name }));
 
     if (!meetsItemPrerequisites(itemPrerequisites(document), itemPrerequisiteIndex(draft.items))) {
-      throw new Error(`${option.name} requires ${option.prerequisiteLabels}.`);
+      throw new Error(t("CB.Metamagic.Requires", { optionName: option.name, prerequisiteLabels: option.prerequisiteLabels }));
     }
     document.system?.assertPrerequisites?.(draft, {
       level: Number(state.targetClassLevel),
@@ -372,14 +373,14 @@ export class MetamagicService {
     let data = SourceResolver.filterAdvancementPools(document.toObject(), registry);
     delete data._id;
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = Manager.forNewItem(draft, data, {
       automaticApplication: true,
       showVisualizer: false
     });
     if (manager.steps.length) {
       const result = await NativeAdvancementModalGuard.run(manager);
-      if (!result.completed) throw optionError(`${option.name} Advancement was cancelled.`);
+      if (!result.completed) throw optionError(t("CB.Common.AdvancementWasCancelled", { optionName: option.name }));
     } else {
       await draft.createEmbeddedDocuments("Item", [data]);
     }
@@ -387,7 +388,7 @@ export class MetamagicService {
     const item = draft.items.find(candidate => !beforeIds.has(candidate.id)
       && candidate.type === document.type
       && String(candidate.system?.identifier ?? this.#slug(candidate.name)) === option.identifier);
-    if (!item) throw new Error(`${option.name} was not created on the Level Up draft.`);
+    if (!item) throw new Error(t("CB.Common.WasNotCreatedOnTheLevel", { optionName: option.name }));
 
     const advancementOwner = draft.items.get(context.advancementOwnerId) ?? cls;
     await item.update({
@@ -412,7 +413,7 @@ export class MetamagicService {
   static async #writeAdvancementValue(cls, advancementId, targetLevel, itemIds, replacementRecord = null) {
     if (!advancementId || (!itemIds.length && !replacementRecord)) return;
     const advancement = readAdvancementRecords(cls)[advancementId];
-    if (!advancement) throw advancementError("The Sorcerer Metamagic Advancement could not be found while saving choices.");
+    if (!advancement) throw advancementError(t("CB.Metamagic.TheSorcererMetamagicAdvancementCouldNot"));
 
     advancement.value ??= { added: {}, replaced: {} };
     advancement.value.added ??= {};

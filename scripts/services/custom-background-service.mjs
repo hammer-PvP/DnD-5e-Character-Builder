@@ -1,4 +1,5 @@
 import { MODULE_ID, ABILITIES, normalizeCustomBackgroundGold } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export const CUSTOM_BACKGROUND_UUID = "CharacterBuilder.CustomBackground";
 
@@ -15,7 +16,7 @@ export class CustomBackgroundService {
     return {
       id: "custom-background",
       uuid: CUSTOM_BACKGROUND_UUID,
-      name: "Custom Background",
+      name: t("CB.Common.CustomBackground"),
       img: this.icon,
       type: "background",
       identifier: "custom-background",
@@ -50,18 +51,18 @@ export class CustomBackgroundService {
     // backgrounds and their equipment snapshots are not rewritten.
     const gold = normalizeCustomBackgroundGold(game.settings.get(MODULE_ID, "settings")?.customBackgroundGold);
     return {
-      name: "Custom Background",
+      name: t("CB.Common.CustomBackground"),
       type: "background",
       img: this.icon,
       system: {
         description: {
           value: [
-            "<p>This generic Background exchanges a normal equipment package for complete freedom when choosing its Ability Scores, Origin Feat, skills, and tool proficiency.</p>",
-            "<p><strong>Ability Scores:</strong> Any three-point distribution using +2/+1 or +1/+1/+1.</p>",
-            "<p><strong>Origin Feat:</strong> Choose one Origin Feat from enabled content sources.</p>",
-            "<p><strong>Skill Proficiencies:</strong> Choose two different skills.</p>",
-            "<p><strong>Tool Proficiency:</strong> Choose one tool proficiency.</p>",
-            `<p><strong>Equipment:</strong> ${gold} GP and no equipment package.</p>`
+            `<p>${t("CB.CustomBackground.ThisGenericBackgroundExchangesANormal")}</p>`,
+            `<p>${t("CB.CustomBackground.AbilityScoresAnyThreePointDistribution")}</p>`,
+            `<p>${t("CB.CustomBackground.OriginFeatChooseOneOriginFeat")}</p>`,
+            `<p>${t("CB.CustomBackground.SkillProficienciesChooseTwoDifferentSkills")}</p>`,
+            `<p>${t("CB.CustomBackground.ToolProficiencyChooseOneToolProficiency")}</p>`,
+            `<p>${t("CB.CustomBackground.EquipmentGPAndNoEquipmentPackage", { gold })}</p>`
           ].join(""),
           chat: ""
         },
@@ -80,8 +81,8 @@ export class CustomBackgroundService {
             },
             value: { type: "asi", assignments: {} },
             level: 0,
-            title: "Background Ability Score Improvement",
-            hint: "Increase one Ability by 2 and a different Ability by 1, or increase three different Abilities by 1.",
+            title: t("CB.CustomBackground.BackgroundAbilityScoreImprovement"),
+            hint: t("CB.CustomBackground.IncreaseOneAbilityBy2And"),
             flags: {}
           },
           [ADVANCEMENT_IDS.skills]: {
@@ -95,8 +96,8 @@ export class CustomBackgroundService {
             },
             value: { chosen: [] },
             level: 0,
-            title: "Skill Proficiencies",
-            hint: "Choose two different skills.",
+            title: t("CB.CustomBackground.SkillProficiencies"),
+            hint: t("CB.CustomBackground.ChooseTwoDifferentSkills"),
             flags: {}
           },
           [ADVANCEMENT_IDS.tool]: {
@@ -110,8 +111,8 @@ export class CustomBackgroundService {
             },
             value: { chosen: [] },
             level: 0,
-            title: "Tool Proficiency",
-            hint: "Choose one tool proficiency.",
+            title: t("CB.CustomBackground.ToolProficiency"),
+            hint: t("CB.CustomBackground.ChooseOneToolProficiency"),
             flags: {}
           },
           [ADVANCEMENT_IDS.feat]: {
@@ -127,8 +128,8 @@ export class CustomBackgroundService {
             },
             value: { added: {}, replaced: {} },
             level: 0,
-            title: "Origin Feat",
-            hint: "Choose one Origin Feat from enabled content sources.",
+            title: t("CB.CustomBackground.OriginFeat"),
+            hint: t("CB.CustomBackground.ChooseOneOriginFeatFromEnabled"),
             flags: {}
           },
           [ADVANCEMENT_IDS.languages]: {
@@ -142,8 +143,8 @@ export class CustomBackgroundService {
             },
             value: { chosen: ["languages:standard:common"] },
             level: 0,
-            title: "Choose Languages",
-            hint: "Your character knows Common plus two Standard Languages.",
+            title: t("CB.CustomBackground.ChooseLanguages"),
+            hint: t("CB.CustomBackground.YourCharacterKnowsCommonPlusTwo"),
             flags: {}
           }
         },

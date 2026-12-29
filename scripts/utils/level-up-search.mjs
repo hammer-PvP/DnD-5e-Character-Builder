@@ -1,3 +1,4 @@
+import { t } from "./i18n.mjs";
 const normalize = text => String(text ?? "").trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function setSpellLevelCollapsed(group, collapsed) {
@@ -9,7 +10,7 @@ export function setSpellLevelCollapsed(group, collapsed) {
   icon?.classList.toggle("fa-chevron-up", !collapsed);
 }
 
-const levelLabel = level => Number(level) ? `Level ${level}` : "Cantrips";
+const levelLabel = level => Number(level) ? t("CB.Common.Level", { level }) : t("CB.Common.Cantrips");
 const schoolLabel = school => globalThis.CONFIG?.DND5E?.spellSchools?.[school]?.label ?? school;
 
 /** One filter, with only the values that the list has. A list with a single value needs none. */
@@ -72,7 +73,7 @@ export function bindLevelUpSearch(root, memory = new Map()) {
           collapsedBeforeSearch.delete(level);
         }
       }
-      status.textContent = !filtering ? "" : matches ? `${matches} of ${cards.length} shown` : "No matches";
+      status.textContent = !filtering ? "" : matches ? t("CB.LevelUpSearch.OfShown", { matches, cardsCount: cards.length }) : t("CB.Common.NoMatches");
       // A sticky search can be used halfway down a long list. Reveal the
       // first match without scrolling a different section or the game canvas.
       const pane = list.closest(".cb-level-up-choices-scroll");

@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { SplashTutorialApp } from "../apps/splash-tutorial-app.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 const OPEN_DELAY_MS = 900;
@@ -29,7 +30,7 @@ export class SplashTutorialService {
   }
 
   static async setSuppressed(suppressed, user = game.user) {
-    if (!user) throw new Error("A Foundry user is required to save the tutorial preference.");
+    if (!user) throw new Error(t("CB.SplashTutorial.AFoundryUserIsRequiredTo"));
     await user.setFlag(MODULE_ID, SUPPRESSED_FLAG, Boolean(suppressed));
   }
 
@@ -55,7 +56,7 @@ export class SplashTutorialService {
   }
 
   static async forceForEveryone() {
-    if (!game.user.isGM) throw new Error("Only a GM can reopen the tutorial for everyone.");
+    if (!game.user.isGM) throw new Error(t("CB.SplashTutorial.OnlyAGMCanReopenThe"));
     const confirmed = await this.#confirmForce();
     if (!confirmed) return false;
 
@@ -74,7 +75,7 @@ export class SplashTutorialService {
     await game.settings.set(MODULE_ID, "tutorialForceRevision", revision);
     await this.#processForceRevision(revision, { open: true });
     game.socket.emit(SOCKET_CHANNEL, { type: "forceSplashTutorial", revision });
-    ui.notifications.info("The Character Builder tutorial will reopen once for every user.");
+    ui.notifications.info(t("CB.SplashTutorial.TheCharacterBuilderTutorialWillReopen"));
     return true;
   }
 
@@ -107,19 +108,19 @@ export class SplashTutorialService {
   }
 
   static async #confirmForce() {
-    const content = `<p>Reopen the Character Builder tutorial for every user?</p>
-      <p>This clears each user's <strong>Don't Show Splash Tutorial</strong> preference when they are online or the next time they log in.</p>`;
+    const content = `<p>${t("CB.SplashTutorial.ReopenTheCharacterBuilderTutorialFor")}</p>
+      <p>${t("CB.SplashTutorial.ThisClearsEachUsersDontShow")}</p>`;
     const DialogV2 = foundry.applications.api.DialogV2;
     if (DialogV2?.confirm) {
       return DialogV2.confirm({
-        window: { title: "Show Tutorial to Everyone", modal: true },
+        window: { title: t("CB.SplashTutorial.ShowTutorialToEveryone"), modal: true },
         content,
-        yes: { label: "Show to Everyone Once", icon: "fa-solid fa-users-viewfinder" },
-        no: { label: "Cancel", icon: "fa-solid fa-xmark" }
+        yes: { label: t("CB.SplashTutorial.ShowToEveryoneOnce"), icon: "fa-solid fa-users-viewfinder" },
+        no: { label: t("CB.Common.Cancel"), icon: "fa-solid fa-xmark" }
       });
     }
     return Dialog.confirm({
-      title: "Show Tutorial to Everyone",
+      title: t("CB.SplashTutorial.ShowTutorialToEveryone"),
       content,
       yes: () => true,
       no: () => false,

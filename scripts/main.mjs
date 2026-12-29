@@ -38,6 +38,7 @@ import { WarBondManagementService } from "./services/war-bond-management-service
 import { WarBondManagerApp } from "./apps/war-bond-manager-app.mjs";
 import { SourceFeatChoiceService } from "./services/source-feat-choice-service.mjs";
 import { BlindSkillToolCheckService } from "./services/blind-skill-tool-check-service.mjs";
+import { t, tn } from "./utils/i18n.mjs";
 
 let scribeIconPromise = null;
 
@@ -48,6 +49,13 @@ Hooks.once("init", async () => {
   Handlebars.registerHelper("dnd5eCharacterBuilderEq", (a, b) => a === b);
   Handlebars.registerHelper("dnd5eCharacterBuilderGt", (a, b) => Number(a) > Number(b));
   Handlebars.registerHelper("dnd5eCharacterBuilderAdd", (a, b) => Number(a) + Number(b));
+  // Sentences with values. Unlike the `localize` of Foundry, they leave an empty value blank instead of writing "undefined".
+  // Html is for our sentences with bold words, and Plural for those that change with a number: there the values are escaped here.
+  const values = (hash, write) => Object.fromEntries(Object.entries(hash).map(([name, value]) => [name, write(value ?? "")]));
+  Handlebars.registerHelper("dnd5eCharacterBuilderText", (key, options) => t(key, values(options.hash, String)));
+  Handlebars.registerHelper("dnd5eCharacterBuilderHtml", (key, options) => new Handlebars.SafeString(t(key, values(options.hash, Handlebars.escapeExpression))));
+  Handlebars.registerHelper("dnd5eCharacterBuilderPlural", (key, count, options) =>
+    new Handlebars.SafeString(tn(key, Number(count), values(options.hash, Handlebars.escapeExpression))));
   Handlebars.registerHelper("dnd5eCharacterBuilderConcat", (...values) => values.slice(0, -1).join(""));
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
@@ -127,28 +135,29 @@ Hooks.once("init", async () => {
     default: 0
   });
 
+  // Foundry translates these keys itself. The languages are not loaded yet during `init`.
   game.settings.registerMenu(MODULE_ID, "supportCreator", {
-    name: "Support the Creator",
-    label: "Buy Me a Coffee",
-    hint: "Support continued development of Hammer-PvP Foundry VTT tools.",
+    name: "CB.Main.SupportTheCreator",
+    label: "CB.Main.BuyMeACoffee",
+    hint: "CB.Main.SupportContinuedDevelopmentOfHammerPvP",
     icon: "fa-solid fa-mug-hot",
     type: SupportCreatorApp,
     restricted: false
   });
 
   game.settings.registerMenu(MODULE_ID, "dataNormalizer", {
-    name: "Character Data Normalizer",
-    label: "Review Character Metadata",
-    hint: "GM-only report and selective repair of known residual Character Builder flags.",
+    name: "CB.Common.CharacterDataNormalizer",
+    label: "CB.Main.ReviewCharacterMetadata",
+    hint: "CB.Main.GMOnlyReportAndSelectiveRepair",
     icon: "fa-solid fa-shield-halved",
     type: CharacterDataNormalizerApp,
     restricted: true
   });
 
   game.settings.registerMenu(MODULE_ID, "characterFixes", {
-    name: "Character Data Normalizer · Fixes & Migrations",
-    label: "Fixes & Migrations",
-    hint: "Scan existing characters, run selected fixes or undo the last repair. Active GM only.",
+    name: "CB.Main.CharacterDataNormalizerFixesMigrations",
+    label: "CB.Main.FixesMigrations",
+    hint: "CB.Main.ScanExistingCharactersRunSelectedFixes",
     icon: "fa-solid fa-screwdriver-wrench",
     type: CharacterFixesApp,
     restricted: true
@@ -164,14 +173,14 @@ Hooks.once("init", async () => {
   });
 
   game.keybindings.register(MODULE_ID, "openBuilder", {
-    name: "Open Character Builder",
-    hint: "Open Character Builder, an available Level Up, or a pending Epic Boon for the currently controlled Player Character Actor.",
+    name: "CB.Main.OpenCharacterBuilder",
+    hint: "CB.Main.OpenCharacterBuilderAnAvailableLevel",
     editable: [{ key: "KeyB", modifiers: ["CONTROL", "SHIFT"] }],
     restricted: false,
     onDown: () => {
       const actor = canvas?.tokens?.controlled?.[0]?.actor;
       if (!actor) {
-        ui.notifications.warn("Control a Player Character token before using this shortcut.");
+        ui.notifications.warn(t("CB.Main.ControlAPlayerCharacterTokenBefore"));
         return false;
       }
       openForActor(actor);
@@ -213,12 +222,12 @@ Hooks.once("ready", async () => {
   LibWrapperService.ready();
   if (!LibWrapperService.registered && game.user.isGM) {
     const message = globalThis.libWrapper?.register
-      ? "Character Builder could not initialize a core integration. " + LibWrapperService.failure
-      : "Character Builder requires the libWrapper API. Check that libWrapper is active and reload the world.";
+      ? t("CB.Main.CharacterBuilderCouldNotInitializeA", { failure: LibWrapperService.failure })
+      : t("CB.Main.CharacterBuilderRequiresTheLibWrapperAPI");
     ui.notifications.error(message, { permanent: true });
   }
   if (game.system.id !== "dnd5e") {
-    ui.notifications.error("Character Builder requires the D&D5e system.");
+    ui.notifications.error(t("CB.Main.CharacterBuilderRequiresTheDD5e"));
     return;
   }
   await ActorCommitService.recoverOwnedInterruptedTransactions();
@@ -239,7 +248,7 @@ Hooks.once("ready", async () => {
   if (game.user.isGM) {
     try {
       if (SourceRegistry.orderedSources().some(source => source.groupId === "srd51") && settings.rulesMode !== "legacy2014")
-        ui.notifications.info("SRD 5.1 Legacy is enabled under Modern D&D rules. Subclass selection is normalized to Class level 3.");
+        ui.notifications.info(t("CB.Main.SRD51LegacyIsEnabled"));
     } catch(error) { console.warn(`${MODULE_ID} | Unable to inspect native source configuration.`,error); }
   }
   if (game.user.isGM) {
@@ -356,22 +365,22 @@ Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
     const granted = Boolean(actor.getFlag(MODULE_ID, "levelUpGrant")?.available);
     moduleControls.push({
       action: "cbToggleLevelUpGrant",
-      label: granted ? "Revoke Level Up" : "Grant Level Up",
+      label: granted ? t("CB.Main.RevokeLevelUp") : t("CB.Main.GrantLevelUp"),
       icon: granted ? "fa-solid fa-arrow-rotate-left" : "fa-solid fa-arrow-up",
       visible: true,
       disabled: hasPending,
       onClick: async () => {
         try {
           if (hasPending) {
-            ui.notifications.warn("Finish or reset the pending Level Up before changing its GM grant.");
+            ui.notifications.warn(t("CB.Main.FinishOrResetThePendingLevel"));
             return;
           }
           if (actor.getFlag(MODULE_ID, "levelUpGrant")?.available) {
             await LevelUpService.revoke(actor);
-            ui.notifications.info(`Level Up revoked for ${actor.name}.`);
+            ui.notifications.info(t("CB.Main.LevelUpRevokedFor", { actorName: actor.name }));
           } else {
             await LevelUpService.grant(actor);
-            ui.notifications.info(`Level Up granted to ${actor.name}.`);
+            ui.notifications.info(t("CB.Main.LevelUpGrantedTo", { actorName: actor.name }));
           }
           await app.render({ force: true });
         } catch (error) {
@@ -385,7 +394,7 @@ Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
   if (RestAccessService.enabled() && RestAccessService.eligibleActor(actor)) {
     for (const type of ["short", "long"]) {
       const granted = Boolean(RestAccessService.entry(actor, type)?.available);
-      moduleControls.push({ action: `cbToggle${type}Rest`, label: `${granted ? "Revoke" : "Grant"} ${RestAccessService.label(type)}`,
+      moduleControls.push({ action: `cbToggle${type}Rest`, label: `${granted ? t("CB.Main.Revoke") : t("CB.Main.Grant")} ${RestAccessService.label(type)}`,
         icon: type === "short" ? "fa-solid fa-mug-hot" : "fa-solid fa-bed", visible: true,
         disabled: Boolean(actor.getFlag(MODULE_ID, "restManagementSession")),
         onClick: async () => {
@@ -401,19 +410,19 @@ Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
   if (hasPending) {
     moduleControls.push({
       action: "cbResetPendingLevelUp",
-      label: "Reset Pending Level Up",
+      label: t("CB.Main.ResetPendingLevelUp"),
       icon: "fa-solid fa-rotate-left",
       visible: true,
       onClick: async () => {
         try {
           const confirmed = await confirmAction({
-            title: "Reset Pending Level Up",
-            content: `<p>Delete the pending Level Up for <strong>${foundry.utils.escapeHTML(actor.name)}</strong>, including its locked Hit Die result and every draft choice?</p>`,
-            yes: "Reset Level Up"
+            title: t("CB.Main.ResetPendingLevelUp"),
+            content: `<p>${t("CB.Main.DeleteThePendingLevelUpFor", { actorName: foundry.utils.escapeHTML(actor.name) })}</p>`,
+            yes: t("CB.Main.ResetLevelUp")
           });
           if (!confirmed) return;
           await LevelUpDraftManager.discard(actor, { gmReset: true });
-          ui.notifications.info(`Pending Level Up reset for ${actor.name}.`);
+          ui.notifications.info(t("CB.Main.PendingLevelUpResetFor", { actorName: actor.name }));
           await app.render({ force: true });
         } catch (error) {
           console.error(`${MODULE_ID} | Reset Pending Level Up failed.`, error);
@@ -426,13 +435,13 @@ Hooks.on("getHeaderControlsApplicationV2", (app, controls) => {
   if (EpicBoonService.pending(actor)?.available) {
     moduleControls.push({
       action: "cbRevokeEpicBoon",
-      label: "Revoke Epic Boon",
+      label: t("CB.Main.RevokeEpicBoon"),
       icon: "fa-solid fa-star-half-stroke",
       visible: true,
       onClick: async () => {
         try {
           await EpicBoonService.revoke(actor);
-          ui.notifications.info(`Pending Epic Boon revoked for ${actor.name}.`);
+          ui.notifications.info(t("CB.Main.PendingEpicBoonRevokedFor", { actorName: actor.name }));
           await app.render({ force: true });
         } catch (error) {
           console.error(`${MODULE_ID} | Revoke Epic Boon failed.`, error);
@@ -450,12 +459,10 @@ async function recoverLevelUp(actor) {
     const plan = LevelUpCommitService.inspectRecovery(actor);
     const escape = foundry.utils.escapeHTML;
     const items = plan.remove.map(item => "<li>" + escape(item.name) + "</li>").join("");
-    const content = "<p>Restore " + escape(actor.name) + " to its verified pre-level-up state? The GM safety backup will be kept.</p>"
-      + (items ? "<p>Remove these Items from the failed attempt:</p><ul>" + items + "</ul>" : "")
-      + "<p>The next Level Up starts with a fresh draft.</p>";
-    if (!await confirmAction({ title: "Recover Failed Level Up", content, yes: "Recover Actor" })) return;
+    const content = `<p>${t("CB.Main.RestoreToItsVerifiedPreLevel", { actorName: escape(actor.name) })}</p>${items ? `<p>${t("CB.Main.RemoveTheseItemsFromTheFailed")}</p><ul>${items}</ul>` : ""}<p>${t("CB.Main.TheNextLevelUpStartsWith")}</p>`;
+    if (!await confirmAction({ title: t("CB.Common.RecoverFailedLevelUp"), content, yes: t("CB.Main.RecoverActor") })) return;
     await LevelUpCommitService.recover(actor, plan.token, plan.remove.map(item => item._id));
-    ui.notifications.info("Original Actor verified and unlocked. Start Level Up again.");
+    ui.notifications.info(t("CB.Main.OriginalActorVerifiedAndUnlockedStart"));
   } catch (error) {
     ui.notifications.error(error.message, { permanent: true });
   }
@@ -468,7 +475,7 @@ async function confirmAction({ title, content, yes }) {
       window: { title, modal: true },
       content,
       yes: { label: yes, icon: "fa-solid fa-check" },
-      no: { label: "Cancel", icon: "fa-solid fa-xmark" }
+      no: { label: t("CB.Common.Cancel"), icon: "fa-solid fa-xmark" }
     });
   }
   return new Promise(resolve => {
@@ -476,7 +483,7 @@ async function confirmAction({ title, content, yes }) {
       title, content,
       buttons: {
         yes: { label: yes, callback: () => resolve(true) },
-        no: { label: "Cancel", callback: () => resolve(false) }
+        no: { label: t("CB.Common.Cancel"), callback: () => resolve(false) }
       },
       default: "no",
       close: () => resolve(false)
@@ -521,15 +528,15 @@ function interceptRest(actor, restType, config = {}) {
   if (!actor.isOwner) return true;
   const requestGrantId = config?.request?.getFlag?.(MODULE_ID, "restGrantId");
   if (RestAccessService.enabled() && requestGrantId && requestGrantId !== RestAccessService.entry(actor, restType)?.grantId) {
-    ui.notifications.warn("This rest request expired. Use the current rest from the character sheet.");
+    ui.notifications.warn(t("CB.Main.ThisRestRequestExpiredUseThe"));
     return false;
   }
   if (RestAccessService.enabled() && !RestAccessService.available(actor, restType)) {
-    ui.notifications.warn(`${RestAccessService.label(restType)} is currently locked for this character. The GM can make it available from Character Builder Tool.`);
+    ui.notifications.warn(t("CB.Main.IsCurrentlyLockedForThisCharacter", { restType: RestAccessService.label(restType) }));
     return false;
   }
   if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) {
-    ui.notifications.error("Character Keeper is safety-locked for this Actor. A GM must inspect the previous failed transaction before another rest.", { permanent: true });
+    ui.notifications.error(t("CB.Main.CharacterKeeperIsSafetyLockedFor"), { permanent: true });
     return false;
   }
   void RestManagementApp.launch(actor, restType, config ?? {}).catch(error => {
@@ -568,7 +575,7 @@ function configureManagedRestButtons(actor, root) {
         if (!RestAccessService.enabled() || game.user.isGM || game.settings.get("dnd5e", "allowRests")) return;
         event.preventDefault(); event.stopImmediatePropagation();
         if (!actor.isOwner || !RestAccessService.eligibleActor(actor) || !RestAccessService.available(actor,type)) return;
-        if (actor.getFlag(MODULE_ID,"runtimeManagementSafetyLock")) return ui.notifications.error("A GM must inspect the previous failed transaction first.");
+        if (actor.getFlag(MODULE_ID,"runtimeManagementSafetyLock")) return ui.notifications.error(t("CB.Main.AGMMustInspectThePrevious"));
         void RestManagementApp.launch(actor,type,{}).catch(error=>ui.notifications.error(error.message));
       }, { capture:true });
     }
@@ -596,8 +603,8 @@ function configureManagedRestButtons(actor, root) {
     button.disabled = !available || disabledOutsideCharacterBuilder;
     button.setAttribute("aria-disabled", button.disabled ? "true" : "false");
     button.dataset.tooltip = available
-      ? `${RestAccessService.label(type)} available — granted by the GM`
-      : `${RestAccessService.label(type)} locked — the GM must grant it from Character Builder Tool`;
+      ? t("CB.Main.AvailableGrantedByTheGM", { type: RestAccessService.label(type) })
+      : t("CB.Main.LockedTheGMMustGrantIt", { type: RestAccessService.label(type) });
     button.setAttribute("aria-label", button.dataset.tooltip);
   }
 }
@@ -621,7 +628,7 @@ function injectSurvivalStatusButton(actor, root) {
   }
   const status = SurvivalManagementService.status(actor);
   button.dataset.survivalSeverity = status.severity;
-  button.dataset.tooltip = `Survival Status — ${status.label}`;
+  button.dataset.tooltip = t("CB.Main.SurvivalStatus", { label: status.label });
   button.setAttribute("aria-label", button.dataset.tooltip);
 }
 
@@ -646,8 +653,8 @@ function injectScribeSpellButton(actor, root) {
     button.type = "button";
     button.className = "cb-scribe-spell-sheet-button gold-button";
     button.innerHTML = '<img class="cb-scribe-spell-sheet-icon" src="systems/dnd5e/icons/svg/ink-pot.svg" alt="" draggable="false" inert>';
-    button.dataset.tooltip = "Scribe Spell to Spellbook";
-    button.setAttribute("aria-label", "Scribe Spell to Spellbook");
+    button.dataset.tooltip = t("CB.Common.ScribeSpellToSpellbook");
+    button.setAttribute("aria-label", t("CB.Common.ScribeSpellToSpellbook"));
     button.addEventListener("click", async event => {
       event.preventDefault();
       event.stopPropagation();
@@ -720,7 +727,7 @@ function injectCreationButton(actor, root) {
     });
     container.append(button);
   }
-  button.dataset.tooltip = actor.getFlag(MODULE_ID, "draftActorId") ? "Resume Character Builder" : "Start Character Builder";
+  button.dataset.tooltip = actor.getFlag(MODULE_ID, "draftActorId") ? t("CB.Main.ResumeCharacterBuilder") : t("CB.Main.StartCharacterBuilder");
   button.setAttribute("aria-label", button.dataset.tooltip);
 }
 
@@ -766,12 +773,12 @@ function injectLevelUpButton(actor, root) {
   button.classList.toggle("has-draft", available && eligibility.hasDraft);
   button.classList.toggle("unavailable", !available);
   button.dataset.tooltip = pendingEpicBoon
-    ? "Claim Epic Boon"
+    ? t("CB.Common.ClaimEpicBoon")
     : eligibility.hasDraft
-      ? "Resume Level Up"
+      ? t("CB.Main.ResumeLevelUp")
       : available
-        ? `Start Level Up to Character Level ${eligibility.targetLevel}`
-        : `Level Up is not currently available. ${eligibility.reason}`;
+        ? t("CB.Main.StartLevelUpToCharacterLevel", { targetLevel: eligibility.targetLevel })
+        : t("CB.Main.LevelUpIsNotCurrentlyAvailable", { reason: eligibility.reason });
   button.setAttribute("aria-label", button.dataset.tooltip);
 }
 
@@ -805,7 +812,7 @@ function replaceNativeClassEntryControls(actor, root) {
   slot.classList.add("cb-start-character-builder-class-slot");
   slot.setAttribute("role", "button");
   slot.setAttribute("tabindex", "0");
-  const label = actor.getFlag(MODULE_ID, "draftActorId") ? "Resume Character Builder" : "Start Character Builder";
+  const label = actor.getFlag(MODULE_ID, "draftActorId") ? t("CB.Main.ResumeCharacterBuilder") : t("CB.Main.StartCharacterBuilder");
   slot.innerHTML = `<i class="fa-solid fa-arrow-up-right-dots" inert></i><span>${label}</span>`;
   slot.dataset.tooltip = label;
   slot.setAttribute("aria-label", label);
@@ -829,8 +836,8 @@ function injectCantripAugmentAnnotations(actor, root) {
     const badge = document.createElement("span");
     badge.className = "cb-eldritch-augment";
     const names = augments.map(entry => entry.name).filter(Boolean);
-    badge.dataset.tooltip = `Augmented by: ${names.join(", ")}`;
-    badge.innerHTML = `<i class="fa-solid fa-wand-sparkles" inert></i> Augmented: ${foundry.utils.escapeHTML(names.join(", "))}`;
+    badge.dataset.tooltip = t("CB.Main.AugmentedBy", { names: names.join(", ") });
+    badge.innerHTML = `<i class="fa-solid fa-wand-sparkles" inert></i> ${t("CB.Main.Augmented", { names: foundry.utils.escapeHTML(names.join(", ")) })}`;
     const destination = row.querySelector(".item-name, .name, .item-summary") ?? row;
     destination.append(badge);
   }
@@ -909,8 +916,8 @@ function injectActorDirectoryTool(_app, element) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "cb-actor-directory-tool";
-  button.innerHTML = '<i class="fa-solid fa-arrow-up-right-dots" inert></i><span>Character Builder Tool</span>';
-  button.dataset.tooltip = "Open the GM Character Builder progression tool";
+  button.innerHTML = `<i class="fa-solid fa-arrow-up-right-dots" inert></i><span>${t("CB.Common.CharacterBuilderTool")}</span>`;
+  button.dataset.tooltip = t("CB.Main.OpenTheGMCharacterBuilderProgression");
   button.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
@@ -933,7 +940,7 @@ function openForActor(actor) {
   if (LevelUpService.settings().enableEpicBoons && EpicBoonService.pending(actor)?.available
     && !eligibility.hasDraft) return openEpicBoon(actor);
   if (eligibility.ready) return openLevelUp(actor);
-  return ui.notifications.warn(eligibility.reason || "Character Builder is not currently available for this Actor.");
+  return ui.notifications.warn(eligibility.reason || t("CB.Main.CharacterBuilderIsNotCurrentlyAvailable"));
 }
 
 function minimizeTargetActorSheet(actor) {
@@ -955,20 +962,20 @@ function minimizeTargetActorSheet(actor) {
 }
 
 function openBuilder(actor) {
-  if (!actor || actor.type !== "character") return ui.notifications.error("Character Builder can only be used with Player Character Actors.");
-  if (!actor.isOwner) return ui.notifications.error("You do not own this Actor.");
-  if (actor.getFlag(MODULE_ID, "commitSafetyLock")) return ui.notifications.error("Character Builder is locked for this Actor because a protected transaction could not be restored. Ask the GM to inspect the preserved backup.", { permanent: true });
-  if (!isCreationEligible(actor)) return ui.notifications.warn("This Actor has already completed level 1 character creation.");
+  if (!actor || actor.type !== "character") return ui.notifications.error(t("CB.Main.CharacterBuilderCanOnlyBeUsed"));
+  if (!actor.isOwner) return ui.notifications.error(t("CB.Common.YouDoNotOwnThisActor"));
+  if (actor.getFlag(MODULE_ID, "commitSafetyLock")) return ui.notifications.error(t("CB.Main.CharacterBuilderIsLockedForThis"), { permanent: true });
+  if (!isCreationEligible(actor)) return ui.notifications.warn(t("CB.Main.ThisActorHasAlreadyCompletedLevel"));
   minimizeTargetActorSheet(actor);
   CharacterBuilderApp.open(actor);
 }
 
 async function openEpicBoon(actor) {
   if (!LevelUpService.settings().enableEpicBoons) {
-    return ui.notifications.warn("Epic Boons are disabled by the Game Master.");
+    return ui.notifications.warn(t("CB.Common.EpicBoonsAreDisabledByThe"));
   }
   if (!EpicBoonService.pending(actor)?.available) {
-    return ui.notifications.warn("This Actor has no pending Epic Boon.");
+    return ui.notifications.warn(t("CB.Common.ThisActorHasNoPendingEpic"));
   }
   return EpicBoonService.claim(actor);
 }
@@ -984,22 +991,22 @@ function openLevelUp(actor) {
 async function promptCreationMode(actor) {
   const content = `
     <div class="character-builder-prompt">
-      <p>How would you like to create <strong>${foundry.utils.escapeHTML(actor.name)}</strong>?</p>
+      <p>${t("CB.Main.HowWouldYouLikeToCreate", { actorName: foundry.utils.escapeHTML(actor.name) })}</p>
     </div>`;
 
   if (globalThis.Dialog) {
     new Dialog({
-      title: "Create Player Character",
+      title: t("CB.Main.CreatePlayerCharacter"),
       content,
       buttons: {
         builder: {
           icon: '<i class="fa-solid fa-arrow-up-right-dots"></i>',
-          label: "Use Character Builder",
+          label: t("CB.Main.UseCharacterBuilder"),
           callback: () => openBuilder(actor)
         },
         defaults: {
           icon: '<i class="fa-solid fa-file-pen"></i>',
-          label: "Use Foundry Defaults"
+          label: t("CB.Main.UseFoundryDefaults")
         }
       },
       default: "builder"
@@ -1009,11 +1016,11 @@ async function promptCreationMode(actor) {
 
   const DialogV2 = foundry.applications.api.DialogV2;
   const result = await DialogV2.wait({
-    window: { title: "Create Player Character", modal: true },
+    window: { title: t("CB.Main.CreatePlayerCharacter"), modal: true },
     content,
     buttons: [
-      { action: "builder", label: "Use Character Builder", icon: "fa-solid fa-arrow-up-right-dots" },
-      { action: "defaults", label: "Use Foundry Defaults", icon: "fa-solid fa-file-pen" }
+      { action: "builder", label: t("CB.Main.UseCharacterBuilder"), icon: "fa-solid fa-arrow-up-right-dots" },
+      { action: "defaults", label: t("CB.Main.UseFoundryDefaults"), icon: "fa-solid fa-file-pen" }
     ],
     default: "builder"
   });

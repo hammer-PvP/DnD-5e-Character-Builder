@@ -19,7 +19,10 @@ import { MemorizeSpellService } from "./memorize-spell-service.mjs";
 import { HighElfCantripService } from "./high-elf-cantrip-service.mjs";
 import { WarBondManagementService } from "./war-bond-management-service.mjs";
 import { writeAdvancementRecords, writeAdvancementValue, readAdvancementRecords, weaponMasteryChoices, weaponMasteryBaseItem, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
+import { badgeText } from "../utils/badge-text.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
+// These words go into flags and badges of the sheet, so they stay in English. badgeText shows them.
 const LAND_LABELS = Object.freeze({ arid: "Arid", polar: "Polar", temperate: "Temperate", tropical: "Tropical" });
 const LAND_RESISTANCES = Object.freeze({ arid: "fire", polar: "cold", temperate: "lightning", tropical: "poison" });
 const LAND_SPELLS = Object.freeze({
@@ -75,88 +78,88 @@ export class RuntimeFeatureService {
 
     const mastery = type === "long" ? this.#masteryClasses(actor)[0] : null;
     if (mastery) {
-      add("weapon-mastery", "Weapon Mastery", mastery.feature ?? mastery.cls, "weapon-mastery",
-        "Practice weapon drills and replace one mastery choice for each eligible class.", { order: 10 });
+      add("weapon-mastery", t("CB.Common.WeaponMastery"), mastery.feature ?? mastery.cls, "weapon-mastery",
+        t("CB.RuntimeFeature.PracticeWeaponDrillsAndReplaceOne"), { order: 10 });
     }
 
     const aspect = this.#feature(actor, "aspect-of-the-wilds");
-    if (type === "long" && aspect) add("aspect-of-the-wilds", "Aspect of the Wilds", aspect, "effect-choice",
-      "Choose Owl, Panther, or Salmon for the next adventuring day.", { order: 20 });
+    if (type === "long" && aspect) add("aspect-of-the-wilds", t("CB.RuntimeFeature.AspectOfTheWilds"), aspect, "effect-choice",
+      t("CB.RuntimeFeature.ChooseOwlPantherOrSalmonFor"), { order: 20 });
 
     const land = this.#feature(actor, "circle-of-the-land-spells");
-    if (type === "long" && land) add("change-land", "Change Land", land, "land",
-      "Change the Circle's Land, Circle Spells, and Nature's Ward together.", { order: 30 });
+    if (type === "long" && land) add("change-land", t("CB.RuntimeFeature.ChangeLand"), land, "land",
+      t("CB.RuntimeFeature.ChangeTheCirclesLandCircleSpells"), { order: 30 });
 
     const wildShape = this.#feature(actor, "wild-shape");
     if (type === "long" && wildShape && (wildShape.getFlag(MODULE_ID, "knownWildShapeForms") ?? []).length) {
-      add("replace-wild-shape-form", "Known Wild Shape Forms", wildShape, "wild-shape-form",
-        "Replace one known Beast form with another eligible form.", { order: 40 });
+      add("replace-wild-shape-form", t("CB.Common.KnownWildShapeForms"), wildShape, "wild-shape-form",
+        t("CB.RuntimeFeature.ReplaceOneKnownBeastFormWith"), { order: 40 });
     }
 
     const tome = PactOfTheTomeService.findInvocation(actor);
-    if (tome && ["short", "long"].includes(type)) add("pact-of-the-tome", "Pact of the Tome", tome, "pact-of-the-tome",
-      "Reform the same Book of Shadows and reselect its three cantrips and two rituals.", { order: 50 });
+    if (tome && ["short", "long"].includes(type)) add("pact-of-the-tome", t("CB.Common.PactOfTheTome"), tome, "pact-of-the-tome",
+      t("CB.RuntimeFeature.ReformTheSameBookOfShadows"), { order: 50 });
 
     const starMap = this.#feature(actor, "star-map");
-    if (starMap && ["short", "long"].includes(type)) add("star-map", "Star Map", starMap, "native-feature",
-      "If the previous Star Map was lost, open the source-native Create Star Chart activity.", {
+    if (starMap && ["short", "long"].includes(type)) add("star-map", t("CB.RuntimeFeature.StarMap"), starMap, "native-feature",
+      t("CB.RuntimeFeature.IfThePreviousStarMapWas"), {
         native: true, nativeActivityName: "Create Star Chart", order: 55
       });
 
     const resilience = this.#feature(actor, "fiendish-resilience");
-    if (resilience && ["short", "long"].includes(type)) add("fiendish-resilience", "Fiendish Resilience", resilience, "fiendish-resilience",
-      "Choose the damage type resisted until you choose again.", { order: 60 });
+    if (resilience && ["short", "long"].includes(type)) add("fiendish-resilience", t("CB.RuntimeFeature.FiendishResilience"), resilience, "fiendish-resilience",
+      t("CB.RuntimeFeature.ChooseTheDamageTypeResistedUntil"), { order: 60 });
 
     const huntersPrey = this.#feature(actor, "hunters-prey");
-    if (huntersPrey && ["short", "long"].includes(type)) add("hunters-prey", "Hunter's Prey", huntersPrey, "activity-choice",
-      "Choose Colossus Slayer or Horde Breaker.", { order: 70 });
+    if (huntersPrey && ["short", "long"].includes(type)) add("hunters-prey", t("CB.Common.HuntersPrey"), huntersPrey, "activity-choice",
+      t("CB.RuntimeFeature.ChooseColossusSlayerOrHordeBreaker"), { order: 70 });
 
     const defensive = this.#feature(actor, "defensive-tactics");
-    if (defensive && ["short", "long"].includes(type)) add("defensive-tactics", "Defensive Tactics", defensive, "activity-choice",
-      "Choose Escape the Horde or Multiattack Defense.", { order: 80 });
+    if (defensive && ["short", "long"].includes(type)) add("defensive-tactics", t("CB.Common.DefensiveTactics"), defensive, "activity-choice",
+      t("CB.RuntimeFeature.ChooseEscapeTheHordeOrMultiattack"), { order: 80 });
 
     const rune = type === "long" ? runeContext(actor) : null;
     if (rune) add("runeforging", rune.rune.name, rune.rune, "rune-manager",
-      "Choose the weapon to inscribe at the end of this Long Rest.", { order: 12 });
+      t("CB.RuntimeFeature.ChooseTheWeaponToInscribeAt"), { order: 12 });
     const warBond = this.#feature(actor, "war-bond");
-    if (type === "short" && warBond && WarBondManagementService.canManage(actor)) add("war-bond", "War Bond", warBond, "war-bond-manager",
-      "Manage the source-native weapon bonds and reconcile the native War Bond capacity.", { order: 90 });
+    if (type === "short" && warBond && WarBondManagementService.canManage(actor)) add("war-bond", t("CB.Common.WarBond"), warBond, "war-bond-manager",
+      t("CB.RuntimeFeature.ManageTheSourceNativeWeaponBonds"), { order: 90 });
 
     const primalCompanion = this.#feature(actor, "primal-companion");
-    if (type === "long" && primalCompanion) add("primal-companion", "Primal Companion", primalCompanion, "native-feature",
-      "Open the source-native Summon Companion activity to choose a different primal beast.", {
+    if (type === "long" && primalCompanion) add("primal-companion", t("CB.RuntimeFeature.PrimalCompanion"), primalCompanion, "native-feature",
+      t("CB.RuntimeFeature.OpenTheSourceNativeSummonCompanion"), {
         native: true, nativeActivityName: "Summon Companion", order: 97
       });
 
     const wizard = this.#class(actor, "wizard");
     const memorizeSpell = MemorizeSpellService.feature(actor);
     if (type === "short" && wizard && memorizeSpell && MemorizeSpellService.available(actor)) {
-      add("memorize-spell", "Memorize Spell", memorizeSpell, "memorize-spell",
-        "Swap exactly one prepared level 1+ Wizard spell for one other level 1+ spell in this spellbook.", { order: 95 });
+      add("memorize-spell", t("CB.Common.MemorizeSpell"), memorizeSpell, "memorize-spell",
+        t("CB.RuntimeFeature.SwapExactlyOnePreparedLevel1"), { order: 95 });
     }
     if (type === "long" && wizard) {
       if (this.#normalClassSpells(actor, "wizard", { level: 0 }).length) {
-        add("replace-wizard-cantrip", "Replace Cantrip", this.#classFeature(actor, "spellcasting", "wizard"), "replace-cantrip",
-          "Replace one Wizard cantrip learned through Spellcasting.", { order: 100 });
+        add("replace-wizard-cantrip", t("CB.Common.ReplaceCantrip"), this.#classFeature(actor, "spellcasting", "wizard"), "replace-cantrip",
+          t("CB.RuntimeFeature.ReplaceOneWizardCantripLearnedThrough"), { order: 100 });
       }
       const mastery = this.#feature(actor, "spell-mastery");
       if (mastery && this.#spellMasterySpells(actor).length === 2) {
-        add("spell-mastery", "Spell Mastery", mastery, "spell-mastery",
-          "Replace one mastered spell with another eligible spell of the same level.", { order: 110 });
+        add("spell-mastery", t("CB.RuntimeFeature.SpellMastery"), mastery, "spell-mastery",
+          t("CB.RuntimeFeature.ReplaceOneMasteredSpellWithAnother"), { order: 110 });
       }
       if (this.#settings().allowSpellScrollScribing !== false && (await this.#scribeSources(actor, registry)).length) {
-        add("scribe-spell", "Scribe Spell to Spellbook", this.#classFeature(actor, "spellcasting", "wizard"), "scribe-spell",
-          "Copy an eligible written Wizard spell into the spellbook.", { img: this.#comprehendLanguagesIcon(registry), order: 140 });
+        add("scribe-spell", t("CB.Common.ScribeSpellToSpellbook"), this.#classFeature(actor, "spellcasting", "wizard"), "scribe-spell",
+          t("CB.Common.CopyAnEligibleWrittenWizardSpell"), { img: this.#comprehendLanguagesIcon(registry), order: 140 });
       }
     }
 
     const cosmic = this.#feature(actor, "cosmic-omen");
-    if (type === "long" && cosmic) add("cosmic-omen", "Cosmic Omen", cosmic, "roll-cosmic-omen",
-      "Roll a public omen and record Weal or Woe.", { order: 120 });
+    if (type === "long" && cosmic) add("cosmic-omen", t("CB.RuntimeFeature.CosmicOmen"), cosmic, "roll-cosmic-omen",
+      t("CB.RuntimeFeature.RollAPublicOmenAndRecord"), { order: 120 });
 
     const portent = this.#feature(actor, "portent");
-    if (type === "long" && portent && this.managesPortent()) add("portent", "Portent", portent, "roll-portent",
-      "Roll and publicly record the new Portent results.", { order: 130 });
+    if (type === "long" && portent && this.managesPortent()) add("portent", t("CB.RuntimeFeature.Portent"), portent, "roll-portent",
+      t("CB.RuntimeFeature.RollAndPubliclyRecordTheNew"), { order: 130 });
 
     return rows.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, game.i18n.lang));
   }
@@ -214,7 +217,7 @@ export class RuntimeFeatureService {
       const omen = total % 2 === 0 ? "Weal" : "Woe";
       await roll.toMessage({
         speaker: ChatMessage.getSpeaker({ actor }),
-        flavor: `<strong>Cosmic Omen</strong> — ${omen} (${total % 2 === 0 ? "Even" : "Odd"})`
+        flavor: t(total % 2 === 0 ? "CB.RuntimeFeature.CosmicOmenWealEven" : "CB.RuntimeFeature.CosmicOmenWoeOdd")
       });
       return { formula: "1d6", results: [total], omen, rolledAt: Date.now(), rolledBy: game.user.id };
     }
@@ -228,18 +231,18 @@ export class RuntimeFeatureService {
       const results = rolls.map(roll => Number(roll.total));
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor }),
-        content: `<div class="dnd5e chat-card"><header class="card-header flexrow"><img src="${this.#feature(actor, "portent")?.img ?? "icons/magic/perception/eye-ringed-glow-angry-large-red.webp"}" alt=""><h3>Portent</h3></header><div class="card-content"><p>New Portent results: <strong>${results.join(", ")}</strong></p></div></div>`,
+        content: `<div class="dnd5e chat-card"><header class="card-header flexrow"><img src="${this.#feature(actor, "portent")?.img ?? "icons/magic/perception/eye-ringed-glow-angry-large-red.webp"}" alt=""><h3>${t("CB.RuntimeFeature.Portent")}</h3></header><div class="card-content"><p>${t("CB.RuntimeFeature.NewPortentResults", { results: results.join(", ") })}</p></div></div>`,
         rolls
       });
       return { formula: `${count} × 1d20`, results, rolledAt: Date.now(), rolledBy: game.user.id };
     }
-    throw new Error("This Character Keeper action has no public roll.");
+    throw new Error(t("CB.RuntimeFeature.ThisCharacterKeeperActionHasNo"));
   }
 
   static async invokeNativeFeature(actor, actionId) {
 
     const feature = this.#feature(actor, actionId);
-    if (!feature) throw new Error("The source-native feature could not be found on this Actor.");
+    if (!feature) throw new Error(t("CB.RuntimeFeature.TheSourceNativeFeatureCouldNot"));
     const activityNames = {
       "war-bond": "Bond with Weapon",
       "primal-companion": "Summon Companion",
@@ -251,7 +254,7 @@ export class RuntimeFeatureService {
       const target = activities?.getName?.(targetName)
         ?? [...(activities?.values?.() ?? [])].find(activity => String(activity.name ?? "") === targetName)
         ?? Object.values(activities ?? {}).find(activity => String(activity.name ?? "") === targetName);
-      if (!target?.use) throw new Error(`The source-native ${targetName} activity could not be found on ${feature.name}.`);
+      if (!target?.use) throw new Error(t("CB.RuntimeFeature.TheSourceNativeActivityCouldNot", { targetName, featureName: feature.name }));
       return target.use({});
     }
     return feature.use({ chooseActivity: true });
@@ -311,7 +314,7 @@ export class RuntimeFeatureService {
   }
 
   static async validateOperation(actor, registry, actionId, payload = {}, session = null) {
-    if (actionId === "portent" && !this.managesPortent()) throw new Error("Portent is delegated to DAS or disabled in Character Builder automations.");
+    if (actionId === "portent" && !this.managesPortent()) throw new Error(t("CB.RuntimeFeature.PortentIsDelegatedToDASOr"));
     if (actionId === "runeforging") return validateRuneWeapon(actor, payload);
     if (RestDecisionAssistanceService.isManagedAction(actionId)) {
       return RestDecisionAssistanceService.validateOperation(actor, actionId, payload, session);
@@ -327,7 +330,7 @@ export class RuntimeFeatureService {
         const feature = this.#feature(actor, "fiendish-resilience");
         const context = this.#fiendishResilienceContext(feature, payload);
         if (!context.options.some(option => option.id === payload?.effectId)) {
-          throw new Error("Choose a valid Fiendish Resilience damage resistance.");
+          throw new Error(t("CB.RuntimeFeature.ChooseAValidFiendishResilienceDamage"));
         }
         return true;
       }
@@ -351,15 +354,15 @@ export class RuntimeFeatureService {
         return true;
       case "scribe-spell": {
         const settings = this.#settings();
-        if (settings.allowSpellScrollScribing === false) throw new Error("Spell Scroll scribing is disabled by the GM.");
+        if (settings.allowSpellScrollScribing === false) throw new Error(t("CB.RuntimeFeature.SpellScrollScribingIsDisabledBy"));
         const sourceItem = actor.items.get(payload?.sourceItemId);
-        if (!sourceItem || Number(sourceItem.system?.quantity ?? 1) < 1) throw new Error("The selected Spell Scroll is no longer present in the inventory.");
+        if (!sourceItem || Number(sourceItem.system?.quantity ?? 1) < 1) throw new Error(t("CB.RuntimeFeature.TheSelectedSpellScrollIsNo"));
         const candidate = (await this.#scribeSources(actor, registry)).find(row =>
           row.sourceItemId === sourceItem.id && row.spellUuid === payload?.spellUuid
         );
-        if (!candidate) throw new Error("That Spell Scroll is no longer eligible for this Wizard.");
+        if (!candidate) throw new Error(t("CB.RuntimeFeature.ThatSpellScrollIsNoLonger"));
         const effectiveCostGp = settings.chargeWizardScribingCosts === false ? 0 : Number(candidate.costGp ?? 0);
-        if (this.#currencyCp(actor) < effectiveCostGp * 100) throw new Error(`Not enough currency to pay ${effectiveCostGp} GP.`);
+        if (this.#currencyCp(actor) < effectiveCostGp * 100) throw new Error(t("CB.Common.NotEnoughCurrencyToPayGP", { effectiveCostGp }));
         return true;
       }
       default:
@@ -368,7 +371,7 @@ export class RuntimeFeatureService {
   }
 
   static async applyOperation(actor, registry, actionId, payload, transactionId, session = null) {
-    if (actionId === "portent" && !this.managesPortent()) throw new Error("Portent is delegated to DAS or disabled in Character Builder automations.");
+    if (actionId === "portent" && !this.managesPortent()) throw new Error(t("CB.RuntimeFeature.PortentIsDelegatedToDASOr"));
     if (RestDecisionAssistanceService.isRecoveryAction(actionId)) {
       return RestDecisionAssistanceService.applyPreparedRecovery(actor, actionId, payload, transactionId, session);
     }
@@ -407,7 +410,7 @@ export class RuntimeFeatureService {
       case "cosmic-omen": return this.#applyRollState(actor, "cosmic-omen", payload, transactionId);
       case "portent": return this.#applyRollState(actor, "portent", payload, transactionId);
       case "scribe-spell": return this.#applyScribeSpell(actor, registry, payload, transactionId);
-      default: throw new Error(`Unsupported Character Keeper action: ${actionId}`);
+      default: throw new Error(t("CB.RuntimeFeature.UnsupportedCharacterKeeperAction", { actionId }));
     }
   }
 
@@ -525,7 +528,7 @@ export class RuntimeFeatureService {
           masteryLabel: option?.masteryLabel ?? "",
           label: option?.displayLabel ?? weaponMasteryLabel(key),
           sourceId: option?.sourceId ?? "current",
-          sourceLabel: option?.sourceLabel ?? "Current Choices",
+          sourceLabel: option?.sourceLabel ?? t("CB.RuntimeFeature.CurrentChoices"),
           sourceRank: option?.sourceRank ?? 999
         };
       }));
@@ -563,7 +566,7 @@ export class RuntimeFeatureService {
       const id = String(option.sourceId ?? "current");
       const group = groups.get(id) ?? {
         id,
-        label: option.sourceLabel ?? "Current Choices",
+        label: option.sourceLabel ?? t("CB.RuntimeFeature.CurrentChoices"),
         rank: Number(option.sourceRank ?? 999),
         items: []
       };
@@ -595,14 +598,14 @@ export class RuntimeFeatureService {
     });
     return {
       feature: featureSummary,
-      current: options.find(option => option.active)?.label ?? "None",
+      current: options.find(option => option.active)?.label ?? t("CB.Common.None"),
       selected: operation?.effectId ?? options.find(option => option.active)?.id ?? "",
       options
     };
   }
 
   static #fiendishResilienceContext(feature, operation) {
-    if (!feature) return { feature: null, current: "None", selected: "", options: [], damageTypes: 0 };
+    if (!feature) return { feature: null, current: t("CB.Common.None"), selected: "", options: [], damageTypes: 0 };
     const featureSummary = this.#itemSummary(feature);
     const options = [...(feature.effects ?? [])].map(effect => {
       const change = effect.system?.changes?.find(row => row.key === "system.traits.dr.value");
@@ -624,7 +627,7 @@ export class RuntimeFeatureService {
     const selected = options.some(option => option.id === requested) ? requested : current?.id ?? "";
     return {
       feature: featureSummary,
-      current: current?.label ?? "None",
+      current: current?.label ?? t("CB.Common.None"),
       selected,
       options,
       damageTypes: options.length
@@ -660,7 +663,7 @@ export class RuntimeFeatureService {
     return {
       feature: featureSummary,
       current: current.value ?? "",
-      currentLabel: current.label ?? options.find(option => option.value === current.value)?.label ?? "Not recorded",
+      currentLabel: current.label ?? options.find(option => option.value === current.value)?.label ?? t("CB.RuntimeFeature.NotRecorded"),
       selected: operation?.value ?? operation?.label ?? current.value ?? "",
       options
     };
@@ -672,7 +675,8 @@ export class RuntimeFeatureService {
     const selected = operation?.land ?? current;
     const druidLevel = Number(this.#class(actor, "druid")?.system?.levels ?? 0);
     const lands = [];
-    for (const [id, label] of Object.entries(LAND_LABELS)) {
+    for (const [id, name] of Object.entries(LAND_LABELS)) {
+      const label = badgeText(name);
       const spellGroups = [];
       const levels = landState.choiceId
         ? await this.nativeLandSpellGroups(registry, landState, id)
@@ -680,7 +684,7 @@ export class RuntimeFeatureService {
           level: Number(level), spells: identifiers.map(identifier => registry.preferredOption("spell", identifier))
             .filter(Boolean).map(option => {
               const level = Number(option.system?.level ?? 0);
-              return { ...option, level, levelLabel: level ? `Level ${level}` : "Cantrip" };
+              return { ...option, level, levelLabel: level ? t("CB.Common.Level", { level }) : t("CB.Common.Cantrip") };
             })
         }));
       for (const { level, spells } of levels) {
@@ -695,7 +699,7 @@ export class RuntimeFeatureService {
           .sort(([a], [b]) => a - b)
           .map(([spellLevel, rows]) => ({
             spellLevel,
-            label: spellLevel === 0 ? "Cantrip" : `Spell Level ${spellLevel}`,
+            label: spellLevel === 0 ? t("CB.Common.Cantrip") : t("CB.RuntimeFeature.SpellLevel", { spellLevel }),
             isCantrip: spellLevel === 0,
             spells: rows
           }));
@@ -712,7 +716,7 @@ export class RuntimeFeatureService {
     return {
       feature: this.#itemSummary(feature),
       current,
-      currentLabel: LAND_LABELS[current] ?? "Not recorded",
+      currentLabel: LAND_LABELS[current] ? badgeText(LAND_LABELS[current]) : t("CB.RuntimeFeature.NotRecorded"),
       selected,
       lands: lands.map(land => ({
         ...land,
@@ -765,7 +769,7 @@ export class RuntimeFeatureService {
       current,
       oldItemId: oldId,
       newUuid: operation?.newUuid ?? "",
-      options: pool.map(option => ({ ...option, levelLabel: "Cantrip", disabled: owned.has(option.identifier) && option.identifier !== oldIdentifier }))
+      options: pool.map(option => ({ ...option, levelLabel: t("CB.Common.Cantrip"), disabled: owned.has(option.identifier) && option.identifier !== oldIdentifier }))
     };
   }
 
@@ -791,7 +795,7 @@ export class RuntimeFeatureService {
         name: item.name,
         img: item.img,
         level: Number(item.system?.level ?? 0),
-        levelLabel: `Level ${item.system.level}`,
+        levelLabel: t("CB.Common.Level", { level: item.system.level }),
         uuid: item.uuid,
         referenceUuid: this.#itemReferenceUuid(item)
       }));
@@ -802,7 +806,9 @@ export class RuntimeFeatureService {
     const locked = session?.rollLocks?.["cosmic-omen"] ?? null;
     const feature = this.#feature(actor, "cosmic-omen");
     const active = feature?.getFlag(MODULE_ID, "activeCosmicOmen") ?? null;
-    return { feature: this.#itemSummary(feature), locked, active, count: 1, formula: "1d6" };
+    // The omen is stored in English for everyone. Only this copy, for the screen, is translated.
+    const shown = roll => roll && { ...roll, omen: badgeText(roll.omen) };
+    return { feature: this.#itemSummary(feature), locked: shown(locked), active: shown(active), count: 1, formula: "1d6" };
   }
 
   static #portentContext(actor, session) {
@@ -831,21 +837,21 @@ export class RuntimeFeatureService {
         rulesCostGp,
         effectiveCostGp,
         displayCostGp: effectiveCostGp,
-        costLabel: chargeCosts ? `${effectiveCostGp} GP` : `0 GP (rules cost ${rulesCostGp} GP waived)`,
+        costLabel: chargeCosts ? `${effectiveCostGp} GP` : t("CB.RuntimeFeature.0GPRulesCostGPWaived", { rulesCostGp }),
         affordable: remainingCp >= 0,
         availableGpLabel: this.#formatGpFromCp(availableCp),
-        remainingGpLabel: remainingCp >= 0 ? this.#formatGpFromCp(remainingCp) : "Insufficient currency",
+        remainingGpLabel: remainingCp >= 0 ? this.#formatGpFromCp(remainingCp) : t("CB.RuntimeFeature.InsufficientCurrency"),
         requireArcanaCheck,
         arcanaBonus,
         arcanaBonusLabel: arcanaBonus >= 0 ? `+${arcanaBonus}` : String(arcanaBonus),
         chargeOnFailedCheck,
         failureCostLabel: !requireArcanaCheck
-          ? "No failure is possible"
+          ? t("CB.RuntimeFeature.NoFailureIsPossible")
           : !chargeCosts
-            ? "No GP is charged because scribing costs are disabled"
+            ? t("CB.RuntimeFeature.NoGPIsChargedBecauseScribing")
             : chargeOnFailedCheck
-              ? `${effectiveCostGp} GP is charged on failure`
-              : "Currency is preserved on failure"
+              ? t("CB.RuntimeFeature.GPIsChargedOnFailure", { effectiveCostGp })
+              : t("CB.RuntimeFeature.CurrencyIsPreservedOnFailure")
       };
     });
     const selected = sources.find(row => row.sourceItemId === operation?.sourceItemId
@@ -869,7 +875,7 @@ export class RuntimeFeatureService {
       icon: this.#comprehendLanguagesIcon(registry),
       emptyMessage: enabled
         ? (sources.length ? "" : await this.#scribeEmptyMessage(actor, registry))
-        : "Spell Scroll scribing is disabled by the GM."
+        : t("CB.RuntimeFeature.SpellScrollScribingIsDisabledBy")
     };
   }
 
@@ -889,24 +895,24 @@ export class RuntimeFeatureService {
 
     for (const [classItemId, changes] of grouped) {
       const classRow = classRows.get(classItemId);
-      if (!classRow) throw new Error("The class that owns this Weapon Mastery choice no longer exists.");
+      if (!classRow) throw new Error(t("CB.RuntimeFeature.TheClassThatOwnsThisWeapon"));
       if (changes.length > classRow.rule.maxChanges) {
-        throw new Error(`${classRow.cls.name} can change at most ${classRow.rule.maxChanges} Weapon Mastery ${classRow.rule.maxChanges === 1 ? "choice" : "choices"} after this Long Rest.`);
+        throw new Error(tn("CB.RuntimeFeature.MasteryChangeLimit", classRow.rule.maxChanges, { className: classRow.cls.name, count: classRow.rule.maxChanges }));
       }
       if (new Set(changes.map(change => change.oldKey)).size !== changes.length) {
-        throw new Error(`${classRow.cls.name} cannot replace the same Weapon Mastery choice more than once.`);
+        throw new Error(t("CB.RuntimeFeature.CannotReplaceTheSameWeaponMastery", { clsName: classRow.cls.name }));
       }
       if (new Set(changes.map(change => change.newKey)).size !== changes.length) {
-        throw new Error(`${classRow.cls.name} cannot choose the same replacement weapon more than once.`);
+        throw new Error(t("CB.RuntimeFeature.CannotChooseTheSameReplacementWeapon", { clsName: classRow.cls.name }));
       }
       for (const change of changes) {
         const baseItem = weaponMasteryBaseItem(change.newKey);
         const option = candidateByBase.get(baseItem);
         if (!option || !this.#weaponAllowedForMastery(actor, classRow.rule, option)) {
-          throw new Error(`${option?.displayLabel ?? weaponMasteryLabel(change.newKey)} is not an eligible Weapon Mastery choice for ${classRow.cls.name}.`);
+          throw new Error(t("CB.RuntimeFeature.IsNotAnEligibleWeaponMastery", { displayLabel: option?.displayLabel ?? weaponMasteryLabel(change.newKey), clsName: classRow.cls.name }));
         }
         const expected = `weapon:${option.category}:${option.baseItem}`;
-        if (change.newKey !== expected) throw new Error("The selected Weapon Mastery key does not match its official weapon document.");
+        if (change.newKey !== expected) throw new Error(t("CB.RuntimeFeature.TheSelectedWeaponMasteryKeyDoes"));
       }
     }
 
@@ -925,14 +931,14 @@ export class RuntimeFeatureService {
         }));
       }
       for (const change of changes) {
-        if (!found.has(change.oldKey)) throw new Error(`${cls.name} no longer owns ${weaponMasteryLabel(change.oldKey)} mastery.`);
+        if (!found.has(change.oldKey)) throw new Error(t("CB.RuntimeFeature.NoLongerOwnsMastery", { clsName: cls.name, oldKey: weaponMasteryLabel(change.oldKey) }));
       }
 
       // Also update a stale mirrored choice, so replacing the active choice
       // cannot cause a legacy copy of the old selection to reappear.
       if (!found.size) continue;
       const replacementsByWeapon = new Map(changes.map(change => [weaponMasteryBaseItem(change.oldKey), change.newKey]));
-      if (replacementsByWeapon.has(null)) throw new Error("A selected Weapon Mastery could not be resolved.");
+      if (replacementsByWeapon.has(null)) throw new Error(t("CB.RuntimeFeature.ASelectedWeaponMasteryCouldNot"));
       for (const owner of owners) {
         const records = readAdvancementRecords(owner);
         let changed = false;
@@ -948,7 +954,7 @@ export class RuntimeFeatureService {
       }
     }
     if (new Set(projected).size !== projected.length) {
-      throw optionError("The same weapon cannot be selected more than once across the current Weapon Mastery choices.");
+      throw optionError(t("CB.RuntimeFeature.TheSameWeaponCannotBeSelected"));
     }
     for (const [owner, records] of updates) {
       await writeAdvancementRecords(owner, records, { characterBuilderRuntimeManagement: true });
@@ -967,12 +973,12 @@ export class RuntimeFeatureService {
 
   static async #applyEffectChoice(actor, identifier, payload, transactionId) {
     const feature = this.#feature(actor, identifier);
-    if (!feature) throw new Error("The feature is no longer present on the Actor.");
+    if (!feature) throw new Error(t("CB.RuntimeFeature.TheFeatureIsNoLongerPresent"));
     const effectId = payload?.effectId;
-    if (!feature.effects.get(effectId)) throw new Error("Choose a valid feature option.");
+    if (!feature.effects.get(effectId)) throw new Error(t("CB.RuntimeFeature.ChooseAValidFeatureOption"));
     const updates = feature.effects.map(effect => ({ _id: effect.id, disabled: effect.id !== effectId }));
     await feature.updateEmbeddedDocuments("ActiveEffect", updates, { characterBuilderRuntimeManagement: true });
-    const selected = feature.effects.get(effectId)?.name?.replace(/^.*?:\s*/, "").replace(/^Aspect of the\s+/i, "") ?? "Selected";
+    const selected = feature.effects.get(effectId)?.name?.replace(/^.*?:\s*/, "").replace(/^Aspect of the\s+/i, "") ?? t("CB.Common.Selected");
     await feature.setFlag(MODULE_ID, "managedFeatureChoice", {
       label: selected, transactionId, classIdentifier: identifier === "aspect-of-the-wilds" ? "barbarian" : "warlock",
       changedAt: Date.now(), changedBy: game.user.id, context: "restManagement"
@@ -983,10 +989,10 @@ export class RuntimeFeatureService {
 
   static async #applyActivityChoice(actor, identifier, payload, transactionId) {
     const feature = this.#feature(actor, identifier);
-    if (!feature) throw new Error("The feature is no longer present on the Actor.");
+    if (!feature) throw new Error(t("CB.RuntimeFeature.TheFeatureIsNoLongerPresent"));
     const context = this.#activityChoiceContext(feature, payload);
     const selected = context.options.find(row => row.value === payload?.value || row.label === payload?.label);
-    if (!selected) throw new Error("Choose a valid feature option.");
+    if (!selected) throw new Error(t("CB.RuntimeFeature.ChooseAValidFeatureOption"));
     const classItem = this.#class(actor, "ranger");
     await feature.setFlag(MODULE_ID, "managedFeatureChoice", {
       value: selected.value, label: selected.label, transactionId, classIdentifier: "ranger", classItemId: classItem?.id ?? null,
@@ -1027,7 +1033,7 @@ export class RuntimeFeatureService {
     const sources = await Promise.all(state.row.configuration.pool.map(entry => fromUuid(entry.uuid)));
     const candidates = sources.filter(item => item?.type === "feat" && item.system?.identifier === `${land}-land`);
     if (candidates.length !== 1 || !registry.isUuidAllowed(candidates[0].uuid)) {
-      throw new Error("The selected terrain does not resolve to a unique enabled Land in the native ItemChoice.");
+      throw new Error(t("CB.RuntimeFeature.TheSelectedTerrainDoesNotResolve"));
     }
     const [source] = candidates;
     const data = source.toObject();
@@ -1043,7 +1049,7 @@ export class RuntimeFeatureService {
         const option = registry.isUuidAllowed(entry.uuid)
           ? (registry.findOption(entry.uuid) ?? (document ? { uuid: document.uuid, name: document.name } : null))
           : registry.preferredOption("spell", document?.system?.identifier);
-        if (document?.type !== "spell" || !option) throw new Error("A required Circle Spell could not be resolved.");
+        if (document?.type !== "spell" || !option) throw new Error(t("CB.RuntimeFeature.ARequiredCircleSpellCouldNot"));
         desired.push({
           identifier: document.system.identifier, option, grantId, configuredUuid: entry.uuid,
           level: Number(grant.level ?? 0), document
@@ -1061,8 +1067,8 @@ export class RuntimeFeatureService {
       const spellLevel = Number(document.system.level ?? 0);
       spells.push({
         uuid: option.uuid, name: option.name, img: option.img ?? document.img,
-        level: spellLevel, levelLabel: spellLevel ? `Level ${spellLevel}` : "Cantrip",
-        sourceLabel: option.sourceLabel ?? option.source?.label ?? "Enabled Source"
+        level: spellLevel, levelLabel: spellLevel ? t("CB.Common.Level3", { spellLevel }) : t("CB.Common.Cantrip"),
+        sourceLabel: option.sourceLabel ?? option.source?.label ?? t("CB.Common.EnabledSource")
       });
       levels.set(level, spells);
     }
@@ -1075,11 +1081,11 @@ export class RuntimeFeatureService {
 
   static async #applyLand(actor, registry, payload, transactionId) {
     const land = String(payload?.land ?? "");
-    if (!LAND_LABELS[land]) throw new Error("Choose a valid Circle of the Land environment.");
+    if (!LAND_LABELS[land]) throw new Error(t("CB.RuntimeFeature.ChooseAValidCircleOfThe"));
     const cls = this.#class(actor, "druid");
     const subclass = actor.items.find(item => item.type === "subclass" && (item.system?.identifier === "land" || item.system?.classIdentifier === "druid" && /land/i.test(item.name)));
     const feature = this.#feature(actor, "circle-of-the-land-spells");
-    if (!cls || !feature) throw new Error("Circle of the Land ownership could not be resolved.");
+    if (!cls || !feature) throw new Error(t("CB.RuntimeFeature.CircleOfTheLandOwnershipCould"));
     const landState = this.landState(actor);
     if (landState.land === land && !payload.force && !landState.needsRepair) {
       await this.syncLandResistance(actor, land, landState.landItems[0]);
@@ -1093,9 +1099,9 @@ export class RuntimeFeatureService {
     const desired = native?.desired ?? identifiers.map(identifier => ({
       identifier, option: registry.preferredOption("spell", identifier)
     }));
-    if (desired.some(row => !row.option)) throw new Error("One or more Circle Spells could not be resolved from the enabled sources.");
+    if (desired.some(row => !row.option)) throw new Error(t("CB.RuntimeFeature.OneOrMoreCircleSpellsCould"));
     const resolved = await Promise.all(desired.map(async row => ({ ...row, source: await fromUuid(row.option.uuid) })));
-    if (resolved.some(row => row.source?.type !== "spell")) throw new Error("A required Circle Spell could not be loaded.");
+    if (resolved.some(row => row.source?.type !== "spell")) throw new Error(t("CB.RuntimeFeature.ARequiredCircleSpellCouldNotBe"));
     const landIds = new Set(landState.landItems.map(item => item.id));
     const isLandOwner = owner => landIds.has(owner.ownerItemId)
       || (owner.category === "circle-of-the-land-spells"
@@ -1115,7 +1121,7 @@ export class RuntimeFeatureService {
         advancementOrigin: landState.origin,
         advancementRoot: feature.getFlag("dnd5e", "advancementRoot") ?? landState.origin };
       [activeLand] = await actor.createEmbeddedDocuments("Item", [data], { characterBuilderRuntimeManagement: true });
-      if (!activeLand) throw new Error("The selected Land could not be created.");
+      if (!activeLand) throw new Error(t("CB.RuntimeFeature.TheSelectedLandCouldNotBe"));
     }
     const oldRecords = [];
     for (const spell of old) {
@@ -1373,7 +1379,7 @@ export class RuntimeFeatureService {
     const legacyEffect = landEffects.find(effect => changesResistance(effect)
       || String(effect.name ?? "").split(":").at(-1)?.trim().toLowerCase() === land);
     if (!nativeEffect && !legacyEffect) {
-      throw new Error(`Nature's Ward does not contain the official ${this.#humanize(land)} resistance effect.`);
+      throw new Error(t("CB.RuntimeFeature.NaturesWardDoesNotContainThe", { land: this.#humanize(land) }));
     }
     if (nativeEffect?.disabled) {
       await nativeLand.updateEmbeddedDocuments("ActiveEffect", [{ _id: nativeEffect.id, disabled: false }], {
@@ -1448,26 +1454,26 @@ export class RuntimeFeatureService {
 
   static async #applyWildShapeForm(actor, payload, transactionId) {
     const feature = this.#feature(actor, "wild-shape");
-    if (!feature) throw new Error("Wild Shape is no longer present.");
+    if (!feature) throw new Error(t("CB.RuntimeFeature.WildShapeIsNoLongerPresent"));
     const current = foundry.utils.deepClone(feature.getFlag(MODULE_ID, "knownWildShapeForms") ?? []);
     const index = current.findIndex(row => row.uuid === payload?.oldUuid);
-    if (index < 0) throw new Error("Choose a known form to replace.");
+    if (index < 0) throw new Error(t("CB.RuntimeFeature.ChooseAKnownFormToReplace"));
     const druidLevel = Number(this.#class(actor, "druid")?.system?.levels ?? 0);
     const limits = this.#wildShapeLimits(actor, druidLevel);
     const eligible = await this.wildShapeBeastOptions(limits);
     const option = eligible.find(row => row.uuid === payload?.newUuid);
-    if (!option) throw new Error("The selected Beast is not an eligible enabled-source form for this Druid level.");
+    if (!option) throw new Error(t("CB.RuntimeFeature.TheSelectedBeastIsNotAn"));
     const source = await fromUuid(option.uuid);
-    if (!source || source.type !== "npc") throw new Error("Choose a valid Beast form.");
+    if (!source || source.type !== "npc") throw new Error(t("CB.RuntimeFeature.ChooseAValidBeastForm"));
     const cr = this.#crNumber(source.system?.details?.cr);
     const fly = Number(source.system?.attributes?.movement?.speeds?.fly ?? source.system?.attributes?.movement?.fly ?? 0) > 0;
     if (!WildShapeEligibilityService.eligible(source, limits)) {
-      throw optionError("The selected Beast is not eligible for this Druid level.");
+      throw optionError(t("CB.RuntimeFeature.TheSelectedBeastIsNotEligible"));
     }
     const selectedKey = this.#wildShapeKey({ name: source.name, cr, uuid: source.uuid });
     if (current.some((row, rowIndex) => rowIndex !== index
       && (row.uuid === source.uuid || this.#wildShapeKey(row) === selectedKey))) {
-      throw new Error("That Beast is already a known form.");
+      throw new Error(t("CB.RuntimeFeature.ThatBeastIsAlreadyAKnown"));
     }
     current[index] = {
       uuid: source.uuid, name: source.name, img: source.img, cr, fly,
@@ -1481,15 +1487,15 @@ export class RuntimeFeatureService {
 
   static async #applyCantripReplacement(actor, registry, payload, transactionId) {
     const oldSpell = actor.items.get(payload?.oldItemId);
-    if (!oldSpell || oldSpell.type !== "spell" || Number(oldSpell.system?.level ?? -1) !== 0 || !this.#isNormalClassSpell(oldSpell, "wizard")) throw new Error("Choose a valid Wizard cantrip to replace.");
+    if (!oldSpell || oldSpell.type !== "spell" || Number(oldSpell.system?.level ?? -1) !== 0 || !this.#isNormalClassSpell(oldSpell, "wizard")) throw new Error(t("CB.RuntimeFeature.ChooseAValidWizardCantripTo"));
     const dependencyReason = this.#cantripDependencyReason(actor, oldSpell);
     if (dependencyReason) throw new Error(dependencyReason);
     const option = registry.findOption(payload?.newUuid) ?? registry.sourceForUuid(payload?.newUuid);
     const source = option ? await fromUuid(option.uuid) : await fromUuid(payload?.newUuid);
-    if (!source || source.type !== "spell" || Number(source.system?.level ?? -1) !== 0) throw new Error("Choose a valid Wizard cantrip.");
+    if (!source || source.type !== "spell" || Number(source.system?.level ?? -1) !== 0) throw new Error(t("CB.Common.ChooseAValidWizardCantrip"));
     const pool = await this.#classSpellPool("wizard", registry, actor);
-    if (!pool.some(row => row.uuid === source.uuid)) throw new Error("The replacement must be a Wizard cantrip from an enabled source.");
-    if (actor.items.some(item => item.type === "spell" && item.id !== oldSpell.id && item.system?.identifier === source.system?.identifier)) throw new Error("This Actor already knows that cantrip.");
+    if (!pool.some(row => row.uuid === source.uuid)) throw new Error(t("CB.Common.TheReplacementMustBeAWizard"));
+    if (actor.items.some(item => item.type === "spell" && item.id !== oldSpell.id && item.system?.identifier === source.system?.identifier)) throw new Error(t("CB.RuntimeFeature.ThisActorAlreadyKnowsThatCantrip"));
     const cls = this.#class(actor, "wizard");
     const data = source.toObject(); delete data._id;
     data.system ??= {}; data.system.ability = "int"; data.system.method = "spell";
@@ -1517,9 +1523,9 @@ export class RuntimeFeatureService {
     const feature = this.#feature(actor, "spell-mastery");
     const cls = this.#class(actor, "wizard");
     const current = this.#spellMasterySpells(actor);
-    if (!feature || !current.includes(oldSpell)) throw new Error("Choose one of the current Spell Mastery spells.");
-    if (!newSpell || !this.#isNormalClassSpell(newSpell, "wizard") || Number(newSpell.system?.level ?? 0) !== Number(oldSpell.system?.level ?? -1) || !this.#isActionSpell(newSpell)) throw new Error("Choose an eligible Wizard spell of the same level with an Action casting time.");
-    if (current.some(spell => spell.id === newSpell.id)) throw new Error("That spell is already mastered.");
+    if (!feature || !current.includes(oldSpell)) throw new Error(t("CB.RuntimeFeature.ChooseOneOfTheCurrentSpell"));
+    if (!newSpell || !this.#isNormalClassSpell(newSpell, "wizard") || Number(newSpell.system?.level ?? 0) !== Number(oldSpell.system?.level ?? -1) || !this.#isActionSpell(newSpell)) throw new Error(t("CB.RuntimeFeature.ChooseAnEligibleWizardSpellOf"));
+    if (current.some(spell => spell.id === newSpell.id)) throw new Error(t("CB.RuntimeFeature.ThatSpellIsAlreadyMastered"));
     await FeatureSpellOwnershipService.removeOwner(oldSpell, owner => owner.category === "spell-mastery" && owner.featureItemId === feature.id);
     const oldEffects = oldSpell.effects.filter(effect => effect.getFlag(MODULE_ID, "managedEnchantment") === "spell-mastery").map(effect => effect.id);
     if (oldEffects.length) await oldSpell.deleteEmbeddedDocuments("ActiveEffect", oldEffects, { characterBuilderRuntimeManagement: true });
@@ -1539,8 +1545,8 @@ export class RuntimeFeatureService {
 
   static async #applyRollState(actor, identifier, payload, transactionId) {
     const feature = this.#feature(actor, identifier);
-    if (!feature) throw new Error("The rolled feature is no longer present.");
-    if (!Array.isArray(payload?.results) || !payload.results.length) throw new Error("Roll this feature before confirming it.");
+    if (!feature) throw new Error(t("CB.RuntimeFeature.TheRolledFeatureIsNoLonger"));
+    if (!Array.isArray(payload?.results) || !payload.results.length) throw new Error(t("CB.RuntimeFeature.RollThisFeatureBeforeConfirmingIt"));
     const flag = identifier === "portent" ? "portentResults" : "activeCosmicOmen";
     const data = { ...foundry.utils.deepClone(payload), transactionId, activeAt: Date.now(), activeBy: game.user.id };
     await feature.setFlag(MODULE_ID, flag, data);
@@ -1552,23 +1558,23 @@ export class RuntimeFeatureService {
   static async #applyScribeSpell(actor, registry, payload, transactionId) {
     const settings = this.#settings();
     if (settings.allowSpellScrollScribing === false) {
-      throw new Error("Spell Scroll scribing is disabled by the GM.");
+      throw new Error(t("CB.RuntimeFeature.SpellScrollScribingIsDisabledBy"));
     }
 
     const sourceItem = actor.items.get(payload?.sourceItemId);
-    if (!sourceItem) throw new Error("The selected Spell Scroll is no longer present in the inventory.");
-    if (Number(sourceItem.system?.quantity ?? 1) < 1) throw new Error("The selected Spell Scroll has no remaining quantity.");
+    if (!sourceItem) throw new Error(t("CB.RuntimeFeature.TheSelectedSpellScrollIsNo"));
+    if (Number(sourceItem.system?.quantity ?? 1) < 1) throw new Error(t("CB.RuntimeFeature.TheSelectedSpellScrollHasNo"));
 
     const sources = await this.#scribeSources(actor, registry);
     const candidate = sources.find(row => row.sourceItemId === sourceItem.id && row.spellUuid === payload?.spellUuid);
-    if (!candidate) throw new Error("That Spell Scroll is no longer eligible for this Wizard.");
+    if (!candidate) throw new Error(t("CB.RuntimeFeature.ThatSpellScrollIsNoLonger"));
 
     const cls = this.#class(actor, "wizard");
-    if (!cls) throw new Error("Scribe Spell requires at least one Wizard class level.");
+    if (!cls) throw new Error(t("CB.RuntimeFeature.ScribeSpellRequiresAtLeastOne"));
     const level = Number(candidate.level ?? 0);
     const maxLevel = Math.min(9, Math.ceil(Number(cls.system?.levels ?? 0) / 2));
     if (level < 1 || level > maxLevel) {
-      throw new Error(`This Wizard can prepare spells only up to level ${maxLevel}; the selected scroll is level ${level}.`);
+      throw new Error(t("CB.RuntimeFeature.ThisWizardCanPrepareSpellsOnly", { maxLevel, level }));
     }
 
     const rulesCostGp = level * 50;
@@ -1577,25 +1583,25 @@ export class RuntimeFeatureService {
     const requireArcanaCheck = settings.requireArcanaCheckForSpellScrollScribing !== false;
     const chargeOnFailedCheck = settings.chargeScribingCostOnFailedCheck !== false;
     const costCp = effectiveCostGp * 100;
-    if (this.#currencyCp(actor) < costCp) throw new Error(`Not enough currency to pay ${effectiveCostGp} GP.`);
+    if (this.#currencyCp(actor) < costCp) throw new Error(t("CB.Common.NotEnoughCurrencyToPayGP", { effectiveCostGp }));
 
     const preferred = registry?.preferredOption?.("spell", candidate.identifier) ?? null;
     if (!preferred || preferred.uuid !== candidate.spellUuid) {
-      throw new Error("The preferred official spell source is no longer enabled.");
+      throw new Error(t("CB.RuntimeFeature.ThePreferredOfficialSpellSourceIs"));
     }
     const source = await registry.document(preferred.uuid);
-    if (!source || source.type !== "spell") throw new Error("The official spell document could not be loaded.");
+    if (!source || source.type !== "spell") throw new Error(t("CB.RuntimeFeature.TheOfficialSpellDocumentCouldNot"));
     if (String(source.system?.identifier ?? "") !== String(candidate.identifier ?? "")) {
-      throw new Error("The written spell no longer matches the selected official spell source.");
+      throw new Error(t("CB.RuntimeFeature.TheWrittenSpellNoLongerMatches"));
     }
     if (Number(source.system?.level ?? -1) !== level) {
-      throw new Error("The written spell level no longer matches the selected official spell source.");
+      throw new Error(t("CB.RuntimeFeature.TheWrittenSpellLevelNoLonger"));
     }
     if (!(await this.#spellOnClassList(candidate.identifier, "wizard", registry, actor))) {
-      throw new Error("The selected written spell is not on the Wizard spell list.");
+      throw new Error(t("CB.RuntimeFeature.TheSelectedWrittenSpellIsNot"));
     }
     if (this.#normalClassSpells(actor, "wizard").some(item => item.system?.identifier === source.system?.identifier)) {
-      throw new Error("That spell is already present in this Wizard's spellbook.");
+      throw new Error(t("CB.RuntimeFeature.ThatSpellIsAlreadyPresentIn"));
     }
 
     const arcanaDc = 10 + level;
@@ -1604,7 +1610,7 @@ export class RuntimeFeatureService {
     if (requireArcanaCheck) {
       const rolls = await actor.rollSkill({ skill: "arc", ability: "int" }, { configure: false });
       const roll = rolls?.[0] ?? null;
-      if (!roll) throw new Error("The Intelligence (Arcana) check was cancelled; no scribing attempt was applied.");
+      if (!roll) throw new Error(t("CB.RuntimeFeature.TheIntelligenceArcanaCheckWasCancelled"));
       arcanaTotal = Number(roll.total ?? 0);
       success = arcanaTotal >= arcanaDc;
     }
@@ -1660,16 +1666,16 @@ export class RuntimeFeatureService {
 
     const icon = this.#escapeHtml(this.#comprehendLanguagesIcon(registry));
     const spellName = this.#escapeHtml(source.name);
-    const resultLabel = success ? (requireArcanaCheck ? "Success" : "Automatic Success") : "Failure";
+    const resultLabel = success ? (requireArcanaCheck ? t("CB.Common.Success") : t("CB.Common.AutomaticSuccess")) : t("CB.Common.Failure");
     const checkMarkup = requireArcanaCheck
-      ? `<div class="cb-scribe-chat-check"><span>Intelligence (Arcana)</span><strong>${arcanaTotal} vs. DC ${arcanaDc} — ${resultLabel}</strong></div>`
-      : `<div class="cb-scribe-chat-check"><span>Resolution</span><strong>Automatic Success — Arcana check disabled by the GM</strong></div>`;
+      ? `<div class="cb-scribe-chat-check"><span>${t("CB.RuntimeFeature.IntelligenceArcana")}</span><strong>${t("CB.RuntimeFeature.VsDC", { arcanaTotal, arcanaDc, resultLabel })}</strong></div>`
+      : `<div class="cb-scribe-chat-check"><span>${t("CB.Common.Resolution")}</span><strong>${t("CB.RuntimeFeature.AutomaticSuccessArcanaCheckDisabledBy")}</strong></div>`;
     const currencyText = chargedGp
-      ? `${chargedGp} GP spent`
-      : (!chargeCosts ? "GP cost waived by the GM" : (!success ? "Currency preserved on failure" : "No GP spent"));
+      ? t("CB.RuntimeFeature.GPSpent", { chargedGp })
+      : (!chargeCosts ? t("CB.RuntimeFeature.GPCostWaivedByTheGM") : (!success ? t("CB.RuntimeFeature.CurrencyPreservedOnFailure") : t("CB.RuntimeFeature.NoGPSpent")));
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
-      content: `<article class="cb-scribe-chat-card"><header><img src="${icon}" alt=""><div><span>Scribe Spell to Spellbook</span><h3>${spellName}</h3><small>Level ${level} spell · ${level * 2} hours</small></div></header>${checkMarkup}<ul><li><i class="fa-solid fa-scroll"></i><span>Spell Scroll destroyed</span></li><li><i class="fa-solid fa-coins"></i><span>${this.#escapeHtml(currencyText)}</span></li><li><i class="fa-solid fa-book"></i><span>${success ? `${spellName} added to the spellbook` : `${spellName} was not copied`}</span></li></ul></article>`
+      content: `<article class="cb-scribe-chat-card"><header><img src="${icon}" alt=""><div><span>${t("CB.Common.ScribeSpellToSpellbook")}</span><h3>${spellName}</h3><small>${t("CB.RuntimeFeature.LevelSpellHours", { level, level2: level * 2 })}</small></div></header>${checkMarkup}<ul><li><i class="fa-solid fa-scroll"></i><span>${t("CB.RuntimeFeature.SpellScrollDestroyed")}</span></li><li><i class="fa-solid fa-coins"></i><span>${this.#escapeHtml(currencyText)}</span></li><li><i class="fa-solid fa-book"></i><span>${(success ? t("CB.RuntimeFeature.AddedToTheSpellbook", { spellName }) : t("CB.RuntimeFeature.WasNotCopied", { spellName }))}</span></li></ul></article>`
     });
 
     return {
@@ -1690,13 +1696,13 @@ export class RuntimeFeatureService {
   }
 
   static async #scribeEmptyMessage(actor, registry) {
-    if (this.#settings().allowSpellScrollScribing === false) return "Spell Scroll scribing is disabled by the GM.";
+    if (this.#settings().allowSpellScrollScribing === false) return t("CB.RuntimeFeature.SpellScrollScribingIsDisabledBy");
     const cls = this.#class(actor, "wizard");
-    if (!cls) return "Scribe Spell requires at least one Wizard class level.";
+    if (!cls) return t("CB.RuntimeFeature.ScribeSpellRequiresAtLeastOne");
     const scrolls = actor.items.filter(item => item.type === "consumable"
       && (String(item.system?.type?.value ?? "").toLowerCase() === "scroll"
         || /spell scroll|scroll of/i.test(item.name)));
-    if (!scrolls.length) return "No compatible Spell Scroll is currently present in this Wizard's inventory.";
+    if (!scrolls.length) return t("CB.RuntimeFeature.NoCompatibleSpellScrollIsCurrently");
 
     const maxLevel = Math.min(9, Math.ceil(Number(cls.system?.levels ?? 0) / 2));
     const known = new Set(this.#normalClassSpells(actor, "wizard").map(item => item.system?.identifier));
@@ -1716,11 +1722,11 @@ export class RuntimeFeatureService {
       }
     }
 
-    if (!resolvedCount) return "Spell Scrolls were found, but their written spells could not be matched unambiguously to an enabled official source.";
-    if (!wizardCount) return "Written spells were found, but none are on the Wizard spell list.";
-    if (knownCount === wizardCount) return "Every compatible written Wizard spell in the inventory is already present in this spellbook.";
-    if (aboveLevelCount) return `A written Wizard spell was found, but it is above the maximum spell level this Wizard can prepare (level ${maxLevel}).`;
-    return "No eligible written Wizard spell is currently available to scribe.";
+    if (!resolvedCount) return t("CB.RuntimeFeature.SpellScrollsWereFoundButTheir");
+    if (!wizardCount) return t("CB.RuntimeFeature.WrittenSpellsWereFoundButNone");
+    if (knownCount === wizardCount) return t("CB.RuntimeFeature.EveryCompatibleWrittenWizardSpellIn");
+    if (aboveLevelCount) return t("CB.RuntimeFeature.AWrittenWizardSpellWasFound", { maxLevel });
+    return t("CB.Common.NoEligibleWrittenWizardSpellIs");
   }
 
   static async #scribeSources(actor, registry) {
@@ -1761,7 +1767,7 @@ export class RuntimeFeatureService {
           spellImg: preferred.img,
           identifier,
           level,
-          levelLabel: `Level ${level}`,
+          levelLabel: t("CB.Common.Level", { level }),
           costGp: level * 50,
           timeHours: level * 2,
           arcanaDc: 10 + level,
@@ -1883,10 +1889,10 @@ export class RuntimeFeatureService {
 
   static #cantripDependencyReason(actor, spell) {
     const augments = spell?.getFlag?.(MODULE_ID, "eldritchInvocationAugments") ?? [];
-    if (augments.length) return `${spell.name} cannot be replaced while it is targeted by ${augments.map(row => row.name).filter(Boolean).join(", ") || "an Eldritch Invocation"}.`;
+    if (augments.length) return t("CB.RuntimeFeature.CannotBeReplacedWhileItIs", { spellName: spell.name, augments: augments.map(row => row.name).filter(Boolean).join(", ") || t("CB.RuntimeFeature.AnEldritchInvocation") });
     const dependent = actor.items.find(item => item.type === "feat"
       && item.getFlag(MODULE_ID, "invocationInstance")?.targetCantripItemId === spell?.id);
-    return dependent ? `${spell.name} cannot be replaced while it is targeted by ${dependent.name}.` : "";
+    return dependent ? t("CB.RuntimeFeature.CannotBeReplacedWhileItIsTargeted", { spellName: spell.name, dependentName: dependent.name }) : "";
   }
 
   static #spellMasterySpells(actor) {
@@ -1935,7 +1941,7 @@ export class RuntimeFeatureService {
 
   static #formatGpFromCp(cp) {
     const value = Number(cp ?? 0) / 100;
-    return Number.isInteger(value) ? `${value} GP` : `${value.toFixed(2).replace(/\.00$/, "")} GP equivalent`;
+    return Number.isInteger(value) ? `${value} GP` : t("CB.RuntimeFeature.GPEquivalent", { toFixed: value.toFixed(2).replace(/\.00$/, "") });
   }
 
   static #escapeHtml(value) {
@@ -2133,9 +2139,9 @@ export class RuntimeFeatureService {
 
   static #wildShapeLimits(actor, druidLevel) {
     const cls = this.#class(actor, "druid");
-    if (!cls) throw new Error("Wild Shape Known Forms requires a Druid class Item.");
+    if (!cls) throw new Error(t("CB.RuntimeFeature.WildShapeKnownFormsRequiresA"));
     const limits = WildShapeEligibilityService.resolve(actor, cls, druidLevel);
-    if (limits.maxCr === null) throw new Error("Wild Shape Known Forms cannot be offered: no applicable CR/profile is available from the acquired source features.");
+    if (limits.maxCr === null) throw new Error(t("CB.RuntimeFeature.WildShapeKnownFormsCannotBe"));
     return limits;
   }
 
@@ -2187,7 +2193,7 @@ export class RuntimeFeatureService {
         { exact: true, makeChange: true, priority: "low" }
       );
       if (Math.abs(Number(remainder ?? 0)) > 1e-8) {
-        throw new Error(`Not enough currency to pay ${amount} ${String(denomination).toUpperCase()}.`);
+        throw new Error(t("CB.RuntimeFeature.NotEnoughCurrencyToPay", { amount, denomination: String(denomination).toUpperCase() }));
       }
       return updates;
     }
@@ -2197,7 +2203,7 @@ export class RuntimeFeatureService {
     // change. The fallback is intentionally isolated and never used there.
     const multiplier = Number(CURRENCY_CP[denomination] ?? 0);
     const remainingTotal = this.#currencyCp(actor) - (Number(amount) * multiplier);
-    if (!multiplier || remainingTotal < 0) throw new Error(`Not enough currency to pay ${amount} ${String(denomination).toUpperCase()}.`);
+    if (!multiplier || remainingTotal < 0) throw new Error(t("CB.RuntimeFeature.NotEnoughCurrencyToPay", { amount, denomination: String(denomination).toUpperCase() }));
     let remaining = Math.trunc(remainingTotal);
     const currency = {};
     for (const key of ["pp", "gp", "ep", "sp", "cp"]) {

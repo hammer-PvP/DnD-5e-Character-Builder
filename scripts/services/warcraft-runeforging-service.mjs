@@ -1,5 +1,6 @@
 import { activeWarcraft, retireGrantTree, sourceOf } from "./warcraft-progression-service.mjs";
 import { WarBondManagementService } from "./war-bond-management-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const CLASS_PACK = "Compendium.dnd-world-warcraft.classes.Item.";
 
@@ -48,7 +49,7 @@ export async function bloodRuneRest(actor, context = runeContext(actor)) {
 export function validateRuneWeapon(actor, payload) {
   const context = runeContext(actor);
   const weapon = context?.weapons.find(item => item.id === payload?.weaponId);
-  if (!weapon || context.rune.id !== payload.runeId) throw new Error("Choose an eligible weapon for your current rune.");
+  if (!weapon || context.rune.id !== payload.runeId) throw new Error(t("CB.WarcraftRuneforging.ChooseAnEligibleWeaponForYour"));
   return { context, weapon };
 }
 
@@ -59,7 +60,7 @@ export async function inscribeWeapon(actor, payload) {
   if (!kept) {
     const profile = activity.availableEnchantments?.[0];
     if (!profile || !await activity.applyEnchantment(profile._id ?? profile.id, weapon, { strict: true })) {
-      throw new Error("The rune enchantment could not be applied.");
+      throw new Error(t("CB.WarcraftRuneforging.TheRuneEnchantmentCouldNotBe"));
     }
   }
   for (const row of bonds) if (row !== kept) await row.effect.delete();
@@ -71,20 +72,20 @@ export async function chooseRuneWeapon(actor, staged) {
   const context = runeContext(actor);
   if (!context) return null;
   const { bonds, rune, weapons } = context;
-  if (!weapons.length) { ui.notifications.info("No eligible weapons in this inventory."); return null; }
+  if (!weapons.length) { ui.notifications.info(t("CB.WarcraftRuneforging.NoEligibleWeaponsInThisInventory")); return null; }
   const selected = staged?.weaponId ?? bonds[0]?.weapon.id;
   const label = document.createElement("label");
   const select = document.createElement("select");
-  label.textContent = rune.name + " · Current weapon: " + (bonds[0]?.weapon.name ?? "None");
+  label.textContent = t("CB.WarcraftRuneforging.CurrentWeapon", { runeName: rune.name, weaponName: bonds[0]?.weapon.name ?? t("CB.Common.None") });
   for (const weapon of weapons) {
     const option = new Option(weapon.name, weapon.id, weapon.id === selected, weapon.id === selected);
     select.append(option);
   }
   label.append(select);
   const id = await foundry.applications.api.DialogV2.wait({
-    window: { title: "Inscribe Weapon" }, content: label.outerHTML,
-    buttons: [{ action: "save", label: "Use at Long Rest", callback: (_event, _button, dialog) => dialog.element.querySelector("select").value },
-      { action: "cancel", label: "Cancel", callback: () => null }],
+    window: { title: t("CB.WarcraftRuneforging.InscribeWeapon") }, content: label.outerHTML,
+    buttons: [{ action: "save", label: t("CB.WarcraftRuneforging.UseAtLongRest"), callback: (_event, _button, dialog) => dialog.element.querySelector("select").value },
+      { action: "cancel", label: t("CB.Common.Cancel"), callback: () => null }],
     render: (_event, dialog) => {
       const root = dialog.element;
       root.addEventListener("dragover", event => event.preventDefault());

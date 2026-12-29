@@ -6,6 +6,7 @@ import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { ModalStackService } from "./modal-stack-service.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * GM-granted Epic Boon rewards. A grant only creates a pending permission.
@@ -35,28 +36,28 @@ export class EpicBoonService {
 
   static grantEligibility(actor) {
     const settings = this.settings();
-    if (!settings.enableEpicBoons) return { eligible: false, reason: "Epic Boons are disabled in Character Builder settings." };
-    if (!settings.enableGrantEpicBoons) return { eligible: false, reason: "Grant Epic Boons is disabled in Character Builder settings." };
-    if (!actor || actor.type !== "character") return { eligible: false, reason: "Player Character Actors only." };
+    if (!settings.enableEpicBoons) return { eligible: false, reason: t("CB.EpicBoon.EpicBoonsAreDisabledInCharacter") };
+    if (!settings.enableGrantEpicBoons) return { eligible: false, reason: t("CB.EpicBoon.GrantEpicBoonsIsDisabledIn") };
+    if (!actor || actor.type !== "character") return { eligible: false, reason: t("CB.EpicBoon.PlayerCharacterActorsOnly") };
     if (actor.getFlag(MODULE_ID, "isDraft") || actor.getFlag(MODULE_ID, "isLevelUpDraft")) {
-      return { eligible: false, reason: "Draft Actors are not eligible." };
+      return { eligible: false, reason: t("CB.EpicBoon.DraftActorsAreNotEligible") };
     }
     if (!actor.items.some(item => item.type === "class")) {
-      return { eligible: false, reason: "Complete Character Creation first." };
+      return { eligible: false, reason: t("CB.Common.CompleteCharacterCreationFirst") };
     }
     const level = LevelUpService.actorLevel(actor);
     if (level < 20 && this.onlyForEligible(settings)) {
-      return { eligible: false, reason: "Available only for level 20 characters." };
+      return { eligible: false, reason: t("CB.EpicBoon.AvailableOnlyForLevel20Characters") };
     }
-    if (this.pending(actor)?.available) return { eligible: false, reason: "Epic Boon already pending." };
-    return { eligible: true, reason: "Ready for an Epic Boon grant." };
+    if (this.pending(actor)?.available) return { eligible: false, reason: t("CB.Common.EpicBoonAlreadyPending") };
+    return { eligible: true, reason: t("CB.EpicBoon.ReadyForAnEpicBoonGrant") };
   }
 
   static async grant(actor, metadata = {}) {
-    if (!game.user.isGM) throw new Error("Only a GM can grant an Epic Boon.");
+    if (!game.user.isGM) throw new Error(t("CB.EpicBoon.OnlyAGMCanGrantAn"));
     const settings = this.settings();
     if (!settings.enableEpicBoons || !settings.enableGrantEpicBoons) {
-      throw new Error("Grant Epic Boons requires both Enable Epic Boons and Enable Grant Epic Boons in Character Builder settings.");
+      throw new Error(t("CB.Common.GrantEpicBoonsRequiresBothEnable"));
     }
     const eligibility = this.grantEligibility(actor);
     if (!eligibility.eligible) throw new Error(eligibility.reason);
@@ -78,26 +79,26 @@ export class EpicBoonService {
   }
 
   static async revoke(actor) {
-    if (!game.user.isGM) throw new Error("Only a GM can revoke a pending Epic Boon.");
-    if (!this.pending(actor)?.available) throw new Error("This Actor has no pending Epic Boon.");
+    if (!game.user.isGM) throw new Error(t("CB.EpicBoon.OnlyAGMCanRevokeA"));
+    if (!this.pending(actor)?.available) throw new Error(t("CB.Common.ThisActorHasNoPendingEpic"));
     await actor.unsetFlag(MODULE_ID, this.PENDING_FLAG);
     actor.sheet?.render?.(false);
   }
 
   static async claim(actor) {
-    if (!this.settings().enableEpicBoons) throw new Error("Epic Boons are disabled by the Game Master.");
-    if (!actor || actor.type !== "character") throw new Error("Epic Boons can be claimed only by Player Character Actors.");
-    if (!actor.isOwner) throw new Error("You do not own this Actor.");
+    if (!this.settings().enableEpicBoons) throw new Error(t("CB.Common.EpicBoonsAreDisabledByThe"));
+    if (!actor || actor.type !== "character") throw new Error(t("CB.EpicBoon.EpicBoonsCanBeClaimedOnly"));
+    if (!actor.isOwner) throw new Error(t("CB.Common.YouDoNotOwnThisActor"));
     const pending = this.pending(actor);
-    if (!pending?.available) throw new Error("This Actor has no pending Epic Boon.");
+    if (!pending?.available) throw new Error(t("CB.Common.ThisActorHasNoPendingEpic"));
     if (LevelUpService.actorLevel(actor) < 20 && !pending.levelWaived) {
-      throw new Error("Epic Boon gifts can be claimed only at character level 20.");
+      throw new Error(t("CB.EpicBoon.EpicBoonGiftsCanBeClaimed"));
     }
     // The open Level Up works on a copy of these Items. A Boon added now would make its commit fail.
     if (LevelUpService.eligibility(actor).hasDraft) {
-      throw new Error("Finish or reset the pending Level Up before you claim the Epic Boon.");
+      throw new Error(t("CB.EpicBoon.FinishOrResetThePendingLevel"));
     }
-    if (this.#activeClaims.has(actor.id)) throw new Error("An Epic Boon choice is already open for this Actor.");
+    if (this.#activeClaims.has(actor.id)) throw new Error(t("CB.EpicBoon.AnEpicBoonChoiceIsAlready"));
 
     this.#activeClaims.add(actor.id);
     let snapshot = null;
@@ -133,13 +134,13 @@ export class EpicBoonService {
       };
 
       const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-      if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+      if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
       const manager = Manager.forNewItem(actor, itemData, {
-        window: { title: "Claim Epic Boon" },
+        window: { title: t("CB.Common.ClaimEpicBoon") },
         characterBuilderEpicBoonGift: true
       });
       if (!manager.steps.length) {
-        throw advancementError("The selected Epic Boon has no native Advancement steps. The gift was not consumed.");
+        throw advancementError(t("CB.EpicBoon.TheSelectedEpicBoonHasNo"));
       }
 
       return await NativeAdvancementModalGuard.run(manager, {
@@ -152,14 +153,14 @@ export class EpicBoonService {
       if (snapshot && transactionId && this.#claimChanged(actor, snapshot, transactionId)) {
         try {
           await this.#rollbackClaim(actor, snapshot, transactionId);
-          const restored = new Error(`${error.message} The Epic Boon changes were rolled back and the gift remains pending.`);
+          const restored = new Error(t("CB.EpicBoon.TheEpicBoonChangesWereRolled", { message: error.message }));
           restored.cause = error;
           restored.epicBoonRolledBack = true;
           throw restored;
         } catch (rollbackError) {
           if (rollbackError?.epicBoonRolledBack) throw rollbackError;
           console.error(`${MODULE_ID} | Epic Boon rollback failed.`, rollbackError);
-          const critical = new Error("Critical Epic Boon rollback failure. The GM must inspect this Actor before another Epic Boon is claimed.");
+          const critical = new Error(t("CB.EpicBoon.CriticalEpicBoonRollbackFailureThe"));
           critical.cause = error;
           critical.rollbackCause = rollbackError;
           throw critical;
@@ -173,12 +174,12 @@ export class EpicBoonService {
 
   static async #selectEpicBoon(actor) {
     const Browser = globalThis.dnd5e?.applications?.CompendiumBrowser;
-    if (!Browser?.selectOne) throw new Error("D&D5e Compendium Browser is unavailable.");
+    if (!Browser?.selectOne) throw new Error(t("CB.EpicBoon.DD5eCompendiumBrowserIsUnavailable"));
 
     while (true) {
       const result = await ModalStackService.runDetachedSelection(() => Browser.selectOne({
         tab: "feats",
-        hint: "Choose one Epic Boon.",
+        hint: t("CB.EpicBoon.ChooseOneEpicBoon"),
         filters: {
           locked: {
             types: new Set(["feat"]),
@@ -190,8 +191,8 @@ export class EpicBoonService {
         }
       }), {
         ownerElement: ModalStackService.findForegroundOwnerElement(),
-        label: "Epic Boon Selection",
-        message: "Choose or cancel the Epic Boon before returning to the previous window."
+        label: t("CB.EpicBoon.EpicBoonSelection"),
+        message: t("CB.EpicBoon.ChooseOrCancelTheEpicBoon")
       });
       if (!result) return null;
 
@@ -203,20 +204,20 @@ export class EpicBoonService {
   }
 
   static async #invalidSelectionReason(candidate, actor, sourceUuid) {
-    if (!this.settings().enableEpicBoons) return "Epic Boons are disabled by the Game Master.";
+    if (!this.settings().enableEpicBoons) return t("CB.Common.EpicBoonsAreDisabledByThe");
     if (!NativeFeatChoiceGuard.isEpicBoon(candidate)) {
-      return "The selected document is not an Epic Boon.";
+      return t("CB.EpicBoon.TheSelectedDocumentIsNotAn");
     }
 
     const registry = new SourceRegistry();
     await registry.load();
     if (!String(sourceUuid ?? "").startsWith("Compendium.") || !registry.isUuidAllowed(sourceUuid)) {
-      return "The selected Epic Boon is not from a content source enabled in Character Builder settings.";
+      return t("CB.EpicBoon.TheSelectedEpicBoonIsNot");
     }
 
     if (!NativeFeatChoiceGuard.isRepeatable(candidate)
       && NativeFeatChoiceGuard.findOwnedEquivalent(candidate, actor)) {
-      return `${candidate.name} is already owned and cannot be selected more than once.`;
+      return t("CB.EpicBoon.IsAlreadyOwnedAndCannotBe", { candidateName: candidate.name });
     }
     const prerequisites = await candidate.system?.assertPrerequisites?.(actor, {
       level: this.pending(actor)?.levelWaived
@@ -231,7 +232,7 @@ export class EpicBoonService {
     const item = actor.items.find(candidate =>
       candidate.getFlag(MODULE_ID, "epicBoonGift")?.transactionId === transactionId
     );
-    if (!item) throw advancementError("The Epic Boon Item was not found after native Advancement completion.");
+    if (!item) throw advancementError(t("CB.EpicBoon.TheEpicBoonItemWasNot"));
 
     const history = foundry.utils.deepClone(actor.getFlag(MODULE_ID, this.HISTORY_FLAG) ?? []);
     const claimedAt = Date.now();
@@ -259,7 +260,7 @@ export class EpicBoonService {
       [`flags.${MODULE_ID}.${this.HISTORY_FLAG}`]: [...history, entry].slice(-50),
       [`flags.${MODULE_ID}.${this.PENDING_FLAG}`]: new foundry.data.operators.ForcedDeletion()
     }, { characterBuilderEpicBoonGift: true });
-    ui.notifications.info(`${item.name} was added to ${actor.name}.`);
+    ui.notifications.info(t("CB.EpicBoon.WasAddedTo", { itemName: item.name, actorName: actor.name }));
     actor.sheet?.render?.(false);
   }
 
@@ -310,20 +311,20 @@ export class EpicBoonService {
   }
 
   static async #showInvalidChoice(candidate, reason) {
-    const name = foundry.utils.escapeHTML(candidate?.name ?? "The selected document");
+    const name = foundry.utils.escapeHTML(candidate?.name ?? t("CB.EpicBoon.TheSelectedDocument"));
     const content = `<div class="cb-structural-error">
-      <p><strong>${name} cannot be selected.</strong></p>
+      <p><strong>${t("CB.EpicBoon.CannotBeSelected", { name })}</strong></p>
       <p>${foundry.utils.escapeHTML(reason)}</p>
-      <p>The choice was not applied. Choose another Epic Boon or close the browser.</p>
+      <p>${t("CB.EpicBoon.TheChoiceWasNotAppliedChoose")}</p>
     </div>`;
     const DialogV2 = foundry.applications?.api?.DialogV2;
     if (DialogV2?.wait) {
       await DialogV2.wait({
-        window: { title: "Invalid Epic Boon Choice", modal: true },
+        window: { title: t("CB.EpicBoon.InvalidEpicBoonChoice"), modal: true },
         content,
-        buttons: [{ action: "choose", label: "Choose Another Epic Boon", icon: "fa-solid fa-rotate-left", default: true }],
+        buttons: [{ action: "choose", label: t("CB.EpicBoon.ChooseAnotherEpicBoon"), icon: "fa-solid fa-rotate-left", default: true }],
         close: () => "choose"
       });
-    } else ui.notifications.warn(`${candidate?.name ?? "Epic Boon"}: ${reason}`, { permanent: true });
+    } else ui.notifications.warn(`${candidate?.name ?? t("CB.Common.EpicBoon")}: ${reason}`, { permanent: true });
   }
 }

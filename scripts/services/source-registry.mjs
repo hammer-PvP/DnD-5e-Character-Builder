@@ -4,6 +4,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { ContentSourceService } from "./content-source-service.mjs";
 import { ContentIdentityService } from "./content-identity-service.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
 
@@ -208,7 +209,7 @@ export class SourceRegistry {
       const key = option.sourceId ?? this.byUuid.get(option.uuid)?.sourceId ?? option.packCollection ?? "world";
       const row = grouped.get(key) ?? {
         id: key,
-        label: option.sourceLabel ?? this.byUuid.get(option.uuid)?.sourceLabel ?? "World",
+        label: option.sourceLabel ?? this.byUuid.get(option.uuid)?.sourceLabel ?? t("CB.Common.World"),
         rank: option.sourceRank ?? this.sourceRankForUuid(option.uuid),
         items: []
       };

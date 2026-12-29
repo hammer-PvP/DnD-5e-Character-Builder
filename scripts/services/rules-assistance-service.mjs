@@ -18,6 +18,7 @@ import { WeaponMasteryAssistanceService } from "./weapon-mastery-assistance-serv
 import { ManagedSummonsService } from "./managed-summons-service.mjs";
 import { HealingPotionAssistanceService } from "./healing-potion-assistance-service.mjs";
 import { GlancingBlowsService } from "./glancing-blows-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 
 const RULES = Object.freeze({
@@ -218,7 +219,7 @@ export class RulesAssistanceService {
 
     if (context.thrownWeaponFighting && this.ruleEnabled(RULES.THROWN_WEAPON_FIGHTING)) {
       this.#applyFlatDamageBonus(rollConfig, 2, RULES.THROWN_WEAPON_FIGHTING, {
-        label: "Thrown Weapon Fighting"
+        label: t("CB.Common.ThrownWeaponFighting")
       });
     }
     if (context.potentSpellcasting && this.ruleEnabled(context.potentSpellcasting.ruleId)) {
@@ -231,7 +232,7 @@ export class RulesAssistanceService {
     }
     if (context.empoweredEvocation?.castId && this.ruleEnabled(RULES.EMPOWERED_EVOCATION)) {
       this.#applyAbilityModifier(rollConfig, "int", RULES.EMPOWERED_EVOCATION, {
-        label: "Empowered Evocation",
+        label: t("CB.RulesAssistance.EmpoweredEvocation"),
         castId: context.empoweredEvocation.castId
       });
     }
@@ -251,7 +252,7 @@ export class RulesAssistanceService {
 
     if (changed) {
       RulesAssistanceFormulaService.mark(rollConfig, RULES.GREAT_WEAPON_FIGHTING, {
-        label: "Great Weapon Fighting",
+        label: t("CB.Common.GreatWeaponFighting"),
         minimum: 3,
         rollIndex: index
       });
@@ -348,7 +349,7 @@ export class RulesAssistanceService {
       && this.#spellCountsAsClassSpell(spell, "cleric")) {
       return {
         ruleId: RULES.CLERIC_POTENT_SPELLCASTING,
-        label: "Blessed Strikes: Potent Spellcasting",
+        label: t("CB.RulesAssistance.BlessedStrikesPotentSpellcasting"),
         ability: "wis"
       };
     }
@@ -356,7 +357,7 @@ export class RulesAssistanceService {
       && this.#spellCountsAsClassSpell(spell, "druid")) {
       return {
         ruleId: RULES.DRUID_POTENT_SPELLCASTING,
-        label: "Elemental Fury: Potent Spellcasting",
+        label: t("CB.RulesAssistance.ElementalFuryPotentSpellcasting"),
         ability: "wis"
       };
     }

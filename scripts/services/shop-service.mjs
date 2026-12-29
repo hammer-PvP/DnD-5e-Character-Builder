@@ -1,56 +1,57 @@
 import { CURRENCY_CP, MODULE_ID } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { startingShopOffer, startingShopOptions } from "./starting-shop-catalog.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const CATEGORY_DEFINITIONS = [
   {
-    id: "weapons", label: "Weapons", children: [
+    id: "weapons", get label() { return t("CB.Shop.Weapons"); }, children: [
       {
-        id: "weapons-simple", label: "Simple Weapons", children: [
-          { id: "weapons-simple-melee", label: "Melee Weapons" },
-          { id: "weapons-simple-ranged", label: "Ranged Weapons" }
+        id: "weapons-simple", get label() { return t("CB.Common.SimpleWeapons"); }, children: [
+          { id: "weapons-simple-melee", get label() { return t("CB.Shop.MeleeWeapons"); } },
+          { id: "weapons-simple-ranged", get label() { return t("CB.Shop.RangedWeapons"); } }
         ]
       },
       {
-        id: "weapons-martial", label: "Martial Weapons", children: [
-          { id: "weapons-martial-melee", label: "Melee Weapons" },
-          { id: "weapons-martial-ranged", label: "Ranged Weapons" }
+        id: "weapons-martial", get label() { return t("CB.Common.MartialWeapons"); }, children: [
+          { id: "weapons-martial-melee", get label() { return t("CB.Shop.MeleeWeapons"); } },
+          { id: "weapons-martial-ranged", get label() { return t("CB.Shop.RangedWeapons"); } }
         ]
       }
     ]
   },
   {
-    id: "armor", label: "Armor", children: [
-      { id: "armor-light", label: "Light Armor" },
-      { id: "armor-medium", label: "Medium Armor" },
-      { id: "armor-heavy", label: "Heavy Armor" },
-      { id: "armor-shields", label: "Shields" }
+    id: "armor", get label() { return t("CB.Shop.Armor"); }, children: [
+      { id: "armor-light", get label() { return t("CB.Common.LightArmor"); } },
+      { id: "armor-medium", get label() { return t("CB.Common.MediumArmor"); } },
+      { id: "armor-heavy", get label() { return t("CB.Common.HeavyArmor"); } },
+      { id: "armor-shields", get label() { return t("CB.Common.Shields"); } }
     ]
   },
   {
-    id: "adventuring-gear", label: "Adventuring Gear", children: [
-      { id: "adventuring-general", label: "General Equipment" },
-      { id: "adventuring-consumable", label: "Consumable Gear" },
+    id: "adventuring-gear", get label() { return t("CB.Shop.AdventuringGear"); }, children: [
+      { id: "adventuring-general", get label() { return t("CB.Shop.GeneralEquipment"); } },
+      { id: "adventuring-consumable", get label() { return t("CB.Shop.ConsumableGear"); } },
       {
-        id: "spellcasting-foci", label: "Spellcasting Foci", children: [
-          { id: "spellcasting-foci-arcane", label: "Arcane Foci" },
-          { id: "spellcasting-foci-druidic", label: "Druidic Foci" },
-          { id: "spellcasting-foci-holy", label: "Holy Symbols" }
+        id: "spellcasting-foci", get label() { return t("CB.Shop.SpellcastingFoci"); }, children: [
+          { id: "spellcasting-foci-arcane", get label() { return t("CB.Shop.ArcaneFoci"); } },
+          { id: "spellcasting-foci-druidic", get label() { return t("CB.Shop.DruidicFoci"); } },
+          { id: "spellcasting-foci-holy", get label() { return t("CB.Shop.HolySymbols"); } }
         ]
       }
     ]
   },
   {
-    id: "tools", label: "Tools", children: [
-      { id: "tools-artisan", label: "Artisan's Tools" },
-      { id: "tools-gaming", label: "Gaming Sets" },
-      { id: "tools-instrument", label: "Musical Instruments" },
-      { id: "tools-other", label: "Other Tools" }
+    id: "tools", get label() { return t("CB.Shop.Tools"); }, children: [
+      { id: "tools-artisan", get label() { return t("CB.Shop.ArtisansTools"); } },
+      { id: "tools-gaming", get label() { return t("CB.Shop.GamingSets"); } },
+      { id: "tools-instrument", get label() { return t("CB.Shop.MusicalInstruments"); } },
+      { id: "tools-other", get label() { return t("CB.Shop.OtherTools"); } }
     ]
   },
-  { id: "ammunition", label: "Ammunition" },
-  { id: "containers", label: "Containers" },
-  { id: "packs", label: "Packs" }
+  { id: "ammunition", get label() { return t("CB.Shop.Ammunition"); } },
+  { id: "containers", get label() { return t("CB.Shop.Containers"); } },
+  { id: "packs", get label() { return t("CB.Shop.Packs"); } }
 ];
 
 /**
@@ -228,8 +229,8 @@ export class ShopService {
         priceLabel: this.formatCp(row.priceCp),
         lineTotalCp: row.priceCp * row.quantity,
         lineTotalLabel: this.formatCp(row.priceCp * row.quantity),
-        reviewReason: !item ? "Unavailable in the current shop" :
-          !this.#sameOffer(row, item) ? "Price or bundle has changed" : null
+        reviewReason: !item ? t("CB.Shop.UnavailableInTheCurrentShop") :
+          !this.#sameOffer(row, item) ? t("CB.Shop.PriceOrBundleHasChanged") : null
       };
     });
     const needsReview = cartItems.some(row => row.reviewReason);
@@ -270,13 +271,13 @@ export class ShopService {
       checkoutTransactionId: checkout?.transactionId ?? null,
       checkoutMessage: needsReview
         ? checkoutRequired
-          ? "Remove flagged items before checkout. Add them again from the catalog if available."
-          : "Previous purchases are safe. To check out a new cart, remove the flagged items first."
+          ? t("CB.Shop.RemoveFlaggedItemsBeforeCheckoutAdd")
+          : t("CB.Shop.PreviousPurchasesAreSafeToCheck")
         : checkoutRequired
-          ? "Complete checkout to apply your changes."
+          ? t("CB.Shop.CompleteCheckoutToApplyYourChanges")
           : checkoutBudgetCurrent
-            ? "Your purchases are saved."
-            : "Choose items or return to equipment to keep your gold."
+            ? t("CB.Shop.YourPurchasesAreSaved")
+            : t("CB.Shop.ChooseItemsOrReturnToEquipment")
     };
   }
 
@@ -290,9 +291,9 @@ export class ShopService {
     const current = currentCart.find(row => row.uuid === uuid);
     const currentQuantity = current?.quantity ?? 0;
     const nextQuantity = Math.max(0, currentQuantity + Number(delta));
-    if (!Number.isSafeInteger(nextQuantity)) throw new Error("Invalid purchase quantity.");
+    if (!Number.isSafeInteger(nextQuantity)) throw new Error(t("CB.Shop.InvalidPurchaseQuantity"));
     if (nextQuantity > currentQuantity && (!item || (current && !this.#sameOffer(current, item)))) {
-      throw new Error("That offer has changed. Remove the previous entry before adding it again.");
+      throw new Error(t("CB.Shop.ThatOfferHasChangedRemoveThe"));
     }
     const nextCart = currentCart.filter(row => row.uuid !== uuid);
     if (nextQuantity > 0) {
@@ -300,7 +301,7 @@ export class ShopService {
       nextCart.push({ uuid, name: offer.name, quantity: nextQuantity, priceCp: offer.priceCp, unitsPerPurchase: offer.unitsPerPurchase });
     }
     if (nextQuantity > currentQuantity && this.#cartSpent(nextCart) > Number(shop.totalBudgetCp ?? 0)) {
-      throw new Error("There is not enough remaining starting gold for that purchase.");
+      throw new Error(t("CB.Shop.ThereIsNotEnoughRemainingStarting"));
     }
     nextCart.sort((a, b) => (a.name ?? a.uuid).localeCompare(b.name ?? b.uuid, game.i18n.lang));
     await this.savePendingCart(draft, registry, nextCart);
@@ -319,7 +320,7 @@ export class ShopService {
     const pendingCart = this.#sanitizeCart(cart ?? [], await this.buildCatalog(registry));
     const spentCp = this.#cartSpent(pendingCart);
     const totalBudgetCp = Number(shop.totalBudgetCp ?? 0);
-    if (spentCp > totalBudgetCp) throw new Error("The Shopping Cart exceeds the available starting gold.");
+    if (spentCp > totalBudgetCp) throw new Error(t("CB.Shop.TheShoppingCartExceedsTheAvailable"));
     shop.pendingCart = pendingCart;
     shop.cart = pendingCart;
     shop.spentCp = spentCp;
@@ -336,7 +337,7 @@ export class ShopService {
     const cart = this.#sanitizeCart(requestedCart ?? previousShop.pendingCart ?? previousShop.cart ?? [], catalog);
     const spentCp = this.#cartSpent(cart);
     const totalBudgetCp = Number(previousShop.totalBudgetCp ?? 0);
-    if (spentCp > totalBudgetCp) throw new Error("The Shopping Cart exceeds the available starting gold.");
+    if (spentCp > totalBudgetCp) throw new Error(t("CB.Shop.TheShoppingCartExceedsTheAvailable"));
 
     const transactionId = foundry.utils.randomID?.(16) ?? crypto.randomUUID();
     const purchase = await this.purchaseDocuments(draft, registry, { cart, transactionId });
@@ -414,15 +415,15 @@ export class ShopService {
     const checkoutCurrent = Boolean(checkout?.transactionId && checkout.budgetFingerprint === shop.budgetFingerprint);
 
     if (!this.#cartEquals(pendingCart, committedCart) || (committedCart.length && !checkoutCurrent)) {
-      throw new Error("Return to the Shop and complete Checkout before confirming Starting Equipment.");
+      throw new Error(t("CB.Shop.ReturnToTheShopAndComplete"));
     }
     if (!committedCart.length) {
-      if (!allowNoPurchase && !checkoutCurrent) throw new Error("Complete Shop Checkout before confirming Starting Equipment.");
+      if (!allowNoPurchase && !checkoutCurrent) throw new Error(t("CB.Shop.CompleteShopCheckoutBeforeConfirmingStarting"));
       return { cart: [], spentCp: 0, remainingCp: Number(shop.totalBudgetCp ?? 0) };
     }
 
     if (checkout.spentCp != null && Number(checkout.spentCp) !== this.#cartSpent(committedCart)) {
-      throw new Error("The Shop receipt does not match the committed cart. Review the cart before continuing.");
+      throw new Error(t("CB.Shop.TheShopReceiptDoesNotMatch"));
     }
     const transactionId = checkout.transactionId;
     const manifest = checkout.manifest;
@@ -432,7 +433,7 @@ export class ShopService {
       for (const line of manifest.lines) {
         const expected = committed.get(line.uuid);
         if (!expected || expected.quantity !== line.quantity || expected.unitsPerPurchase !== (line.unitsPerPurchase ?? 1)) {
-          throw new Error("The Shop receipt has changed. Review the cart and check out again.");
+          throw new Error(t("CB.Shop.TheShopReceiptHasChangedReview"));
         }
         committed.delete(line.uuid);
         const roots = Array.from(line.rootItemIds ?? []).map(id => draft.items.get(id)).filter(Boolean);
@@ -456,7 +457,7 @@ export class ShopService {
       }
       for (const row of committed.values()) missing.push(row.name ?? row.uuid);
       if (missing.length) {
-        throw new Error(`Checked-out Shop purchase is incomplete: ${missing.join(", ")}. Reopen the Shop and complete Checkout again.`);
+        throw new Error(t("CB.Shop.CheckedOutShopPurchaseIsIncomplete", { missing: missing.join(", ") }));
       }
     } else {
       // Compatibility fallback for Drafts checked out with the first 0.0.6 hotfix.
@@ -476,7 +477,7 @@ export class ShopService {
       const expected = new Map(committedCart.map(row => [row.uuid, row.quantity]));
       const matches = expected.size === actual.size && [...expected.entries()].every(([uuid, quantity]) => actual.get(uuid) === quantity);
       if (!matches) {
-        throw new Error("Checked-out Shop items no longer match the character. Reopen the Shop and Checkout again to restore them.");
+        throw new Error(t("CB.Shop.CheckedOutShopItemsNoLonger"));
       }
     }
 
@@ -521,13 +522,13 @@ export class ShopService {
     for (const row of sanitizedCart) {
       const item = catalog.byUuid.get(row.uuid);
       if (!item || !registry.isUuidAllowed(item.uuid)) {
-        throw new Error("The Shopping Cart contains an item from a disabled or unavailable source.");
+        throw new Error(t("CB.Shop.TheShoppingCartContainsAnItem"));
       }
       const document = await fromUuid(item.uuid);
       const offer = startingShopOffer(document);
       if (!offer || offer.type !== item.type || offer.identifier !== item.identifier ||
           !this.#sameOffer(row, item) || !this.#sameOffer(row, offer)) {
-        throw new Error(`The offer for ${item.name} has changed. Reopen the Shop and review the cart.`);
+        throw new Error(t("CB.Shop.TheOfferForHasChangedReopen", { itemName: item.name }));
       }
       const lineId = foundry.utils.randomID?.(16) ?? crypto.randomUUID();
       for (const deliveredQuantity of inventoryCopies(document, row.quantity * row.unitsPerPurchase)) {
@@ -545,7 +546,7 @@ export class ShopService {
               shopRoot: depth === 0,
               shopSourceUuid: item.uuid,
               shopPurchasedQuantity: depth === 0 ? deliveredQuantity : 0,
-              sourceItemName: "Shopping Cart",
+              sourceItemName: t("CB.Common.ShoppingCart"),
               shopPriceCp: item.priceCp
             }, { inplace: false, overwrite: true });
             if (depth === 0) {
@@ -644,7 +645,7 @@ export class ShopService {
       const representedQuantity = roots.reduce((sum, item) =>
         sum + (item.type === "container" ? 1 : Math.max(1, Number(item.system.quantity ?? 1))), 0);
       if (!roots.length || lineIds.size !== 1 || representedQuantity !== row.quantity * row.unitsPerPurchase) {
-        throw new Error(`Unable to verify the checked-out Shop item: ${catalogItem?.name ?? row.uuid}.`);
+        throw new Error(t("CB.Shop.UnableToVerifyTheCheckedOut", { catalogItemName: catalogItem?.name ?? row.uuid }));
       }
       lines.push({
         lineId: [...lineIds][0],
@@ -697,7 +698,7 @@ export class ShopService {
       if (!row.uuid || ![quantity, priceCp, unitsPerPurchase].every(n => Number.isSafeInteger(n) && n > 0) ||
           !Number.isSafeInteger(count * priceCp) || !Number.isSafeInteger(count * unitsPerPurchase) ||
           (previous && !this.#sameOffer(previous, { priceCp, unitsPerPurchase }))) {
-        throw new Error("Invalid Shopping Cart entry. Review the saved purchase before continuing.");
+        throw new Error(t("CB.Shop.InvalidShoppingCartEntryReviewThe"));
       }
       consolidated.set(row.uuid, { uuid: row.uuid, name: row.name ?? item?.name, quantity: count, priceCp, unitsPerPurchase });
     }

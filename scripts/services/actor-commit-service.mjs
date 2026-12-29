@@ -10,6 +10,7 @@ import { TemporaryActorService } from "./temporary-actor-service.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 import { InternalActorReferenceRebindingService } from "./internal-actor-reference-rebinding-service.mjs";
 import { GhostToolReconciliationService } from "./ghost-tool-reconciliation-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Applies a completed Character Creation Draft as one recoverable protected
@@ -18,15 +19,15 @@ import { GhostToolReconciliationService } from "./ghost-tool-reconciliation-serv
  */
 export class ActorCommitService {
   static async commit(actor, draft, { transactionToken, onProgress, registry = null } = {}) {
-    if (!actor || !draft) throw new Error("The Actor or Character Creation Draft is missing.");
-    if (!transactionToken) throw new Error("The Character Creation transaction guard rejected a missing token.");
+    if (!actor || !draft) throw new Error(t("CB.ActorCommit.TheActorOrCharacterCreationDraft"));
+    if (!transactionToken) throw new Error(t("CB.ActorCommit.TheCharacterCreationTransactionGuardRejected"));
     if (actor.getFlag(MODULE_ID, "commitSafetyLock")) {
-      throw new Error("Character Builder changes are locked for this Actor because a previous rollback could not be verified. A GM must restore or inspect the Actor before continuing.");
+      throw new Error(t("CB.ActorCommit.CharacterBuilderChangesAreLockedFor"));
     }
 
     const existingTransaction = actor.getFlag(MODULE_ID, "creationTransaction");
     if (existingTransaction?.status === "applying") {
-      throw new Error("A protected Character Creation commit is already recorded for this Actor. Reconnect or ask the GM to recover it before trying again.");
+      throw new Error(t("CB.ActorCommit.AProtectedCharacterCreationCommitIs"));
     }
     if (existingTransaction?.status === "complete") await this.#finishCompletedRecovery(actor, existingTransaction);
 
@@ -34,27 +35,27 @@ export class ActorCommitService {
       if (typeof onProgress === "function") await onProgress({ percent, stage, detail });
     };
 
-    let stage = "Validating Draft";
+    let stage = t("CB.Common.ValidatingDraft");
     let transactionStarted = false;
     const snapshot = this.#actorSnapshot(actor);
     const transactionId = foundry.utils.randomID?.(24) ?? crypto.randomUUID();
 
     try {
-      await progress(4, stage, "Checking the completed Character Creation Draft.");
+      await progress(4, stage, t("CB.ActorCommit.CheckingTheCompletedCharacterCreationDraft"));
       if (draft.getFlag(MODULE_ID, "sourceActorId") !== actor.id) {
-        throw new Error("This Character Creation Draft does not belong to the selected Actor.");
+        throw new Error(t("CB.ActorCommit.ThisCharacterCreationDraftDoesNot"));
       }
       if (!draft.items.some(item => item.type === "class")) {
-        throw new Error("The Character Creation Draft has no Class Item.");
+        throw new Error(t("CB.ActorCommit.TheCharacterCreationDraftHasNo"));
       }
       await repairAdvancementRecords(draft);
       await AdvancementCompletionGateService.assertComplete(draft, {
         registry,
-        context: "Character Creation"
+        context: t("CB.Common.CharacterCreation")
       });
 
-      stage = "Preparing Changes";
-      await progress(12, stage, "Creating the persistent safety snapshot and protected transaction record.");
+      stage = t("CB.Common.PreparingChanges");
+      await progress(12, stage, t("CB.ActorCommit.CreatingThePersistentSafetySnapshotAnd"));
       const transaction = {
         transactionId,
         idempotencyToken: transactionToken,
@@ -65,7 +66,7 @@ export class ActorCommitService {
         startedAt: Date.now(),
         lastProgressAt: Date.now(),
         startedBy: game.user.id,
-        completedStages: ["Validating Draft"],
+        completedStages: [t("CB.Common.ValidatingDraft")],
         snapshot
       };
       await actor.setFlag(MODULE_ID, "creationTransaction", transaction);
@@ -106,10 +107,10 @@ export class ActorCommitService {
         img: draftData.img,
         name: characterName
       });
-      await this.#recordStage(actor, "Preparing Changes");
+      await this.#recordStage(actor, t("CB.Common.PreparingChanges"));
 
-      stage = "Applying Origins and Species";
-      await progress(24, stage, "Transferring the completed Actor source data.");
+      stage = t("CB.ActorCommit.ApplyingOriginsAndSpecies");
+      await progress(24, stage, t("CB.ActorCommit.TransferringTheCompletedActorSourceData"));
       await actor.update(baseUpdate, {
         characterBuilder: true,
         characterBuilderTransactionId: transactionId,
@@ -117,27 +118,27 @@ export class ActorCommitService {
       });
       await this.#recordStage(actor, stage);
 
-      stage = "Applying Background and Ability Scores";
-      await progress(36, stage, "Verifying Background, ability scores, and origin data on the live Actor.");
+      stage = t("CB.ActorCommit.ApplyingBackgroundAndAbilityScores");
+      await progress(36, stage, t("CB.ActorCommit.VerifyingBackgroundAbilityScoresAndOrigin"));
       for (const ability of ["str", "dex", "con", "int", "wis", "cha"]) {
         const expected = Number(draft.system?.abilities?.[ability]?.value);
         const actual = Number(actor.system?.abilities?.[ability]?.value);
         if (Number.isFinite(expected) && actual !== expected) {
-          throw new Error(`${ability.toUpperCase()} did not transfer correctly (${expected} expected, ${actual} found).`);
+          throw new Error(t("CB.ActorCommit.DidNotTransferCorrectlyExpectedFound", { ability: ability.toUpperCase(), expected, actual }));
         }
       }
       await this.#recordStage(actor, stage);
 
-      stage = "Applying Class and Features";
-      await progress(49, stage, "Removing the Actor's previous embedded Items before applying the completed build.");
+      stage = t("CB.ActorCommit.ApplyingClassAndFeatures");
+      await progress(49, stage, t("CB.ActorCommit.RemovingTheActorsPreviousEmbeddedItems"));
       await this.#deleteAllItemsSafely(actor, {
         characterBuilder: true,
         characterBuilderTransactionId: transactionId
       });
       await this.#recordStage(actor, stage);
 
-      stage = "Creating Spells and Equipment";
-      await progress(66, stage, "Creating features, feats, spells, equipment, and their exact ownership metadata.");
+      stage = t("CB.ActorCommit.CreatingSpellsAndEquipment");
+      await progress(66, stage, t("CB.ActorCommit.CreatingFeaturesFeatsSpellsEquipmentAnd"));
       if (itemData.length) {
         await actor.createEmbeddedDocuments("Item", itemData, {
           keepId: true,
@@ -153,11 +154,11 @@ export class ActorCommitService {
       await AgonizingBlastBindingService.reconcileActor(actor, { reason: "character-creation-commit" });
       InternalActorReferenceRebindingService.verify(actor, draft.id);
       const missing = itemData.filter(item => !actor.items.get(item._id));
-      if (missing.length) throw new Error(`${missing.length} embedded Item document(s) were not created on the final Actor.`);
+      if (missing.length) throw new Error(t("CB.ActorCommit.EmbeddedItemDocumentSWereNot", { missingCount: missing.length }));
       await this.#recordStage(actor, stage);
 
-      stage = "Updating Actor Data";
-      await progress(82, stage, "Synchronizing derived Hit Points and validating the completed Actor.");
+      stage = t("CB.Common.UpdatingActorData");
+      await progress(82, stage, t("CB.ActorCommit.SynchronizingDerivedHitPointsAndValidating"));
       const hp = actor.system.attributes?.hp;
       const derivedMaximum = Number(hp?.effectiveMax ?? hp?.max);
       // D&D5e fills spell slots only at a Long Rest. A new character starts with all of them.
@@ -166,11 +167,11 @@ export class ActorCommitService {
       if (Object.keys(ready).length) {
         await actor.update(ready, { characterBuilder: true, characterBuilderTransactionId: transactionId });
       }
-      if (!actor.items.some(item => item.type === "class")) throw new Error("The final Actor has no Class Item after creation.");
+      if (!actor.items.some(item => item.type === "class")) throw new Error(t("CB.ActorCommit.TheFinalActorHasNoClass"));
       await this.#recordStage(actor, stage);
 
-      stage = "Saving Character Creation History";
-      await progress(92, stage, "Marking Character Creation complete and sealing the transaction history.");
+      stage = t("CB.ActorCommit.SavingCharacterCreationHistory");
+      await progress(92, stage, t("CB.ActorCommit.MarkingCharacterCreationCompleteAndSealing"));
       await actor.update({
         [`flags.${MODULE_ID}.completed`]: {
           completedAt: Date.now(),
@@ -194,8 +195,8 @@ export class ActorCommitService {
       }, { characterBuilder: true, characterBuilderTransactionId: transactionId });
       await this.#recordStage(actor, stage);
 
-      stage = "Finalizing";
-      await progress(97, stage, "Clearing the temporary Draft and persistent safety record.");
+      stage = t("CB.Common.Finalizing");
+      await progress(97, stage, t("CB.ActorCommit.ClearingTheTemporaryDraftAndPersistent"));
       if (game.actors.get(draft.id)) {
         try {
           await TemporaryActorService.deleteCharacterDraft(draft, { sourceActorId: actor.id });
@@ -205,26 +206,26 @@ export class ActorCommitService {
       }
       await actor.unsetFlag(MODULE_ID, "draftActorId");
       await actor.unsetFlag(MODULE_ID, "creationTransaction");
-      await progress(100, "Complete", "The character was created successfully.");
+      await progress(100, t("CB.Common.Complete"), t("CB.ActorCommit.TheCharacterWasCreatedSuccessfully"));
       await DASKnownFormsSyncService.safelySync(actor);
       return { actor, transactionId };
     } catch (error) {
       console.error(`${MODULE_ID} | Character Creation commit failed during ${stage}.`, error);
       if (!transactionStarted) {
         if (error?.code === "DND5E_CHARACTER_BUILDER_ADVANCEMENT_INCOMPLETE") throw error;
-        const blocked = new Error(`Character Creation was blocked during ${stage}. The live Actor was not changed. Correct the Draft and try again.`);
+        const blocked = new Error(t("CB.ActorCommit.CharacterCreationWasBlockedDuringThe", { stage }));
         blocked.cause = error;
         throw blocked;
       }
 
       try {
-        await progress(96, "Restoring Actor", `The transaction failed during ${stage}. Restoring the original Actor.`);
+        await progress(96, t("CB.ActorCommit.RestoringActor"), t("CB.ActorCommit.TheTransactionFailedDuringRestoringThe", { stage }));
         await this.#restore(actor, snapshot);
         await this.#verifyRestore(actor, snapshot);
         await actor.unsetFlag(MODULE_ID, "creationTransaction");
         await actor.unsetFlag(MODULE_ID, "commitSafetyLock");
-        await progress(100, "Actor Restored", "The original Actor was restored and the Character Creation Draft was preserved.");
-        const restored = new Error(`Character Creation failed during ${stage}. The original Actor was restored successfully and the Draft was preserved.`);
+        await progress(100, t("CB.Common.ActorRestored"), t("CB.ActorCommit.TheOriginalActorWasRestoredAnd"));
+        const restored = new Error(t("CB.ActorCommit.CharacterCreationFailedDuringTheOriginal", { stage }));
         restored.cause = error;
         restored.actorRestored = true;
         throw restored;
@@ -243,7 +244,7 @@ export class ActorCommitService {
         } catch (lockError) {
           console.error(`${MODULE_ID} | Could not persist the Character Creation safety lock.`, lockError);
         }
-        const critical = new Error("Critical Character Creation rollback failure. Character Builder changes are locked for this Actor. A GM must restore the preserved safety backup before continuing.");
+        const critical = new Error(t("CB.ActorCommit.CriticalCharacterCreationRollbackFailureCharacter"));
         critical.cause = error;
         critical.rollbackCause = rollbackError;
         critical.criticalRollback = true;
@@ -259,7 +260,7 @@ export class ActorCommitService {
 
     if (transaction.status === "complete") {
       await this.#finishCompletedRecovery(actor, transaction);
-      if (notify) ui.notifications.info(`Finished cleaning the completed Character Creation transaction for ${actor.name}.`);
+      if (notify) ui.notifications.info(t("CB.ActorCommit.FinishedCleaningTheCompletedCharacterCreation", { actorName: actor.name }));
       return { recovered: true, completed: true };
     }
     if (transaction.status !== "applying") return { recovered: false, locked: transaction.status === "rollback-failed" };
@@ -269,14 +270,14 @@ export class ActorCommitService {
     if (!force && Number.isFinite(lastActivity) && age < staleAfterMs) {
       return { recovered: false, deferred: true, retryAfter: Math.max(1000, staleAfterMs - age + 500) };
     }
-    if (!transaction.snapshot) throw new Error(`The interrupted Character Creation transaction for ${actor.name} has no safety snapshot.`);
+    if (!transaction.snapshot) throw new Error(t("CB.ActorCommit.TheInterruptedCharacterCreationTransactionFor", { actorName: actor.name }));
 
     try {
       await this.#restore(actor, transaction.snapshot);
       await this.#verifyRestore(actor, transaction.snapshot);
       await actor.unsetFlag(MODULE_ID, "creationTransaction");
       await actor.unsetFlag(MODULE_ID, "commitSafetyLock");
-      if (notify) ui.notifications.warn(`Interrupted Character Creation for ${actor.name} was restored safely. The Draft was preserved.`, { permanent: true });
+      if (notify) ui.notifications.warn(t("CB.ActorCommit.InterruptedCharacterCreationForWasRestored", { actorName: actor.name }), { permanent: true });
       return { recovered: true, restored: true };
     } catch (error) {
       console.error(`${MODULE_ID} | Interrupted Character Creation recovery failed for ${actor.name}.`, error);
@@ -299,7 +300,7 @@ export class ActorCommitService {
         results.push(result);
         if (result?.deferred) this.#scheduleRecovery(actor.id, result.retryAfter);
       } catch (error) {
-        ui.notifications.error(`Character Creation recovery failed for ${actor.name}: ${error.message}`, { permanent: true });
+        ui.notifications.error(t("CB.ActorCommit.CharacterCreationRecoveryFailedFor", { actorName: actor.name, message: error.message }), { permanent: true });
       }
     }
     return results;
@@ -313,7 +314,7 @@ export class ActorCommitService {
         const result = await this.recoverInterrupted(actor);
         if (result?.deferred) this.#scheduleRecovery(actorId, result.retryAfter);
       } catch (error) {
-        ui.notifications.error(`Character Creation recovery failed for ${actor.name}: ${error.message}`, { permanent: true });
+        ui.notifications.error(t("CB.ActorCommit.CharacterCreationRecoveryFailedFor", { actorName: actor.name, message: error.message }), { permanent: true });
       }
     }, Math.max(1000, Number(delay) || 1000));
   }
@@ -431,14 +432,14 @@ export class ActorCommitService {
   }
 
   static async #verifyRestore(actor, snapshot) {
-    if (actor.name !== snapshot.name) throw new Error("The Actor name did not restore correctly.");
+    if (actor.name !== snapshot.name) throw new Error(t("CB.ActorCommit.TheActorNameDidNotRestore"));
     const expectedIds = [...(snapshot.items ?? [])].map(item => item._id).sort();
     const actualIds = actor.items.map(item => item.id).sort();
     if (expectedIds.length !== actualIds.length || expectedIds.some((id, index) => id !== actualIds[index])) {
-      throw new Error("The Actor's embedded Items did not restore exactly.");
+      throw new Error(t("CB.ActorCommit.TheActorsEmbeddedItemsDidNot"));
     }
     const expectedClassIds = (snapshot.items ?? []).filter(item => item.type === "class").map(item => item._id).sort();
     const actualClassIds = actor.items.filter(item => item.type === "class").map(item => item.id).sort();
-    if (expectedClassIds.join("|") !== actualClassIds.join("|")) throw new Error("The Actor's Class Items did not restore exactly.");
+    if (expectedClassIds.join("|") !== actualClassIds.join("|")) throw new Error(t("CB.ActorCommit.TheActorsClassItemsDidNot"));
   }
 }

@@ -3,6 +3,7 @@ import {
   defaultGlancingBlowsConfig
 } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "glancing-blows";
 const ALLOWED_MULTIPLIERS = Object.freeze([0, 0.25, 0.5, 1]);
@@ -98,9 +99,9 @@ export class GlancingBlowsService {
 
   static resultLabel(multiplier) {
     const value = this.normalizeMultiplier(multiplier, 1);
-    if (value === 0) return "Miss";
-    if (value === 1) return "Hit";
-    return "Glancing Blow";
+    if (value === 0) return t("CB.GlancingBlows.Miss");
+    if (value === 1) return t("CB.GlancingBlows.Hit");
+    return t("CB.GlancingBlows.GlancingBlow");
   }
 
   static normalizeMultiplier(value, fallback = 1) {
@@ -245,7 +246,7 @@ export class GlancingBlowsService {
         const badge = document.createElement("span");
         badge.className = "cb-glancing-multiplier";
         badge.textContent = this.multiplierLabel(resolution.multiplier);
-        badge.dataset.tooltip = `Glancing Blow ×${badge.textContent}`;
+        badge.dataset.tooltip = t("CB.GlancingBlows.GlancingBlow2", { textContent: badge.textContent });
         pill.querySelector("label")?.after(badge);
       } else if ((resolution.multiplier === 1) && (resolution.nativeMultiplier === 0)) {
         pill.dataset.cbHomebrewHit = "true";

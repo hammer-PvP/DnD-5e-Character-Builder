@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, weaponMasteryChoices, weaponMasteryLabel } from "../utils/advancement-utils.mjs";
 import { bindings, manualTarget, targetRules } from "./invocation-targets.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const PACT_OF_THE_TOME = "pact-of-the-tome";
 /** The name without what an enchantment adds to it, such as "(Agonizing)". */
@@ -42,9 +43,11 @@ export class AdvancementChoiceAnnotationService {
         && item.system?.identifier === instance.targetCantripIdentifier);
     const target = manualTarget(actor, invocation)
       ?? (recorded && (!bindings.has(identifier) || targetRules(recorded).includes(identifier)) ? recorded : null);
-    if (target) return { missing: false, label: `Target: ${plainName(target)}`, tooltip: `${plainName(invocation)} improves ${plainName(target)}.` };
-    return { missing: true, label: "Missing Target",
-      tooltip: `${plainName(invocation)} improves no cantrip now.${instance.targetCantripName ? ` Its last target was ${instance.targetCantripName}.` : ""} Choose another one on the next Level Up.` };
+    if (target) return { missing: false, label: t("CB.InvocationTarget.Label", { target: plainName(target) }),
+      tooltip: t("CB.InvocationTarget.Improves", { invocation: plainName(invocation), target: plainName(target) }) };
+    return { missing: true, label: t("CB.InvocationTarget.Missing"),
+      tooltip: t(instance.targetCantripName ? "CB.InvocationTarget.LostTarget" : "CB.InvocationTarget.NoTarget",
+        { invocation: plainName(invocation), target: instance.targetCantripName }) };
   }
 
   static async refreshWeaponMastery(actor) {

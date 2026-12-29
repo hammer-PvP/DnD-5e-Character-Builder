@@ -4,6 +4,7 @@ import { SharedAncestryService } from "./shared-ancestry-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { effectiveWarcraftAdvancements } from "./warcraft-progression-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Read-only completeness checks for the Builder's active transaction.
@@ -31,7 +32,7 @@ export class AdvancementCompletionProjectionService {
         const report = (kind, expected, actual, token = "") => {
           if (actual >= expected) return;
           issues.push({
-            kind, title: `${owner.name} — ${name} Incomplete`,
+            kind, title: t("CB.AdvancementCompletionProjection.Incomplete", { ownerName: owner.name, name }),
             data: { ownerId: owner.id, sourceAdvancementId: id, expected, actual, token }
           });
         };
@@ -48,7 +49,7 @@ export class AdvancementCompletionProjectionService {
           const type = String(advancement.configuration?.type ?? "");
           if (["weapon", "equipment", "consumable", "tool", "container", "loot"].includes(type)) continue;
           const {valid:selected,invalid} = ItemChoiceIntegrityService.selections(actor,owner,local,advancement);
-          for(const item of invalid) issues.push({kind:"advancement-choice-invalid",title:`${owner.name} — ${item.name} is not an eligible choice`,
+          for(const item of invalid) issues.push({kind:"advancement-choice-invalid",title:t("CB.AdvancementCompletionProjection.IsNotAnEligibleChoice", { ownerName: owner.name, itemName: item.name }),
             data:{ownerId:owner.id,sourceAdvancementId:id,token:item.id,expected:1,actual:0}});
           const subtype = String(advancement.configuration?.restriction?.subtype ?? "");
           // Styles can also be provided through a legitimate class feat that
@@ -114,7 +115,7 @@ export class AdvancementCompletionProjectionService {
             || pool.has(item.getFlag?.("dnd5e", "sourceId"))
           )).length;
           if (actual < expected) issues.push({ kind: "warlock-invocation-entitlement",
-            title: `Warlock — Eldritch Invocations Incomplete`,
+            title: t("CB.AdvancementCompletionProjection.WarlockEldritchInvocationsIncomplete"),
             data: { ownerId: owner.id, expected, actual } });
         }
       }

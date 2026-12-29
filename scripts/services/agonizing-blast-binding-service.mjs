@@ -3,6 +3,7 @@ import { RulesAssistanceSettingsService } from "./rules-assistance-settings-serv
 
 const BINDING_FLAG = "nativeEnchantmentBinding";
 import { bindings, targetRules } from "./invocation-targets.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Reconciles the Character Builder's managed Invocation target with the native
@@ -72,7 +73,7 @@ export class AgonizingBlastBindingService {
     if (!actor || actor.type !== "character") return { checked: 0, applied: 0, adopted: 0, removed: 0, missing: 0 };
     const key = actor.id ?? actor.uuid;
     if (this.#locks.has(key)) {
-      if (only) throw new Error("Invocation update in progress. Scan again.");
+      if (only) throw new Error(t("CB.AgonizingBlastBinding.InvocationUpdateInProgressScanAgain"));
       return this.#locks.get(key);
     }
     clearTimeout(this.#timers.get(key));

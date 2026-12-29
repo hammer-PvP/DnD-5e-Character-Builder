@@ -1,8 +1,9 @@
 import { CharacterFixesService as Fixes } from "../services/character-fixes-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
 const esc = value => foundry.utils.escapeHTML(String(value ?? ""));
-const close = {action:"close",label:"Close"};
+const close = {action:"close",get label() { return t("CB.Common.Close"); }};
 
 export class CharacterFixesApp extends ApplicationV2 {
   render() {
@@ -12,22 +13,21 @@ export class CharacterFixesApp extends ApplicationV2 {
 
   async open() {
     if (!game.user.isGM || (game.users.activeGM && game.users.activeGM.id !== game.user.id))
-      throw new Error("Only the active GM can run character fixes.");
+      throw new Error(t("CB.CharacterFixes.OnlyTheActiveGMCanRun"));
     let report = null;
     while (true) {
       const backups = Fixes.backups();
-      const intro = "<p>Scan character sheets for incorrect effect origins, invocation levels, missing cantrip enchantments and Warcraft summons. Missing invocation records require manual review. Scanning is read-only. Drafts, backups and active transactions are excluded.</p>";
+      const intro = `<p>${t("CB.CharacterFixes.ScanCharacterSheetsForIncorrectEffect")}</p>`;
       const findings = report === null ? "" : report.length ?
         '<div class="cb-fix-rows">'+report.map((row,i)=>
-          '<label><input type="checkbox" name="fix" value="'+i+'" '+(row.review?"disabled":"")+'><span><strong>'+esc(row.name)+'</strong><br>'+esc(row.label)+'</span></label>'
-        ).join("")+"</div>" : "<p>No known issues found on eligible characters.</p>";
+          `<label><input type="checkbox" name="fix" value="${i}" ${row.review?"disabled":""}`+'><span><strong>'+esc(row.name)+'</strong><br>'+esc(row.label)+'</span></label>'
+        ).join("")+"</div>" : `<p>${t("CB.CharacterFixes.NoKnownIssuesFoundOnEligible")}</p>`;
       const tools = report?.some(r=>!r.review) ?
-        '<div class="flexrow"><button type="button" data-select-fixes="yes">Select All</button><button type="button" data-select-fixes="no">Clear Selection</button></div>':"";
-      const recover = backups.length ? '<fieldset><legend>Last fix per character</legend><select name="backup">'+
-        backups.map((b,i)=>'<option value="'+i+'" '+(b.safe?"":"disabled")+'>'+esc(b.name)+" · "+esc(new Date(b.when).toLocaleString())+
-          (b.safe?"":" · Changed since repair")+'</option>').join("")+'</select></fieldset>':"";
+        `<div class="flexrow"><button type="button" data-select-fixes="yes">${t("CB.Common.SelectAll")}</button><button type="button" data-select-fixes="no">${t("CB.Common.ClearSelection")}</button></div>`:"";
+      const recover = backups.length ? `<fieldset><legend>${t("CB.CharacterFixes.LastFixPerCharacter")}</legend><select name="backup">${backups.map((b,i)=>`<option value="${i}" ${b.safe?"":"disabled"}>`+esc(b.name)+" · "+esc(new Date(b.when).toLocaleString())+
+          (b.safe?"":` ${t("CB.CharacterFixes.ChangedSinceRepair")}`)+'</option>').join("")}</select></fieldset>`:"";
       const choice = await DialogV2.wait({
-        window:{title:"Character Builder · Fixes & Migrations"},position:{width:750},modal:true,rejectClose:false,
+        window:{title:t("CB.CharacterFixes.CharacterBuilderFixesMigrations")},position:{width:750},modal:true,rejectClose:false,
         content:'<section class="cb-fix-panel">'+intro+tools+findings+recover+'</section>',
         render:(_event,dialog)=> {
           const root = dialog?.element ?? _event?.target?.element;
@@ -37,26 +37,26 @@ export class CharacterFixesApp extends ApplicationV2 {
           };
         },
         buttons:[
-          {action:"scan",label:"Scan Characters",callback:()=>"scan"},
-          ...(tools?[{action:"run",label:"Run Selected Fixes",callback:(_event,btn)=>
+          {action:"scan",label:t("CB.CharacterFixes.ScanCharacters"),callback:()=>"scan"},
+          ...(tools?[{action:"run",label:t("CB.CharacterFixes.RunSelectedFixes"),callback:(_event,btn)=>
             Array.from(btn.form.querySelectorAll('input[name="fix"]:checked:not(:disabled)'),b=>report[Number(b.value)])}]:[]),
-          ...(backups.some(b=>b.safe)?[{action:"undo",label:"Undo Last Fix",callback:(_event,btn)=>backups[Number(btn.form.elements.backup.value)]}]:[]),
+          ...(backups.some(b=>b.safe)?[{action:"undo",label:t("CB.CharacterFixes.UndoLastFix"),callback:(_event,btn)=>backups[Number(btn.form.elements.backup.value)]}]:[]),
           close]
       });
       if (!choice || choice==="close") return;
       if (choice==="scan") { report=Fixes.inspect(); continue; }
       if (Array.isArray(choice)) {
-        if (!choice.length) {ui.notifications.warn("Select at least one repair."); continue;}
-        const ok=await DialogV2.confirm({window:{title:"Confirm character fixes"},modal:true,rejectClose:false,
-          content:"<p>Apply "+choice.length+" selected fixes? This saves one recovery point per affected character, replacing its previous point. Changed or protected records will be skipped.</p>"});
+        if (!choice.length) {ui.notifications.warn(t("CB.CharacterFixes.SelectAtLeastOneRepair")); continue;}
+        const ok=await DialogV2.confirm({window:{title:t("CB.CharacterFixes.ConfirmCharacterFixes")},modal:true,rejectClose:false,
+          content:`<p>${t("CB.CharacterFixes.ApplySelectedFixesThisSavesOne", { choiceCount: choice.length })}</p>`});
         if (!ok) continue;
         const results=await Fixes.run(choice);
-        await DialogV2.wait({window:{title:"Character fix results"},modal:true,rejectClose:false,buttons:[close],
-          content:results.map(r=>"<p><strong>"+esc(r.name)+"</strong> · "+(r.ok?r.count+" fixed and verified":"Skipped or failed · "+esc(r.error))+"</p>").join("")});
-      } else if (choice.safe && await DialogV2.confirm({window:{title:"Undo last fix"},modal:true,rejectClose:false,
-        content:"<p>Restore only the items affected by the last fix on "+esc(choice.name)+"?</p>"})) {
+        await DialogV2.wait({window:{title:t("CB.CharacterFixes.CharacterFixResults")},modal:true,rejectClose:false,buttons:[close],
+          content:results.map(r=>"<p><strong>"+esc(r.name)+"</strong> · "+(r.ok?t("CB.CharacterFixes.FixedAndVerified", { count: r.count }):t("CB.CharacterFixes.SkippedOrFailed", { error: esc(r.error) }))+"</p>").join("")});
+      } else if (choice.safe && await DialogV2.confirm({window:{title:t("CB.CharacterFixes.UndoLastFix2")},modal:true,rejectClose:false,
+        content:`<p>${t("CB.CharacterFixes.RestoreOnlyTheItemsAffectedBy", { choiceName: esc(choice.name) })}</p>`})) {
         await Fixes.undo(choice);
-        ui.notifications.info("Restored the affected items.");
+        ui.notifications.info(t("CB.CharacterFixes.RestoredTheAffectedItems"));
       }
       report=Fixes.inspect();
     }

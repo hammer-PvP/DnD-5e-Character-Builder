@@ -1,4 +1,5 @@
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Match only the acquisition represented by a subclass scale and its granted
  * Spellcasting feature. Source/package names and concrete class IDs are not rules. */
@@ -72,11 +73,11 @@ export class SubclassCantripReconciliationService {
         && item.getFlag?.("dnd5e", "advancementOrigin") === `${owner.id}.${id}`
         && (item.getFlag?.("dnd5e", "sourceId") ?? item._stats?.compendiumSource) === uuid;
     });
-    if (valid.length !== count || valid.length !== links.length) throw new Error(`Incomplete or conflicting native cantrip ledger on ${owner.name}; reopen the Level Up rather than grant duplicate choices.`);
+    if (valid.length !== count || valid.length !== links.length) throw new Error(t("CB.SubclassCantripReconciliation.IncompleteOrConflictingNativeCantripLedger", { ownerName: owner.name }));
     // CB-created choices are part of this same UI; never reduce its required
     // count on a refresh after the CB selection was already applied.
     const native = valid.filter(([itemId]) => !actor.items.get(itemId).getFlag?.("dnd5e-character-builder", "levelUpSpell"));
-    if (native.length && native.length !== count) throw new Error(`Mixed native/CB cantrip ledger on ${owner.name}; review the acquisition before continuing.`);
+    if (native.length && native.length !== count) throw new Error(t("CB.SubclassCantripReconciliation.MixedNativeCBCantripLedgerOn", { ownerName: owner.name }));
     return native.length;
   }
 }

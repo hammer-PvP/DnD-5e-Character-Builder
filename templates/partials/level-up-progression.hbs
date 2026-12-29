@@ -9,7 +9,7 @@
     <input type="radio" name="{{../key}}" data-choice-radio data-choice-key="{{../key}}" value="{{value}}" {{#if selected}}checked{{/if}}>
     {{#if img}}<img src="{{img}}" alt="">{{/if}}
     <span><strong>{{label}}</strong></span>
-    {{#if uuid}}<button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">Read more</button>{{/if}}
+    {{#if uuid}}<button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">{{localize "CB.Common.ReadMore"}}</button>{{/if}}
   </label>
   {{/each}}
 </fieldset>
@@ -20,10 +20,10 @@
   <div class="cb-level-browser-list" data-choice-list>
     <header>
       {{#> cbBlockTitle img=img}}<h3>{{title}}</h3>{{/cbBlockTitle}}
-      <span>{{#if selectedName}}<i class="fa-solid fa-circle-check"></i> {{selectedName}}{{else}}Choose one{{/if}}</span>
+      <span>{{#if selectedName}}<i class="fa-solid fa-circle-check"></i> {{selectedName}}{{else}}{{localize "CB.Common.ChooseOne"}}{{/if}}</span>
     </header>
     <div class="cb-choice-search">
-      <input type="search" data-choice-search aria-label="Search {{title}}" placeholder="Search {{title}}" autocomplete="off">
+      <input type="search" data-choice-search aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUpProgression.Search' title=title}}" placeholder="{{dnd5eCharacterBuilderText 'CB.LevelUpProgression.Search' title=title}}" autocomplete="off">
       <small role="status" aria-live="polite"></small>
     </div>
     <div class="cb-level-browser-rows">
@@ -35,7 +35,7 @@
                 data-action="pick-option" data-key="{{../../key}}" data-value="{{value}}" data-choice-name="{{name}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" {{#if @root.busy}}disabled{{/if}}>
           <img src="{{img}}" alt="">
           <span><strong>{{name}}</strong>{{#if detail}}<small>{{detail}}</small>{{/if}}</span>
-          {{#if selected}}<i class="fa-solid fa-circle-check"></i>{{else if blocked}}<i class="fa-solid fa-lock"></i>{{else if recommended}}<em>Suggested</em>{{/if}}
+          {{#if selected}}<i class="fa-solid fa-circle-check"></i>{{else if blocked}}<i class="fa-solid fa-lock"></i>{{else if recommended}}<em>{{localize "CB.LevelUpProgression.Suggested"}}</em>{{/if}}
         </button>
         {{/each}}
       </div>
@@ -47,13 +47,13 @@
     {{#if option.reason}}<p class="cb-notice"><i class="fa-solid fa-lock"></i> {{option.label}}: {{option.reason}}.</p>{{/if}}
     {{#if (dnd5eCharacterBuilderEq itemType "feat")}}{{#each ../abilities}}{{> cbLevelAbilities}}{{/each}}{{/if}}
     {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelFields}}{{/with}}{{/if}}
-    {{#if (dnd5eCharacterBuilderEq itemType "subclass")}}{{#if preview}}{{> cbLevelSubclass}}{{else}}<p class="cb-multiclass-placeholder">Select a subclass to read what it does and what it brings at each level.</p>{{/if}}
+    {{#if (dnd5eCharacterBuilderEq itemType "subclass")}}{{#if preview}}{{> cbLevelSubclass}}{{else}}<p class="cb-multiclass-placeholder">{{localize "CB.LevelUpProgression.SelectASubclassToReadWhat"}}</p>{{/if}}
     {{else if preview}}
       {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
     {{else if option}}
-      <p class="cb-multiclass-placeholder"><strong>{{option.label}}.</strong> Place the points beside each ability score.</p>
+      <p class="cb-multiclass-placeholder">{{dnd5eCharacterBuilderHtml "CB.LevelUpProgression.PlaceThePointsBesideEachAbility" label=option.label}}</p>
     {{else}}
-      <p class="cb-multiclass-placeholder">Select an option to read what it does.</p>
+      <p class="cb-multiclass-placeholder">{{localize "CB.LevelUpProgression.SelectAnOptionToReadWhat"}}</p>
     {{/if}}
     {{#if (dnd5eCharacterBuilderEq ../browsers.length 1)}}{{#with ..}}{{> cbLevelGives}}{{/with}}{{/if}}
     {{#if later.length}}{{> cbLevelLater}}{{/if}}
@@ -73,7 +73,7 @@
 {{/if}}
 {{#if fields.length}}
 <section class="cb-choice-section cb-level-fields">
-  {{#> cbBlockTitle img=classImg}}<h3>Choices of This Level</h3>{{/cbBlockTitle}}
+  {{#> cbBlockTitle img=classImg}}<h3>{{localize "CB.LevelUpProgression.ChoicesOfThisLevel"}}</h3>{{/cbBlockTitle}}
   <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
 </section>
 {{/if}}
@@ -82,7 +82,7 @@
 {{#*inline "cbLevelGives"}}
 {{#if (dnd5eCharacterBuilderGt gives.length 0)}}
 <section class="cb-level-gives">
-  <div class="cb-subclass-section-title"><div><span class="cb-kicker">Gained Now</span><h4>Class Level {{level}}</h4></div><strong>{{gives.length}}</strong></div>
+  <div class="cb-subclass-section-title"><div><span class="cb-kicker">{{localize "CB.LevelUpProgression.GainedNow"}}</span><h4>{{dnd5eCharacterBuilderText "CB.LevelUpProgression.ClassLevel" level=level}}</h4></div><strong>{{gives.length}}</strong></div>
   {{> "modules/dnd5e-character-builder/templates/partials/creation-gives.hbs" column=this}}
 </section>
 {{/if}}
@@ -90,15 +90,15 @@
 
 {{#*inline "cbLevelAbilities"}}
 <section class="cb-level-abilities {{#if complete}}complete{{/if}}">
-  <header><h4>{{title}}</h4><strong>{{#if left}}{{left}} point{{#unless (dnd5eCharacterBuilderEq left 1)}}s{{/unless}} left{{else}}<i class="fa-solid fa-circle-check"></i> Done{{/if}}</strong></header>
+  <header><h4>{{title}}</h4><strong>{{#if left}}{{dnd5eCharacterBuilderPlural "CB.LevelUpProgression.PointsLeft" left left=left}}{{else}}<i class="fa-solid fa-circle-check"></i> {{localize "CB.Common.Done"}}{{/if}}</strong></header>
   <div class="cb-level-ability-rows">
     {{#each rows}}
     <div class="cb-level-ability" {{#if reason}}title="{{reason}}"{{/if}}>
       <span>{{label}} <strong>{{current}}{{#if total}} → {{final}}{{/if}}</strong></span>
       <div class="cb-score-stepper cb-bonus-stepper">
-        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="-1" {{#unless canRemove}}disabled{{/unless}} aria-label="Remove a point from {{label}}">−</button>
+        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="-1" {{#unless canRemove}}disabled{{/unless}} aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUpProgression.RemoveAPointFrom' label=label}}">−</button>
         <output>{{#if total}}+{{total}}{{else}}0{{/if}}</output>
-        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="1" {{#unless canAdd}}disabled{{/unless}} aria-label="Add a point to {{label}}">+</button>
+        <button type="button" data-action="ability-point" data-key="{{../key}}" data-ability="{{key}}" data-delta="1" {{#unless canAdd}}disabled{{/unless}} aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUpProgression.AddAPointTo' label=label}}">+</button>
       </div>
     </div>
     {{/each}}
@@ -111,8 +111,8 @@
   <img src="{{preview.img}}" alt="">
   <div><h2>{{preview.name}}</h2><span class="cb-badge">{{preview.sourceLabel}}</span></div>
   <nav>
-    <button type="button" data-action="open-subclass-source" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-book-open"></i> Full Details</button>
-    <button type="button" data-action="open-preview" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open Source Document</button>
+    <button type="button" data-action="open-subclass-source" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-book-open"></i> {{localize "CB.LevelUpProgression.FullDetails"}}</button>
+    <button type="button" data-action="open-preview" data-uuid="{{preview.uuid}}"><i class="fa-solid fa-arrow-up-right-from-square"></i> {{localize "CB.Common.OpenSourceDocument"}}</button>
   </nav>
 </header>
 <div class="cb-source-description">{{{preview.description}}}</div>
@@ -120,15 +120,15 @@
 
 {{#*inline "cbLevelLater"}}
 <section class="cb-subclass-progression">
-  <div class="cb-subclass-section-title"><div><span class="cb-kicker">Subclass Progression</span><h4>What comes later</h4></div></div>
+  <div class="cb-subclass-section-title"><div><span class="cb-kicker">{{localize "CB.LevelUpProgression.SubclassProgression"}}</span><h4>{{localize "CB.LevelUpProgression.WhatComesLater"}}</h4></div></div>
   <div class="cb-subclass-level-list">
     {{#each later}}
     <article class="cb-subclass-level-row">
-      <div class="cb-subclass-level-number"><span>Level</span><strong>{{level}}</strong></div>
+      <div class="cb-subclass-level-number"><span>{{localize "CB.LevelUpProgression.Level"}}</span><strong>{{level}}</strong></div>
       <div class="cb-subclass-level-content">
         {{#each entries}}
         {{#if items.length}}
-        <div class="cb-subclass-advancement-items">{{#each items}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" title="Open {{name}}"><img src="{{img}}" alt=""><span>{{name}}</span></button>{{/each}}</div>
+        <div class="cb-subclass-advancement-items">{{#each items}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.LevelUpProgression.Open' name=name}}"><img src="{{img}}" alt=""><span>{{name}}</span></button>{{/each}}</div>
         {{else}}<div class="cb-subclass-advancement-entry"><strong>{{title}}</strong></div>{{/if}}
         {{/each}}
       </div>

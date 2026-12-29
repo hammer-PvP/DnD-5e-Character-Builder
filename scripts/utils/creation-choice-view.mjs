@@ -1,8 +1,9 @@
 import { assignPlaces } from "./icon-picker.mjs";
+import { t } from "./i18n.mjs";
 
 /** Turns the questions of a background, species or class into the groups of the Features screens. */
 const SUMMARY_LENGTH = 230;
-const STAGE_ROOT = Object.freeze({ background: "Proficiencies", species: null, class: "Proficiencies" });
+const STAGE_ROOT = Object.freeze({ get background() { return t("CB.CreationChoiceView.Proficiencies"); }, species: null, class: "Proficiencies" });
 const TRAIT_ORDER = ["saves", "skills", "tool", "languages", "armor", "weapon"];
 
 /** First sentences of a rules text, without markup. The full text opens in its own window. */
@@ -65,7 +66,7 @@ export async function choiceGroups(kind, questions, rootName) {
     const holder = question.owners.length === 1 ? (question.kind === "item" ? question : null) : parent;
     const id = holder ? holder.key : feature ? `${feature.via}${feature.uuid}` : `${root.uuid ?? kind}/own`;
     if (!map.has(id)) map.set(id, { id, holder, feature: holder ? null : feature, img: holder ? root.img : (feature ?? root).img,
-      title: holder ? holder.title : feature?.name ?? STAGE_ROOT[kind ?? root.type] ?? `${rootName ?? root.name} Traits`, questions: [] });
+      title: holder ? holder.title : feature?.name ?? STAGE_ROOT[kind ?? root.type] ?? t("CB.CreationChoiceView.Traits", { rootName: rootName ?? root.name }), questions: [] });
     map.get(id).questions.push(question);
   }
   return Promise.all([...map.values()].map(async group => {
@@ -95,7 +96,7 @@ export async function choiceGroups(kind, questions, rootName) {
       details: detailsOf(false), nestedDetails: detailsOf(true),
       nestedTitle: from?.name ?? "", nestedImg: from?.img ?? "",
       total, done, complete: group.questions.every(question => question.complete), native: fields.some(row => row.native),
-      summary: fields.map(row => row.summary).filter(Boolean).join(" · ") || "Nothing chosen yet" };
+      summary: fields.map(row => row.summary).filter(Boolean).join(" · ") || t("CB.CreationChoiceView.NothingChosenYet") };
   }));
 }
 
@@ -109,7 +110,7 @@ export function traitRows(traits) {
   }
   const order = type => (TRAIT_ORDER.indexOf(type) + 1) || TRAIT_ORDER.length + 1;
   return [...byType].sort(([left], [right]) => order(left) - order(right)).map(([type, labels]) => ({
-    label: type === "mastery" ? "Weapon Mastery" : Trait.traitLabel(type) || type, text: [...labels].join(", ") }));
+    label: type === "mastery" ? t("CB.Common.WeaponMastery") : Trait.traitLabel(type) || type, text: [...labels].join(", ") }));
 }
 
 /** One column of a Features screen: what the player chooses, and what arrives without a choice. */
@@ -136,7 +137,7 @@ export function backgroundTiles(reading) {
   const picks = reading.questions.filter(question => question.owners.length === 1 && question.kind !== "asi");
   return [
     ...traitRows(reading.traits.filter(row => row.owners.length === 1)).map(row => ({ icon: "fa-circle-check", ...row })),
-    ...reading.items.filter(item => item.owners.length === 2).map(item => ({ img: item.img, label: item.name, text: "Granted by this background", uuid: item.uuid })),
-    ...picks.map(question => ({ icon: "fa-hand-pointer", label: question.count > 1 ? `${question.count} × ${question.title}` : question.title, text: "You choose in Origin Features" }))
+    ...reading.items.filter(item => item.owners.length === 2).map(item => ({ img: item.img, label: item.name, text: t("CB.CreationChoiceView.GrantedByThisBackground"), uuid: item.uuid })),
+    ...picks.map(question => ({ icon: "fa-hand-pointer", label: question.count > 1 ? `${question.count} × ${question.title}` : question.title, text: t("CB.CreationChoiceView.YouChooseInOriginFeatures") }))
   ];
 }

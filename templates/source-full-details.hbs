@@ -2,12 +2,12 @@
   <header class="cb-source-full-header">
     <img src="{{img}}" alt="">
     <div>
-      <span class="cb-kicker">Source Full Details</span>
+      <span class="cb-kicker">{{localize "CB.SourceFullDetails.SourceFullDetails"}}</span>
       <h2>{{name}}</h2>
-      <p>{{#if pageName}}{{pageName}}{{#if packageId}} · {{packageId}}{{/if}}{{else}}Source document{{/if}}</p>
+      <p>{{#if pageName}}{{pageName}}{{#if packageId}} · {{packageId}}{{/if}}{{else}}{{localize "CB.SourceFullDetails.SourceDocument"}}{{/if}}</p>
     </div>
     {{#if fallback}}
-    <span class="cb-source-full-fallback"><i class="fa-solid fa-circle-info"></i> Document fallback</span>
+    <span class="cb-source-full-fallback"><i class="fa-solid fa-circle-info"></i> {{localize "CB.SourceFullDetails.DocumentFallback"}}</span>
     {{/if}}
   </header>
 

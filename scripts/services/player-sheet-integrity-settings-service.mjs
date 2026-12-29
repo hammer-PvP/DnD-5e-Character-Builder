@@ -4,6 +4,7 @@ import {
   UNPREPARED_SPELL_USAGE_MODES,
   defaultSettings
 } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Resolves the world-level Player Character Sheet Integrity master switch and
@@ -49,14 +50,14 @@ export class PlayerSheetIntegritySettingsService {
   static unpreparedSpellUsageOptions(candidate = null) {
     const current = this.unpreparedSpellUsageMode(candidate);
     return [
-      { value: UNPREPARED_SPELL_USAGE_MODES.off, label: "On", description: "Allow level 1+ unprepared spells to be cast normally.", selected: current === UNPREPARED_SPELL_USAGE_MODES.off },
-      { value: UNPREPARED_SPELL_USAGE_MODES.combatOnly, label: "Out of Combat Only", description: "Allow unprepared spells outside combat, but require preparation while the Actor is in combat.", selected: current === UNPREPARED_SPELL_USAGE_MODES.combatOnly },
-      { value: UNPREPARED_SPELL_USAGE_MODES.always, label: "Off", description: "Do not allow level 1+ unprepared spells to be cast, except the Wizard Ritual Adept ritual exception outside combat.", selected: current === UNPREPARED_SPELL_USAGE_MODES.always }
+      { value: UNPREPARED_SPELL_USAGE_MODES.off, label: t("CB.Common.On"), description: t("CB.PlayerSheetIntegritySettings.AllowLevel1UnpreparedSpellsTo"), selected: current === UNPREPARED_SPELL_USAGE_MODES.off },
+      { value: UNPREPARED_SPELL_USAGE_MODES.combatOnly, label: t("CB.PlayerSheetIntegritySettings.OutOfCombatOnly"), description: t("CB.PlayerSheetIntegritySettings.AllowUnpreparedSpellsOutsideCombatBut"), selected: current === UNPREPARED_SPELL_USAGE_MODES.combatOnly },
+      { value: UNPREPARED_SPELL_USAGE_MODES.always, label: t("CB.PlayerSheetIntegritySettings.Off"), description: t("CB.PlayerSheetIntegritySettings.DoNotAllowLevel1Unprepared"), selected: current === UNPREPARED_SPELL_USAGE_MODES.always }
     ];
   }
 
   static unpreparedSpellUsageLabel(candidate = null) {
-    return this.unpreparedSpellUsageOptions(candidate).find(row => row.selected)?.label ?? "On";
+    return this.unpreparedSpellUsageOptions(candidate).find(row => row.selected)?.label ?? t("CB.Common.On");
   }
 
   static definition(ruleKey) {

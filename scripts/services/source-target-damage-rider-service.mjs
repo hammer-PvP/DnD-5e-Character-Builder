@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { EffectSourceResolver } from "./effect-source-resolver.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "source-target-damage-riders";
 const BINDING_FLAG = "sourceTargetDamageRiderBinding";
@@ -139,7 +140,7 @@ export class SourceTargetDamageRiderService {
     const message = results?.message ?? null;
     const targets = this.#resolveUsageTargetActors(message);
     if (targets.length !== 1) {
-      ui.notifications?.warn?.(`${liveItem.name}: target exactly one creature before using this activity.`);
+      ui.notifications?.warn?.(t("CB.SourceTargetDamageRider.TargetExactlyOneCreatureBeforeUsing", { liveItemName: liveItem.name }));
       this.#record(sourceActor, {
         ruleId: RULE_ID,
         action: "Skipped native target-effect choice because target count was not one",
@@ -177,7 +178,7 @@ export class SourceTargetDamageRiderService {
     const concentration = sourceActor.effects?.get?.(concentrationId)
       ?? this.#concentrationForSourceItem(sourceActor, liveItem);
     if (!concentration) {
-      ui.notifications?.warn?.(`${liveItem.name}: the active concentration effect could not be found, so the curse was not applied.`);
+      ui.notifications?.warn?.(t("CB.SourceTargetDamageRider.TheActiveConcentrationEffectCouldNot", { liveItemName: liveItem.name }));
       this.#record(sourceActor, {
         ruleId: RULE_ID,
         action: "Skipped native target effect because concentration was unavailable",
@@ -239,25 +240,25 @@ export class SourceTargetDamageRiderService {
   static async #chooseNativeTargetEffect(sourceItem, targetActor, effects) {
     const DialogV2 = foundry.applications?.api?.DialogV2;
     if (!DialogV2?.wait) {
-      ui.notifications?.warn?.(`${sourceItem.name}: Foundry DialogV2 is unavailable, so the curse choice could not be shown.`);
+      ui.notifications?.warn?.(t("CB.SourceTargetDamageRider.FoundryDialogV2IsUnavailableSoThe", { sourceItemName: sourceItem.name }));
       return null;
     }
 
     const targetName = foundry.utils.escapeHTML(targetActor?.name ?? "target");
     const content = `<div class="character-builder-prompt">
-      <p>Choose the ability that <strong>${foundry.utils.escapeHTML(sourceItem.name)}</strong> curses on <strong>${targetName}</strong>.</p>
-      <p>The selected native D&D5e effect will be applied to that target and linked to this concentration.</p>
+      <p>${t("CB.SourceTargetDamageRider.ChooseTheAbilityThatCursesOn", { sourceItemName: foundry.utils.escapeHTML(sourceItem.name), targetName })}</p>
+      <p>${t("CB.SourceTargetDamageRider.TheSelectedNativeDD5eEffect")}</p>
     </div>`;
 
     const buttons = effects.map(effect => ({
       action: `effect-${effect.id}`,
-      label: String(effect.name ?? "Curse").replace(/^Hexed\s+/i, ""),
+      label: String(effect.name ?? t("CB.SourceTargetDamageRider.Curse")).replace(/^Hexed\s+/i, ""),
       icon: "fa-solid fa-bolt"
     }));
-    buttons.push({ action: "cancel", label: "Cancel", icon: "fa-solid fa-xmark" });
+    buttons.push({ action: "cancel", label: t("CB.Common.Cancel"), icon: "fa-solid fa-xmark" });
 
     const action = await DialogV2.wait({
-      window: { title: `${sourceItem.name} — Choose Curse`, modal: true },
+      window: { title: t("CB.SourceTargetDamageRider.ChooseCurse", { sourceItemName: sourceItem.name }), modal: true },
       content,
       buttons,
       close: () => "cancel"
@@ -269,7 +270,7 @@ export class SourceTargetDamageRiderService {
 
   static async #applyNativeTargetEffect(effect, targetActor, { concentration, message, sourceItem }) {
     if (!game.user?.isGM && !targetActor?.isOwner) {
-      ui.notifications?.warn?.(`${sourceItem.name}: you do not have permission to apply an effect to ${targetActor?.name ?? "that target"}.`);
+      ui.notifications?.warn?.(t("CB.SourceTargetDamageRider.YouDoNotHavePermissionTo", { sourceItemName: sourceItem.name, targetActorName: targetActor?.name ?? t("CB.SourceTargetDamageRider.ThatTarget") }));
       return null;
     }
 

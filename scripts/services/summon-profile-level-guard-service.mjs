@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Prevents a native Summon Activity from consuming resources when none of its
@@ -45,12 +46,12 @@ export class SummonProfileLevelGuardService {
       : minimum !== null
         ? `${minimum}+`
         : maximum !== null
-          ? `up to ${maximum}`
-          : "the configured range";
-    const label = activity?.name || activity?.item?.name || "Summon";
+          ? t("CB.SummonProfileLevelGuard.UpTo", { maximum })
+          : t("CB.SummonProfileLevelGuard.TheConfiguredRange");
+    const label = activity?.name || activity?.item?.name || t("CB.Common.Summon");
 
     ui.notifications.warn(
-      `${label} has no summon profile available at effective level ${level}. Required profile level: ${range}. No resource was consumed.`
+      t("CB.SummonProfileLevelGuard.HasNoSummonProfileAvailableAt", { label, level, range })
     );
     console.info(`${MODULE_ID} | Blocked invalid Summon Activity before consumption.`, {
       actorId: activity?.actor?.id ?? null,

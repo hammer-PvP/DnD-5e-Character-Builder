@@ -3,6 +3,7 @@ import { ClassProgressionGuard } from "./class-progression-guard.mjs";
 import { PlayerSheetIntegritySettingsService } from "./player-sheet-integrity-settings-service.mjs";
 import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { SpellPreparationAuthorityService } from "./spell-preparation-authority-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const REFUND_ACTION = "refundResource";
 const RULES = Object.freeze({
@@ -130,7 +131,7 @@ export class PlayerSheetIntegrityService {
     const result = await PreparedSpellLimitService.reconcileWorld();
     const changed = Number(result?.changed ?? 0);
     if (changed) {
-      ui.notifications.info(`${changed} excess prepared spell${changed === 1 ? " was" : "s were"} automatically unprepared while migrating Player Character Sheet Integrity.`);
+      ui.notifications.info(tn("CB.PlayerSheetIntegrity.ExcessPreparedSpellsWereAutomaticallyUnprepared", changed, { changed }));
     }
     return { migrated: true, preparedSpellsChanged: changed };
   }
@@ -162,7 +163,7 @@ export class PlayerSheetIntegrityService {
   static mayModifyTokenAttribute(actor, attribute) {
     const path = String(attribute ?? "").replace(/^system\./, "");
     if (!this.ruleProtects(actor, RULES.HIT_POINTS) || path !== "attributes.hp") return true;
-    this.#warn("Hit Point editing from the Token HUD is GM-only while Hit Point Fields protection is enabled. Normal damage, healing, rests, and authorized gameplay automation remain available.");
+    this.#warn(t("CB.PlayerSheetIntegrity.HitPointEditingFromTheToken"));
     return false;
   }
 
@@ -180,7 +181,7 @@ export class PlayerSheetIntegrityService {
       if (!input) continue;
       input.disabled = true;
       input.readOnly = true;
-      input.title = "Hit Point editing is protected by Character Builder. Use normal damage/healing gameplay or ask the GM for a manual adjustment.";
+      input.title = t("CB.PlayerSheetIntegrity.HitPointEditingIsProtectedBy");
       input.classList.add("cb-token-hud-hp-protected");
     }
   }
@@ -222,8 +223,8 @@ export class PlayerSheetIntegrityService {
     }
 
     const message = mode === "combatOnly"
-      ? `${item.name} is not prepared and cannot be cast while this character is in combat.`
-      : `${item.name} is not prepared. Prepare this spell during a rule-authorized preparation window before casting it.`;
+      ? t("CB.PlayerSheetIntegrity.IsNotPreparedAndCannotBe", { itemName: item.name })
+      : t("CB.PlayerSheetIntegrity.IsNotPreparedPrepareThisSpell", { itemName: item.name });
     this.#warn(message);
     return false;
   }
@@ -319,8 +320,8 @@ export class PlayerSheetIntegrityService {
     const rule = tab === "inventory" ? RULES.INVENTORY : ["features", "spells", "effects"].includes(tab) ? RULES.CONTENT : null;
     if (!rule || !this.ruleEnabled(rule)) return true;
     this.#warn(rule === RULES.INVENTORY
-      ? "Adding inventory content directly to this character sheet is GM-only. Approved gameplay transfers such as Item Piles remain available."
-      : "Adding character content directly to this sheet is GM-only while Character Content & Progression protection is enabled.");
+      ? t("CB.PlayerSheetIntegrity.AddingInventoryContentDirectlyToThis")
+      : t("CB.PlayerSheetIntegrity.AddingCharacterContentDirectlyToThis"));
     return false;
   }
 
@@ -337,8 +338,8 @@ export class PlayerSheetIntegrityService {
     const rule = this.#itemProtectionRule(item);
     if (!rule || !this.ruleEnabled(rule)) return true;
     this.#warn(rule === RULES.INVENTORY
-      ? "Dragging inventory Items onto this character sheet is GM-only. Approved gameplay transfers such as Item Piles remain available."
-      : "Dragging spells, feats, or other character content onto this sheet is GM-only while Character Content & Progression protection is enabled.");
+      ? t("CB.PlayerSheetIntegrity.DraggingInventoryItemsOntoThisCharacter")
+      : t("CB.PlayerSheetIntegrity.DraggingSpellsFeatsOrOtherCharacter"));
     return false;
   }
 
@@ -359,9 +360,9 @@ export class PlayerSheetIntegrityService {
       else blockedContent = true;
     }
     if (blockedInventory || blockedContent) {
-      const label = blockedInventory && blockedContent ? "inventory and character content"
-        : blockedInventory ? "inventory Items" : "character content";
-      this.#warn(`Dragging ${label} onto this character sheet is restricted by Player Character Sheet Integrity.`);
+      const label = blockedInventory && blockedContent ? t("CB.PlayerSheetIntegrity.InventoryAndCharacterContent")
+        : blockedInventory ? t("CB.PlayerSheetIntegrity.InventoryItems") : t("CB.PlayerSheetIntegrity.CharacterContent");
+      this.#warn(t("CB.PlayerSheetIntegrity.DraggingOntoThisCharacterSheetIs", { label }));
     }
     return allowed;
   }
@@ -371,7 +372,7 @@ export class PlayerSheetIntegrityService {
     if (!this.ruleProtects(actor, RULES.CONTENT) || ClassProgressionGuard.isAuthorized(manager?.options ?? {})) return;
     const hasChanges = !foundry.utils.isEmpty(updates ?? {}) || toCreate.length || toUpdate.length || toDelete.length;
     if (!hasChanges) return;
-    this.#warn("Direct native Advancement changes are GM-only while Character Content & Progression protection is enabled.");
+    this.#warn(t("CB.PlayerSheetIntegrity.DirectNativeAdvancementChangesAreGM"));
     return false;
   }
 
@@ -410,14 +411,14 @@ export class PlayerSheetIntegrityService {
     const action = String(event.detail ?? "");
     if (!this.ruleEnabled(RULES.CONTENT) || !BLOCKED_EFFECT_ACTIONS.has(action)) return;
     this.#stop(event);
-    this.#warn("Direct Active Effect editing is GM-only while Character Content & Progression protection is enabled.");
+    this.#warn(t("CB.PlayerSheetIntegrity.DirectActiveEffectEditingIsGM"));
   }
 
   static #onSheetClick(event, actor) {
     const directProficiencyControl = event.target?.closest?.(".proficiency-toggle, .trait-selector");
     if (directProficiencyControl && this.ruleEnabled(RULES.CHARACTER_DATA)) {
       this.#stop(event);
-      this.#warn("Character data and proficiencies are GM-only while this protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CharacterDataAndProficienciesAreGM"));
       return;
     }
 
@@ -437,14 +438,14 @@ export class PlayerSheetIntegrityService {
 
     if (action === "changeMode" && this.#useGlobalStructuralLock()) {
       this.#stop(event);
-      this.#warn("Direct sheet editing is disabled by the configured integrity protections.");
+      this.#warn(t("CB.PlayerSheetIntegrity.DirectSheetEditingIsDisabledBy"));
       return;
     }
 
     if (["editDescription", "editImage", "toggleEditInline", "setSpellcastingAbility", "senses", "tool", "flags", "type", "configure"].includes(action)
       && this.ruleEnabled(RULES.CHARACTER_DATA)) {
       this.#stop(event);
-      this.#warn("Character data and proficiencies are GM-only while this protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CharacterDataAndProficienciesAreGM"));
       return;
     }
 
@@ -453,17 +454,17 @@ export class PlayerSheetIntegrityService {
       if (rule && this.ruleEnabled(rule)) {
         this.#stop(event);
         this.#warn(rule === RULES.RESOURCES
-          ? "Spell-slot and resource configuration is GM-only while Resources & Spell Slots protection is enabled."
+          ? t("CB.PlayerSheetIntegrity.SpellSlotAndResourceConfigurationIs")
           : rule === RULES.HIT_POINTS
-            ? "Hit Point configuration is GM-only while Hit Point Fields protection is enabled."
-            : "Character data and proficiency configuration is GM-only while Character Data & Proficiencies protection is enabled.");
+            ? t("CB.PlayerSheetIntegrity.HitPointConfigurationIsGMOnly")
+            : t("CB.PlayerSheetIntegrity.CharacterDataAndProficiencyConfigurationIs"));
         return;
       }
     }
 
     if (action === "toggleInspiration" && this.ruleEnabled(RULES.RESOURCES)) {
       this.#stop(event);
-      this.#warn("Heroic Inspiration changes are handled by the GM or game features while Resources & Spell Slots protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.HeroicInspirationChangesAreHandledBy"));
       return;
     }
 
@@ -471,7 +472,7 @@ export class PlayerSheetIntegrityService {
       const prop = actionElement?.dataset?.prop ?? actionElement?.closest?.("[data-prop]")?.dataset?.prop;
       if (!this.#managedActorResourcePath(prop)) return;
       this.#stop(event);
-      this.#warn("Resource counters are read-only. Use the spell or feature normally; only the GM may edit counters directly.");
+      this.#warn(t("CB.PlayerSheetIntegrity.ResourceCountersAreReadOnlyUse"));
       return;
     }
 
@@ -510,28 +511,28 @@ export class PlayerSheetIntegrityService {
       if (!this.ruleEnabled(RULES.CURRENCY)) return;
       this.#restoreDocumentControl(input, item, name);
       this.#stop(event);
-      this.#warn("Currency amounts in containers are read-only. Use the native Currency Manager or an approved gameplay transfer.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CurrencyAmountsInContainersAreRead"));
       return;
     }
 
     if (!item && this.ruleEnabled(RULES.HIT_POINTS) && this.#hitPointPath(name)) {
       this.#restoreDocumentControl(input, actor, name);
       this.#stop(event);
-      this.#warn("Hit Point fields are read-only for players while Hit Point Fields protection is enabled. Use normal damage, healing, rests, and Activities, or ask the GM to edit the values directly.");
+      this.#warn(t("CB.PlayerSheetIntegrity.HitPointFieldsAreReadOnly"));
       return;
     }
 
     if (!item && this.ruleEnabled(RULES.RESOURCES) && this.#managedActorResourcePath(name)) {
       this.#restoreDocumentControl(input, actor, name);
       this.#stop(event);
-      this.#warn("Resource counters are read-only. Use the spell or feature normally; only the GM may edit counters directly.");
+      this.#warn(t("CB.PlayerSheetIntegrity.ResourceCountersAreReadOnlyUse"));
       return;
     }
 
     if (!item && this.ruleEnabled(RULES.CURRENCY) && /^system\.currency\.[^.]+$/.test(name)) {
       this.#restoreDocumentControl(input, actor, name);
       this.#stop(event);
-      this.#warn("Currency amounts are read-only. Use the native Currency Manager, the GM, or an approved gameplay system such as Item Piles.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CurrencyAmountsAreReadOnlyUse"));
       return;
     }
 
@@ -549,14 +550,14 @@ export class PlayerSheetIntegrityService {
     if (this.ruleEnabled(RULES.CONTENT) && this.#progressionActorPath(name)) {
       this.#restoreDocumentControl(input, actor, name);
       this.#stop(event);
-      this.#warn("Character progression fields are GM-only while Character Content & Progression protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CharacterProgressionFieldsAreGMOnly"));
       return;
     }
 
     if (this.ruleEnabled(RULES.CHARACTER_DATA) && this.#characterDataPath(name)) {
       this.#restoreDocumentControl(input, actor, name);
       this.#stop(event);
-      this.#warn("Character data and proficiencies are GM-only while this protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CharacterDataAndProficienciesAreGM"));
     }
   }
 
@@ -594,7 +595,7 @@ export class PlayerSheetIntegrityService {
       if (!this.ruleEnabled(RULES.CURRENCY)) return;
       this.#restoreDocumentControl(target, item, name);
       this.#stop(event);
-      this.#warn("Currency amounts in containers are read-only. Use the native Currency Manager or an approved gameplay transfer.");
+      this.#warn(t("CB.PlayerSheetIntegrity.CurrencyAmountsInContainersAreRead"));
       return;
     }
 
@@ -712,7 +713,7 @@ export class PlayerSheetIntegrityService {
       button.className = "item-action unbutton always-interactive";
       button.dataset.action = "currency";
       button.dataset.cbNativeCurrencyManager = "true";
-      button.setAttribute("aria-label", game.i18n?.localize?.("DND5E.CurrencyManager.Title") ?? "Currency Manager");
+      button.setAttribute("aria-label", game.i18n?.localize?.("DND5E.CurrencyManager.Title") ?? t("CB.PlayerSheetIntegrity.CurrencyManager"));
       button.innerHTML = '<i class="fa-solid fa-coins" inert></i>';
 
       // D&D5e binds inventory-element actions during connectedCallback(). Under
@@ -725,7 +726,7 @@ export class PlayerSheetIntegrityService {
         event.stopPropagation();
         const CurrencyManager = globalThis.dnd5e?.applications?.CurrencyManager;
         if (!CurrencyManager) {
-          this.#warn("The native D&D5e Currency Manager is unavailable.");
+          this.#warn(t("CB.PlayerSheetIntegrity.TheNativeDD5eCurrencyManager"));
           return;
         }
         new CurrencyManager({ document }).render({ force: true });
@@ -837,7 +838,7 @@ export class PlayerSheetIntegrityService {
       const button = event.target?.closest?.(`[data-action="${REFUND_ACTION}"]`);
       if (!button) return;
       this.#stop(event);
-      this.#warn("Resource refunds are GM-only while Resources & Spell Slots protection is enabled.");
+      this.#warn(t("CB.PlayerSheetIntegrity.ResourceRefundsAreGMOnlyWhile"));
     }, { capture: true });
   }
 
@@ -860,8 +861,8 @@ export class PlayerSheetIntegrityService {
 
   static #itemBlockedMessage(rule) {
     return rule === RULES.INVENTORY
-      ? "Direct inventory Item editing is GM-only while Inventory & Item Editing protection is enabled. Normal use, consumption, equip, attune, favorites, and sorting remain available."
-      : "Direct spell, feat, feature, and character-content editing is GM-only while Character Content & Progression protection is enabled. Normal casting and feature use remain available.";
+      ? t("CB.PlayerSheetIntegrity.DirectInventoryItemEditingIsGM")
+      : t("CB.PlayerSheetIntegrity.DirectSpellFeatFeatureAndCharacter");
   }
 
   static #configurationProtectionRule(element) {

@@ -1,4 +1,5 @@
-import { isChoiceProblem, optionError } from "../utils/errors.mjs"; import { badgesToShow } from "../utils/badge-text.mjs";
+import { isChoiceProblem, optionError } from "../utils/errors.mjs";
+import { badgeText, badgesToShow } from "../utils/badge-text.mjs";
 import { targetRules, bindings, manualTarget, requirements, invocationRetargets } from "./invocation-targets.mjs";
 import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
 import { classListOptions } from "./warcraft-content-compatibility.mjs";
@@ -41,15 +42,16 @@ import {
 } from "../utils/advancement-utils.mjs";
 import { InvocationChoiceService } from "./invocation-choice-service.mjs";
 import { independentSource, isCastCopy, knownSpellNotes, spellSourceLabel } from "../utils/spell-source.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const TOME_CHANNEL = "pact-of-the-tome";
 
 export class LevelUpRulesService {
   static async buildContext(sourceActor, draft, registry) {
     const state = LevelUpDraftManager.getState(draft);
-    if (!state.nativeComplete) return this.#emptyContext("Complete Class Progression first.");
+    if (!state.nativeComplete) return this.#emptyContext(t("CB.LevelUpRules.CompleteClassProgressionFirst"));
     const cls = draft.items.get(state.selectedClassId);
-    if (!cls) return this.#emptyContext("The advanced Class could not be found.");
+    if (!cls) return this.#emptyContext(t("CB.LevelUpRules.TheAdvancedClassCouldNotBe"));
 
     const identifier = cls.system?.identifier;
     const oldClassLevel = Number(state.sourceClassLevel ?? Math.max(0, Number(cls.system?.levels ?? 1) - 1));
@@ -73,13 +75,13 @@ export class LevelUpRulesService {
     const baseSpellPool = progression === "none" || !spellList ? []
       : (await this.#classSpellPool(spellList.identifier, registry, spellList.type, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const spellListIssue = subclassCaster && !baseSpellPool.length
-      ? `Unable to resolve an eligible spell list for ${subclassCaster.subclass.name}. Register a D&D5e subclass spell list, provide an explicit spell-list source in its granted Spellcasting feature, or configure a class spell list. Character Builder will not guess which spells are legal.`
+      ? t("CB.LevelUpRules.UnableToResolveAnEligibleSpell", { subclassName: subclassCaster.subclass.name })
       : "";
     let spellPool = baseSpellPool;
     const magicalSecretsActive = identifier === "bard" && LevelUpFeatureService.magicalSecretsActive(draft, newClassLevel);
     if (magicalSecretsActive) spellPool = (await LevelUpFeatureService.magicalSecretsPool(registry,draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     const contextualChoices = SubclassCantripReconciliationService.records(draft, subclassCaster);
-    if (contextualChoices.length > 1) throw new Error("Multiple subclass cantrip choices overlap the same progression; review the source definitions.");
+    if (contextualChoices.length > 1) throw new Error(t("CB.LevelUpRules.MultipleSubclassCantripChoicesOverlapThe"));
     const contextualChoice = contextualChoices[0];
     const contextualList = contextualChoice?.descriptor;
     const cantripSource = contextualList
@@ -97,7 +99,7 @@ export class LevelUpRulesService {
     if (magicalSecretsActive) {
       for (const option of leveledPool) {
         option.magicalSecretsEligible = !bardBaseSpellIdentifiers.has(option.identifier);
-        option.eligibilityBadge = option.magicalSecretsEligible ? "Magical Secrets" : "";
+        option.eligibilityBadge = option.magicalSecretsEligible ? t("CB.LevelUpRules.MagicalSecrets") : "";
       }
     }
     const existingSpells = draft.items.filter(item => item.type === "spell");
@@ -164,7 +166,7 @@ export class LevelUpRulesService {
     const cantripOptions = cantripPool
       .map(option => {
         const decorated=this.#decorateSpellOption(option,selectedCantripSet,knownCantrips,unavailableChoiceInfo);
-        return knownCantrips.has(option.identifier)?{...decorated,checked:false,disabled:true,disabledReason:unavailableChoiceInfo.get(option.identifier)??"Already known."}:decorated;
+        return knownCantrips.has(option.identifier)?{...decorated,checked:false,disabled:true,disabledReason:unavailableChoiceInfo.get(option.identifier)??t("CB.Common.AlreadyKnown2")}:decorated;
       });
 
     let spellCount = 0;
@@ -241,9 +243,9 @@ export class LevelUpRulesService {
           checked,
           disabled: !checked && disabled,
           disabledReason: featureAlwaysPrepared
-            ? `Always Prepared by a ${cls.name} class or subclass feature; it does not consume an ordinary preparation slot.`
+            ? t("CB.LevelUpRules.AlwaysPreparedByAClassOr", { clsName: cls.name })
             : alreadyPrepared
-              ? `Already prepared; choose an ordinary unprepared ${cls.name} spell for the new preparation slot.`
+              ? t("CB.LevelUpRules.AlreadyPreparedChooseAnOrdinaryUnprepared", { clsName: cls.name })
               : "",
           levelLabel: this.#levelLabel(option.system?.level),
           school: option.system?.school ?? ""
@@ -273,7 +275,7 @@ export class LevelUpRulesService {
     for (const group of savant.groups) {
       for (const option of group.items) {
         option.disabled = !option.checked && (selectedSpellSet.has(option.identifier) || replacementSet.has(option.identifier));
-        option.disabledReason = option.disabled ? "Already selected through another spell choice." : "";
+        option.disabledReason = option.disabled ? t("CB.Common.AlreadySelectedThroughAnotherSpellChoice") : "";
       }
     }
     savant.levelGroups = this.#groupSpellsByLevel(savant.groups.flatMap(group => group.items), registry);
@@ -296,9 +298,9 @@ export class LevelUpRulesService {
       : { available: false, existing: [], options: [], removeId: "", addIdentifier: "" };
     const fixedCantripConflicts=CantripAcquisitionService.fixedConflicts(draft,cls);
     cantripReplacement.reason = subclassCaster?.subclass.name ?? cls.name;
-    cantripReplacement.note = `Gaining ${cls.name} level ${newClassLevel} lets you swap one cantrip for another.`;
+    cantripReplacement.note = t("CB.LevelUpRules.GainingLevelLetsYouSwapOne", { clsName: cls.name, newClassLevel });
     cantripReplacement.conflictNote=cantripReplacement.available&&fixedCantripConflicts.length
-      ? `A mandatory feature also grants ${fixedCantripConflicts.join(", ")}. If replacing an earlier elective cantrip is allowed, use the replacement below; mandatory grants are protected.` : "";
+      ? t("CB.LevelUpRules.AMandatoryFeatureAlsoGrantsIf", { fixedCantripConflicts: fixedCantripConflicts.join(", ") }) : "";
 
     const invocations = identifier === "warlock"
       ? await this.#invocationContext(draft, cls, registry, stateChoices)
@@ -476,7 +478,7 @@ export class LevelUpRulesService {
       cantripScaling: {
         characterLevel: Number(state.targetCharacterLevel),
         threshold: this.#cantripScalingThreshold(Number(state.targetCharacterLevel)),
-        note: `Cantrip damage scaling is validated against total character level ${state.targetCharacterLevel}, not ${cls.name} level ${newClassLevel}.`
+        note: t("CB.LevelUpRules.CantripDamageScalingIsValidatedAgainst", { targetCharacterLevel: state.targetCharacterLevel, clsName: cls.name, newClassLevel })
       },
       note: [this.#ruleNote(model, cls.name, spellCount, automaticSpells.length, subclassCaster ? null : cls), subclassCaster ? "" : SpellcastingRulesService.notice(cls)].filter(Boolean).join(" ")
     };
@@ -489,7 +491,7 @@ export class LevelUpRulesService {
     if (context.spellListIssue) throw new Error(context.spellListIssue);
     if (state.additionalComplete) return { created: 0, deleted: 0 };
     const cls = draft.items.get(state.selectedClassId);
-    if (!cls) throw new Error("The advanced Class no longer exists.");
+    if (!cls) throw new Error(t("CB.LevelUpRules.TheAdvancedClassNoLongerExists"));
     const rollbackSnapshot = this.#draftSnapshot(draft);
 
     try {
@@ -498,47 +500,47 @@ export class LevelUpRulesService {
     const selectedSavant = [...new Set(formData.getAll("levelUp.savantSpells").map(String))];
     const selectedTomeCantrips = [...new Set(formData.getAll("levelUp.pactOfTheTome.cantrips").map(String))];
     const selectedTomeRituals = [...new Set(formData.getAll("levelUp.pactOfTheTome.rituals").map(String))];
-    this.#validateExact(selectedCantrips, context.cantripCount, context.cantripGroups, "cantrip");
+    this.#validateExact(selectedCantrips, context.cantripCount, context.cantripGroups, t("CB.SpellKind.Cantrip"));
     const conditionalSpells = String(formData.get(context.sourceFeats.archcaster?.field) ?? "") === context.preparationBonus.ownerId
       ? context.preparationBonus.conditional : 0;
     const spellMinimum = context.placesAreOptional && context.model === "fullList" ? 0 : null;
     this.#validateExact(selectedSpells, context.spellCount + (context.model === "spellbook" ? 0 : conditionalSpells),
-      context.spellGroups, "spell", { minimum: spellMinimum });
-    this.#validateExact(selectedSavant, context.savant.count, context.savant.groups, `${context.savant.schoolName || "Savant"} spell`);
+      context.spellGroups, t("CB.SpellKind.Spell"), { minimum: spellMinimum });
+    this.#validateExact(selectedSavant, context.savant.count, context.savant.groups, t("CB.SpellKind.School", { school: context.savant.schoolName || "Savant" }));
     const selectedPrepared = context.preparation.active
       ? [...new Set(formData.getAll("levelUp.preparedSpells").map(String))] : [];
     this.#validateExact(selectedPrepared, context.preparation.places + conditionalSpells, [{ items: context.preparation.options ?? [] }],
-      "prepared spell", { minimum: 0 });
+      t("CB.SpellKind.Prepared"), { minimum: 0 });
     const notInBook = selectedPrepared.map(identifier => context.preparation.options.find(option => option.identifier === identifier))
       .find(option => option.pending && !selectedSpells.includes(option.identifier) && !selectedSavant.includes(option.identifier));
-    if (notInBook) throw new Error(`Add ${notInBook.name} to the spellbook before you prepare it.`);
+    if (notInBook) throw new Error(t("CB.LevelUpRules.AddToTheSpellbookBeforeYou", { notInBookName: notInBook.name }));
 
     const removeSpellId = String(formData.get("levelUp.replaceSpell.remove") ?? "");
     const addReplacementIdentifier = String(formData.get("levelUp.replaceSpell.add") ?? "");
     if (Boolean(removeSpellId) !== Boolean(addReplacementIdentifier)) {
-      throw new Error("Choose both sides of the optional spell replacement, or leave both blank.");
+      throw new Error(t("CB.LevelUpRules.ChooseBothSidesOfTheOptional"));
     }
     if (removeSpellId && !context.replacement.existing.some(item => item.id === removeSpellId)) {
-      throw optionError("The spell selected for replacement is not eligible.");
+      throw optionError(t("CB.LevelUpRules.TheSpellSelectedForReplacementIs"));
     }
     if (addReplacementIdentifier && !context.replacement.options.some(item => item.identifier === addReplacementIdentifier)) {
-      throw optionError("The replacement spell is not eligible.");
+      throw optionError(t("CB.LevelUpRules.TheReplacementSpellIsNotEligible"));
     }
 
     const removeCantripId = String(formData.get("levelUp.replaceCantrip.remove") ?? "");
     const addCantripIdentifier = String(formData.get("levelUp.replaceCantrip.add") ?? "");
     if (Boolean(removeCantripId) !== Boolean(addCantripIdentifier)) {
-      throw new Error("Choose both sides of the optional cantrip replacement, or leave both blank.");
+      throw new Error(t("CB.LevelUpRules.ChooseBothSidesOfTheOptionalCantrip"));
     }
     if (removeCantripId && !context.cantripReplacement.existing.some(item => item.id === removeCantripId)) {
-      throw optionError("The cantrip selected for replacement is not eligible.");
+      throw optionError(t("CB.LevelUpRules.TheCantripSelectedForReplacementIs"));
     }
     const projectedRemoveInvocationId = String(formData.get("levelUp.replaceInvocation.remove") ?? "");
     const replacementCantripOption = addCantripIdentifier
       ? context.cantripReplacement.options.find(item => item.identifier === addCantripIdentifier)
       : null;
     if (addCantripIdentifier && !replacementCantripOption) {
-      throw optionError("The replacement cantrip is not eligible.");
+      throw optionError(t("CB.LevelUpRules.TheReplacementCantripIsNotEligible"));
     }
     if (replacementCantripOption && !WarlockProjectedCantripService.replacementAvailable({
       acquisitions: replacementCantripOption.acquisitions ?? [],
@@ -547,37 +549,37 @@ export class LevelUpRulesService {
       removeInvocationId: projectedRemoveInvocationId,
       removeCantripId
     })) {
-      throw new Error(`${replacementCantripOption.name} is still known through an acquisition that survives this Level Up.`);
+      throw new Error(t("CB.LevelUpRules.IsStillKnownThroughAnAcquisition", { replacementCantripOptionName: replacementCantripOption.name }));
     }
     this.#validateUniqueSpellSelections([
-      { channel: "cantrip", identifiers: selectedCantrips },
-      { channel: "class spell", identifiers: selectedSpells },
-      { channel: `${context.savant.schoolName || "Savant"} spell`, identifiers: selectedSavant },
-      { channel: "replacement spell", identifiers: addReplacementIdentifier ? [addReplacementIdentifier] : [] },
-      { channel: "replacement cantrip", identifiers: addCantripIdentifier ? [addCantripIdentifier] : [] }
+      { channel: t("CB.SpellKind.Cantrip"), identifiers: selectedCantrips },
+      { channel: t("CB.SpellKind.Class"), identifiers: selectedSpells },
+      { channel: t("CB.SpellKind.School", { school: context.savant.schoolName || "Savant" }), identifiers: selectedSavant },
+      { channel: t("CB.SpellKind.Replacement"), identifiers: addReplacementIdentifier ? [addReplacementIdentifier] : [] },
+      { channel: t("CB.SpellKind.ReplacementCantrip"), identifiers: addCantripIdentifier ? [addCantripIdentifier] : [] }
     ]);
 
     const invocationSelections = [];
     for (let index = 0; index < context.invocations.count; index++) {
       const uuid = String(formData.get(`levelUp.invocation.${index}.uuid`) ?? "");
       const targetIdentifier = String(formData.get(`levelUp.invocation.${index}.target`) ?? "");
-      if (!uuid) throw new Error(`Choose Eldritch Invocation ${index + 1}.`);
+      if (!uuid) throw new Error(t("CB.LevelUpRules.ChooseEldritchInvocation", { index: index + 1 }));
       invocationSelections.push({ slot: String(index), uuid, targetIdentifier });
     }
     const replaceInvocationId = String(formData.get("levelUp.replaceInvocation.remove") ?? "");
     const replaceInvocationUuid = String(formData.get("levelUp.replaceInvocation.add") ?? "");
     const replaceInvocationTarget = String(formData.get("levelUp.replaceInvocation.target") ?? "");
     if (Boolean(replaceInvocationId) !== Boolean(replaceInvocationUuid)) {
-      throw new Error("Choose both sides of the optional invocation replacement, or leave both blank.");
+      throw new Error(t("CB.LevelUpRules.ChooseBothSidesOfTheOptionalInvocation"));
     }
     const invocationBeingReplaced = replaceInvocationId
       ? context.invocations.replacement.existing.find(item => item.id === replaceInvocationId)
       : null;
     if (replaceInvocationId && (!context.invocations.replacement.available || !invocationBeingReplaced)) {
-      throw optionError("The invocation selected for replacement is not eligible.");
+      throw optionError(t("CB.LevelUpRules.TheInvocationSelectedForReplacementIs"));
     }
     if (invocationBeingReplaced?.blocked) {
-      throw new Error(`${invocationBeingReplaced.name} cannot be replaced because it is required by ${invocationBeingReplaced.dependents.join(", ")}.`);
+      throw new Error(t("CB.LevelUpRules.CannotBeReplacedBecauseItIs", { invocationBeingReplacedName: invocationBeingReplaced.name, dependents: invocationBeingReplaced.dependents.join(", ") }));
     }
     const tomeOption = context.invocations.options.find(option => option.identifier === PactOfTheTomeService.INVOCATION_IDENTIFIER) ?? null;
     const tomeSelectedNow = Boolean(tomeOption && [
@@ -710,7 +712,7 @@ export class LevelUpRulesService {
       const { ordered, pending } = orderItemPrerequisites(choices, available);
       if (pending.length) {
         const { option } = pending[0];
-        throw new Error(`${option.name} requires ${option.prerequisiteLabelsString}.`);
+        throw new Error(t("CB.LevelUpRules.Requires", { optionName: option.name, prerequisiteLabelsString: option.prerequisiteLabelsString }));
       }
       orderedInvocations = ordered.map(choice => choice.selection);
     }
@@ -808,7 +810,7 @@ export class LevelUpRulesService {
     }
     await SourceResolver.enforceAllowedSources(draft, registry, {
       beforeItemIds: new Set(rollbackSnapshot.items.map(item => item._id)),
-      context: "current Level Up choices"
+      context: t("CB.LevelUpRules.CurrentLevelUpChoices")
     });
     await this.#rebindCreatedInvocationTargets(draft, cls, createdInvocationTargetBindings, {
       preferredCantripItemIds: createdSpellIds,
@@ -845,7 +847,7 @@ export class LevelUpRulesService {
     });
     AdvancementCompletionGateService.assertItemPrerequisites(draft, rollbackSnapshot.items);
     await AdvancementCompletionGateService.assertComplete(draft, {
-      registry, baselineActor: sourceActor, context: "Level Up"
+      registry, baselineActor: sourceActor, context: t("CB.Common.LevelUp")
     });
     await AdvancementChoiceAnnotationService.refresh(draft, { state: LevelUpDraftManager.getState(draft) });
 
@@ -910,8 +912,8 @@ export class LevelUpRulesService {
       }
       const message = String(error?.message ?? error ?? "");
       if (isChoiceProblem(error)) {
-        throw new StructuralLevelUpError("A native feature Advancement could not be applied safely.", {
-          reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected feature option is invalid.",
+        throw new StructuralLevelUpError(t("CB.LevelUpRules.ANativeFeatureAdvancementCouldNot"), {
+          reason: message.replace(/^\[[^\]]+\]\s*/, "") || t("CB.LevelUpRules.TheSelectedFeatureOptionIsInvalid"),
           diagnostic: message,
           returnStep: "choices"
         });
@@ -975,7 +977,7 @@ export class LevelUpRulesService {
 
   static async #classSpellPool(identifier, registry, type = "class", actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
-    if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
+    if (!spellLists) throw new Error(t("CB.Common.TheDD5eSpellListRegistry"));
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
@@ -1058,8 +1060,8 @@ export class LevelUpRulesService {
       groups: registry.groupOptions(candidates),
       selectedCount: selected.size,
       note: count === 2
-        ? `${feature.name} adds two ${schoolName} Wizard spells when the subclass is gained.`
-        : `${feature.name} adds one ${schoolName} Wizard spell because a new Wizard spell-slot level was unlocked.`
+        ? t("CB.LevelUpRules.AddsTwoWizardSpellsWhenThe", { featureName: feature.name, schoolName })
+        : t("CB.LevelUpRules.AddsOneWizardSpellBecauseA", { featureName: feature.name, schoolName })
     };
   }
 
@@ -1141,9 +1143,9 @@ export class LevelUpRulesService {
       const levelQualified = minimumLevel <= Number(state.targetClassLevel);
       const prerequisiteQualified = meetsItemPrerequisites(prerequisiteIdentifiers, startingPrerequisites);
       let disabledReason = "";
-      if (!levelQualified) disabledReason = `Requires Warlock Level ${minimumLevel}`;
-      else if (!prerequisiteQualified) disabledReason = `Requires ${prerequisiteLabels.join(" or ")}`;
-      else if (alreadyKnown) disabledReason = "Already known";
+      if (!levelQualified) disabledReason = t("CB.Common.RequiresWarlockLevel", { minimumLevel });
+      else if (!prerequisiteQualified) disabledReason = t("CB.Common.Requires", { prerequisiteLabels: prerequisiteLabels.join(" or ") });
+      else if (alreadyKnown) disabledReason = t("CB.Common.AlreadyKnown");
       return {
         uuid,
         name: document.name,
@@ -1165,7 +1167,7 @@ export class LevelUpRulesService {
         disabled: Boolean(disabledReason),
         disabledReason,
         displayLabel: document.name,
-        detailMeta: `${minimumLevel > 0 ? `Warlock Level ${minimumLevel}+` : "No Level Prerequisite"} • Eldritch Invocation${prerequisiteLabels.length ? ` • Requires ${prerequisiteLabels.join(" or ")}` : ""}`
+        detailMeta: (minimumLevel > 0 ? (prerequisiteLabels.length ? t("CB.LevelUpRules.WarlockLevelEldritchInvocationRequires", { minimumLevel, prerequisiteLabels: prerequisiteLabels.join(" or ") }) : t("CB.LevelUpRules.WarlockLevelEldritchInvocation", { minimumLevel })) : (prerequisiteLabels.length ? t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocationRequires", { prerequisiteLabels: prerequisiteLabels.join(" or ") }) : t("CB.LevelUpRules.NoLevelPrerequisiteEldritchInvocation")))
       };
     }).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang));
 
@@ -1186,10 +1188,10 @@ export class LevelUpRulesService {
         const prerequisiteQualified = meetsItemPrerequisites(option.prerequisiteIdentifiers, availablePrerequisites);
         const duplicate = !option.repeatable && others.some(other => other.uuid === option.uuid);
         let disabledReason = "";
-        if (!levelQualified) disabledReason = `Requires Warlock Level ${option.minimumLevel}`;
-        else if (!prerequisiteQualified) disabledReason = `Requires ${option.prerequisiteLabelsString}`;
-        else if (option.alreadyKnown) disabledReason = "Already known";
-        else if (duplicate) disabledReason = "Already selected";
+        if (!levelQualified) disabledReason = t("CB.Common.RequiresWarlockLevel", { minimumLevel: option.minimumLevel });
+        else if (!prerequisiteQualified) disabledReason = t("CB.LevelUpRules.Requires2", { prerequisiteLabelsString: option.prerequisiteLabelsString });
+        else if (option.alreadyKnown) disabledReason = t("CB.Common.AlreadyKnown");
+        else if (duplicate) disabledReason = t("CB.Common.AlreadySelected");
         return { ...option, disabled: Boolean(disabledReason), disabledReason };
       });
       return {
@@ -1209,10 +1211,10 @@ export class LevelUpRulesService {
       const levelQualified = option.minimumLevel <= Number(state.targetClassLevel);
       const prerequisiteQualified = meetsItemPrerequisites(option.prerequisiteIdentifiers, availablePrerequisites);
       let disabledReason = "";
-      if (!levelQualified) disabledReason = `Requires Warlock Level ${option.minimumLevel}`;
-      else if (!prerequisiteQualified) disabledReason = `Requires ${option.prerequisiteLabelsString}`;
-      else if (option.alreadyKnown) disabledReason = "Already known";
-      else if (!option.repeatable && selectedNew.some(other => other.uuid === option.uuid)) disabledReason = "Already selected";
+      if (!levelQualified) disabledReason = t("CB.Common.RequiresWarlockLevel", { minimumLevel: option.minimumLevel });
+      else if (!prerequisiteQualified) disabledReason = t("CB.LevelUpRules.Requires2", { prerequisiteLabelsString: option.prerequisiteLabelsString });
+      else if (option.alreadyKnown) disabledReason = t("CB.Common.AlreadyKnown");
+      else if (!option.repeatable && selectedNew.some(other => other.uuid === option.uuid)) disabledReason = t("CB.Common.AlreadySelected");
       return { ...option, disabled: Boolean(disabledReason), disabledReason };
     });
 
@@ -1238,8 +1240,8 @@ export class LevelUpRulesService {
         levelGroups: this.#groupInvocationOptions(replacementOptions)
       },
       note: count
-        ? `Choose ${count} Eldritch Invocation${count === 1 ? "" : "s"}. Unavailable options remain visible with their prerequisites.`
-        : "This Warlock level allows an optional invocation replacement."
+        ? tn("CB.LevelUpRules.ChooseEldritchInvocationsUnavailableOptionsRemain", count, { count })
+        : t("CB.LevelUpRules.ThisWarlockLevelAllowsAnOptional")
     };
   }
 
@@ -1269,7 +1271,7 @@ export class LevelUpRulesService {
       const instance = candidate.item.getFlag(MODULE_ID, "invocationInstance") ?? {};
       const targetExists = instance.targetCantripItemId ? Boolean(candidate.item.actor?.items?.get(instance.targetCantripItemId)) : true;
       const targetLabel = instance.targetCantripName
-        ? (targetExists ? instance.targetCantripName : `Missing Target: ${instance.targetCantripName}`)
+        ? (targetExists ? instance.targetCantripName : t("CB.LevelUpRules.MissingTarget", { targetCantripName: instance.targetCantripName }))
         : "";
       return {
         id: candidate.item.id,
@@ -1287,7 +1289,7 @@ export class LevelUpRulesService {
         advancementId: instance.advancementId ?? null,
         transactionId: instance.transactionId ?? null,
         blocked: dependents.length > 0,
-        disabledReason: dependents.length ? `Required by ${dependents.join(", ")}` : "",
+        disabledReason: dependents.length ? t("CB.LevelUpRules.RequiredBy", { dependents: dependents.join(", ") }) : "",
         dependents
       };
     });
@@ -1299,7 +1301,7 @@ export class LevelUpRulesService {
       const level = Number(option.minimumLevel ?? 0);
       const group = groups.get(level) ?? {
         level,
-        label: level > 0 ? `Warlock Level ${level}+` : "No Level Prerequisite",
+        label: level > 0 ? t("CB.LevelUpRules.WarlockLevel", { level }) : t("CB.Common.NoLevelPrerequisite"),
         items: []
       };
       group.items.push(option);
@@ -1480,17 +1482,17 @@ export class LevelUpRulesService {
     const owner = owners[0] ?? null;
     if (owner) {
       const subclass = owner.subclassItemId ? draft.items.get(owner.subclassItemId) : null;
-      const ownerLabel = subclass?.name ?? owner.label ?? "another feature";
-      return `Already known: ${ownerLabel}${owner.alwaysPrepared ? " — Always Prepared" : ""}.`;
+      const ownerLabel = subclass?.name ?? (owner.label ? badgeText(owner.label) : null) ?? t("CB.Common.AnotherFeature");
+      return (owner.alwaysPrepared ? t("CB.LevelUpRules.AlreadyKnownAlwaysPrepared", { ownerLabel }) : t("CB.LevelUpRules.AlreadyKnown", { ownerLabel }));
     }
     const sourceItem = String(spell.system?.sourceItem ?? "");
     if (sourceItem.startsWith("subclass:")) {
       const identifier = sourceItem.slice("subclass:".length);
       const subclass = draft.items.find(item => item.type === "subclass" && item.system?.identifier === identifier);
-      return `Already known: ${subclass?.name ?? "the selected Patron"} — Always Prepared.`;
+      return t("CB.LevelUpRules.AlreadyKnownAlwaysPrepared2", { subclassName: subclass?.name ?? t("CB.LevelUpRules.TheSelectedPatron") });
     }
-    if (spell.getFlag(MODULE_ID, "featureGrantedSpell")) return `Already known: ${spellSourceLabel(spell, draft) || "another feature"}.`;
-    return `Already known: ${spellSourceLabel(spell, draft) || "this class"}.`;
+    if (spell.getFlag(MODULE_ID, "featureGrantedSpell")) return t("CB.LevelUpRules.AlreadyKnown2", { spell: spellSourceLabel(spell, draft) || t("CB.Common.AnotherFeature") });
+    return t("CB.LevelUpRules.AlreadyKnown2", { spell: spellSourceLabel(spell, draft) || t("CB.LevelUpRules.ThisClass") });
   }
 
   static #isNormalClassSpell(item, cls) {
@@ -1590,10 +1592,10 @@ export class LevelUpRulesService {
       return {
         ...option,
         levelLabel: this.#levelLabel(option.system?.level),
-        displayName: option.magicalSecretsEligible ? `${option.name} — Magical Secrets` : option.name,
+        displayName: option.magicalSecretsEligible ? t("CB.LevelUpRules.MagicalSecrets2", { optionName: option.name }) : option.name,
         knownNote: option.knownNote,
         disabled: Boolean(selectedElsewhere || unavailableReason),
-        disabledReason: unavailableReason || (selectedElsewhere ? "Already selected as a new spell during this Level Up." : "")
+        disabledReason: unavailableReason || (selectedElsewhere ? t("CB.LevelUpRules.AlreadySelectedAsANewSpell") : "")
       };
     });
     return {
@@ -1630,14 +1632,14 @@ export class LevelUpRulesService {
         staticDisabled
       }, removals);
       let disabledReason = "";
-      if (selectedElsewhere) disabledReason = "Already selected as a new cantrip during this Level Up.";
+      if (selectedElsewhere) disabledReason = t("CB.Common.AlreadySelectedAsANewCantrip");
       else if (unavailableReason && !ownershipBlocked) disabledReason = unavailableReason;
       else if (ownershipBlocked && !projectedAvailable) {
-        disabledReason = unavailableReason || "Already known through another acquisition that survives this Level Up.";
+        disabledReason = unavailableReason || t("CB.LevelUpRules.AlreadyKnownThroughAnotherAcquisitionThat");
       }
       return {
         ...option,
-        levelLabel: "Cantrip",
+        levelLabel: t("CB.Common.Cantrip"),
         disabled: Boolean(selectedElsewhere || !projectedAvailable),
         disabledReason,
         staticDisabled,
@@ -1687,7 +1689,7 @@ export class LevelUpRulesService {
       ...option,
       checked,
       disabled,
-      disabledReason: unavailableReason || (disabled ? "Already selected through another spell choice." : ""),
+      disabledReason: unavailableReason || (disabled ? t("CB.Common.AlreadySelectedThroughAnotherSpellChoice") : ""),
       levelLabel: this.#levelLabel(option.system?.level),
       school: option.system?.school ?? ""
     };
@@ -1705,7 +1707,7 @@ export class LevelUpRulesService {
       .sort(([a], [b]) => a - b)
       .map(([level, rows]) => ({
         level,
-        label: level === 0 ? "Cantrips — Spell Level 0" : `Spell Level ${level}`,
+        label: level === 0 ? t("CB.Common.CantripsSpellLevel0") : t("CB.Common.SpellLevel", { level }),
         groups: registry.groupOptions(rows),
         count: rows.length
       }));
@@ -1758,14 +1760,14 @@ export class LevelUpRulesService {
             .filter(([minimum]) => minimum <= Number(targetClassLevel))
             .sort((a, b) => a[0] - b[0]);
           const value = rows.at(-1)?.[1];
-          const title = advancementName(advancement, advancement.configuration?.identifier || "Scale Increase");
+          const title = advancementName(advancement, advancement.configuration?.identifier || t("CB.LevelUpRules.ScaleIncrease"));
           const key = `${owner.id}:scale:${title}`;
           summaries.set(key, {
             ownerName: owner.name,
             ownerUuid: owner.uuid,
             title,
-            type: "Applied automatically",
-            detail: value == null ? "Updated by the native D&D5e Advancement." : `New value: ${value}`,
+            type: t("CB.LevelUpRules.AppliedAutomatically"),
+            detail: value == null ? t("CB.LevelUpRules.UpdatedByTheNativeDD5e") : t("CB.LevelUpRules.NewValue", { value }),
             icon: "fa-solid fa-arrow-trend-up"
           });
           continue;
@@ -1778,13 +1780,13 @@ export class LevelUpRulesService {
           : configuredGrants;
         if (choices.length || !applied.length) continue;
 
-        const title = this.#traitGrantTitle(advancementName(advancement, "Proficiency or Trait Grant"));
+        const title = this.#traitGrantTitle(advancementName(advancement, t("CB.LevelUpRules.ProficiencyOrTraitGrant")));
         const key = `${owner.id}:trait:${title}`;
         const existing = summaries.get(key) ?? {
           ownerName: owner.name,
           ownerUuid: owner.uuid,
           title,
-          type: "Applied automatically",
+          type: t("CB.LevelUpRules.AppliedAutomatically"),
           values: [],
           icon: "fa-solid fa-list-check"
         };
@@ -1801,37 +1803,37 @@ export class LevelUpRulesService {
 
   static #traitGrantTitle(title) {
     const normalized = String(title ?? "").trim().toLowerCase();
-    if (normalized.includes("saving throw")) return "Saving Throw Proficiencies";
-    if (normalized.includes("mastery")) return "Weapon Mastery";
-    if (normalized.includes("weapon")) return "Weapon Proficiencies";
-    if (normalized.includes("armor")) return "Armor Training";
-    return title || "Proficiency or Trait Grant";
+    if (normalized.includes("saving throw")) return t("CB.LevelUpRules.SavingThrowProficiencies");
+    if (normalized.includes("mastery")) return t("CB.Common.WeaponMastery");
+    if (normalized.includes("weapon")) return t("CB.LevelUpRules.WeaponProficiencies");
+    if (normalized.includes("armor")) return t("CB.LevelUpRules.ArmorTraining");
+    return title || t("CB.LevelUpRules.ProficiencyOrTraitGrant");
   }
 
   static #traitGrantLabel(rawValue) {
     const value = String(rawValue ?? "").trim().toLowerCase();
     const labels = {
-      "saves:str": "Strength",
-      "saves:dex": "Dexterity",
-      "saves:con": "Constitution",
-      "saves:int": "Intelligence",
-      "saves:wis": "Wisdom",
-      "saves:cha": "Charisma",
-      "weapon:sim": "Simple Weapons",
-      "weapon:mar": "Martial Weapons",
-      "armor:lgt": "Light Armor",
-      "armor:light": "Light Armor",
-      "armor:med": "Medium Armor",
-      "armor:medium": "Medium Armor",
-      "armor:hvy": "Heavy Armor",
-      "armor:heavy": "Heavy Armor",
-      "armor:shl": "Shields",
-      "armor:shield": "Shields"
+      "saves:str": t("CB.Common.Strength"),
+      "saves:dex": t("CB.Common.Dexterity"),
+      "saves:con": t("CB.Common.Constitution"),
+      "saves:int": t("CB.Common.Intelligence"),
+      "saves:wis": t("CB.Common.Wisdom"),
+      "saves:cha": t("CB.Common.Charisma"),
+      "weapon:sim": t("CB.Common.SimpleWeapons"),
+      "weapon:mar": t("CB.Common.MartialWeapons"),
+      "armor:lgt": t("CB.Common.LightArmor"),
+      "armor:light": t("CB.Common.LightArmor"),
+      "armor:med": t("CB.Common.MediumArmor"),
+      "armor:medium": t("CB.Common.MediumArmor"),
+      "armor:hvy": t("CB.Common.HeavyArmor"),
+      "armor:heavy": t("CB.Common.HeavyArmor"),
+      "armor:shl": t("CB.Common.Shields"),
+      "armor:shield": t("CB.Common.Shields")
     };
     if (labels[value]) return labels[value];
     const parts = value.split(":");
     const leaf = parts.at(-1) ?? value;
-    const ability = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" }[leaf];
+    const ability = { str: t("CB.Common.Strength"), dex: t("CB.Common.Dexterity"), con: t("CB.Common.Constitution"), int: t("CB.Common.Intelligence"), wis: t("CB.Common.Wisdom"), cha: t("CB.Common.Charisma") }[leaf];
     return ability ?? this.#humanize(leaf);
   }
 
@@ -1853,7 +1855,7 @@ export class LevelUpRulesService {
         if (!identifier) continue;
         const previous = seen.get(identifier);
         if (previous) {
-          throw new Error(`${identifier} was selected through both ${previous} and ${channel.channel}. Choose a different spell.`);
+          throw new Error(t("CB.LevelUpRules.WasSelectedThroughBothAndChoose", { identifier, previous, channel: channel.channel }));
         }
         seen.set(identifier, channel.channel);
       }
@@ -1862,11 +1864,11 @@ export class LevelUpRulesService {
 
   static #validateExact(selected, expected, groups, label, { minimum = null } = {}) {
     if (selected.length > expected || selected.length < (minimum ?? expected)) {
-      throw new Error(`Choose ${minimum === null ? "exactly" : "at most"} ${expected} ${label}${expected === 1 ? "" : "s"}.`);
+      throw new Error((minimum === null ? tn("CB.Common.ChooseExactlyS", expected, { expected, label }) : tn("CB.LevelUpRules.ChooseAtMostS", expected, { expected, label })));
     }
     const valid = new Set((groups ?? []).flatMap(group => group.items).filter(item => !item.disabled || item.checked).map(item => item.identifier));
     const invalid = selected.find(identifier => !valid.has(identifier));
-    if (invalid) throw new Error(`A selected ${label} is not available from the enabled prioritized source list.`);
+    if (invalid) throw new Error(t("CB.LevelUpRules.ASelectedIsNotAvailableFrom", { label }));
   }
 
   /** A valid row keeps its target. The others lost it, or never had one, and may get one at any level. */
@@ -1912,21 +1914,21 @@ export class LevelUpRulesService {
       .filter(row => row.target).map(row => `${row.identifier}:${row.target}`));
     for (const selection of selections) {
       const option = byUuid.get(selection.uuid);
-      if (!option) throw new Error("A selected Eldritch Invocation is not available from the enabled sources.");
+      if (!option) throw new Error(t("CB.LevelUpRules.ASelectedEldritchInvocationIsNot"));
       if (option.minimumLevel > Number(context.targetClassLevel ?? Infinity)) {
-        throw new Error(`${option.name} requires Warlock level ${option.minimumLevel}.`);
+        throw new Error(t("CB.LevelUpRules.RequiresWarlockLevel", { optionName: option.name, minimumLevel: option.minimumLevel }));
       }
-      if (option.alreadyKnown && !option.repeatable) throw new Error(`${option.name} is already known and is not repeatable.`);
+      if (option.alreadyKnown && !option.repeatable) throw new Error(t("CB.LevelUpRules.IsAlreadyKnownAndIsNot", { optionName: option.name }));
       const count = (seen.get(option.uuid) ?? 0) + 1;
       seen.set(option.uuid, count);
-      if (count > 1 && !option.repeatable) throw optionError(`${option.name} cannot be selected more than once.`);
+      if (count > 1 && !option.repeatable) throw optionError(t("CB.Common.CannotBeSelectedMoreThanOnce", { optionName: option.name }));
       if (option.targetCantrip) {
-        if (!selection.targetIdentifier) throw new Error(`Choose the cantrip augmented by ${option.name}.`);
+        if (!selection.targetIdentifier) throw new Error(t("CB.LevelUpRules.ChooseTheCantripAugmentedBy", { optionName: option.name }));
         if (!context.targetCantrips.some(cantrip => cantrip.identifier === selection.targetIdentifier && (!bindings.has(option.identifier) || cantrip.rules?.split("|").includes(option.identifier)))) {
-          throw optionError(`The selected cantrip is not eligible for ${option.name}.`);
+          throw optionError(t("CB.LevelUpRules.TheSelectedCantripIsNotEligible", { optionName: option.name }));
         }
         const key = `${option.identifier}:${selection.targetIdentifier}`;
-        if (targets.has(key)) throw new Error(`${option.name} must target a different cantrip each time it is selected.`);
+        if (targets.has(key)) throw new Error(t("CB.LevelUpRules.MustTargetADifferentCantripEach", { optionName: option.name }));
         targets.add(key);
       }
     }
@@ -1940,7 +1942,7 @@ export class LevelUpRulesService {
       if (!target) continue;
       const hasExisting = (target.acquisitions ?? []).length > 0;
       if (!hasExisting && target.pendingSelectable && !selected.has(target.identifier)) {
-        throw new Error(`${target.name} must be selected as a Warlock cantrip during this Level Up before an Eldritch Invocation can augment it.`);
+        throw new Error(t("CB.LevelUpRules.MustBeSelectedAsAWarlock", { targetName: target.name }));
       }
     }
   }
@@ -1963,7 +1965,7 @@ export class LevelUpRulesService {
         removeCantripId
       });
       if (!survives) {
-        throw new Error(`${target.name} cannot be targeted because every eligible acquisition will be removed during this Level Up.`);
+        throw new Error(t("CB.LevelUpRules.CannotBeTargetedBecauseEveryEligible", { targetName: target.name }));
       }
     }
   }
@@ -1983,13 +1985,13 @@ export class LevelUpRulesService {
         || sources.has(item.getFlag("dnd5e", "sourceId") ?? item._stats?.compendiumSource);
     });
     if (!matched.length) return;
-    if (matched.length !== 1) throw new Error("Cannot identify a unique native subclass cantrip ItemChoice.");
+    if (matched.length !== 1) throw new Error(t("CB.LevelUpRules.CannotIdentifyAUniqueNativeSubclass"));
     const [owner] = matched;
     const level = Number(state.targetClassLevel);
     const related = createdSpellIds.map(id => draft.items.get(id)).filter(item => item?.system?.level === 0);
     const contextual = SubclassCantripReconciliationService.records(draft, SubclassSpellcastingService.find(draft, cls.system.identifier));
     if (contextual.length) {
-      if (contextual.length !== 1 || contextual[0].owner.id !== owner.id) throw new Error("Ambiguous subclass cantrip acquisition ownership.");
+      if (contextual.length !== 1 || contextual[0].owner.id !== owner.id) throw new Error(t("CB.LevelUpRules.AmbiguousSubclassCantripAcquisitionOwnership"));
       const match = contextual[0];
       if (selectedCantrips.length && level === match.descriptor.acquisitionLevel) {
         await ManagedItemChoiceLedgerService.reconcile(draft, owner, [{ level, advancementId: match.id,
@@ -2027,7 +2029,7 @@ export class LevelUpRulesService {
     for (const entry of entries) {
       if (!entry.option || existing.has(entry.option.identifier)) continue;
       const document = await fromUuid(entry.option.uuid);
-      if (!document) throw new Error(`Unable to load spell: ${entry.option.name}.`);
+      if (!document) throw new Error(t("CB.LevelUpRules.UnableToLoadSpell", { optionName: entry.option.name }));
       const data = document.toObject();
       delete data._id;
       data.system ??= {};
@@ -2080,11 +2082,11 @@ export class LevelUpRulesService {
 
   static async #createInvocation(draft, cls, context, selection, state, registry, laterCantrips = []) {
     const option = context.options.find(row => row.uuid === selection.uuid);
-    if (!option) throw new Error("The selected Eldritch Invocation is no longer available.");
+    if (!option) throw new Error(t("CB.LevelUpRules.TheSelectedEldritchInvocationIsNo"));
     const document = await fromUuid(option.uuid);
-    if (!document) throw new Error(`Unable to load ${option.name}.`);
+    if (!document) throw new Error(t("CB.Common.UnableToLoad", { optionName: option.name }));
     if (!meetsItemPrerequisites(itemPrerequisites(document), itemPrerequisiteIndex(draft.items))) {
-      throw new Error(`${option.name} requires ${option.prerequisiteLabelsString}.`);
+      throw new Error(t("CB.LevelUpRules.Requires", { optionName: option.name, prerequisiteLabelsString: option.prerequisiteLabelsString }));
     }
     document.system?.assertPrerequisites?.(draft, {
       level: Number(state.targetClassLevel),
@@ -2100,7 +2102,7 @@ export class LevelUpRulesService {
       const session = InvocationChoiceService.createSession(manager, registry, state, InvocationChoiceService.root(selection.slot, option.uuid)).attach();
       try {
         const result = await this.#runManager(manager);
-        if (!result.completed) throw optionError(`${option.name} Advancement was cancelled.`);
+        if (!result.completed) throw optionError(t("CB.Common.AdvancementWasCancelled", { optionName: option.name }));
       } finally {
         session.detach();
       }
@@ -2108,7 +2110,7 @@ export class LevelUpRulesService {
     const item = draft.items.find(candidate => !before.has(candidate.id)
       && candidate.type === document.type
       && candidate.system?.identifier === document.system?.identifier);
-    if (!item) throw new Error(`${option.name} was not created on the Level Up draft.`);
+    if (!item) throw new Error(t("CB.Common.WasNotCreatedOnTheLevel", { optionName: option.name }));
     await ManagedFeatureAdvancementBridge.restoreItem(item, removed);
 
     const target = option.targetCantrip
@@ -2116,7 +2118,7 @@ export class LevelUpRulesService {
       : null;
     // The cantrips of a new Pact of the Tome come after its Invocation, and the target is written then.
     if (option.targetCantrip && !target && !laterCantrips.includes(selection.targetIdentifier)) {
-      throw new Error(`The target cantrip for ${option.name} was not found after spell selections were applied.`);
+      throw new Error(t("CB.LevelUpRules.TheTargetCantripForWasNot", { optionName: option.name }));
     }
 
     const advancementOwner = draft.items.get(context.advancementOwnerId) ?? cls;
@@ -2261,7 +2263,7 @@ export class LevelUpRulesService {
       });
       const target = selected?.item ?? null;
       if (!target) {
-        throw new Error(`The surviving target cantrip for ${invocation.name} was not found after Invocation replacement cleanup.`);
+        throw new Error(t("CB.LevelUpRules.TheSurvivingTargetCantripForWas", { invocationName: invocation.name }));
       }
       const instance = foundry.utils.deepClone(invocation.getFlag(MODULE_ID, "invocationInstance") ?? {});
       instance.targetCantripItemId = target.id;
@@ -2329,18 +2331,18 @@ export class LevelUpRulesService {
 
   static #levelLabel(level) {
     const value = Number(level ?? 0);
-    return value === 0 ? "Cantrip" : `Level ${value}`;
+    return value === 0 ? t("CB.Common.Cantrip") : t("CB.Common.Level2", { value });
   }
 
   static #ruleNote(model, className, spellCount, automaticCount, cls = null) {
     if (model === "fullList" && SpellPreparationCadenceService.allowsLongRest(cls)) {
-      const preparation = spellCount > 0 ? ` Prepare up to ${spellCount} more spell${spellCount === 1 ? "" : "s"} to fill the ${className} prepared list.` : ` The ${className} prepared list has no free place.`;
-      return `${className} automatically receives ${automaticCount} newly accessible class-list spell${automaticCount === 1 ? "" : "s"}.${preparation}`;
+      const preparation = spellCount > 0 ? ` ${tn("CB.LevelUpRules.PrepareUpToMoreSpellsTo", spellCount, { spellCount, className })}` : ` ${t("CB.LevelUpRules.ThePreparedListHasNoFree", { className })}`;
+      return tn("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassList", automaticCount, { className, automaticCount, preparation });
     }
-    if (model === "fullList") return `${className} automatically receives ${automaticCount} newly accessible class-list spells.${spellCount > 0 ? ` Choose ${spellCount} additional ordinary spell${spellCount === 1 ? "" : "s"} to prepare from the class list.` : " Only unresolved cantrip choices require input."}`;
-    if (model === "spellbook") return `${className} adds ${spellCount} Wizard spellbook spells at this class level, before any Savant bonus, and prepares from the book.`;
-    if (model === "limited") return `${className} learns ${spellCount} new spell${spellCount === 1 ? "" : "s"} from the class list at this class level. Learned spells are always ready to cast.`;
-    return "No class spell selection is required.";
+    if (model === "fullList") return (spellCount > 0 ? tn("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassListSpells", spellCount, { className, automaticCount, spellCount }) : t("CB.LevelUpRules.AutomaticallyReceivesNewlyAccessibleClassListSpellsOnly", { className, automaticCount }));
+    if (model === "spellbook") return t("CB.LevelUpRules.AddsWizardSpellbookSpells", { className, spellCount });
+    if (model === "limited") return tn("CB.LevelUpRules.LearnsNewSpellsFromTheClass", spellCount, { className, spellCount });
+    return t("CB.LevelUpRules.NoClassSpellSelectionIsRequired");
   }
 
   static #draftSnapshot(draft) {

@@ -1,6 +1,7 @@
 import { SourceResolver } from "../services/source-resolver.mjs";
 import { advancementName } from "./advancement-utils.mjs";
 import { choiceField, choiceGroups, traitRows } from "./creation-choice-view.mjs";
+import { t } from "./i18n.mjs";
 
 /** Long lists with their text beside them. Every other question is a dropdown, a stepper or two cards. */
 const isBrowser = question => question.kind === "item" && ["subclass", "feat"].includes(question.itemType) && question.owners.length === 1;
@@ -30,7 +31,7 @@ export function abilityRows(question) {
 }
 
 function abilityBlock(question) {
-  return { key: question.key, title: question.title === question.owners[0].name ? "Ability Score Improvement" : `${question.title} — Ability Score`,
+  return { key: question.key, title: question.title === question.owners[0].name ? t("CB.Common.AbilityScoreImprovement") : t("CB.LevelUpChoiceView.AbilityScore", { title: question.title }),
     left: question.count - question.selected.length, count: question.count, complete: question.complete, rows: abilityRows(question) };
 }
 
@@ -56,7 +57,7 @@ export async function progressionView(reading, registry, previews = new Map(), l
     const value = previews.get(question.key) ?? selected ?? null;
     const option = question.options.find(row => row.value === value) ?? null;
     const preview = option?.uuid ? { ...await registry.enrichDocument(option.uuid), advancements: [] } : null;
-    return { key: question.key, title: question.itemType === "subclass" ? "Subclass" : question.title, img: question.owners.at(-1).img, itemType: question.itemType,
+    return { key: question.key, title: question.itemType === "subclass" ? t("CB.Common.Subclass") : question.title, img: question.owners.at(-1).img, itemType: question.itemType,
       groups: listGroups(question, value), complete: question.complete, error: question.error,
       selectedName: question.options.find(row => row.value === selected)?.label ?? "",
       option: option && { ...option, chosen: option.value === selected },
@@ -72,7 +73,7 @@ export async function progressionView(reading, registry, previews = new Map(), l
     .map(group => ({ name: group.title, img: group.img, groups: [group] }));
   const chosen = new Set(questions.filter(question => question.kind === "item").flatMap(question => question.selected));
   const gives = reading.items.filter(item => !chosen.has(item.uuid)).map(item => ({ uuid: item.uuid, name: item.name, img: item.img,
-    text: item.type === "spell" ? `${item.owners.at(-2).name} — Spell` : item.owners.at(-2).name }));
+    text: item.type === "spell" ? t("CB.LevelUpChoiceView.Spell", { name: item.owners.at(-2).name }) : item.owners.at(-2).name }));
   const open = left(questions);
   return { browsers, abilities, decisions, fields, asks, gives, traits: traitRows(reading.traits), screens: reading.screens, left: open, complete: !open,
     empty: !questions.length, level, classImg: questions[0]?.owners[0].img };

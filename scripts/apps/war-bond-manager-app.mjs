@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { WarBondManagementService } from "../services/war-bond-management-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -20,7 +21,7 @@ export class WarBondManagerApp extends HandlebarsApplicationMixin(ApplicationV2)
     classes: ["dnd5e-character-builder", "character-builder", "war-bond-manager-app"],
     tag: "section",
     position: { width: 960, height: 700 },
-    window: { title: "Manage War Bonds", resizable: true, modal: false }
+    window: { title: "CB.Common.ManageWarBonds", resizable: true, modal: false }
   };
 
   static PARTS = {
@@ -33,11 +34,11 @@ export class WarBondManagerApp extends HandlebarsApplicationMixin(ApplicationV2)
 
   static async launch(actor, options = {}) {
     if (!actor || actor.type !== "character" || !actor.isOwner) {
-      ui.notifications.warn("You do not have permission to manage War Bond for this character.");
+      ui.notifications.warn(t("CB.WarBondManager.YouDoNotHavePermissionTo"));
       return null;
     }
     if (!WarBondManagementService.canManage(actor)) {
-      ui.notifications.warn("This Actor does not currently have a usable source-native War Bond / Bond with Weapon Activity.");
+      ui.notifications.warn(t("CB.WarBondManager.ThisActorDoesNotCurrentlyHave"));
       return null;
     }
     const existing = this.#instances.get(actor.id);
@@ -116,14 +117,14 @@ export class WarBondManagerApp extends HandlebarsApplicationMixin(ApplicationV2)
       const raw = event.dataTransfer?.getData?.("application/x-dnd5e-character-builder-war-bond");
       if (raw) payload = JSON.parse(raw);
       const weaponId = payload?.weaponId ?? event.dataTransfer?.getData?.("text/plain") ?? "";
-      if (!weaponId) throw new Error("Drag an eligible weapon from the Available Weapons list.");
+      if (!weaponId) throw new Error(t("CB.WarBondManager.DragAnEligibleWeaponFromThe"));
       await this.#withBusy(async () => {
         const result = await WarBondManagementService.bind(this.actor, weaponId, {
           replaceBroken: slot.dataset.slotKind === "broken",
           featureItemId: this.featureItemId,
           activityId: this.activityId
         });
-        ui.notifications.info(`${result.weaponName} is now War Bonded.`);
+        ui.notifications.info(t("CB.WarBondManager.IsNowWarBonded", { weaponName: result.weaponName }));
       });
     } catch (error) {
       console.error(`${MODULE_ID} | War Bond bind failed.`, error);
@@ -141,7 +142,7 @@ export class WarBondManagerApp extends HandlebarsApplicationMixin(ApplicationV2)
           featureItemId: this.featureItemId,
           activityId: this.activityId
         });
-        ui.notifications.info(`War Bond broken for ${result.weaponName}.`);
+        ui.notifications.info(t("CB.WarBondManager.WarBondBrokenFor", { weaponName: result.weaponName }));
       });
     } catch (error) {
       console.error(`${MODULE_ID} | War Bond removal failed.`, error);
@@ -158,7 +159,7 @@ export class WarBondManagerApp extends HandlebarsApplicationMixin(ApplicationV2)
           featureItemId: this.featureItemId,
           activityId: this.activityId
         });
-        ui.notifications.info("Broken War Bond capacity released.");
+        ui.notifications.info(t("CB.WarBondManager.BrokenWarBondCapacityReleased"));
       });
     } catch (error) {
       console.error(`${MODULE_ID} | Broken War Bond release failed.`, error);

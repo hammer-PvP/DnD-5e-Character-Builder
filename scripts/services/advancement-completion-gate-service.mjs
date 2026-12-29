@@ -3,6 +3,7 @@ import { AdvancementCompletionProjectionService } from "./advancement-completion
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
 import { itemPrerequisiteLabel, itemPrerequisites, newMissingItemPrerequisites } from "../utils/advancement-utils.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const BLOCKING_KINDS = new Set([
   "advancement-choice-incomplete",
@@ -28,7 +29,7 @@ const BLOCKING_KINDS = new Set([
  */
 export class AdvancementCompletionGateService {
   static async issues(draft, { registry = null, baselineActor = null } = {}) {
-    if (!draft) throw advancementError("A Character Builder Draft is required for Advancement completeness validation.");
+    if (!draft) throw advancementError(t("CB.AdvancementCompletionGate.ACharacterBuilderDraftIsRequired"));
 
     registry ??= new SourceRegistry();
     await registry.load();
@@ -60,7 +61,7 @@ export class AdvancementCompletionGateService {
   static async assertComplete(draft, {
     registry = null,
     baselineActor = null,
-    context = "Character progression"
+    context = t("CB.Common.CharacterProgression")
   } = {}) {
     if (draft) this.assertItemPrerequisites(draft, baselineActor?.items);
     const issues = await this.issues(draft, { registry, baselineActor });
@@ -68,8 +69,8 @@ export class AdvancementCompletionGateService {
 
     const labels = issues.slice(0, 3).map(issue => issue.title || issue.summary || issue.kind);
     const remainder = issues.length - labels.length;
-    const suffix = remainder > 0 ? ` (+${remainder} more)` : "";
-    const error = advancementError(`${context} is incomplete. Resolve the required Advancement choice${issues.length === 1 ? "" : "s"} before continuing: ${labels.join("; ")}${suffix}.`
+    const suffix = remainder > 0 ? ` ${t("CB.AdvancementCompletionGate.More", { remainder })}` : "";
+    const error = advancementError(tn("CB.AdvancementCompletionGate.IsIncompleteResolveTheRequiredAdvancement", issues.length, { context, labels: labels.join("; "), suffix })
     );
     error.name = "AdvancementCompletionError";
     error.code = "DND5E_CHARACTER_BUILDER_ADVANCEMENT_INCOMPLETE";
@@ -81,7 +82,7 @@ export class AdvancementCompletionGateService {
     const [invalid] = newMissingItemPrerequisites([...draft.items], [...previousItems]);
     if (!invalid) return;
     const alternatives = itemPrerequisites(invalid).map(key => itemPrerequisiteLabel(key)).join(" or ");
-    throw optionError(`Missing prerequisite: ${invalid.name} requires ${alternatives}.`);
+    throw optionError(t("CB.AdvancementCompletionGate.MissingPrerequisiteRequires", { invalidName: invalid.name, alternatives }));
   }
 
   static #blocking(issues) {

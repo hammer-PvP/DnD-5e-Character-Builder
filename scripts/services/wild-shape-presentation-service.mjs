@@ -1,5 +1,6 @@
 import { ContentSourceService } from "./content-source-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Presentation only: do not rewrite stored forms or turn order into eligibility. */
 export class WildShapePresentationService {
@@ -14,7 +15,7 @@ export class WildShapePresentationService {
   }
   static rows(rows) {
     return this.sort(rows.map(row=>({...row,crLabel:this.crLabel(row.cr),
-      sourceLabel:ContentSourceService.labelForDocument(row,row.sourceLabel ?? "World")})));
+      sourceLabel:ContentSourceService.labelForDocument(row,row.sourceLabel ?? t("CB.Common.World"))})));
   }
   static crGroups(rows) {
     const groups=new Map();

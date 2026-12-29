@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Single-instance transaction confirmation with deterministic foreground
@@ -21,7 +22,7 @@ export class ProtectedTransactionDialogService {
     visualBackdrop: _visualBackdrop = true
   } = {}) {
     if (!key || !matchClass || !dialogOptions) {
-      throw new Error("A protected transaction dialog requires a key, match class, and dialog options.");
+      throw new Error(t("CB.ProtectedTransactionDialog.AProtectedTransactionDialogRequiresA"));
     }
 
     const existing = this.#active;

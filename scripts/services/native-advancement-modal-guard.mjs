@@ -5,12 +5,13 @@ import { LibWrapperService } from "./lib-wrapper-service.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { ModalStackService } from "./modal-stack-service.mjs";
 import { NativeAdvancementSkinService } from "./native-advancement-skin-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const ADVANCEMENT_NAV_ACTIONS = new Set(["previous", "restart", "next", "complete"]);
 const ADVANCEMENT_LOADING_WARNING_MS = 10000;
 
 export class NativeAdvancementBusyError extends Error {
-  constructor(message = "Complete or close the active D&D5e Advancement window before opening another one.") {
+  constructor(message = t("CB.NativeAdvancementModalGuard.CompleteOrCloseTheActiveD")) {
     super(message);
     this.name = "NativeAdvancementBusyError";
     this.code = "DND5E_CHARACTER_BUILDER_ADVANCEMENT_BUSY";
@@ -48,7 +49,7 @@ export class NativeAdvancementModalGuard {
    * @returns {Promise<{completed: boolean, cancelled?: boolean}>}
    */
   static run(manager, { onComplete = null, reservationToken = null, beforeForward = null } = {}) {
-    if (!manager) return Promise.reject(advancementError("A native AdvancementManager is required."));
+    if (!manager) return Promise.reject(advancementError(t("CB.NativeAdvancementModalGuard.ANativeAdvancementManagerIsRequired")));
 
     this.#releaseStaleActive();
     if (this.#reservation && this.#reservation.token !== reservationToken) {
@@ -252,7 +253,7 @@ export class NativeAdvancementModalGuard {
    * such as remove-old then add-new. The reservation prevents another Builder
    * workflow from entering the tiny gap between the two native windows.
    */
-  static reserve(label = "Character Builder Advancement transaction") {
+  static reserve(label = t("CB.NativeAdvancementModalGuard.CharacterBuilderAdvancementTransaction")) {
     this.#releaseStaleActive();
     if (this.#active || this.#reservation) {
       this.focusActive();
@@ -272,7 +273,7 @@ export class NativeAdvancementModalGuard {
   static #activate(active) {
     this.#releaseStaleActive();
     if (this.#active && this.#active !== active) {
-      throw new NativeAdvancementBusyError("Another native D&D5e Advancement window is already active.");
+      throw new NativeAdvancementBusyError(t("CB.NativeAdvancementModalGuard.AnotherNativeDD5eAdvancementWindow"));
     }
     this.#active = active;
   }
@@ -285,8 +286,8 @@ export class NativeAdvancementModalGuard {
     active.modalActivated = true;
     active.modalToken = ModalStackService.beginRoot(active.manager, {
       ownerElement: active.ownerElement,
-      label: "D&D5e Advancement",
-      message: "Complete or close the active D&D5e Advancement or selection window to continue."
+      label: t("CB.NativeAdvancementModalGuard.DD5eAdvancement"),
+      message: t("CB.NativeAdvancementModalGuard.CompleteOrCloseTheActiveDD5e")
     });
     return Boolean(active.modalToken);
   }
@@ -394,7 +395,7 @@ export class NativeAdvancementModalGuard {
       if (correction) {
         active.choiceCorrection = correction.catch(error => {
           console.error(`${MODULE_ID} | Native spell choice could not be cleared.`, error);
-          ui.notifications.warn("Remove the invalid spell and choose another.");
+          ui.notifications.warn(t("CB.NativeAdvancementModalGuard.RemoveTheInvalidSpellAndChoose"));
         }).finally(() => {
           active.choiceCorrection = null;
           this.#syncStepReadiness(active);
@@ -713,11 +714,11 @@ export class NativeAdvancementModalGuard {
     if (status.dataset.cbAdvancementLoadingMode === mode) return;
     status.dataset.cbAdvancementLoadingMode = mode;
     if (mode === "warning") {
-      status.innerHTML = '<i class="fa-solid fa-triangle-exclamation" inert></i><span>Advancement is still loading. Keep waiting, or close and retry.</span>';
+      status.innerHTML = `<i class="fa-solid fa-triangle-exclamation" inert></i><span>${t("CB.NativeAdvancementModalGuard.AdvancementIsStillLoadingKeepWaiting")}</span>`;
     } else if (mode === "incomplete") {
-      status.innerHTML = '<i class="fa-solid fa-circle-info" inert></i><span>Complete the required Advancement choice before continuing.</span>';
+      status.innerHTML = `<i class="fa-solid fa-circle-info" inert></i><span>${t("CB.NativeAdvancementModalGuard.CompleteTheRequiredAdvancementChoiceBefore")}</span>`;
     } else {
-      status.innerHTML = '<i class="fa-solid fa-spinner fa-spin" inert></i><span>Loading Advancement options…</span>';
+      status.innerHTML = `<i class="fa-solid fa-spinner fa-spin" inert></i><span>${t("CB.NativeAdvancementModalGuard.LoadingAdvancementOptions")}</span>`;
     }
   }
 

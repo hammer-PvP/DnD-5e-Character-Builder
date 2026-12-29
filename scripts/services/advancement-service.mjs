@@ -8,6 +8,7 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { RulesCompatibilityService } from "./rules-compatibility-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export class AdvancementService {
   /** The exact data that enters the native manager, also when CB only reads its questions. */
@@ -31,7 +32,7 @@ export class AdvancementService {
   } = {}) {
     NativeAdvancementModalGuard.assertAvailable(reservationToken);
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const beforeItemIds = new Set(draft.items.map(item => item.id));
 
     const data = await this.prepareItemData(document, type, { preparedClass, registry });
@@ -146,7 +147,7 @@ export class AdvancementService {
       ? this.#resolveCreatedBackground(draft, document, beforeItemIds)
       : draft.items.find(candidate => candidate.type === type &&
         (!identifier || candidate.system?.identifier === identifier));
-    if (!item) throw new Error(`The selected ${type} was not created on the Draft Actor.`);
+    if (!item) throw new Error(t("CB.Advancement.TheSelectedWasNotCreatedOn", { type }));
 
     const source = document.toObject();
     await item.setFlag(MODULE_ID, "sourceSnapshot", {

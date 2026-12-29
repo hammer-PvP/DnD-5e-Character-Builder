@@ -2,6 +2,7 @@ import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceFormulaService } from "./rules-assistance-formula-service.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "healing-potion-maximum-action";
 const MANAGED_FLAG = "healingPotionMaximumAction";
@@ -96,32 +97,32 @@ export class HealingPotionAssistanceService {
   }
 
   static eligibility(item, candidate = null) {
-    if (item?.type !== "consumable") return { eligible: false, reason: "Only consumable Items are supported." };
+    if (item?.type !== "consumable") return { eligible: false, reason: t("CB.HealingPotionAssistance.OnlyConsumableItemsAreSupported") };
     const custom = this.#customMatch(item, candidate);
     const official = this.#official(item);
-    if (!custom && !official) return { eligible: false, reason: "This Item is not a registered Healing Potion." };
+    if (!custom && !official) return { eligible: false, reason: t("CB.HealingPotionAssistance.ThisItemIsNotARegistered") };
 
     const requestedActivityId = String(custom?.activityId ?? "");
     const heals = this.#healingActivities(item).filter(activity => !activity.flags?.[MODULE_ID]?.[MANAGED_FLAG]);
     const activity = requestedActivityId
       ? heals.find(row => String(row.id ?? row._id) === requestedActivityId)
       : heals.length === 1 ? heals[0] : heals.find(row => String(row.activation?.type ?? "") === "bonus") ?? heals[0];
-    if (!activity) return { eligible: false, reason: "No compatible native Healing Activity was found." };
+    if (!activity) return { eligible: false, reason: t("CB.HealingPotionAssistance.NoCompatibleNativeHealingActivityWas") };
     const max = RulesAssistanceFormulaService.maximizeNumericDice(activity.healing?.formula ?? "");
-    if (!max.compatible) return { eligible: false, reason: max.reason ?? "The healing formula cannot be maximized safely." };
+    if (!max.compatible) return { eligible: false, reason: max.reason ?? t("CB.HealingPotionAssistance.TheHealingFormulaCannotBeMaximized") };
     return { eligible: true, activity, formula: activity.healing?.formula ?? "", maximumFormula: max.formula, official, custom };
   }
 
   static inspectSource(item) {
     if (item?.documentName !== "Item" || item?.type !== "consumable") {
-      return { compatible: false, reason: "Drop a consumable Item." };
+      return { compatible: false, reason: t("CB.HealingPotionAssistance.DropAConsumableItem") };
     }
     const activities = this.#healingActivities(item).filter(activity => !activity.flags?.[MODULE_ID]?.[MANAGED_FLAG]);
     const rows = activities.map(activity => {
       const result = RulesAssistanceFormulaService.maximizeNumericDice(activity.healing?.formula ?? "");
       return {
         id: String(activity.id ?? activity._id ?? ""),
-        name: activity.name || "Healing",
+        name: activity.name || t("CB.Common.Healing"),
         formula: String(activity.healing?.formula ?? ""),
         maximumFormula: result.formula,
         compatible: result.compatible,
@@ -131,7 +132,7 @@ export class HealingPotionAssistanceService {
     const compatible = rows.filter(row => row.compatible);
     return {
       compatible: compatible.length > 0,
-      reason: compatible.length ? null : rows[0]?.reason ?? "This Item has no compatible Healing Activity.",
+      reason: compatible.length ? null : rows[0]?.reason ?? t("CB.Common.ThisItemHasNoCompatibleHealing"),
       activities: rows,
       compatibleActivities: compatible
     };
@@ -182,7 +183,7 @@ export class HealingPotionAssistanceService {
   static #desiredActivity(sourceActivity, maximumFormula) {
     const data = sourceActivity.toObject?.() ?? foundry.utils.deepClone(sourceActivity);
     data._id = foundry.utils.randomID?.(16) ?? crypto.randomUUID().replaceAll("-", "").slice(0, 16);
-    data.name = "Drink as Action — Maximum Healing";
+    data.name = t("CB.HealingPotionAssistance.DrinkAsActionMaximumHealing");
     data.activation ??= {};
     data.activation.type = "action";
     data.activation.value = 1;

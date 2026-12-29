@@ -1,4 +1,5 @@
 import { MODULE_ID, SOURCE_DEFINITIONS, defaultSettings } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Native D&D5e owns availability, CB owns book/package priority only. */
 export class ContentSourceService {
@@ -6,7 +7,7 @@ export class ContentSourceService {
     const menu = game.settings.menus?.get("dnd5e.packSourceConfiguration")?.type
       ?? globalThis.dnd5e?.applications?.settings?.CompendiumBrowserSettingsConfig;
     if (typeof menu?.collateSources !== "function" || typeof menu?.isSourceEnabled !== "function")
-      throw new Error("The native D&D5e Content Sources API is unavailable.");
+      throw new Error(t("CB.ContentSource.TheNativeDD5eContentSources"));
     return menu;
   }
   static nativeEnabledPacks() { return this.nativeMenu().collateSources(); }
@@ -22,7 +23,7 @@ export class ContentSourceService {
     const sourceBook = metadata.flags?.dnd5e?.sourceBook ?? null;
     const builtIn = Object.values(SOURCE_DEFINITIONS).find(row => row.packageId === packageId && (!row.sourceBook || row.sourceBook === sourceBook));
     const id = builtIn?.id ?? (packageType === "world" ? `world:${game.world?.id ?? packageId}` : `${packageType}:${packageId}`);
-    const label = builtIn?.label ?? (packageType === "world" ? "World Compendiums" :
+    const label = builtIn?.label ?? (packageType === "world" ? t("CB.ContentSource.WorldCompendiums") :
       packageType === "system" ? game.system?.title ?? packageId : game.modules.get(packageId)?.title ?? metadata.packageTitle ?? packageId);
     return { id, groupId:id, label, groupLabel:label, packageId, packageType, sourceBook,
       packLabel:pack.title ?? metadata.label ?? pack.collection, builtIn:Boolean(builtIn),
@@ -37,7 +38,7 @@ export class ContentSourceService {
     const pack = this.packCollection(row);
     return pack ? this.describePack(game.packs.get(pack)) : null;
   }
-  static labelForDocument(row, fallback="World") {
+  static labelForDocument(row, fallback=t("CB.Common.World")) {
     return this.sourceForDocument(row)?.label ?? fallback;
   }
 
@@ -108,11 +109,11 @@ export class ContentSourceService {
   }
 
   static async savePriority(ids) {
-    if (!game.user.isGM) throw new Error("Only a GM can configure source priority.");
+    if (!game.user.isGM) throw new Error(t("CB.ContentSource.OnlyAGMCanConfigureSource"));
     const settings=game.settings.get(MODULE_ID,"settings") ?? {};
     const enabled=this.orderedSources(settings).map(row=>row.id);
     if (ids.length!==enabled.length || new Set(ids).size!==enabled.length || ids.some(id=>!enabled.includes(id)))
-      throw new Error("Enabled Content Sources changed. Reopen Source Priority and try again.");
+      throw new Error(t("CB.ContentSource.EnabledContentSourcesChangedReopenSource"));
     const set=new Set(enabled), next=[...ids];
     const order=this.priorityOrder(settings).map(id=>set.has(id)?next.shift():id);
     await game.settings.set(MODULE_ID,"settings",{...settings,sourceGroupPriority:order});

@@ -1,3 +1,4 @@
+import { t } from "../utils/i18n.mjs";
 const { ApplicationV2 } = foundry.applications.api;
 
 const SUPPORT_URL = "https://buymeacoffee.com/hammer.pvp";
@@ -12,7 +13,7 @@ export class SupportCreatorApp extends ApplicationV2 {
     if (opened) {
       try { opened.opener = null; } catch (_error) { /* Browser controls opener policy. */ }
     } else {
-      ui.notifications.info(`Support the Creator: ${SUPPORT_URL}`);
+      ui.notifications.info(t("CB.SupportCreator.SupportTheCreator", { SUPPORTURL: SUPPORT_URL }));
     }
     return this;
   }

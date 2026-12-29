@@ -5,6 +5,8 @@ import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotat
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { normalizedAdvancementName, readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { badgeText } from "../utils/badge-text.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Reusable Pact of the Tome selection logic. The acquisition mode is used by
@@ -41,7 +43,7 @@ export class PactOfTheTomeService {
     if (!invocation && !forceActive) return this.#emptyContext();
     const presentationInvocation = invocation ?? {
       id: null,
-      name: invocationOption?.name ?? "Pact of the Tome",
+      name: invocationOption?.name ?? t("CB.Common.PactOfTheTome"),
       img: invocationOption?.img ?? "icons/sundries/books/book-symbol-skull-grey.webp",
       getFlag: () => null
     };
@@ -53,7 +55,7 @@ export class PactOfTheTomeService {
     const protectedCantrips = mode === "maintenance" ? this.#protectedCantripMap(actor, invocation?.id ?? null) : new Map();
     for (const identifier of pendingPreparedIdentifiers ?? []) {
       if (!identifier || unavailable.has(identifier)) continue;
-      unavailable.set(identifier, "Already selected or prepared through another Warlock spell choice.");
+      unavailable.set(identifier, t("CB.PactOfTheTome.AlreadySelectedOrPreparedThroughAnother"));
     }
 
     const preferred = await this.#allClassSpellPool(registry, actor);
@@ -68,7 +70,7 @@ export class PactOfTheTomeService {
       const row = {
         ...option,
         level,
-        levelLabel: level === 0 ? "Cantrip" : `Level ${level}`,
+        levelLabel: level === 0 ? t("CB.Common.Cantrip") : t("CB.Common.Level", { level }),
         selected: level === 0 ? selectedCantripSet.has(option.identifier) : selectedRitualSet.has(option.identifier),
         checked: level === 0 ? selectedCantripSet.has(option.identifier) : selectedRitualSet.has(option.identifier),
         currentOwned,
@@ -100,7 +102,7 @@ export class PactOfTheTomeService {
       ritualGroups: registry.groupOptions(rituals),
       complete: selectedCantripCount === this.CANTRIP_COUNT && selectedRitualCount === this.RITUAL_COUNT,
       current,
-      note: "Choose three cantrips and two level 1 Ritual spells for the Book of Shadows. These are separate Pact of the Tome acquisitions and do not count against normal Pact Magic choices."
+      note: t("CB.PactOfTheTome.ChooseThreeCantripsAndTwoLevel")
     };
   }
 
@@ -142,7 +144,7 @@ export class PactOfTheTomeService {
 
     const existingBook = actor.items.find(item => item.getFlag(MODULE_ID, "pactOfTheTomeBook")?.invocationItemId === invocation.id) ?? null;
     if (mode === "maintenance" && !existingBook) {
-      throw new Error("The existing Book of Shadows could not be found. Character Keeper will not create a second or replacement book automatically.");
+      throw new Error(t("CB.PactOfTheTome.TheExistingBookOfShadowsCould"));
     }
     const sameCantrips = this.#sameIdentifiers(selectedCantrips, context.current.cantrips.map(row => row.identifier));
     const sameRituals = this.#sameIdentifiers(selectedRituals, context.current.rituals.map(row => row.identifier));
@@ -180,7 +182,7 @@ export class PactOfTheTomeService {
 
       if (!book) {
         const source = await fromUuid(this.BOOK_SOURCE_UUID);
-        if (!source) throw new Error("The official Book of Shadows document could not be loaded.");
+        if (!source) throw new Error(t("CB.PactOfTheTome.TheOfficialBookOfShadowsDocument"));
         const data = source.toObject();
         delete data._id;
         data.flags ??= {};
@@ -211,7 +213,7 @@ export class PactOfTheTomeService {
         for (const identifier of identifiers) {
           const option = optionByIdentifier.get(identifier);
           const source = option ? await fromUuid(option.uuid) : null;
-          if (!source) throw new Error(`Unable to load Pact of the Tome spell ${identifier}.`);
+          if (!source) throw new Error(t("CB.PactOfTheTome.UnableToLoadPactOfThe", { identifier }));
           const data = source.toObject();
           delete data._id;
           data.system ??= {};
@@ -449,7 +451,7 @@ export class PactOfTheTomeService {
     }
     return new Map([...names.entries()].map(([identifier, rows]) => [
       identifier,
-      `Required by ${[...new Set(rows)].join(", ")}. Retarget or replace that Invocation before removing this cantrip.`
+      t("CB.PactOfTheTome.RequiredByRetargetOrReplaceThat", { value: [...new Set(rows)].join(", ") })
     ]));
   }
 
@@ -460,10 +462,10 @@ export class PactOfTheTomeService {
     for (const dependency of dependencies) {
       const target = byIdentifier.get(dependency.targetIdentifier);
       if (!target) {
-        throw new Error(`${dependency.name} still requires ${dependency.targetIdentifier}. Keep that Pact of the Tome cantrip or reconfigure the Invocation first.`);
+        throw new Error(t("CB.PactOfTheTome.StillRequiresKeepThatPactOf", { dependencyName: dependency.name, targetIdentifier: dependency.targetIdentifier }));
       }
       const invocation = actor.items.get(dependency.itemId);
-      if (!invocation) throw new Error(`The dependent Invocation ${dependency.name} no longer exists.`);
+      if (!invocation) throw new Error(t("CB.PactOfTheTome.TheDependentInvocationNoLongerExists", { dependencyName: dependency.name }));
       await invocation.update({
         [`flags.${MODULE_ID}.invocationInstance.targetCantripItemId`]: target.id,
         [`flags.${MODULE_ID}.invocationInstance.targetCantripIdentifier`]: target.system?.identifier ?? dependency.targetIdentifier,
@@ -495,25 +497,25 @@ export class PactOfTheTomeService {
   static #validate(context, selectedCantrips, selectedRituals) {
     const cantrips = [...new Set(selectedCantrips.map(String))];
     const rituals = [...new Set(selectedRituals.map(String))];
-    if (cantrips.length !== this.CANTRIP_COUNT) throw new Error(`Choose exactly ${this.CANTRIP_COUNT} Pact of the Tome cantrips.`);
-    if (rituals.length !== this.RITUAL_COUNT) throw new Error(`Choose exactly ${this.RITUAL_COUNT} Pact of the Tome Ritual spells.`);
+    if (cantrips.length !== this.CANTRIP_COUNT) throw new Error(t("CB.PactOfTheTome.ChooseExactlyPactOfTheTome", { CANTRIPCOUNT: this.CANTRIP_COUNT }));
+    if (rituals.length !== this.RITUAL_COUNT) throw new Error(t("CB.PactOfTheTome.ChooseExactlyPactOfTheTomeRitual", { RITUALCOUNT: this.RITUAL_COUNT }));
     const validCantrips = new Map(context.cantripGroups.flatMap(group => group.items).map(item => [item.identifier, item]));
     const validRituals = new Map(context.ritualGroups.flatMap(group => group.items).map(item => [item.identifier, item]));
     for (const option of validCantrips.values()) {
       if (option.selectionLocked && option.currentOwned && !cantrips.includes(option.identifier)) {
-        throw new Error(option.disabledReason || `${option.name} cannot be removed while an Eldritch Invocation targets it.`);
+        throw new Error(option.disabledReason || t("CB.PactOfTheTome.CannotBeRemovedWhileAnEldritch", { optionName: option.name }));
       }
     }
     for (const identifier of cantrips) {
       const option = validCantrips.get(identifier);
-      if (!option || option.ineligible) throw optionError(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
+      if (!option || option.ineligible) throw optionError(t("CB.PactOfTheTome.IsNotEligibleForPactOf", { optionName: option?.name ?? identifier }));
     }
     for (const identifier of rituals) {
       const option = validRituals.get(identifier);
-      if (!option || option.ineligible) throw optionError(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
+      if (!option || option.ineligible) throw optionError(t("CB.PactOfTheTome.IsNotEligibleForPactOf", { optionName: option?.name ?? identifier }));
     }
     const overlap = cantrips.find(identifier => rituals.includes(identifier));
-    if (overlap) throw new Error("Pact of the Tome selections must be distinct acquisitions.");
+    if (overlap) throw new Error(t("CB.PactOfTheTome.PactOfTheTomeSelectionsMust"));
     return true;
   }
 
@@ -524,21 +526,21 @@ export class PactOfTheTomeService {
       if (Number(spell.system?.prepared ?? 0) <= 0) continue;
       const identifier = String(spell.system?.identifier ?? "");
       if (!identifier) continue;
-      rows.set(identifier, `Already prepared from ${this.#spellOwnerLabel(actor, spell)}.`);
+      rows.set(identifier, t("CB.PactOfTheTome.AlreadyPreparedFrom", { actor: this.#spellOwnerLabel(actor, spell) }));
     }
     return rows;
   }
 
   static #spellOwnerLabel(actor, spell) {
     const owners = spell.getFlag(MODULE_ID, "featureSpellOwners") ?? [];
-    if (owners[0]?.label) return owners[0].label;
+    if (owners[0]?.label) return badgeText(owners[0].label);
     const sourceItem = String(spell.system?.sourceItem ?? "");
     if (sourceItem.startsWith("subclass:")) {
       const id = sourceItem.slice("subclass:".length);
-      return actor.items.find(item => item.type === "subclass" && item.system?.identifier === id)?.name ?? "a subclass feature";
+      return actor.items.find(item => item.type === "subclass" && item.system?.identifier === id)?.name ?? t("CB.PactOfTheTome.ASubclassFeature");
     }
-    if (sourceItem.startsWith("class:")) return `${sourceItem.slice("class:".length)} spell access`;
-    return "another feature";
+    if (sourceItem.startsWith("class:")) return t("CB.PactOfTheTome.SpellAccess", { count: sourceItem.slice("class:".length) });
+    return t("CB.Common.AnotherFeature");
   }
 
   static #advancementIdForInvocation(actor, invocationItemId) {
@@ -575,7 +577,7 @@ export class PactOfTheTomeService {
       "bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"
     ];
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
-    if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
+    if (!spellLists) throw new Error(t("CB.Common.TheDD5eSpellListRegistry"));
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 50));
     }

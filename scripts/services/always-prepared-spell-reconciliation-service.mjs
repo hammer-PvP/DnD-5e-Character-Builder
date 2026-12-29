@@ -6,6 +6,7 @@ import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
 import { SpellGrantReversalService } from "./spell-grant-reversal-service.mjs";
 import { independentSource } from "../utils/spell-source.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Reconciles a native Always Prepared feature grant with a normal acquisition
@@ -123,7 +124,7 @@ export class AlwaysPreparedSpellReconciliationService {
     });
     if (remaining.length) {
       const names = [...new Set(remaining.map(plan => plan.name))].join(", ");
-      throw new Error(`Always Prepared spell reconciliation is incomplete: ${names}.`);
+      throw new Error(t("CB.AlwaysPreparedSpellReconciliation.AlwaysPreparedSpellReconciliationIsIncomplete", { names }));
     }
 
     const unresolvedAugmenting = this.#unresolvedNativeAugmentingPairs(draft, {
@@ -133,21 +134,21 @@ export class AlwaysPreparedSpellReconciliationService {
     });
     if (unresolvedAugmenting.length) {
       const names = [...new Set(unresolvedAugmenting.map(row => row.name))].join(", ");
-      throw new Error(`Native Always Prepared spell augmentation is incomplete: ${names}.`);
+      throw new Error(t("CB.AlwaysPreparedSpellReconciliation.NativeAlwaysPreparedSpellAugmentationIs", { names }));
     }
 
     for (const spell of draft.items.filter(item => item.type === "spell")) {
       const receipts = spell.getFlag(MODULE_ID, "mergedItemGrants") ?? [];
       if (!receipts.length) continue;
       if (Number(spell.system?.prepared ?? 0) !== 2) {
-        throw new Error(`${spell.name} has a merged Always Prepared grant but is not Always Prepared.`);
+        throw new Error(t("CB.AlwaysPreparedSpellReconciliation.HasAMergedAlwaysPreparedGrant", { spellName: spell.name }));
       }
       for (const receipt of receipts) {
         const owner = draft.items.get(receipt.ownerItemId);
         const advancement = owner?.toObject().system?.advancement?.[receipt.advancementId];
         const added = advancement?.value?.added ?? {};
         if (added[spell.id] !== receipt.configuredUuid) {
-          throw new Error(`${spell.name} lost the ItemGrant receipt from ${owner?.name ?? receipt.ownerItemId}.`);
+          throw new Error(t("CB.AlwaysPreparedSpellReconciliation.LostTheItemGrantReceiptFrom", { spellName: spell.name, ownerName: owner?.name ?? receipt.ownerItemId }));
         }
       }
     }
@@ -313,7 +314,7 @@ export class AlwaysPreparedSpellReconciliationService {
       managedFeatureGrant,
       transactionId,
       ownerItemId,
-      ownerName: integrityRow?.ownerName ?? owner?.name ?? owners[0]?.label ?? "Feature",
+      ownerName: integrityRow?.ownerName ?? owner?.name ?? owners[0]?.label ?? t("CB.AlwaysPreparedSpellReconciliation.Feature"),
       ownerType: integrityRow?.ownerType ?? owner?.type ?? null,
       classIdentifier,
       advancementId,
@@ -329,7 +330,7 @@ export class AlwaysPreparedSpellReconciliationService {
       label: owners[0]?.label
         ?? integrityRow?.advancementTitle
         ?? owner?.name
-        ?? "Always Prepared Feature"
+        ?? t("CB.AlwaysPreparedSpellReconciliation.AlwaysPreparedFeature")
     };
   }
 
@@ -966,10 +967,10 @@ export class AlwaysPreparedSpellReconciliationService {
   static async #redirectNativeGrant(draft, receipt, duplicateId, canonicalId) {
     const owner = draft.items.get(receipt.ownerItemId);
     if (!owner || !receipt.advancementId || !receipt.configuredUuid) {
-      throw new Error("A native Always Prepared grant could not be redirected to its canonical spell.");
+      throw new Error(t("CB.AlwaysPreparedSpellReconciliation.ANativeAlwaysPreparedGrantCould"));
     }
     const raw = readAdvancementRecords(owner)[receipt.advancementId];
-    if (!raw) throw advancementError(`The ItemGrant Advancement ${receipt.advancementId} no longer exists on ${owner.name}.`);
+    if (!raw) throw advancementError(t("CB.AlwaysPreparedSpellReconciliation.TheItemGrantAdvancementNoLongerExists", { advancementId: receipt.advancementId, ownerName: owner.name }));
 
     const added = foundry.utils.deepClone(raw.value?.added ?? {});
     delete added[duplicateId];

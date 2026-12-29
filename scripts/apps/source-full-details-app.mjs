@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { SourceFullDetailsService } from "../services/source-full-details-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
@@ -19,7 +20,7 @@ export class SourceFullDetailsApp extends HandlebarsApplicationMixin(Application
     classes: ["dnd5e-character-builder", "character-builder", "source-full-details-app"],
     tag: "section",
     position: { width: 1000, height: 820 },
-    window: { title: "Character Builder — Full Details", resizable: true }
+    window: { title: "CB.SourceFullDetails.CharacterBuilderFullDetails", resizable: true }
   };
 
   static PARTS = {
@@ -59,7 +60,7 @@ export class SourceFullDetailsApp extends HandlebarsApplicationMixin(Application
     }
 
     return {
-      name: sourceDocument?.name ?? this.item?.name ?? "Source Details",
+      name: sourceDocument?.name ?? this.item?.name ?? t("CB.SourceFullDetails.SourceDetails"),
       img: sourceDocument?.img ?? this.item?.img ?? "icons/svg/book.svg",
       sourceUuid,
       packageId,
@@ -76,8 +77,8 @@ export class SourceFullDetailsApp extends HandlebarsApplicationMixin(Application
     this.modalStackToken ??= ModalStackService.beginRoot(this, {
       ownerApp: this.parentApp,
       ownerElement: this.parentApp?.element,
-      label: `${this.item?.name ?? "Subclass"} Full Details`,
-      message: "Close Full Details to return to Level Up."
+      label: t("CB.SourceFullDetails.FullDetails", { itemName: this.item?.name ?? t("CB.Common.Subclass") }),
+      message: t("CB.Common.CloseFullDetailsToReturnTo")
     });
   }
 

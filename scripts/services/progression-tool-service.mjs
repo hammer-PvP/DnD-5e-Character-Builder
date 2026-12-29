@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { EpicBoonService } from "./epic-boon-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * GM-only group progression operations. The tool grants milestone permissions
@@ -13,24 +14,24 @@ export class ProgressionToolService {
   static async grantLevelUps(actors) {
     this.#assertGM();
     const unique = this.#uniqueActors(actors);
-    if (!unique.length) throw new Error("Select at least one character.");
+    if (!unique.length) throw new Error(t("CB.ProgressionTool.SelectAtLeastOneCharacter"));
 
     const batch = await this.#beginBatch("milestone", unique, {});
     const results = [];
     for (const actor of unique) {
       try {
         const eligibility = LevelUpService.eligibility(actor);
-        if (!actor.items.some(item => item.type === "class")) throw new Error("Complete Character Creation first.");
-        if (LevelUpService.actorLevel(actor) >= 20) throw new Error("Character is already level 20.");
+        if (!actor.items.some(item => item.type === "class")) throw new Error(t("CB.Common.CompleteCharacterCreationFirst"));
+        if (LevelUpService.actorLevel(actor) >= 20) throw new Error(t("CB.Common.CharacterIsAlreadyLevel20"));
         if (eligibility.hasDraft || actor.getFlag(MODULE_ID, "levelUpHitPointRoll")) {
-          throw new Error("Finish or reset the pending Level Up first.");
+          throw new Error(t("CB.Common.FinishOrResetThePendingLevel"));
         }
         if (actor.getFlag(MODULE_ID, "levelUpGrant")?.available) {
-          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: "Level Up was already granted." });
+          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: t("CB.ProgressionTool.LevelUpWasAlreadyGranted") });
           continue;
         }
         await LevelUpService.grant(actor, { batchId: batch.batchId, idempotencyToken: batch.idempotencyToken });
-        results.push({ actorId: actor.id, name: actor.name, ok: true, message: "Level Up granted." });
+        results.push({ actorId: actor.id, name: actor.name, ok: true, message: t("CB.ProgressionTool.LevelUpGranted") });
         actor.sheet?.render?.(false);
       } catch (error) {
         results.push({ actorId: actor.id, name: actor.name, ok: false, message: error.message });
@@ -44,10 +45,10 @@ export class ProgressionToolService {
     this.#assertGM();
     const settings = LevelUpService.settings();
     if (!settings.enableEpicBoons || !settings.enableGrantEpicBoons) {
-      throw new Error("Grant Epic Boons requires both Enable Epic Boons and Enable Grant Epic Boons in Character Builder settings.");
+      throw new Error(t("CB.Common.GrantEpicBoonsRequiresBothEnable"));
     }
     const unique = this.#uniqueActors(actors);
-    if (!unique.length) throw new Error("Select at least one character.");
+    if (!unique.length) throw new Error(t("CB.ProgressionTool.SelectAtLeastOneCharacter"));
 
     const batch = await this.#beginBatch("epicBoon", unique, {});
     const results = [];
@@ -57,7 +58,7 @@ export class ProgressionToolService {
           batchId: batch.batchId,
           idempotencyToken: batch.idempotencyToken
         });
-        results.push({ actorId: actor.id, name: actor.name, ok: true, message: "Epic Boon granted." });
+        results.push({ actorId: actor.id, name: actor.name, ok: true, message: t("CB.ProgressionTool.EpicBoonGranted") });
       } catch (error) {
         results.push({ actorId: actor.id, name: actor.name, ok: false, message: error.message });
       }
@@ -70,25 +71,25 @@ export class ProgressionToolService {
     this.#assertGM();
     const unique = this.#uniqueActors(actors);
     const total = Math.trunc(Number(totalXp));
-    if (!unique.length) throw new Error("Select at least one character.");
-    if (!Number.isFinite(total) || total <= 0) throw new Error("Enter a positive whole-number XP total.");
+    if (!unique.length) throw new Error(t("CB.ProgressionTool.SelectAtLeastOneCharacter"));
+    if (!Number.isFinite(total) || total <= 0) throw new Error(t("CB.ProgressionTool.EnterAPositiveWholeNumberXP"));
 
     const xpPerActor = Math.trunc(total / unique.length);
     const remainder = total - (xpPerActor * unique.length);
     if (xpPerActor <= 0) {
-      throw new Error(`${total.toLocaleString()} XP divided among ${unique.length} characters grants 0 XP each. Select fewer characters or enter a larger XP amount.`);
+      throw new Error(t("CB.ProgressionTool.XPDividedAmongCharactersGrants0", { total: total.toLocaleString(), uniqueCount: unique.length }));
     }
 
     const batch = await this.#beginBatch("xp", unique, { totalXp: total, xpPerActor, remainder });
     const results = [];
     for (const actor of unique) {
       try {
-        if (!actor.items.some(item => item.type === "class")) throw new Error("Complete Character Creation first.");
-        if (LevelUpService.actorLevel(actor) >= 20) throw new Error("Character is already level 20.");
+        if (!actor.items.some(item => item.type === "class")) throw new Error(t("CB.Common.CompleteCharacterCreationFirst"));
+        if (LevelUpService.actorLevel(actor) >= 20) throw new Error(t("CB.Common.CharacterIsAlreadyLevel20"));
 
         const lastBatch = actor.getFlag(MODULE_ID, "lastProgressionBatch");
         if (lastBatch?.idempotencyToken === batch.idempotencyToken) {
-          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: "XP was already applied for this batch." });
+          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: t("CB.ProgressionTool.XPWasAlreadyAppliedForThis") });
           continue;
         }
 
@@ -115,7 +116,7 @@ export class ProgressionToolService {
           previousXp: currentXp,
           resultingXp,
           levelUpAvailable: LevelUpService.eligibility(actor).ready,
-          message: `+${xpPerActor.toLocaleString()} XP`
+          message: t("CB.ProgressionTool.XP", { xpPerActor: xpPerActor.toLocaleString() })
         });
         actor.sheet?.render?.(false);
       } catch (error) {
@@ -188,6 +189,6 @@ export class ProgressionToolService {
   }
 
   static #assertGM() {
-    if (!game.user.isGM) throw new Error("Only a GM can use the Character Builder Tool.");
+    if (!game.user.isGM) throw new Error(t("CB.Common.OnlyAGMCanUseThe"));
   }
 }

@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Resolves editorial JournalEntryPage content that belongs to the same source
@@ -16,7 +17,7 @@ export class SourceFullDetailsService {
   }
 
   static async resolve(item) {
-    if (!item) return { document: null, sourceDocument: null, page: null, reason: "No source document was provided." };
+    if (!item) return { document: null, sourceDocument: null, page: null, reason: t("CB.SourceFullDetails.NoSourceDocumentWasProvided") };
 
     const sourceUuid = this.sourceUuid(item);
     let sourceDocument = null;
@@ -44,7 +45,7 @@ export class SourceFullDetailsService {
       page: page ?? null,
       sourceUuid,
       packageId,
-      reason: page ? null : "This source does not expose a dedicated Journal page for the subclass."
+      reason: page ? null : t("CB.SourceFullDetails.ThisSourceDoesNotExposeA")
     };
   }
 

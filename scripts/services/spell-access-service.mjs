@@ -14,6 +14,7 @@ import { AdditionalCantripEntitlementService } from "./additional-cantrip-entitl
 import { advancementName } from "../utils/advancement-utils.mjs";
 import { AdvancementService } from "./advancement-service.mjs";
 import { ManagedItemChoiceLedgerService } from "./managed-item-choice-ledger-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const sourceUuid = item => item?.getFlag?.("dnd5e", "sourceId") ?? item?._stats?.compendiumSource ?? null;
 
@@ -25,7 +26,7 @@ const sourceUuid = item => item?.getFlag?.("dnd5e", "sourceId") ?? item?._stats?
 export class SpellAccessService {
   static async buildContext(draft, registry) {
     const cls = draft.items.find(item => item.type === "class") ?? null;
-    if (!cls) return this.#emptyContext("Select a Class before configuring spell access.");
+    if (!cls) return this.#emptyContext(t("CB.SpellAccess.SelectAClassBeforeConfiguringSpell"));
 
     const identifier = cls.system.identifier;
     const progression = cls.system.spellcasting?.progression ?? "none";
@@ -35,7 +36,7 @@ export class SpellAccessService {
 
     if (progression === "none" || model === "none") {
       return {
-        ...this.#emptyContext(`${cls.name} has no level 1 class spell access to configure.`),
+        ...this.#emptyContext(t("CB.SpellAccess.HasNoLevel1ClassSpell", { clsName: cls.name })),
         className: cls.name,
         classIdentifier: identifier,
         model,
@@ -48,7 +49,7 @@ export class SpellAccessService {
     try {
       pool = (await this.#classSpellPool(identifier, registry, draft)).filter(spell => eligibleWarcraftSpell(draft, spell));
     } catch (error) {
-      return { ...this.#emptyContext(`${cls.name} casts spells, but no enabled source provides its spell list. ${error.message}`),
+      return { ...this.#emptyContext(t("CB.SpellAccess.CastsSpellsButNoEnabledSource", { clsName: cls.name, message: error.message })),
         className: cls.name, classIdentifier: identifier, model, noSpellcasting: false, listMissing: true };
     }
     const classLevel = Number(cls.system.levels ?? 1);
@@ -95,7 +96,7 @@ export class SpellAccessService {
         disabledReason: disabledReason || option.disabledReason || "",
         knownNote: notes.get(option.identifier) ?? "",
         level,
-        levelLabel: level === 0 ? "Cantrip" : `Level ${level}`
+        levelLabel: level === 0 ? t("CB.Common.Cantrip") : t("CB.Common.Level", { level })
       };
     };
 
@@ -105,15 +106,15 @@ export class SpellAccessService {
       ...additionalCantripGrants.flatMap(grant => CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips").map(row => [row, grant.featureName])),
       ...tomeItem ? ["cantrips", "rituals"].flatMap(kind => CreationPlanService.featureSpells(state, sourceUuid(tomeItem), kind)).map(row => [row, tomeItem.name]) : []
     ]);
-    const elsewhere = option => chosenBefore.has(option.identifier) ? `Already chosen with ${chosenBefore.get(option.identifier)}` : "";
+    const elsewhere = option => chosenBefore.has(option.identifier) ? t("CB.SpellAccess.AlreadyChosenWith", { identifier: chosenBefore.get(option.identifier) }) : "";
     const cantripOptions = cantrips.map(option => {
-      const disabledReason = elsewhere(option) || (knownCantrips.has(option.identifier) ? notes.get(option.identifier) ?? "Already known." : "");
+      const disabledReason = elsewhere(option) || (knownCantrips.has(option.identifier) ? notes.get(option.identifier) ?? t("CB.Common.AlreadyKnown2") : "");
       return decorate(option, selectedCantrips, { disabled: Boolean(disabledReason), disabledReason });
     });
     const additionalCantripSections = additionalCantripGrants.map(grant => {
       const selected = new Set(CreationPlanService.featureSpells(state, grant.sourceUuid, "cantrips"));
       const options = cantrips.map(option => decorate(option, selected, {
-        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??"Already known.":""
+        disabled:knownCantrips.has(option.identifier),disabledReason:knownCantrips.has(option.identifier)?notes.get(option.identifier)??t("CB.Common.AlreadyKnown2"):""
       }));
       return {
         ...grant,
@@ -124,7 +125,7 @@ export class SpellAccessService {
     const spellOptions = leveled.map(option => {
       const alwaysPrepared = alwaysPreparedIdentifiers.has(String(option.identifier));
       const disabledReason = alwaysPrepared
-        ? `Always Prepared by a ${cls.name} class feature; this spell does not consume one of your ordinary prepared-spell choices.`
+        ? t("CB.SpellAccess.AlwaysPreparedByAClassFeature", { clsName: cls.name })
         : elsewhere(option);
       return decorate(option, spellSelectionState, { disabled: Boolean(disabledReason), disabledReason });
     });
@@ -176,22 +177,22 @@ export class SpellAccessService {
   static #rules(cls, { model, listCount, count, spellCount }) {
     const cadence = SpellPreparationCadenceService;
     const access = {
-      fullList: [`The whole ${cls.name} list`, `${listCount} spells go to your sheet.`],
-      spellbook: [`${spellCount} spells in your spellbook`, "Only the spells in the book go to your sheet."],
-      limited: ["Only the spells you choose", "The rest of the list stays out of your sheet."]
+      fullList: [t("CB.SpellAccess.TheWholeList", { clsName: cls.name }), t("CB.SpellAccess.SpellsGoToYourSheet", { listCount })],
+      spellbook: [t("CB.SpellAccess.SpellsInYourSpellbook", { spellCount }), t("CB.SpellAccess.OnlyTheSpellsInTheBook")],
+      limited: [t("CB.SpellAccess.OnlyTheSpellsYouChoose"), t("CB.SpellAccess.TheRestOfTheListStays")]
     }[model];
     const change = {
-      [cadence.LONG_REST]: ["After a Long Rest", "You can change any of them."],
-      [cadence.LONG_REST_REPLACE_ONE]: ["After a Long Rest", "You can change one of them."],
-      [cadence.LEVEL_UP]: [`When you gain a ${cls.name} level`, "You can replace one of them."]
+      [cadence.LONG_REST]: [t("CB.SpellAccess.AfterALongRest"), t("CB.SpellAccess.YouCanChangeAnyOfThem")],
+      [cadence.LONG_REST_REPLACE_ONE]: [t("CB.SpellAccess.AfterALongRest"), t("CB.SpellAccess.YouCanChangeOneOfThem")],
+      [cadence.LEVEL_UP]: [t("CB.SpellAccess.WhenYouGainALevel", { clsName: cls.name }), t("CB.SpellAccess.YouCanReplaceOneOfThem")]
     }[cadence.forClass(cls)];
-    const fallback = model === "limited" ? [`When you gain a ${cls.name} level`, "You can replace one of them."]
-      : ["See the class text", "The class data does not say when they change."];
+    const fallback = model === "limited" ? [t("CB.SpellAccess.WhenYouGainALevel", { clsName: cls.name }), t("CB.SpellAccess.YouCanReplaceOneOfThem")]
+      : [t("CB.SpellAccess.SeeTheClassText"), t("CB.SpellAccess.TheClassDataDoesNotSay")];
     return {
       cards: [
-        { icon: "fa-book-open", label: "Spells on your sheet", value: access[0], detail: access[1] },
-        { icon: "fa-list-check", label: "Prepared now", value: `${count} spell${count === 1 ? "" : "s"}`, detail: "Cantrips and always prepared spells do not count." },
-        { icon: "fa-rotate", label: "When they change", value: (change ?? fallback)[0], detail: (change ?? fallback)[1] }
+        { icon: "fa-book-open", label: t("CB.SpellAccess.SpellsOnYourSheet"), value: access[0], detail: access[1] },
+        { icon: "fa-list-check", label: t("CB.SpellAccess.PreparedNow"), value: tn("CB.SpellAccess.SpellCount", count, { count }), detail: t("CB.SpellAccess.CantripsAndAlwaysPreparedSpellsDo") },
+        { icon: "fa-rotate", label: t("CB.SpellAccess.WhenTheyChange"), value: (change ?? fallback)[0], detail: (change ?? fallback)[1] }
       ],
       // LIMITATION (D&D5e 6.1.2): no field says whether a class receives its whole
       // list or when it changes prepared spells. SpellcastingRulesService explains the order.
@@ -201,7 +202,7 @@ export class SpellAccessService {
 
   static async save(draft, registry, formData) {
     const cls = draft.items.find(item => item.type === "class");
-    if (!cls) throw new Error("Select a Class before saving spell access.");
+    if (!cls) throw new Error(t("CB.SpellAccess.SelectAClassBeforeSavingSpell"));
 
     const identifier = cls.system.identifier;
     const progression = cls.system.spellcasting?.progression ?? "none";
@@ -235,19 +236,19 @@ export class SpellAccessService {
     const validCantrips = new Map(context.cantripGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
     const validSpells = new Map(context.spellGroups.flatMap(group => group.items).map(option => [option.identifier, option]));
 
-    this.#validateSelections(selectedCantrips, context.cantripCount, validCantrips, "cantrip");
+    this.#validateSelections(selectedCantrips, context.cantripCount, validCantrips, t("CB.SpellKind.Cantrip"));
     for (const section of context.additionalCantripSections ?? []) {
       const valid = new Map((section.groups ?? []).flatMap(group => group.items).map(option => [option.identifier, option]));
-      this.#validateSelections(selectedAdditionalCantrips[section.key] ?? [], section.count, valid, `${section.featureName} cantrip`);
+      this.#validateSelections(selectedAdditionalCantrips[section.key] ?? [], section.count, valid, t("CB.SpellKind.FeatureCantrip", { feature: section.featureName }));
     }
     const requestedCantrips=[...selectedCantrips,...Object.values(selectedAdditionalCantrips).flat()];
-    if(new Set(requestedCantrips).size!==requestedCantrips.length)throw new Error("Choose a different cantrip for each class and additional feature acquisition.");
+    if(new Set(requestedCantrips).size!==requestedCantrips.length)throw new Error(t("CB.SpellAccess.ChooseADifferentCantripForEach"));
     if (context.needsSpellChoice) {
-      this.#validateSelections(selectedSpells, context.spellCount, validSpells, "spell");
+      this.#validateSelections(selectedSpells, context.spellCount, validSpells, t("CB.SpellKind.Spell"));
     }
     if (context.needsPreparedChoice) {
       const preparable = model === "spellbook" ? new Map(selectedSpells.map(row => [row, validSpells.get(row)])) : validSpells;
-      this.#validateSelections(selectedPreparedSpells, context.initialPreparedCount, preparable, "prepared spell");
+      this.#validateSelections(selectedPreparedSpells, context.initialPreparedCount, preparable, t("CB.SpellKind.Prepared"));
     }
 
     const documents = [];
@@ -288,7 +289,7 @@ export class SpellAccessService {
     const createData = [];
     for (const entry of documents) {
       const document = await fromUuid(entry.option.uuid);
-      if (!document) throw new Error(`Unable to load spell: ${entry.option.name}`);
+      if (!document) throw new Error(t("CB.SpellAccess.UnableToLoadSpell", { optionName: entry.option.name }));
       const data = document.toObject();
       delete data._id;
       data.system ??= {};
@@ -368,7 +369,7 @@ export class SpellAccessService {
         classItem: cls
       });
       if (!tomeContext.complete) {
-        throw new Error("Choose the spells of Pact of the Tome again in Class Features.");
+        throw new Error(t("CB.SpellAccess.ChooseTheSpellsOfPactOf"));
       }
       tomeResult = await PactOfTheTomeService.apply(draft, registry, {
         mode: "acquisition",
@@ -418,7 +419,7 @@ export class SpellAccessService {
         const [spell, , category, , ownerCategory] = key.split("::");
         return `${spell} (${ownerCategory || category || "class"}) ×${missing}`;
       }).join(", ");
-      throw new Error(`Character Creation did not create the exact Class-owned spell acquisition(s): ${details}.`);
+      throw new Error(t("CB.SpellAccess.CharacterCreationDidNotCreateThe", { details }));
     }
     await DraftManager.setBuildState(draft, {
       spellAccess: {
@@ -452,11 +453,11 @@ export class SpellAccessService {
   static async featureSpells(actor, registry) {
     const context = await this.buildContext(actor, registry);
     const rows = (context.additionalCantripSections ?? []).map(section => ({ itemId: section.featureItemId, kind: "cantrips",
-      title: section.count === 1 ? "Cantrip" : "Cantrips", count: section.count, groups: section.groups }));
+      title: section.count === 1 ? t("CB.Common.Cantrip") : t("CB.Common.Cantrips"), count: section.count, groups: section.groups }));
     const { pactOfTheTome: tome } = context;
     if (tome?.active) rows.push(
-      { itemId: tome.invocationItemId, kind: "cantrips", title: "Book of Shadows Cantrips", count: tome.cantripCount, groups: tome.cantripGroups },
-      { itemId: tome.invocationItemId, kind: "rituals", title: "Level 1 Ritual Spells", count: tome.ritualCount, groups: tome.ritualGroups });
+      { itemId: tome.invocationItemId, kind: "cantrips", title: t("CB.Common.BookOfShadowsCantrips"), count: tome.cantripCount, groups: tome.cantripGroups },
+      { itemId: tome.invocationItemId, kind: "rituals", title: t("CB.Common.Level1RitualSpells"), count: tome.ritualCount, groups: tome.ritualGroups });
     return rows;
   }
 
@@ -553,7 +554,7 @@ export class SpellAccessService {
 
   static async #classSpellPool(identifier, registry, actor) {
     const spellLists = globalThis.dnd5e?.registry?.spellLists;
-    if (!spellLists) throw new Error("The D&D5e spell-list registry is unavailable.");
+    if (!spellLists) throw new Error(t("CB.Common.TheDD5eSpellListRegistry"));
 
     // Registration normally finishes before the Builder opens, but allow a brief grace period.
     for (let attempt = 0; attempt < 20 && !spellLists.ready; attempt++) {
@@ -561,7 +562,7 @@ export class SpellAccessService {
     }
 
     const list = spellLists.forType("class", identifier);
-    if (!list) throw new Error(`No registered class spell list was found for ${identifier}.`);
+    if (!list) throw new Error(t("CB.SpellAccess.NoRegisteredClassSpellListWas", { identifier }));
 
     return classListOptions(list,registry,identifier,"class",actor).sort((a, b) => {
       const levelDifference = Number(a.system?.level ?? 0) - Number(b.system?.level ?? 0);
@@ -607,13 +608,13 @@ export class SpellAccessService {
 
   static #validateSelections(selected, expected, validOptions, label) {
     if (selected.length !== expected) {
-      throw new Error(`Choose exactly ${expected} ${label}${expected === 1 ? "" : "s"}.`);
+      throw new Error(tn("CB.Common.ChooseExactlyS", expected, { expected, label }));
     }
     const invalid = selected.find(identifier => {
       const option = validOptions.get(identifier);
       return !option || option.disabled;
     });
-    if (invalid) throw new Error(`The selected ${label} is not available from the prioritized class list.`);
+    if (invalid) throw new Error(t("CB.SpellAccess.TheSelectedIsNotAvailableFrom", { label }));
   }
 
   static #emptyContext(message) {

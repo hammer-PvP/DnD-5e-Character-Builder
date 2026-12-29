@@ -12,12 +12,14 @@ const PHRASES = new Map([
   ["Feature Spell", "FeatureSpell"], ["Known Forms", "KnownForms"], ["Granted Choice", "GrantedChoice"],
   ["Saving Throws", "SavingThrows"], ["Expertise", "Expertise"], ["Mastery", "Mastery"], ["Proficiency", "Proficiency"],
   ["Skills", "Skills"], ["Languages", "Languages"], ["Tools", "Tools"], ["Weapons", "Weapons"], ["Armor", "Armor"],
-  ["Choices", "Choices"], ["Choice", "Choice"], ["Land", "Land"], ["Weal", "Weal"], ["Woe", "Woe"],
+  ["Signature Spells", "SignatureSpells"], ["Automatic Feature Spell", "AutomaticFeatureSpell"], ["Additional Cantrip", "AdditionalCantrip"],
+  ["Known Wild Shape Forms", "KnownWildShapeForms"], ["Choices", "Choices"], ["Choice", "Choice"], ["Land", "Land"], ["Weal", "Weal"], ["Woe", "Woe"],
   ["Missing Target", "MissingTarget"], ["Arid", "Arid"], ["Polar", "Polar"], ["Temperate", "Temperate"], ["Tropical", "Tropical"],
   ["Free cast at base level; no upcast", "FreeBaseLevel"], ["1/Long Rest; no Pact Slot", "OncePerLongRest"],
   ["Free at base level; upcasting requires a spell slot", "FreeUpcastSlot"]
 ]);
 const PATTERNS = [
+  [/^Spell Mastery — Level (\d+) Spell$/, "SpellMasteryLevel", ["level"]],
   [/^Signature Spell (\d+)$/, "SignatureSpellNumber", ["number"]],
   [/^Mystic Arcanum · Level (\d+)$/, "MysticArcanumLevel", ["level"]],
   [/^(Arid|Polar|Temperate|Tropical) Land Spells$/, "LandSpells", ["land"]],

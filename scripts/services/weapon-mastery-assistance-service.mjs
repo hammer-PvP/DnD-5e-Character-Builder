@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "weapon-mastery-chat-assistance";
 const CHAT_ACTIONS = Object.freeze({
@@ -67,13 +68,13 @@ export class WeaponMasteryAssistanceService {
     const context = this.#context(message, { activity });
     try {
       if (!context?.mastery || context.mastery !== mastery) {
-        throw new Error("The weapon mastery context changed. Roll the attack again before using this assistance action.");
+        throw new Error(t("CB.WeaponMasteryAssistance.TheWeaponMasteryContextChangedRoll"));
       }
       if (!context.lastAttack) {
-        throw new Error(`Roll the attack before using ${this.#masteryLabel(mastery)}.`);
+        throw new Error(t("CB.WeaponMasteryAssistance.RollTheAttackBeforeUsing", { mastery: this.#masteryLabel(mastery) }));
       }
       if (!context.item?.isOwner) {
-        throw new Error("You do not have permission to roll damage for the Actor that created this weapon card.");
+        throw new Error(t("CB.WeaponMasteryAssistance.YouDoNotHavePermissionTo"));
       }
 
       // Never validate hit/miss here. Graze/Cleave availability must not disclose
@@ -277,7 +278,7 @@ export class WeaponMasteryAssistanceService {
       value.className = "cb-weapon-mastery-dc";
       const conKey = CONFIG.DND5E?.abilities?.con?.abbreviation ?? "DND5E.AbilityConAbbr";
       const con = game.i18n?.localize?.(conKey) ?? "CON";
-      value.textContent = ` · DC ${dc} ${con}`;
+      value.textContent = ` ${t("CB.WeaponMasteryAssistance.DC", { dc, con })}`;
 
       if (anchor.matches?.("a")) anchor.insertAdjacentElement("afterend", value);
       else anchor.appendChild(value);
@@ -288,7 +289,7 @@ export class WeaponMasteryAssistanceService {
   static async #rollGrazeDamage(context, { event, originMessage }={}) {
     const { activity, item, actor } = context;
     const base = this.#baseDamageContext(context);
-    if (!base) throw new Error(`${item.name} has no native weapon damage to use for Graze.`);
+    if (!base) throw new Error(t("CB.WeaponMasteryAssistance.HasNoNativeWeaponDamageTo", { itemName: item.name }));
 
     const modifier = this.#attackModifier(context);
     const amount = Math.max(0, Number.isFinite(modifier) ? modifier : 0);
@@ -308,7 +309,7 @@ export class WeaponMasteryAssistanceService {
   static async #rollCleaveDamage(context, { event, originMessage }={}) {
     const { activity, item, actor } = context;
     const base = this.#baseDamageContext(context);
-    if (!base) throw new Error(`${item.name} has no native weapon damage to use for Cleave.`);
+    if (!base) throw new Error(t("CB.WeaponMasteryAssistance.HasNoNativeWeaponDamageToUse", { itemName: item.name }));
 
     const parts = [];
     const baseFormula = String(base.parts?.[0] ?? "").trim();
@@ -323,7 +324,7 @@ export class WeaponMasteryAssistanceService {
     if (base.parts?.includes?.("@magicalBonus")) parts.push("@magicalBonus");
     if (base.parts?.includes?.("@ammoBonus")) parts.push("@ammoBonus");
 
-    if (!parts.length) throw new Error(`${item.name} has no Cleave damage formula.`);
+    if (!parts.length) throw new Error(t("CB.WeaponMasteryAssistance.HasNoCleaveDamageFormula", { itemName: item.name }));
     const data = foundry.utils.deepClone(base.data ?? {});
     if (Number.isFinite(modifier)) data.mod = modifier;
     await this.#postDamageRoll({
@@ -389,7 +390,7 @@ export class WeaponMasteryAssistanceService {
 
   static async #postDamageRoll({ actor, activity, context, formula, data, options, flavor, event, originMessage }) {
     const DamageRoll = CONFIG.Dice?.DamageRoll;
-    if (!DamageRoll) throw new Error("D&D5e DamageRoll is unavailable.");
+    if (!DamageRoll) throw new Error(t("CB.WeaponMasteryAssistance.DD5eDamageRollIsUnavailable"));
     const roll = await new DamageRoll(formula, data, options).evaluate();
 
     const origin = originMessage?.getOriginatingMessage?.() ?? originMessage ?? null;

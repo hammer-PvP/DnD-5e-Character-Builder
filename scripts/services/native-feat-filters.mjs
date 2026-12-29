@@ -1,8 +1,9 @@
 import { ContentSourceService as Sources } from "./content-source-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const abilities = ["str", "dex", "con", "int", "wis", "cha"];
-const categories = { origin: "Origin", general: "General", fightingStyle: "Fighting Style",
-  fightingstyle: "Fighting Style", epicBoon: "Epic Boon", epicboon: "Epic Boon", boon: "Epic Boon", other: "Other" };
+const categories = { get origin() { return t("CB.NativeFeatFilters.Origin"); }, get general() { return t("CB.NativeFeatFilters.General"); }, get fightingStyle() { return t("CB.NativeFeatFilters.FightingStyle"); },
+  get fightingstyle() { return t("CB.NativeFeatFilters.FightingStyle"); }, get epicBoon() { return t("CB.Common.EpicBoon"); }, get epicboon() { return t("CB.Common.EpicBoon"); }, get boon() { return t("CB.Common.EpicBoon"); }, get other() { return t("CB.NativeFeatFilters.Other"); } };
 const states = new WeakMap();
 const packId = doc => Sources.packCollection(doc) || "world";
 const category = doc => doc.system?.type?.subtype || "other";
@@ -61,7 +62,7 @@ export function mountFeatFilters(flow, anchor, docs, refresh) {
   const redraw = [];
   const update = () => {
     const count = state.hidden.size + state.excluded.size + Number(state.any) + state.scores.size;
-    title.textContent = count ? "Feat filters · " + count + " active" : "Feat filters";
+    title.textContent = count ? t("CB.NativeFeatFilters.FeatFiltersActive", { count }) : t("CB.NativeFeatFilters.FeatFilters");
     for (const draw of redraw) draw();
   };
   const group = label => {
@@ -89,10 +90,10 @@ export function mountFeatFilters(flow, anchor, docs, refresh) {
     redraw.push(() => node.setAttribute("aria-checked", String(checked())));
     return node;
   };
-  const sources = group("Compendiums");
+  const sources = group(t("CB.NativeFeatFilters.Compendiums"));
   const packs = [...new Set(docs.map(packId))].sort();
-  button(sources, "All", () => state.hidden.clear());
-  button(sources, "Clear", () => { state.hidden = new Set(packs); });
+  button(sources, t("CB.Common.All"), () => state.hidden.clear());
+  button(sources, t("CB.Common.Clear"), () => { state.hidden = new Set(packs); });
   const options = element("div", null, "cb-filter-packs");
   body.append(options);
   const toggle = (set, key) => set.has(key) ? set.delete(key) : set.add(key);
@@ -103,13 +104,13 @@ export function mountFeatFilters(flow, anchor, docs, refresh) {
     const node = check(options, label, () => toggle(state.hidden, id), () => !state.hidden.has(id));
     node.dataset.cbPack = node.title = id;
   }
-  const types = group("Category");
+  const types = group(t("CB.NativeFeatFilters.Category"));
   for (const key of [...new Set(docs.map(category))].sort()) {
     const label = categories[key] ?? CONFIG.DND5E?.featureTypes?.feat?.subtypes?.[key]?.label ?? key;
     check(types, label, () => toggle(state.excluded, key), () => !state.excluded.has(key)).dataset.cbCategory = key;
   }
-  const scores = group("Ability increases");
-  check(scores, "Any ASI", () => { state.any = !state.any; }, () => state.any).dataset.cbAnyAsi = "";
+  const scores = group(t("CB.NativeFeatFilters.AbilityIncreases"));
+  check(scores, t("CB.NativeFeatFilters.AnyASI"), () => { state.any = !state.any; }, () => state.any).dataset.cbAnyAsi = "";
   for (const key of abilities) {
     const node = button(scores, "", () => {
       const previous = state.scores.get(key);
@@ -121,12 +122,12 @@ export function mountFeatFilters(flow, anchor, docs, refresh) {
       const mode = state.scores.get(key) ?? 0;
       node.dataset.mode = String(mode);
       node.textContent = (mode > 0 ? "+ " : mode < 0 ? "− " : "") + key.toUpperCase();
-      node.title = key.toUpperCase() + (mode > 0 ? " included" : mode < 0 ? " excluded" : " neutral");
+      node.title = t(mode > 0 ? "CB.FeatFilter.Included" : mode < 0 ? "CB.FeatFilter.Excluded" : "CB.FeatFilter.Neutral", { ability: key.toUpperCase() });
       node.setAttribute("aria-label", node.title);
     });
   }
-  const end = group("Match any + ability. A − ability always excludes. Click again to cycle.");
-  button(end, "Reset filters", () => {
+  const end = group(t("CB.NativeFeatFilters.MatchAnyAbilityAAbilityAlways"));
+  button(end, t("CB.NativeFeatFilters.ResetFilters"), () => {
     state.hidden.clear();
     state.excluded.clear();
     state.scores.clear();

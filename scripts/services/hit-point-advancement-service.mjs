@@ -2,6 +2,7 @@ import { advancementError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export class HitPointAdvancementService {
   static LOCK_FLAG = "levelUpHitPointRoll";
@@ -171,13 +172,13 @@ export class HitPointAdvancementService {
       ...selection
     };
     if (!this.#scopeMatches(lock, actor, proposed)) {
-      throw new Error("The locked Hit Die belongs to another character-level transaction. Ask the GM to reset the pending Level Up.");
+      throw new Error(t("CB.HitPointAdvancement.TheLockedHitDieBelongsTo"));
     }
     if (this.#selectionMatches(this.#originalSelection(lock), proposed)) {
       return foundry.utils.deepClone(lock.result);
     }
     if (allowRetarget) return null;
-    throw new Error(`The locked ${lock.denomination ?? "Hit Die"} result belongs to ${lock.selectedClassName} Class level ${lock.targetClassLevel}. Use Restart Class Selection or ask the GM for a full reset.`);
+    throw new Error(t("CB.HitPointAdvancement.TheLockedResultBelongsToClass", { denomination: lock.denomination ?? t("CB.Common.HitDie"), selectedClassName: lock.selectedClassName, targetClassLevel: lock.targetClassLevel }));
   }
 
   static async methodAvailability(draft, registry) {
@@ -194,27 +195,27 @@ export class HitPointAdvancementService {
       if (!retained) {
         return {
           ...method,
-          label: method.id === "roll" ? "Use Locked Roll" : method.label,
+          label: method.id === "roll" ? t("CB.HitPointAdvancement.UseLockedRoll") : method.label,
           disabled: method.id !== "roll",
           description: method.id === "roll"
-            ? `${raw} was rolled on ${lock.result?.denomination ?? lock.denomination}.`
-            : "A roll is already locked for this Level Up."
+            ? t("CB.HitPointAdvancement.WasRolledOn", { raw, denomination: lock.result?.denomination ?? lock.denomination })
+            : t("CB.HitPointAdvancement.ARollIsAlreadyLockedFor")
         };
       }
       if (method.id === "roll") {
         return {
           ...method,
-          label: "Use Locked Roll",
+          label: t("CB.HitPointAdvancement.UseLockedRoll"),
           disabled: !canUseLocked,
           description: canUseLocked
-            ? `Reuse ${raw} from the locked ${lock.result?.denomination ?? lock.denomination} roll for ${hitDie.denomination}.`
-            : `${raw} cannot fit on ${hitDie?.denomination ?? "the selected Class Hit Die"}; choose Average.`
+            ? t("CB.HitPointAdvancement.ReuseFromTheLockedRollFor", { raw, denomination: lock.result?.denomination ?? lock.denomination, denomination2: hitDie.denomination })
+            : t("CB.HitPointAdvancement.CannotFitOnChooseAverage", { raw, denomination: hitDie?.denomination ?? t("CB.HitPointAdvancement.TheSelectedClassHitDie") })
         };
       }
       if (method.id === "average") {
-        return { ...method, disabled: false, description: "Use the selected Class fixed average instead of the retained roll." };
+        return { ...method, disabled: false, description: t("CB.HitPointAdvancement.UseTheSelectedClassFixedAverage") };
       }
-      return { ...method, disabled: true, description: "Maximum is unavailable after a Hit Die has already been rolled." };
+      return { ...method, disabled: true, description: t("CB.HitPointAdvancement.MaximumIsUnavailableAfterAHit") };
     });
   }
 
@@ -222,12 +223,12 @@ export class HitPointAdvancementService {
     const lock = this.lockedRoll(actor);
     if (!lock) {
       if (state?.hpResult?.method === "roll") {
-        throw new Error("The rolled Hit Point result is not backed by the Actor's persistent Level Up lock.");
+        throw new Error(t("CB.HitPointAdvancement.TheRolledHitPointResultIs"));
       }
       return true;
     }
     if (!this.#scopeMatches(lock, actor, state)) {
-      throw new Error("The persistent Hit Die lock belongs to another Level Up transaction.");
+      throw new Error(t("CB.HitPointAdvancement.ThePersistentHitDieLockBelongs"));
     }
     if (state?.hpResult?.method !== "roll") return true;
 
@@ -236,7 +237,7 @@ export class HitPointAdvancementService {
       : this.#selectionMatches(this.#originalSelection(lock), state)
         ? lock.result
         : null;
-    if (!expected) throw new Error("The selected Class does not match the locked Hit Die result.");
+    if (!expected) throw new Error(t("CB.HitPointAdvancement.TheSelectedClassDoesNotMatch"));
     const fields = [
       "method", "lockKey", "raw", "applied", "denomination", "sourceRollDenomination",
       "rollFormula", "rolledAt", "maximum", "average", "minimumAverage",
@@ -244,7 +245,7 @@ export class HitPointAdvancementService {
     ];
     for (const field of fields) {
       if (String(expected?.[field] ?? "") !== String(state.hpResult?.[field] ?? "")) {
-        throw new Error(`The locked Hit Point ${field} changed unexpectedly. The transaction was blocked.`);
+        throw new Error(t("CB.HitPointAdvancement.TheLockedHitPointChangedUnexpectedly", { field }));
       }
     }
     return true;
@@ -282,10 +283,10 @@ export class HitPointAdvancementService {
     const settings = LevelUpService.settings();
     const methods = settings.hitPointAdvancement?.methods ?? {};
     return [
-      { id: "roll", label: "Roll", enabled: Boolean(methods.roll), icon: "fa-solid fa-dice-d20", description: settings.hitPointAdvancement?.minimumAverageOnRoll
-        ? "One roll, locked at once. Below the average, the average counts." : "One roll, locked at once. There is no second roll." },
-      { id: "average", label: "Average", enabled: Boolean(methods.average), icon: "fa-solid fa-scale-balanced", description: "Use the fixed Class average." },
-      { id: "maximum", label: "Maximum", enabled: Boolean(methods.maximum), icon: "fa-solid fa-heart", description: "Use the full Hit Die value." }
+      { id: "roll", label: t("CB.Common.Roll"), enabled: Boolean(methods.roll), icon: "fa-solid fa-dice-d20", description: settings.hitPointAdvancement?.minimumAverageOnRoll
+        ? t("CB.HitPointAdvancement.OneRollLockedAtOnceBelow") : t("CB.HitPointAdvancement.OneRollLockedAtOnceThere") },
+      { id: "average", label: t("CB.Common.Average"), enabled: Boolean(methods.average), icon: "fa-solid fa-scale-balanced", description: t("CB.HitPointAdvancement.UseTheFixedClassAverage") },
+      { id: "maximum", label: t("CB.Common.Maximum"), enabled: Boolean(methods.maximum), icon: "fa-solid fa-heart", description: t("CB.HitPointAdvancement.UseTheFullHitDieValue") }
     ].filter(method => method.enabled);
   }
 
@@ -296,11 +297,11 @@ export class HitPointAdvancementService {
       const option = registry.preferredOption("class", state.selectedClassIdentifier);
       if (option) cls = await fromUuid(option.uuid);
     }
-    if (!cls) throw new Error("Choose a Class before resolving Hit Points.");
+    if (!cls) throw new Error(t("CB.HitPointAdvancement.ChooseAClassBeforeResolvingHit"));
     const denomination = String(cls.system?.hd?.denomination ?? "");
     const maximum = Number(denomination.replace(/^d/i, ""));
     if (!/^d\d+$/i.test(denomination) || !Number.isFinite(maximum) || maximum <= 0) {
-      throw new Error(`Unable to determine the Hit Die for ${cls.name}.`);
+      throw new Error(t("CB.HitPointAdvancement.UnableToDetermineTheHitDie", { clsName: cls.name }));
     }
     return { cls, denomination, maximum, average: (maximum / 2) + 1 };
   }
@@ -314,28 +315,28 @@ export class HitPointAdvancementService {
       : allowed.includes(settings.hitPointAdvancement?.defaultMethod)
         ? settings.hitPointAdvancement.defaultMethod
         : allowed[0];
-    if (!selected) throw advancementError("No Hit Point advancement method is enabled.");
+    if (!selected) throw advancementError(t("CB.HitPointAdvancement.NoHitPointAdvancementMethodIs"));
 
     const hitDie = await this.classHitDie(draft, state, registry);
     const actor = this.sourceActor(draft);
-    if (!actor) throw new Error("The source Actor for this Level Up could not be found.");
+    if (!actor) throw new Error(t("CB.HitPointAdvancement.TheSourceActorForThisLevel"));
     const lockKey = this.#legacyLockKey(actor, state);
     let persistentLock = this.lockedRoll(actor);
     if (persistentLock && !this.#scopeMatches(persistentLock, actor, state)) {
-      throw new Error("A Hit Die result is already locked for another Level Up transaction.");
+      throw new Error(t("CB.HitPointAdvancement.AHitDieResultIsAlready"));
     }
     if (persistentLock && selected === "maximum") {
-      throw new Error("Maximum is unavailable after a Hit Die has already been rolled. Reuse the locked result or choose Average.");
+      throw new Error(t("CB.HitPointAdvancement.MaximumIsUnavailableAfterAHitDie"));
     }
     if (persistentLock && selected === "average" && !state.restartClassSelection) {
-      throw new Error("The Hit Die roll is locked. Confirm it or use Restart Class Selection before choosing Average.");
+      throw new Error(t("CB.HitPointAdvancement.TheHitDieRollIsLocked"));
     }
 
     let result;
     if (persistentLock && selected === "roll") {
       const raw = Number(persistentLock.result?.raw ?? 0);
       if (raw < 1 || raw > hitDie.maximum) {
-        throw new Error(`${raw} was rolled previously and cannot fit on ${hitDie.denomination}. Choose Average.`);
+        throw new Error(t("CB.HitPointAdvancement.WasRolledPreviouslyAndCannotFit", { raw, denomination: hitDie.denomination }));
       }
       const minimumAverage = Boolean(settings.hitPointAdvancement?.minimumAverageOnRoll);
       const applied = minimumAverage ? Math.max(raw, hitDie.average) : raw;
@@ -366,7 +367,7 @@ export class HitPointAdvancementService {
       const minimumAverage = Boolean(settings.hitPointAdvancement?.minimumAverageOnRoll);
       const applied = minimumAverage ? Math.max(raw, hitDie.average) : raw;
       await roll.toMessage({
-        flavor: `Character Builder Level Up — ${state.selectedClassName} Hit Points (locked for character level ${state.targetCharacterLevel})`,
+        flavor: t("CB.HitPointAdvancement.CharacterBuilderLevelUpHitPoints", { selectedClassName: state.selectedClassName, targetCharacterLevel: state.targetCharacterLevel }),
         speaker: ChatMessage.getSpeaker({ actor: draft })
       });
       result = {
@@ -432,24 +433,24 @@ export class HitPointAdvancementService {
   }
 
   static advancementValue(result) {
-    if (!result) throw new Error("Resolve Hit Points before applying the Level Up.");
+    if (!result) throw new Error(t("CB.HitPointAdvancement.ResolveHitPointsBeforeApplyingThe"));
     if (result.method === "average") return "avg";
     if (result.method === "maximum") return "max";
     return Math.trunc(Number(result.applied));
   }
 
   static summary(result) {
-    if (!result) return "Not resolved";
+    if (!result) return t("CB.HitPointAdvancement.NotResolved");
     if (result.method === "roll") {
       const reused = result.reusedForDifferentHitDie
-        ? `; reused for ${result.denomination}`
+        ? t("CB.HitPointAdvancement.ReusedFor", { denomination: result.denomination })
         : "";
       if (result.minimumAverage && result.applied !== result.raw) {
-        return `${result.raw} locked roll${reused}; ${result.average} applied by Minimum Average`;
+        return t("CB.HitPointAdvancement.LockedRollAppliedByMinimumAverage", { raw: result.raw, reused, average: result.average });
       }
-      return `${result.applied} locked roll${reused}`;
+      return t("CB.HitPointAdvancement.LockedRoll", { applied: result.applied, reused });
     }
-    if (result.method === "maximum") return `${result.maximum} (Maximum ${result.denomination})`;
-    return `${result.average} (Average ${result.denomination})`;
+    if (result.method === "maximum") return t("CB.HitPointAdvancement.Maximum", { maximum: result.maximum, denomination: result.denomination });
+    return t("CB.HitPointAdvancement.Average", { average: result.average, denomination: result.denomination });
   }
 }

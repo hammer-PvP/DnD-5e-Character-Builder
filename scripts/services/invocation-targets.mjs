@@ -1,11 +1,12 @@
 import { asksForAttack } from "../utils/feature-text.mjs";
 import { WarlockProjectedCantripService } from "./warlock-projected-cantrip-service.mjs";
+import { t } from "../utils/i18n.mjs";
 // Rules are applied to resolved documents, including pending Level Up spells.
 export const bindings = new Set(["agonizing-blast","repelling-blast","eldritch-spear"]);
 export const requirements = Object.freeze({
-  "agonizing-blast": "deals damage",
-  "repelling-blast": "makes an attack roll",
-  "eldritch-spear": "deals damage and has a range of 10 feet or more"
+  get "agonizing-blast"() { return t("CB.InvocationTargets.DealsDamage"); },
+  get "repelling-blast"() { return t("CB.InvocationTargets.MakesAnAttackRoll"); },
+  get "eldritch-spear"() { return t("CB.InvocationTargets.DealsDamageAndHasARange"); }
 });
 
 /** The cantrip on which the player used the Invocation's own native activity, outside Character Builder. */
@@ -48,9 +49,9 @@ export function invocationRetargets(targetRows, formData, { removeInvocationId, 
       acquisitions: option.acquisitions ?? [], pendingSelected: pendingCantripIdentifiers.has(option.identifier)
     }, { removeInvocationId, removeCantripId }));
     if (identifier && !eligible.some(option => option.identifier === identifier)) {
-      throw new Error(`The new target of ${row.name} is not an eligible Warlock cantrip.`);
+      throw new Error(t("CB.InvocationTargets.TheNewTargetOfIsNot", { rowName: row.name }));
     }
-    if (!identifier && !row.stale && eligible.length) throw new Error(`Choose the cantrip that ${row.name} improves now.`);
+    if (!identifier && !row.stale && eligible.length) throw new Error(t("CB.InvocationTargets.ChooseTheCantripThatImprovesNow", { rowName: row.name }));
     if (identifier || !row.stale) retargets.set(row.id, identifier);
   }
   return retargets;

@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Explicit rest-timed Active Effect cleanup.
@@ -48,7 +49,7 @@ export class RestEffectLifecycleService {
           characterBuilderRestType: type,
           characterBuilderRestReason: reason
         });
-        result.effectsRemoved.push({ id: candidate.id, name: candidate.name ?? "Active Effect" });
+        result.effectsRemoved.push({ id: candidate.id, name: candidate.name ?? t("CB.RestEffectLifecycle.ActiveEffect") });
         result.changed = true;
       } catch (error) {
         // If the native registry won the race after our live lookup, the

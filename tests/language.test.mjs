@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import "./support/foundry.mjs";
+import { UNUSED_FILES } from "../tools/build-package.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const words = JSON.parse(await readFile(join(root, "lang/en.json"), "utf8"));
+const FORMS = /\.(one|other)$/;
+
+async function sources(folder, extension) {
+  const rows = [];
+  for (const entry of await readdir(join(root, folder), { recursive: true })) {
+    const path = `${folder}/${entry}`.replaceAll("\\", "/");
+    if (path.endsWith(extension) && !UNUSED_FILES.includes(path)) rows.push({ path, text: await readFile(join(root, path), "utf8") });
+  }
+  return rows;
+}
+const scripts = await sources("scripts", ".mjs");
+const templates = await sources("templates", ".hbs");
+const fields = text => new Set([...text.matchAll(/{([^}]+)}/g)].map(match => match[1]));
+
+/** The text of `{ … }` that starts at this position, or "" when there is none. */
+function braces(text, start) {
+  if (text[start] !== "{") return "";
+  let depth = 0;
+  for (let index = start; index < text.length; index++) {
+    if (text[index] === "{") depth++;
+    else if (text[index] === "}" && !--depth) return text.slice(start, index + 1);
+  }
+  return "";
+}
+
+test("importing the module reads no words, because Foundry has not loaded the language yet", async () => {
+  const { localize, format } = game.i18n;
+  game.i18n.localize = game.i18n.format = key => { throw new Error(`${key} was read while the files load`); };
+  try {
+    const { once } = Hooks;
+    let init = null;
+    Hooks.once = (name, start) => { if (name === "init") init = start; };
+    for (const { path } of scripts) await import(pathToFileURL(join(root, path)));
+    Hooks.once = once;
+    // The start of the module: everything that it registers in Foundry.
+    const registered = [];
+    const register = (_module, key, data) => { registered.push(key); JSON.stringify(data); };
+    Object.assign(game.settings, { register, registerMenu: register });
+    game.keybindings = { register };
+    game.system = { id: "dnd5e", version: "6.1.2" };
+    globalThis.Handlebars = { registerHelper() {}, escapeExpression: String };
+    foundry.applications.handlebars.loadTemplates = globalThis.loadTemplates = async () => [];
+    game.modules.set("dnd5e-character-builder", {});
+    await init();
+    assert.ok(registered.includes("openBuilder") && registered.includes("configuration"));
+  } finally { Object.assign(game.i18n, { localize, format }); }
+});
+
+test("every text that the module asks for exists, and none is left over", () => {
+  const manifest = JSON.stringify(scripts.map(row => row.text)) + JSON.stringify(templates.map(row => row.text));
+  const asked = new Set([...manifest.matchAll(/["'`\\](CB\.\w[\w.]*\w)(?=\\?["'`])/g)].map(match => match[1]));
+  const known = key => key in words || `${key}.other` in words;
+  assert.deepEqual([...asked].filter(key => key !== "CB.ChoiceInstructions" && !known(key)), []);
+  // These two groups build the end of the key in the code. Their own tests read them.
+  const built = /^CB\.(Badge|ChoiceInstructions)\./;
+  assert.deepEqual(Object.keys(words).filter(key => !built.test(key) && !asked.has(key) && !asked.has(key.replace(FORMS, ""))), []);
+});
+
+test("each file that writes a text imports the function that reads it", () => {
+  const wrong = [];
+  for (const { path, text } of scripts) {
+    if (path === "scripts/utils/i18n.mjs") continue;
+    const imported = /import {([^}]*)} from "[^"]*i18n\.mjs"/.exec(text)?.[1] ?? "";
+    for (const name of ["t", "tn"]) {
+      const uses = new RegExp(`(?<![\\w$.#])${name}\\(`).test(text);
+      if (uses !== new RegExp(`\\b${name}\\b`).test(imported)) wrong.push(`${path}: ${name}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a number has both forms, and no text sits under the name of another", () => {
+  for (const key of Object.keys(words)) {
+    if (FORMS.test(key)) for (const form of ["one", "other"]) assert.ok(key.replace(FORMS, `.${form}`) in words, key);
+    for (let parent = key; parent.includes(".");) assert.ok(!((parent = parent.slice(0, parent.lastIndexOf("."))) in words), `${key} sits under ${parent}`);
+  }
+});
+
+test("each text receives the values that it names", () => {
+  const missing = [];
+  const check = (path, key, given) => {
+    for (const text of [words[key], words[`${key}.one`], words[`${key}.other`]]) {
+      for (const field of fields(text ?? "")) if (!new RegExp(`\\b${field}\\b`).test(given)) missing.push(`${path}: ${key} {${field}}`);
+    }
+  };
+  for (const { path, text } of scripts) {
+    for (const match of text.matchAll(/\bt\("(CB\.[\w.]+)"(?:,\s*)?/g)) check(path, match[1], braces(text, match.index + match[0].length));
+  }
+  for (const { path, text } of templates) {
+    for (const match of text.matchAll(/(?:localize|dnd5eCharacterBuilder(?:Text|Html|Plural)) ["'](CB\.[\w.]+)["']([^}]*)}/g)) check(path, match[1], match[2]);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("the templates hold no text of their own", () => {
+  const left = [];
+  for (const { path, text } of templates) {
+    const visible = text.replace(/{{!--[\s\S]*?--}}|{{[\s\S]*?}}/g, "\u0001").replace(/<[^>]*>/g, "\n").replace(/&\w+;/g, " ");
+    for (const line of visible.split("\n")) if (/[A-Za-z]{2}/.test(line)) left.push(`${path}: ${line.trim()}`);
+  }
+  assert.deepEqual(left, []);
+});
+
+test("sheet badges keep the words that everyone shares, and only their display changes", async () => {
+  const { badgeText } = await import("../scripts/utils/badge-text.mjs");
+  const stored = ["Weapon Mastery [Longsword (Sap), Dagger (Nick)]", "Land: Arid", "Signature Spell 1", "Arid Land Spells · Fire Bolt",
+    "Mystic Arcanum · Level 6", "Missing Target: Fire Bolt", "Choices: Acrobatics +1", "Known Forms: 4", "Anything: a, b"];
+  for (const text of stored) assert.equal(badgeText(text), text);
+  const { localize, format } = game.i18n;
+  const other = { "CB.Badge.WeaponMastery": "Maestria", "CB.Badge.Land": "Terra", "CB.Badge.Arid": "Árida", "CB.Badge.LandSpells": "Magias da Terra {land}" };
+  game.i18n.localize = key => other[key] ?? localize(key);
+  game.i18n.format = (key, data) => other[key]?.replace("{land}", data.land) ?? format(key, data);
+  try {
+    assert.equal(badgeText(stored[0]), "Maestria [Longsword (Sap), Dagger (Nick)]");
+    assert.equal(badgeText("Land: Arid"), "Terra: Árida");
+    assert.equal(badgeText(stored[3]), "Magias da Terra Árida · Fire Bolt");
+  } finally { Object.assign(game.i18n, { localize, format }); }
+});
+
+test("a rejected choice is recognized by its mark, not by its words", async () => {
+  const { advancementError, isChoiceProblem, lockedError, optionError } = await import("../scripts/utils/errors.mjs");
+  assert.equal(isChoiceProblem(optionError("Qualquer texto")), true);
+  assert.equal(isChoiceProblem(new Error("Outro erro")), false);
+  assert.equal(isChoiceProblem(advancementError("x"), { advancement: true }), true);
+  assert.equal(lockedError("x").safetyLocked, true);
+});

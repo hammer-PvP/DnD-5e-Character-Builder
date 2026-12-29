@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const ACTION_PREFIX = "prepare-spells-";
 
@@ -50,19 +51,19 @@ export class LongRestSpellPreparationService {
         const available = candidates.filter(spell => Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.UNPREPARED);
         if (!prepared.length || !available.length) continue;
       }
-      const label = replaceOne ? `Replace ${cls.name} Spell` : `Prepare ${cls.name} Spells`;
+      const label = replaceOne ? t("CB.LongRestSpellPreparation.ReplaceSpell", { clsName: cls.name }) : t("CB.LongRestSpellPreparation.PrepareSpells", { clsName: cls.name });
       const accessModel = PreparedSpellLimitService.accessModelForClass(cls);
       rows.push({
         id: this.actionId(cls.id),
         label,
         kind: replaceOne ? "replace-prepared-spell" : "prepare-spells",
         description: replaceOne
-          ? `Optionally replace exactly one ordinary prepared ${cls.name} spell with one eligible unprepared spell after this Long Rest.`
+          ? t("CB.LongRestSpellPreparation.OptionallyReplaceExactlyOneOrdinaryPrepared", { clsName: cls.name })
           : SpellPreparationCadenceService.replacesOneAtLongRest(cls)
-            ? `Fill the open places in the prepared ${cls.name} list. At most one spell that is already prepared can be replaced.`
+            ? t("CB.LongRestSpellPreparation.FillTheOpenPlacesInThe", { clsName: cls.name })
             : accessModel === "spellbook"
-              ? `Review the level 1+ ${cls.name} spells in this spellbook and set the prepared list for the next adventuring day.`
-              : `Review the level 1+ ${cls.name} spells available to this class and set the prepared list for the next adventuring day.`,
+              ? t("CB.LongRestSpellPreparation.ReviewTheLevel1SpellsIn", { clsName: cls.name })
+              : t("CB.LongRestSpellPreparation.ReviewTheLevel1SpellsAvailable", { clsName: cls.name }),
         img: cls.img ?? "icons/sundries/books/book-open-purple.webp",
         classItemId: cls.id,
         classIdentifier: identifier,
@@ -102,7 +103,7 @@ export class LongRestSpellPreparationService {
     const classItemId = action?.classItemId ?? this.classItemIdFromActionId(action?.id);
     const cls = actor?.items?.get?.(classItemId) ?? [...(actor?.items ?? [])].find(item => item?.id === classItemId);
     if (!cls || cls.type !== "class" || !this.managesClass(cls)) {
-      throw new Error("The class that owns this Long Rest spell-preparation choice is no longer eligible.");
+      throw new Error(t("CB.LongRestSpellPreparation.TheClassThatOwnsThisLong"));
     }
 
     if (this.#replacesOne(cls, PreparedSpellLimitService.ordinaryClassSpells(actor, cls))) {
@@ -132,7 +133,7 @@ export class LongRestSpellPreparationService {
         className: cls.name,
         classLevel: Number(cls.system?.levels ?? 0),
         accessModel: PreparedSpellLimitService.accessModelForClass(cls),
-        accessLabel: PreparedSpellLimitService.accessModelForClass(cls) === "spellbook" ? "Spellbook" : "Class Spell List",
+        accessLabel: PreparedSpellLimitService.accessModelForClass(cls) === "spellbook" ? t("CB.LongRestSpellPreparation.Spellbook") : t("CB.LongRestSpellPreparation.ClassSpellList"),
         cadence: SpellPreparationCadenceService.forClass(cls),
         cadenceLabel: SpellPreparationCadenceService.label(cls),
         limit,
@@ -152,43 +153,43 @@ export class LongRestSpellPreparationService {
     if (!this.isActionId(actionId)) return true;
     const classItemId = this.classItemIdFromActionId(actionId);
     if (String(payload?.classItemId ?? classItemId) !== classItemId) {
-      throw new Error("The prepared-spell choice no longer matches its owning class.");
+      throw new Error(t("CB.LongRestSpellPreparation.ThePreparedSpellChoiceNoLonger"));
     }
     const cls = actor?.items?.get?.(classItemId) ?? [...(actor?.items ?? [])].find(item => item?.id === classItemId);
     if (!cls || cls.type !== "class" || !this.managesClass(cls)) {
-      throw new Error("This class can no longer change its prepared spells on a Long Rest.");
+      throw new Error(t("CB.LongRestSpellPreparation.ThisClassCanNoLongerChange"));
     }
 
     if (this.#replacesOne(cls, PreparedSpellLimitService.ordinaryClassSpells(actor, cls))) {
       const removeItemId = String(payload?.removeItemId ?? "");
       const addItemId = String(payload?.addItemId ?? "");
       if (!removeItemId || !addItemId || removeItemId === addItemId) {
-        throw new Error(`Choose one prepared ${cls.name} spell to replace and one different eligible spell to prepare.`);
+        throw new Error(t("CB.LongRestSpellPreparation.ChooseOnePreparedSpellToReplace", { clsName: cls.name }));
       }
       const candidates = PreparedSpellLimitService.ordinaryClassSpells(actor, cls);
       const byId = new Map(candidates.map(spell => [String(spell.id), spell]));
       const remove = byId.get(removeItemId);
       const add = byId.get(addItemId);
       if (!remove || Number(remove.system?.prepared ?? 0) !== SpellPreparationPolicyService.PREPARED) {
-        throw new Error("The spell selected for removal is no longer an ordinary prepared spell for this class.");
+        throw new Error(t("CB.LongRestSpellPreparation.TheSpellSelectedForRemovalIs"));
       }
       if (!add || Number(add.system?.prepared ?? 0) !== SpellPreparationPolicyService.UNPREPARED) {
-        throw new Error("The replacement is no longer an eligible unprepared spell for this class.");
+        throw new Error(t("CB.LongRestSpellPreparation.TheReplacementIsNoLongerAn"));
       }
       return true;
     }
 
     const limit = PreparedSpellLimitService.maxPrepared(cls);
-    if (!limit) throw new Error(`${cls.name} no longer has a valid prepared-spell limit.`);
+    if (!limit) throw new Error(t("CB.LongRestSpellPreparation.NoLongerHasAValidPrepared", { clsName: cls.name }));
     const candidates = PreparedSpellLimitService.ordinaryClassSpells(actor, cls);
     const eligible = new Set(candidates.map(spell => spell.id));
     const selected = [...new Set((payload?.preparedSpellItemIds ?? []).map(String).filter(Boolean))];
-    if (selected.length > limit) throw new Error(`${cls.name} can prepare at most ${limit} ordinary spell${limit === 1 ? "" : "s"}.`);
+    if (selected.length > limit) throw new Error(tn("CB.LongRestSpellPreparation.CanPrepareAtMostOrdinarySpells", limit, { clsName: cls.name, limit }));
     const invalid = selected.find(id => !eligible.has(id));
-    if (invalid) throw new Error("One selected spell is no longer an eligible ordinary spell for this class.");
+    if (invalid) throw new Error(t("CB.LongRestSpellPreparation.OneSelectedSpellIsNoLonger"));
     if (SpellPreparationCadenceService.replacesOneAtLongRest(cls)
       && this.#prepared(candidates).filter(spell => !selected.includes(spell.id)).length > 1) {
-      throw new Error(`${cls.name} can replace only one prepared spell per Long Rest. Keep the others and fill the open places.`);
+      throw new Error(t("CB.LongRestSpellPreparation.CanReplaceOnlyOnePreparedSpell", { clsName: cls.name }));
     }
     return true;
   }
@@ -287,8 +288,8 @@ export class LongRestSpellPreparationService {
         selected: true,
         locked: true,
         lockedLabel: Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.ALWAYS_PREPARED
-          ? "Always Prepared"
-          : "Feature Prepared"
+          ? t("CB.Common.AlwaysPrepared")
+          : t("CB.LongRestSpellPreparation.FeaturePrepared")
       }));
   }
 
@@ -300,7 +301,7 @@ export class LongRestSpellPreparationService {
       name: spell.name,
       img: spell.img,
       level,
-      levelLabel: `Level ${level}`,
+      levelLabel: t("CB.Common.Level", { level }),
       school: String(spell.system?.school ?? "").trim(),
       selected: Boolean(selected),
       current: Boolean(current),
@@ -315,7 +316,7 @@ export class LongRestSpellPreparationService {
   static #groups(rows) {
     const map = new Map();
     for (const row of rows ?? []) {
-      const group = map.get(row.level) ?? { level: row.level, label: `Level ${row.level}`, spells: [] };
+      const group = map.get(row.level) ?? { level: row.level, label: t("CB.Common.Level", { level: row.level }), spells: [] };
       group.spells.push(row);
       map.set(row.level, group);
     }

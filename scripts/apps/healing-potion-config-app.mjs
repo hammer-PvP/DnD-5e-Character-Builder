@@ -1,6 +1,7 @@
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
 import { HealingPotionAssistanceService } from "../services/healing-potion-assistance-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -17,7 +18,7 @@ export class HealingPotionConfigApp extends HandlebarsApplicationMixin(Applicati
     classes: ["dnd5e-character-builder", "character-builder", "healing-potion-config-app"],
     tag: "form",
     position: { width: 720, height: 620 },
-    window: { title: "Configure Maximum-Healing Potions", resizable: true, modal: false }
+    window: { title: "CB.HealingPotionConfig.ConfigureMaximumHealingPotions", resizable: true, modal: false }
   };
 
   static PARTS = {
@@ -68,16 +69,16 @@ export class HealingPotionConfigApp extends HandlebarsApplicationMixin(Applicati
       const data = TextEditor.getDragEventData(event);
       if (String(data?.type ?? "") !== "Item" || !data?.uuid) throw new Error("Drop an Item from the World or a Compendium.");
       const item = await fromUuid(data.uuid);
-      if (!item || item.documentName !== "Item") throw new Error("The dropped Item could not be resolved.");
+      if (!item || item.documentName !== "Item") throw new Error(t("CB.HealingPotionConfig.TheDroppedItemCouldNotBe"));
       const inspection = HealingPotionAssistanceService.inspectSource(item);
-      if (!inspection.compatible) throw new Error(inspection.reason || "This Item has no compatible Healing Activity.");
+      if (!inspection.compatible) throw new Error(inspection.reason || t("CB.Common.ThisItemHasNoCompatibleHealing"));
 
       let activity = inspection.compatibleActivities[0];
       if (inspection.compatibleActivities.length > 1) {
         const choice = await ModalStackService.runDetachedSelection(() => DialogV2.wait({
           classes: ["dnd5e-character-builder", "character-builder", "cb-potion-activity-picker"],
-          window: { title: `Select Healing Activity — ${item.name}`, modal: true },
-          content: `<p>This Item has more than one compatible Healing Activity. Choose the Activity that represents drinking the potion.</p>`,
+          window: { title: t("CB.HealingPotionConfig.SelectHealingActivity", { itemName: item.name }), modal: true },
+          content: `<p>${t("CB.HealingPotionConfig.ThisItemHasMoreThanOne")}</p>`,
           buttons: inspection.compatibleActivities.map(row => ({
             action: row.id,
             label: `${row.name} — ${row.formula}`,
@@ -86,8 +87,8 @@ export class HealingPotionConfigApp extends HandlebarsApplicationMixin(Applicati
           rejectClose: false
         }), {
           ownerApp: this,
-          label: "Healing Potion Activity",
-          message: "Choose the Healing Activity or cancel to return to Configure Potions.",
+          label: t("CB.HealingPotionConfig.HealingPotionActivity"),
+          message: t("CB.HealingPotionConfig.ChooseTheHealingActivityOrCancel"),
           match: app => app?.element?.classList?.contains?.("cb-potion-activity-picker")
         });
         if (!choice) return;
@@ -126,7 +127,7 @@ export class HealingPotionConfigApp extends HandlebarsApplicationMixin(Applicati
       settings.rulesAssistance.healingPotionMaximumAction.customPotions = foundry.utils.deepClone(this.rows);
       await game.settings.set(MODULE_ID, "settings", settings);
       await HealingPotionAssistanceService.reconcileWorld();
-      ui.notifications.info("Maximum-healing potion configuration saved.");
+      ui.notifications.info(t("CB.HealingPotionConfig.MaximumHealingPotionConfigurationSaved"));
       await this.close();
     } catch (error) {
       console.error(`${MODULE_ID} | Could not save maximum-healing potion configuration.`, error);

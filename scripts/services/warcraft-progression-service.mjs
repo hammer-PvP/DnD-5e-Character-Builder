@@ -9,6 +9,7 @@ import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mj
 import { MODULE_ID } from "../constants.mjs";
 import { FeatureSpellOwnershipService } from "./feature-spell-ownership-service.mjs";
 import { SpellGrantReversalService } from "./spell-grant-reversal-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const WOW = "dnd-world-warcraft";
 export function activeWarcraft() {
@@ -80,7 +81,7 @@ export function warcraftChoices(identifier, baseName, registry, { level, current
   }
   const choice = selected ?? current ?? "standard";
   if (rows.length < 2) return null;
-  return { title: first ? "Starting class" : "Class identity at level 3",
+  return { title: first ? t("CB.WarcraftProgression.StartingClass") : t("CB.WarcraftProgression.ClassIdentityAtLevel3"),
     rows: rows.map(row => ({ ...row, checked: row.id === choice })) };
 }
 
@@ -129,7 +130,7 @@ export async function effectiveWarcraftAdvancements(actor, owner, sourceDocument
 export async function selectWarcraftClass(data, registry, selection = "standard") {
   if (!selection || selection === "standard" || data.flags?.[WOW]?.heroClass) return data;
   const variant = optionsFor(data.system.identifier, registry).find(row => row.identifier === selection);
-  if (!variant) throw new Error("That Warcraft class is no longer available from the enabled sources.");
+  if (!variant) throw new Error(t("CB.WarcraftProgression.ThatWarcraftClassIsNoLonger"));
   return configure(data, variant);
 }
 
@@ -234,7 +235,7 @@ async function restoreBaseClass(cls, variant) {
   const sourceUuid = snapshot?.uuid ?? cls.getFlag(MODULE_ID, "rulesSourceUuid") ?? sourceOf(cls);
   const base = await SourceResolver.linkedDocument(sourceUuid, cls);
   if (!base || base.type !== "class" || base.system.identifier !== cls.system.identifier || base === cls || base.parent?.documentName === "Actor") {
-    throw new Error("The original class source could not be verified.");
+    throw new Error(t("CB.WarcraftProgression.TheOriginalClassSourceCouldNot"));
   }
   const update = { name: base.name, img: base.img, ["flags." + WOW + ".heroClass"]: new foundry.data.operators.ForcedDeletion() };
   if (variant.replacedClassFeatures) {
@@ -254,7 +255,7 @@ async function restoreBaseClass(cls, variant) {
       for (const step of Object.values(copy)) {
         for (const entry of Object.values(step.configuration?.items ?? {})) {
           if (!Object.values(variant.replacedClassFeatures[step.level] ?? {}).includes(entry.uuid)) continue;
-          if (!replacements.has(entry.uuid)) throw new Error("The original class feature could not be verified.");
+          if (!replacements.has(entry.uuid)) throw new Error(t("CB.WarcraftProgression.TheOriginalClassFeatureCouldNot"));
           entry.uuid = replacements.get(entry.uuid);
         }
       }
@@ -282,14 +283,14 @@ export async function resolveHeroProgression(actor, cls, level, registry, select
     if (selection === "standard" && previous) await restoreBaseClass(cls, previous);
     else {
       const hero = variants.find(row => !row.subclass && row.identifier === selection);
-      if (!hero) throw new Error("That Warcraft class identity is unavailable.");
+      if (!hero) throw new Error(t("CB.WarcraftProgression.ThatWarcraftClassIdentityIsUnavailable"));
       await applyHero(actor, cls, hero, runManager);
     }
     return { changed: true };
   }
   const legacy = legacyKnight(actor, cls, level, registry);
   if (!legacy) return { changed: false };
-  if (!["standard", legacy.identifier].includes(legacyChoice)) throw new Error("Choose the Oath of the Ebon Blade progression first.");
+  if (!["standard", legacy.identifier].includes(legacyChoice)) throw new Error(t("CB.WarcraftProgression.ChooseTheOathOfTheEbon"));
   if (legacyChoice === "standard") await cls.setFlag(MODULE_ID, "reviewedLegacyKnight", true);
   else await applyHero(actor, cls, legacy, runManager);
   return { changed: true };
@@ -330,13 +331,13 @@ export function nativeHeroChoice(manager, cls, level, registry) {
       accepted = { uuid, variant: apply ? variant : null };
       if (!apply || !shared) return;
       const document = await fromUuid(uuid);
-      if (!document) throw new Error("The selected subclass could not be loaded.");
+      if (!document) throw new Error(t("CB.WarcraftProgression.TheSelectedSubclassCouldNotBe"));
       const data = document.toObject();
       await replaceGrants(data, variant.replacedSubclassFeatures);
       const records = data.system.advancement ?? {};
       const replaced = Object.values(records).some(row => Object.values(row.configuration?.items ?? {})
         .some(item => Object.values(variant.replacedSubclassFeatures[row.level] ?? {}).includes(item.uuid)));
-      if (!replaced) throw new Error(`Unable to identify the ${game.i18n.localize(variant.name)} grants. Check the Warcraft and ${document.name} sources.`);
+      if (!replaced) throw new Error(t("CB.WarcraftProgression.UnableToIdentifyTheGrantsCheck", { variantName: game.i18n.localize(variant.name), documentName: document.name }));
       hook = Hooks.on("dnd5e.advancementCreateItemData", (advancement, item) => {
         if (advancement?.item?.actor !== manager.clone || advancement.id !== advancementId || item?.type !== "subclass") return;
         dispose();
@@ -350,7 +351,7 @@ export function nativeHeroChoice(manager, cls, level, registry) {
       const receipt = readAdvancementRecords(owner)[advancementId]?.value;
       if (!variants.some(row => heroSubclass(row, receipt?.uuid))) return;
       if (receipt.uuid !== accepted?.uuid) {
-        throw new Error("The subclass changed during progression. Choose it again in Class Progression.");
+        throw new Error(t("CB.WarcraftProgression.TheSubclassChangedDuringProgressionChoose"));
       }
       if (accepted.variant) await applyHero(actor, owner, accepted.variant, runManager);
     }
@@ -425,7 +426,7 @@ async function transplantHeroFeature(previous, replacement, replacementUuid) {
   const newEffects = source.effects ?? [];
   const oldEffects = previous.toObject().effects ?? [];
   if (newEffects.length || oldEffects.length) {
-    throw new Error(`Cannot safely transplant the Effects of ${previous.name}; review the source grants before conversion.`);
+    throw new Error(t("CB.WarcraftProgression.CannotSafelyTransplantTheEffectsOf", { previousName: previous.name }));
   }
   const update = {
     name: source.name,
@@ -448,7 +449,7 @@ async function transplantHeroFeature(previous, replacement, replacementUuid) {
 
 async function createHeroReplacement(actor, cls, row, source, runManager = manager => NativeAdvancementModalGuard.run(manager)) {
   const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-  if (!Manager) throw advancementError("D&D5e native AdvancementManager is required to resolve converted class features.");
+  if (!Manager) throw advancementError(t("CB.WarcraftProgression.DD5eNativeAdvancementManagerIsRequired"));
   const data = source.toObject();
   delete data._id;
   data.flags ??= {};
@@ -464,12 +465,12 @@ async function createHeroReplacement(actor, cls, row, source, runManager = manag
     showVisualizer: false
   });
   const result = await runManager(manager);
-  if (!result.completed) throw new Error(`The native choices for ${source.name} were cancelled; restart the Level Up conversion.`);
+  if (!result.completed) throw new Error(t("CB.WarcraftProgression.TheNativeChoicesForWereCancelled", { sourceName: source.name }));
   const created = actor.items.filter(item => !before.has(item.id)
     && sourceOf(item) === row.replacementUuid
     && item.flags?.dnd5e?.advancementOrigin === row.origin);
   if (created.length !== 1) {
-    throw advancementError(`Cannot verify the new ${source.name} feature and its class ownership after native advancement.`);
+    throw advancementError(t("CB.WarcraftProgression.CannotVerifyTheNewFeatureAnd", { sourceName: source.name }));
   }
   return created[0];
 }
@@ -481,10 +482,10 @@ async function applyHero(actor, cls, variant, runManager) {
   for (const row of removed) {
     const item = actor.items.get(row.id);
     if (item && !(sourceOf(item) === row.uuid && [item.flags?.dnd5e?.advancementOrigin,
-      item.flags?.dnd5e?.advancementRoot].includes(row.origin))) throw new Error("Cannot verify the class grant " + item.name);
+      item.flags?.dnd5e?.advancementRoot].includes(row.origin))) throw new Error(t("CB.WarcraftProgression.CannotVerifyTheClassGrant", { itemName: item.name }));
     if (!item) continue;
     const source = await fromUuid(row.replacementUuid);
-    if (!source || source.type !== item.type) throw new Error(`The replacement for ${item.name} was not found in the enabled sources.`);
+    if (!source || source.type !== item.type) throw new Error(t("CB.WarcraftProgression.TheReplacementForWasNotFound", { itemName: item.name }));
     replacements.push({ row, item, source, transplant: canTransplantHeroFeature(item, source) });
   }
   const original = cls.getFlag(MODULE_ID, "rulesOriginalAdvancement");
@@ -518,7 +519,7 @@ async function applyHero(actor, cls, variant, runManager) {
     for (const { row, id } of acquired) {
       const stepId = row.origin.split(".")[1];
       const step = records[stepId];
-      if (!step) throw new Error("The converted class ItemGrant no longer exists.");
+      if (!step) throw new Error(t("CB.WarcraftProgression.TheConvertedClassItemGrantNoLonger"));
       step.value ??= {};
       step.value.added ??= {};
       step.value.added[id] = row.replacementUuid;
@@ -548,8 +549,8 @@ export function invalidListGrant(actor, item) {
 
 export async function reviewRestrictedSpell(actor, spell) {
   if (!restrictedOrdinarySpell(actor, spell)) return "unchanged";
-  const choice = await choose(spell.name + " · Warcraft prerequisite",
-    [["keep", "Keep as a GM grant"], ["remove", "Remove from revised copy"]]);
+  const choice = await choose(t("CB.WarcraftProgression.WarcraftPrerequisite", { spellName: spell.name }),
+    [["keep", t("CB.WarcraftProgression.KeepAsAGMGrant")], ["remove", t("CB.WarcraftProgression.RemoveFromRevisedCopy")]]);
   if (!choice) return "cancelled";
   if (!restrictedOrdinarySpell(actor, spell)) return "unchanged";
   if (choice === "keep") await spell.setFlag(MODULE_ID, "warcraftRetainedSpell", sourceOf(spell));
@@ -601,17 +602,17 @@ export function hunterDecision(actor, cls, nextLevel, registry) {
 /** What the level 6 grant gives after that decision, or nothing for any other grant. */
 export async function hunterGrant(uuids, choice) {
   if (!uuids.includes(PET_SPECIALIZATION)) return null;
-  if (!["keep", "pet"].includes(choice)) throw new Error("Choose either Roving or Pet Specialization.");
+  if (!["keep", "pet"].includes(choice)) throw new Error(t("CB.WarcraftProgression.ChooseEitherRovingOrPetSpecialization"));
   const documents = await Promise.all(uuids.map(uuid => fromUuid(uuid)));
   return uuids.filter((uuid, index) => choice === "pet" ? documents[index]?.system?.identifier !== "roving" : uuid !== PET_SPECIALIZATION);
 }
 
 export async function prepareHunterChoice(actor, cls, nextLevel, registry, choice) {
   if (!hunterDecision(actor, cls, nextLevel, registry)) return "unchanged";
-  if (!["keep", "pet"].includes(choice)) throw new Error("Choose either Roving or Pet Specialization.");
+  if (!["keep", "pet"].includes(choice)) throw new Error(t("CB.WarcraftProgression.ChooseEitherRovingOrPetSpecialization"));
   const records = readAdvancementRecords(cls);
   const slot = await levelSixGrant(cls, records);
-  if (!slot) throw advancementError("Cannot locate the level 6 Roving advancement in this Ranger class. Check its source or skip this finding.");
+  if (!slot) throw advancementError(t("CB.WarcraftProgression.CannotLocateTheLevel6Roving"));
   const { id, grant, rovingUuid, source } = slot;
   const origin = cls.id + "." + id;
   const cfg = grant.configuration;
@@ -633,19 +634,19 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry, choic
   const owned = candidates.filter(item => item.flags?.dnd5e?.advancementOrigin === origin
     || item.flags?.[MODULE_ID]?.itemGrantInstance?.advancementOrigin === origin
     || ([rovingUuid, source.uuid].includes(added[item.id]) && !item.flags?.dnd5e?.advancementOrigin));
-  if (owned.length > 1) throw advancementError("Several Roving items belong to this advancement. Review those items or skip this finding.");
+  if (owned.length > 1) throw advancementError(t("CB.WarcraftProgression.SeveralRovingItemsBelongToThis"));
   const old = owned[0];
   if (!old && candidates.length) {
     // A receipt can be absent on an imported Actor. Only adopt an unclaimed canonical copy.
     const adoptable = candidates.filter(item => sourceOf(item) === source.uuid && !item.flags?.dnd5e?.advancementOrigin
       && !item.flags?.[MODULE_ID]?.itemGrantInstance && !item.flags?.dnd5e?.advancementRoot);
-    if (adoptable.length !== 1 || candidates.length !== 1) throw new Error("Cannot identify the class-owned Roving among the existing items. Review their origins or skip this finding.");
+    if (adoptable.length !== 1 || candidates.length !== 1) throw new Error(t("CB.WarcraftProgression.CannotIdentifyTheClassOwnedRoving"));
     owned.push(adoptable[0]);
   }
   const current = owned[0];
   const previous = readAdvancementRecords(cls);
   const selected = choice === "pet" ? await fromUuid(PET_SPECIALIZATION) : source;
-  if (!selected) throw new Error("The selected feature is unavailable in the enabled source.");
+  if (!selected) throw new Error(t("CB.WarcraftProgression.TheSelectedFeatureIsUnavailableIn"));
   let created;
   try {
     if (choice === "pet" || !current) {
@@ -654,7 +655,7 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry, choic
       data.flags ??= {};
       data.flags.dnd5e = { ...data.flags.dnd5e, sourceId: selected.uuid, advancementOrigin: origin, advancementRoot: origin };
       [created] = await actor.createEmbeddedDocuments("Item", [data]);
-      if (!created) throw new Error("The selected Ranger feature could not be created.");
+      if (!created) throw new Error(t("CB.WarcraftProgression.TheSelectedRangerFeatureCouldNot"));
     }
     for (const [key, uuid] of Object.entries(added)) {
       if ([rovingUuid, source.uuid, PET_SPECIALIZATION].includes(uuid) && (!actor.items.has(key) || key === current?.id)) delete added[key];
@@ -663,7 +664,7 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry, choic
     await writeAdvancementRecords(cls, records);
     if (choice === "pet" && current) {
       await actor.deleteEmbeddedDocuments("Item", [current.id], { deleteContents: false });
-      if (actor.items.has(current.id)) throw new Error("The previous Roving item could not be replaced.");
+      if (actor.items.has(current.id)) throw new Error(t("CB.WarcraftProgression.ThePreviousRovingItemCouldNot"));
     }
     return "changed";
   } catch (error) {
@@ -680,6 +681,6 @@ export function validateHunterChoice(actor, cls, level) {
       || !grant.configuration?.items?.some(entry => entry.uuid === PET_SPECIALIZATION)) continue;
     const choices = Object.entries(grant.value?.added ?? {}).filter(([id, uuid]) =>
       actor.items.has(id) && (uuid === PET_SPECIALIZATION || actor.items.get(id).system.identifier === "roving"));
-    if (choices.length !== 1) throw advancementError("Choose either Roving or Pet Specialization in the Level 6 Hunter advancement.");
+    if (choices.length !== 1) throw advancementError(t("CB.WarcraftProgression.ChooseEitherRovingOrPetSpecializationIn"));
   }
 }

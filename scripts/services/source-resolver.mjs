@@ -1,5 +1,6 @@
 import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Enforces enabled content sources at three boundaries:
@@ -54,7 +55,7 @@ export class SourceResolver {
   }
 
   static async enforceAllowedSources(actor, registry, {
-    beforeItemIds = null, includeItemIds = [], context = "current transaction"
+    beforeItemIds = null, includeItemIds = [], context = t("CB.SourceResolver.CurrentTransaction")
   } = {}) {
     await registry.load?.();
     const baselineIds = beforeItemIds == null ? null : new Set(beforeItemIds);
@@ -69,7 +70,7 @@ export class SourceResolver {
       if (this.isMandatoryDependency(actor,item,source)) continue;
       blocked.push(item.name);
     }
-    if (blocked.length) throw new Error(`The ${context} attempted to select content from disabled sources: ${blocked.join(", ")}. Reopen the choice and use an enabled source.`);
+    if (blocked.length) throw new Error(t("CB.SourceResolver.TheAttemptedToSelectContentFrom", { context, blocked: blocked.join(", ") }));
     return 0;
   }
 

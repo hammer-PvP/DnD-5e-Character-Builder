@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { RecentRollRegistryService } from "./recent-roll-registry-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "cutting-words-reaction";
 const SOURCE_IDENTIFIER = "cutting-words";
@@ -53,7 +54,7 @@ export class CuttingWordsAssistanceService {
     if (!this.enabled() || !this.#isCuttingWords(activity)) return;
     const targetToken = Array.from(game.user?.targets ?? [])[0];
     if (!targetToken || (game.user?.targets?.size ?? 0) !== 1) {
-      ui.notifications.warn("Cutting Words requires exactly one target.");
+      ui.notifications.warn(t("CB.CuttingWordsAssistance.CuttingWordsRequiresExactlyOneTarget"));
       return false;
     }
 
@@ -65,8 +66,8 @@ export class CuttingWordsAssistanceService {
       : RecentRollRegistryService.latestD20(targetActor.uuid ?? `Actor.${targetActor.id}`, { maxAgeMs: PENDING_MS });
     if (!recent) {
       ui.notifications.warn(friendly
-        ? "No recent damage roll is available for Cutting Words."
-        : "No recent eligible Attack Roll or Ability Check is available for that target.");
+        ? t("CB.CuttingWordsAssistance.NoRecentDamageRollIsAvailable")
+        : t("CB.CuttingWordsAssistance.NoRecentEligibleAttackRollOr"));
       return false;
     }
 
@@ -99,8 +100,8 @@ export class CuttingWordsAssistanceService {
       const rollLabel = this.#rollLabel(pending.recent.rollType);
       await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor: activity.actor }),
-        flavor: `${foundry.utils.escapeHTML(activity.item?.name ?? "Cutting Words")} — Roll Adjustment`,
-        content: `<div class="dnd5e chat-card"><p><strong>${foundry.utils.escapeHTML(pending.targetName ?? "Target")}</strong> — ${foundry.utils.escapeHTML(rollLabel)}</p><p>Resolved total: <strong>${original}</strong></p><p>Cutting Words: <strong>−${reduction}</strong></p><p>Adjusted total: <strong>${adjusted}</strong></p><p class="notes">Success or failure remains for the GM to adjudicate.</p></div>`,
+        flavor: t("CB.CuttingWordsAssistance.RollAdjustment", { itemName: foundry.utils.escapeHTML(activity.item?.name ?? t("CB.CuttingWordsAssistance.CuttingWords")) }),
+        content: `<div class="dnd5e chat-card"><p><strong>${foundry.utils.escapeHTML(pending.targetName ?? t("CB.CuttingWordsAssistance.Target"))}</strong> — ${foundry.utils.escapeHTML(rollLabel)}</p><p>${t("CB.CuttingWordsAssistance.ResolvedTotal", { original })}</p><p>${t("CB.CuttingWordsAssistance.CuttingWords2", { reduction })}</p><p>${t("CB.CuttingWordsAssistance.AdjustedTotal", { adjusted })}</p><p class="notes">${t("CB.CuttingWordsAssistance.SuccessOrFailureRemainsForThe")}</p></div>`,
         flags: {
           [MODULE_ID]: {
             cuttingWords: {
@@ -137,7 +138,7 @@ export class CuttingWordsAssistanceService {
     };
     if (this.#isActiveGM()) this.#acceptDamageRequest(request);
     else game.socket?.emit?.(SOCKET_CHANNEL, request);
-    ui.notifications.info(`Cutting Words will reduce the pending damage to ${pending.targetName} by ${reduction}.`);
+    ui.notifications.info(t("CB.CuttingWordsAssistance.CuttingWordsWillReduceThePending", { targetName: pending.targetName, reduction }));
     this.#record(activity.actor, {
       action: "Armed final damage reduction",
       targetActorUuid: pending.targetActorUuid,
@@ -225,8 +226,8 @@ export class CuttingWordsAssistanceService {
     };
     void ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
-      flavor: "Cutting Words — Final Damage Reduction",
-      content: `<div class="dnd5e chat-card"><p>${originalAmount} − ${pending.reduction} = <strong>${adjustedAmount}</strong> damage to ${foundry.utils.escapeHTML(actor.name)}.</p></div>`,
+      flavor: t("CB.CuttingWordsAssistance.CuttingWordsFinalDamageReduction"),
+      content: `<div class="dnd5e chat-card"><p>${t("CB.CuttingWordsAssistance.DamageTo", { originalAmount, reduction: pending.reduction, adjustedAmount, actorName: foundry.utils.escapeHTML(actor.name) })}</p></div>`,
       flags: { [MODULE_ID]: { cuttingWords: foundry.utils.deepClone(options.dnd5eCharacterBuilderCuttingWords) } }
     });
     this.#record(actor, {
@@ -288,11 +289,11 @@ export class CuttingWordsAssistanceService {
 
   static #rollLabel(type) {
     switch (String(type ?? "")) {
-      case "attack": return "Attack Roll";
-      case "ability": return "Ability Check";
-      case "skill": return "Skill Check";
-      case "tool": return "Tool Check";
-      default: return "D20 Roll";
+      case "attack": return t("CB.CuttingWordsAssistance.AttackRoll");
+      case "ability": return t("CB.CuttingWordsAssistance.AbilityCheck");
+      case "skill": return t("CB.CuttingWordsAssistance.SkillCheck");
+      case "tool": return t("CB.CuttingWordsAssistance.ToolCheck");
+      default: return t("CB.CuttingWordsAssistance.D20Roll");
     }
   }
 

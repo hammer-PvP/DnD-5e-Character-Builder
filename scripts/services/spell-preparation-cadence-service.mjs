@@ -1,5 +1,6 @@
 import { SPELL_PREPARATION_CADENCES } from "../constants.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Rules timing for replacing ordinary prepared spells.
@@ -33,11 +34,11 @@ export class SpellPreparationCadenceService {
 
   static label(clsOrIdentifier) {
     switch (this.forClass(clsOrIdentifier)) {
-      case this.LONG_REST: return "Long Rest";
-      case this.LONG_REST_REPLACE_ONE: return "Long Rest — Replace One";
-      case this.LEVEL_UP: return "Level Up";
-      case this.SPECIAL: return "Special Rule";
-      default: return "Unknown";
+      case this.LONG_REST: return t("CB.Common.LongRest");
+      case this.LONG_REST_REPLACE_ONE: return t("CB.SpellPreparationCadence.LongRestReplaceOne");
+      case this.LEVEL_UP: return t("CB.Common.LevelUp");
+      case this.SPECIAL: return t("CB.SpellPreparationCadence.SpecialRule");
+      default: return t("CB.SpellPreparationCadence.Unknown");
     }
   }
 }

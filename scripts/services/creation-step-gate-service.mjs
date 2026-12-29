@@ -1,5 +1,6 @@
 import { CreationEditService } from "./creation-edit-service.mjs";
 import { CreationPlanService } from "./creation-plan-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Character Creation navigation is deliberately split into two concerns:
@@ -19,14 +20,14 @@ export class CreationStepGateService {
   ]);
 
   static LABELS = Object.freeze({
-    abilitiesBackground: "Ability Scores & Background",
-    species: "Species",
-    originFeatures: "Origin Features",
-    class: "Class",
-    classFeatures: "Class Features",
-    spells: "Spell Selection",
-    equipment: "Starting Equipment",
-    review: "Review"
+    get abilitiesBackground() { return t("CB.Common.AbilityScoresBackground"); },
+    get species() { return t("CB.CreationStepGate.Species"); },
+    get originFeatures() { return t("CB.Common.OriginFeatures"); },
+    get class() { return t("CB.Common.Class"); },
+    get classFeatures() { return t("CB.Common.ClassFeatures"); },
+    get spells() { return t("CB.Common.SpellSelection"); },
+    get equipment() { return t("CB.Common.StartingEquipment"); },
+    get review() { return t("CB.Common.Review"); }
   });
 
   /** Stages that belong to the one above them. */
@@ -86,7 +87,7 @@ export class CreationStepGateService {
         current: status === "current",
         browseOnly: status === "browseOnly",
         status,
-        statusLabel: status === "complete" ? "Complete" : status === "current" ? "Current" : "Browse Only",
+        statusLabel: status === "complete" ? t("CB.Common.Complete") : status === "current" ? t("CB.Common.Current") : t("CB.Common.BrowseOnly"),
         active: id === activeStep,
         missingLabels: this.missingPrerequisites(draft, state, id).map(required => this.LABELS[required] ?? required)
       };
@@ -97,7 +98,7 @@ export class CreationStepGateService {
     const missing = this.missingPrerequisites(draft, state, step);
     if (!missing.length) return "";
     const labels = missing.map(required => this.LABELS[required] ?? required);
-    return `Complete ${this.#join(labels)} before making selections in ${this.LABELS[this.normalize(step)] ?? "this step"}. You can still browse and inspect its options.`;
+    return t("CB.CreationStepGate.CompleteBeforeMakingSelectionsInYou", { value: this.#join(labels), LABELS: this.LABELS[this.normalize(step)] ?? t("CB.CreationStepGate.ThisStep") });
   }
 
   static normalize(step) {
@@ -106,8 +107,8 @@ export class CreationStepGateService {
   }
 
   static #join(values) {
-    if (values.length < 2) return values[0] ?? "the required previous step";
+    if (values.length < 2) return values[0] ?? t("CB.CreationStepGate.TheRequiredPreviousStep");
     if (values.length === 2) return `${values[0]} and ${values[1]}`;
-    return `${values.slice(0, -1).join(", ")}, and ${values.at(-1)}`;
+    return t("CB.CreationStepGate.And", { values: values.slice(0, -1).join(", "), values2: values.at(-1) });
   }
 }

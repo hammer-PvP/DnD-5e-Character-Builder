@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { EffectSourceResolver } from "./effect-source-resolver.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const FLAG_KEY = "concentrationDecision";
 const ACTION_RESOLVE = "resolve-concentration-decision";
@@ -45,7 +46,7 @@ export class ConcentrationDecisionService {
       status: "pending",
       actorUuid: actor.uuid ?? null,
       actorId: actor.id ?? null,
-      actorName: actor.name ?? "Actor",
+      actorName: actor.name ?? t("CB.ConcentrationDecision.Actor"),
       rollKey: String(rollKey),
       rollId: rollId ? String(rollId) : null,
       originalTotal: Number.isFinite(Number(originalTotal)) ? Number(originalTotal) : null,
@@ -78,7 +79,7 @@ export class ConcentrationDecisionService {
     for (const button of root.querySelectorAll(`[data-action="${ACTION_RESOLVE}"]`)) {
       const pending = decision.status === "pending";
       button.disabled = !pending || !game.user?.isGM;
-      if (!game.user?.isGM) button.title = "Waiting for a GM decision";
+      if (!game.user?.isGM) button.title = t("CB.ConcentrationDecision.WaitingForAGMDecision");
       if (button.dataset.cbConcentrationDecisionBound === "true") continue;
       button.dataset.cbConcentrationDecisionBound = "true";
       button.addEventListener("click", event => {
@@ -91,7 +92,7 @@ export class ConcentrationDecisionService {
 
   static async #resolve(message, resolution) {
     if (!game.user?.isGM) {
-      ui.notifications?.warn?.("Only a GM can resolve a failed Concentration check.");
+      ui.notifications?.warn?.(t("CB.ConcentrationDecision.OnlyAGMCanResolveA"));
       return;
     }
     if (!["keep", "drop"].includes(resolution)) return;
@@ -103,7 +104,7 @@ export class ConcentrationDecisionService {
     this.#resolving.add(message.id);
     try {
       const actor = await this.#resolveActor(current);
-      if (!actor) throw new Error("The concentrating Actor could not be resolved.");
+      if (!actor) throw new Error(t("CB.ConcentrationDecision.TheConcentratingActorCouldNotBe"));
 
       let endedCount = 0;
       if (resolution === "drop") {
@@ -129,7 +130,7 @@ export class ConcentrationDecisionService {
       });
     } catch (error) {
       console.warn(`${MODULE_ID} | Could not resolve Concentration decision.`, error);
-      ui.notifications?.error?.(`Concentration decision failed: ${error.message}`);
+      ui.notifications?.error?.(t("CB.ConcentrationDecision.ConcentrationDecisionFailed", { message: error.message }));
     } finally {
       this.#resolving.delete(message.id);
     }
@@ -155,36 +156,36 @@ export class ConcentrationDecisionService {
   }
 
   static #content(decision) {
-    const actorName = foundry.utils.escapeHTML?.(String(decision.actorName ?? "Actor")) ?? String(decision.actorName ?? "Actor");
+    const actorName = foundry.utils.escapeHTML?.(String(decision.actorName ?? t("CB.ConcentrationDecision.Actor"))) ?? String(decision.actorName ?? t("CB.ConcentrationDecision.Actor"));
     const finalTotal = Number.isFinite(Number(decision.finalTotal)) ? Number(decision.finalTotal) : "?";
     const target = Number.isFinite(Number(decision.target)) ? Number(decision.target) : "?";
-    const names = (decision.effects ?? []).map(row => String(row.name ?? "Concentration")).filter(Boolean);
+    const names = (decision.effects ?? []).map(row => String(row.name ?? t("CB.ConcentrationDecision.Concentration"))).filter(Boolean);
     const sourceLabel = foundry.utils.escapeHTML?.(names.join(", ")) ?? names.join(", ");
 
-    let status = `<p class="cb-concentration-decision-status pending"><i class="fa-solid fa-hourglass-half"></i> Waiting for GM decision. Concentration remains active.</p>`;
+    let status = `<p class="cb-concentration-decision-status pending"><i class="fa-solid fa-hourglass-half"></i> ${t("CB.ConcentrationDecision.WaitingForGMDecisionConcentrationRemains")}</p>`;
     let actions = `
       <div class="cb-concentration-decision-actions">
-        <button type="button" data-action="${ACTION_RESOLVE}" data-decision="keep"><i class="fa-solid fa-shield-heart"></i> Keep Concentration</button>
-        <button type="button" class="danger" data-action="${ACTION_RESOLVE}" data-decision="drop"><i class="fa-solid fa-link-slash"></i> Drop Concentration</button>
+        <button type="button" data-action="${ACTION_RESOLVE}" data-decision="keep"><i class="fa-solid fa-shield-heart"></i> ${t("CB.ConcentrationDecision.KeepConcentration")}</button>
+        <button type="button" class="danger" data-action="${ACTION_RESOLVE}" data-decision="drop"><i class="fa-solid fa-link-slash"></i> ${t("CB.ConcentrationDecision.DropConcentration")}</button>
       </div>`;
 
     if (decision.status === "resolved") {
       if (decision.resolution === "drop") {
-        status = `<p class="cb-concentration-decision-status dropped"><i class="fa-solid fa-link-slash"></i> Concentration dropped by GM.</p>`;
+        status = `<p class="cb-concentration-decision-status dropped"><i class="fa-solid fa-link-slash"></i> ${t("CB.ConcentrationDecision.ConcentrationDroppedByGM")}</p>`;
       } else {
-        status = `<p class="cb-concentration-decision-status kept"><i class="fa-solid fa-shield-heart"></i> Concentration kept by GM.</p>`;
+        status = `<p class="cb-concentration-decision-status kept"><i class="fa-solid fa-shield-heart"></i> ${t("CB.ConcentrationDecision.ConcentrationKeptByGM")}</p>`;
       }
       actions = "";
     }
 
     return `
       <section class="cb-concentration-decision-card" data-cb-concentration-decision>
-        <header><i class="fa-solid fa-brain"></i><div><strong>Concentration Check Failed</strong><small>${actorName}</small></div></header>
+        <header><i class="fa-solid fa-brain"></i><div><strong>${t("CB.ConcentrationDecision.ConcentrationCheckFailed")}</strong><small>${actorName}</small></div></header>
         <div class="cb-concentration-decision-summary">
-          <span><strong>Result</strong> ${finalTotal}</span>
-          <span><strong>DC</strong> ${target}</span>
+          <span>${t("CB.ConcentrationDecision.Result", { finalTotal })}</span>
+          <span>${t("CB.ConcentrationDecision.DC", { target })}</span>
         </div>
-        <p><strong>Concentrating on:</strong> ${sourceLabel || "Active concentration"}</p>
+        <p>${t("CB.ConcentrationDecision.ConcentratingOn", { sourceLabel: sourceLabel || t("CB.ConcentrationDecision.ActiveConcentration") })}</p>
         ${status}
         ${actions}
       </section>`;
@@ -193,7 +194,7 @@ export class ConcentrationDecisionService {
   static #concentrationName(effect) {
     const resolved = EffectSourceResolver.resolveSync(effect);
     const itemRef = effect?.getFlag?.("dnd5e", "item") ?? effect?.flags?.dnd5e?.item ?? {};
-    return String(resolved?.item?.name ?? itemRef.name ?? effect?.name ?? "Concentration")
+    return String(resolved?.item?.name ?? itemRef.name ?? effect?.name ?? t("CB.ConcentrationDecision.Concentration"))
       .replace(/^Concentrating:\s*/i, "");
   }
 

@@ -1,15 +1,16 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RECOVERY_MUTATIONS = Object.freeze([
   Object.freeze({
     triggerIdentifier: "font-of-inspiration",
     targetIdentifier: "bardic-inspiration",
-    label: "Font of Inspiration → Bardic Inspiration"
+    get label() { return t("CB.NativeFeatureCompatibility.FontOfInspirationBardicInspiration"); }
   }),
   Object.freeze({
     triggerIdentifier: "improved-warding-flare",
     targetIdentifier: "warding-flare",
-    label: "Improved Warding Flare → Warding Flare"
+    get label() { return t("CB.NativeFeatureCompatibility.ImprovedWardingFlareWardingFlare"); }
   })
 ]);
 

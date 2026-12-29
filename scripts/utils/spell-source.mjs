@@ -1,4 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
+import { badgeText } from "./badge-text.mjs";
+import { t } from "./i18n.mjs";
 
 const flag = (item, scope, key) => item?.getFlag?.(scope, key) ?? item?.flags?.[scope]?.[key];
 
@@ -57,7 +59,8 @@ export function spellSourceLabel(item, actor) {
   const flags = item.flags?.[MODULE_ID] ?? {};
   const identifier = flags.classSpellAccess?.classIdentifier ?? flags.classIdentifier ?? flags.levelUpSpell?.classIdentifier
     ?? /^class:(.+)$/.exec(item.system?.sourceItem ?? "")?.[1];
-  return flags.featureSpellOwners?.[0]?.label
+  const label = flags.featureSpellOwners?.[0]?.label;
+  return (label ? badgeText(label) : null)
     ?? actor?.items.find?.(document => document.type === "class" && document.system?.identifier === identifier)?.name ?? "";
 }
 
@@ -72,5 +75,5 @@ export function knownSpellNotes(actor, { exclude = () => false } = {}) {
     const label = spellSourceLabel(item, actor);
     if (label) names.add(label);
   }
-  return new Map([...sources].map(([identifier, names]) => [identifier, names.size ? `Already known: ${[...names].join(", ")}` : "Already known"]));
+  return new Map([...sources].map(([identifier, names]) => [identifier, names.size ? t("CB.SpellSource.AlreadyKnown", { value: [...names].join(", ") }) : t("CB.Common.AlreadyKnown")]));
 }

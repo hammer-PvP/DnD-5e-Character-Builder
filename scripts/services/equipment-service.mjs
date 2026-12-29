@@ -2,6 +2,7 @@ import { MODULE_ID, defaultSettings } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { inventoryCopies, ShopService } from "./shop-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export class EquipmentService {
   static selectionFingerprint(equipmentState = {}) {
@@ -32,7 +33,7 @@ export class EquipmentService {
     const plan = await this.#buildSelectionPlan(draft, registry, {}, { requireChoices: false });
     if (plan.invalid && DraftManager.getBuildState(draft).equipmentSaved) {
       await DraftManager.setBuildState(draft,{equipmentSaved:false,step:"equipment"});
-      ui.notifications.warn("A starting item is no longer eligible. Select a replacement and confirm equipment.");
+      ui.notifications.warn(t("CB.Equipment.AStartingItemIsNoLonger"));
     }
     const shop = await ShopService.initializeDraft(draft, registry, plan.budgetBreakdown, resolvedSettings, {
       equipmentFingerprint: this.selectionFingerprint(plan.equipmentState),
@@ -79,7 +80,7 @@ export class EquipmentService {
     packages = packages.filter(packageEntries => packageEntries.length);
     const packageContexts = packages.map((packageEntries, index) => ({
       index,
-      label: `Equipment Package ${String.fromCharCode(65 + index)}`,
+      label: t("CB.Equipment.EquipmentPackage", { index: String.fromCharCode(65 + index) }),
       entries: packageEntries.map(entry => this.#entryContext(entry, registry, actor, saved.selections ?? {}))
     }));
 
@@ -257,7 +258,7 @@ export class EquipmentService {
       const selectedPackage = panel?.packages?.[packageIndex];
       if (!selectedPackage && panel?.hasPackages) {
         invalid = true;
-        if (requireChoices) throw new Error("Choose a valid starting equipment package.");
+        if (requireChoices) throw new Error(t("CB.Equipment.ChooseAValidStartingEquipmentPackage"));
       }
       if (selectedPackage) {
         for (const context of selectedPackage.entries) {
@@ -270,7 +271,7 @@ export class EquipmentService {
           const uuid = entry.type === "linked" ? entry.key : savedSelections[entry._id];
           if (!uuid) {
             invalid = true;
-            if (requireChoices) throw new Error(`A starting equipment choice is missing for ${sourceItem.name}.`);
+            if (requireChoices) throw new Error(t("CB.Equipment.AStartingEquipmentChoiceIsMissing", { sourceItemName: sourceItem.name }));
             continue;
           }
           const open = entry.type !== "linked";
@@ -279,11 +280,11 @@ export class EquipmentService {
           if (open && (!document || document.uuid !== uuid || !registry.isUuidAllowed(uuid)
             || !registry.matchesEquipmentEntry(document,entry,draft))) {
             invalid = true;
-            if (requireChoices) throw new Error("Select an eligible replacement for "+sourceItem.name+" · "+context.label+".");
+            if (requireChoices) throw new Error(t("CB.Equipment.SelectAnEligibleReplacementFor", { sourceItemName: sourceItem.name, label: context.label }));
             continue;
           }
           if (!document) {
-            if (requireChoices) throw new Error(`Unable to resolve starting equipment document: ${uuid}`);
+            if (requireChoices) throw new Error(t("CB.Equipment.UnableToResolveStartingEquipmentDocument", { uuid }));
             continue;
           }
           sourceDocuments.push({ document, count: Number(entry.count ?? 1), sourceItem });
@@ -310,7 +311,7 @@ export class EquipmentService {
         id: entry._id,
         type: entry.type,
         fixed: true,
-        name: option?.name ?? "Unavailable Equipment",
+        name: option?.name ?? t("CB.Equipment.UnavailableEquipment"),
         img: option?.img ?? "icons/svg/item-bag.svg",
         count
       };
@@ -345,12 +346,12 @@ export class EquipmentService {
 
   static #choiceLabel(entry) {
     const labels = {
-      weapon: "Choose a Weapon",
-      armor: "Choose Armor",
-      tool: "Choose a Tool",
-      focus: "Choose a Spellcasting Focus"
+      weapon: t("CB.Equipment.ChooseAWeapon"),
+      armor: t("CB.Equipment.ChooseArmor"),
+      tool: t("CB.Equipment.ChooseATool"),
+      focus: t("CB.Equipment.ChooseASpellcastingFocus")
     };
-    return labels[entry.type] ?? "Choose Equipment";
+    return labels[entry.type] ?? t("CB.Equipment.ChooseEquipment");
   }
 
   static async #evaluateFormula(formula) {

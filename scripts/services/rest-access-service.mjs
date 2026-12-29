@@ -1,5 +1,6 @@
 import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Optional GM-managed rest availability.
@@ -36,24 +37,24 @@ export class RestAccessService {
 
   static async grantMany(actors, restType) {
     this.#assertGM();
-    if (!this.enabled()) throw new Error("GM-managed rests are disabled in Character Builder settings.");
+    if (!this.enabled()) throw new Error(t("CB.RestAccess.GMManagedRestsAreDisabledIn"));
     const type = this.#normalizeType(restType);
     const unique = new Map();
     for (const actor of actors ?? []) {
       if (this.eligibleActor(actor)) unique.set(actor.id, actor);
     }
-    if (!unique.size) throw new Error("Select at least one completed Player Character.");
+    if (!unique.size) throw new Error(t("CB.RestAccess.SelectAtLeastOneCompletedPlayer"));
 
     const results = [];
     for (const actor of unique.values()) {
       try {
         const current = this.entry(actor, type);
         if (current?.available) {
-          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: `${this.label(type)} already available.` });
+          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: t("CB.RestAccess.AlreadyAvailable", { type: this.label(type) }) });
           continue;
         }
         await this.#grant(actor, type);
-        results.push({ actorId: actor.id, name: actor.name, ok: true, message: `${this.label(type)} available.` });
+        results.push({ actorId: actor.id, name: actor.name, ok: true, message: t("CB.RestAccess.Available", { rest: this.label(type) }) });
         actor.sheet?.render?.(false);
       } catch (error) {
         results.push({ actorId: actor.id, name: actor.name, ok: false, message: error.message });
@@ -69,24 +70,24 @@ export class RestAccessService {
 
   static async revokeMany(actors, restType) {
     this.#assertGM();
-    if (!this.enabled()) throw new Error("GM-managed rests are disabled in Character Builder settings.");
+    if (!this.enabled()) throw new Error(t("CB.RestAccess.GMManagedRestsAreDisabledIn"));
     const type = this.#normalizeType(restType);
     const unique = new Map();
     for (const actor of actors ?? []) {
       if (this.eligibleActor(actor)) unique.set(actor.id, actor);
     }
-    if (!unique.size) throw new Error("Select at least one completed Player Character.");
+    if (!unique.size) throw new Error(t("CB.RestAccess.SelectAtLeastOneCompletedPlayer"));
 
     const results = [];
     for (const actor of unique.values()) {
       try {
         const current = this.entry(actor, type);
         if (!current?.available) {
-          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: `${this.label(type)} already revoked.` });
+          results.push({ actorId: actor.id, name: actor.name, ok: true, skipped: true, message: t("CB.RestAccess.AlreadyRevoked", { type: this.label(type) }) });
           continue;
         }
         await this.#revoke(actor, type);
-        results.push({ actorId: actor.id, name: actor.name, ok: true, message: `${this.label(type)} revoked.` });
+        results.push({ actorId: actor.id, name: actor.name, ok: true, message: t("CB.RestAccess.Revoked", { rest: this.label(type) }) });
         actor.sheet?.render?.(false);
       } catch (error) {
         results.push({ actorId: actor.id, name: actor.name, ok: false, message: error.message });
@@ -121,7 +122,7 @@ export class RestAccessService {
     const state = this.state(actor);
     const current = state[type];
     if (!current?.available) return { consumed: false, unavailable: true };
-    if (metadata.grantId !== current.grantId) throw new Error("The rest authorization changed during this session; a different grant cannot be consumed.");
+    if (metadata.grantId !== current.grantId) throw new Error(t("CB.RestAccess.TheRestAuthorizationChangedDuringThis"));
     state[type] = {
       ...current,
       available: false,
@@ -144,7 +145,7 @@ export class RestAccessService {
   }
 
   static label(restType) {
-    return this.#normalizeType(restType) === "short" ? "Short Rest" : "Long Rest";
+    return this.#normalizeType(restType) === "short" ? t("CB.Common.ShortRest") : t("CB.Common.LongRest");
   }
 
   static #normalizeType(restType) {
@@ -165,15 +166,15 @@ export class RestAccessService {
   static assertMayStart(actor, type, grantId) {
     if (!this.enabled()) return;
     const event = game.settings.get(MODULE_ID, "globalRestEvent");
-    if (event?.id && event.phase !== "complete") throw new Error("A global rest is being granted. Reopen Character Keeper after the grant completes.");
+    if (event?.id && event.phase !== "complete") throw new Error(t("CB.RestAccess.AGlobalRestIsBeingGranted"));
     const grant = this.entry(actor, type);
-    if (!grant?.available || grant.grantId !== grantId) throw new Error("This rest authorization expired. Close Character Keeper and reopen the current rest.");
+    if (!grant?.available || grant.grantId !== grantId) throw new Error(t("CB.RestAccess.ThisRestAuthorizationExpiredCloseCharacter"));
   }
 
   static async #grant(actor, type, metadata = {}) {
     this.#assertGM();
-    if (!this.enabled()) throw new Error("GM-managed rests are disabled in Character Builder settings.");
-    if (!this.eligibleActor(actor)) throw new Error("Rest access can be granted only to completed Player Characters.");
+    if (!this.enabled()) throw new Error(t("CB.RestAccess.GMManagedRestsAreDisabledIn"));
+    if (!this.eligibleActor(actor)) throw new Error(t("CB.RestAccess.RestAccessCanBeGrantedOnly"));
     const state = this.state(actor);
     const replacing = metadata.scope === "global" && Boolean(metadata.eventId);
     if (replacing) {
@@ -183,11 +184,11 @@ export class RestAccessService {
         state[kind] = { ...state[kind], available: false, revokedAt: now, revokedBy: game.user.id };
       }
     } else {
-      if (state.short?.available || state.long?.available) throw new Error("A rest is already granted. Complete or revoke it first.");
-      if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error("Resolve the pending Character Keeper session first.");
+      if (state.short?.available || state.long?.available) throw new Error(t("CB.RestAccess.ARestIsAlreadyGrantedComplete"));
+      if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error(t("CB.RestAccess.ResolveThePendingCharacterKeeperSession"));
     }
     const event = game.settings.get(MODULE_ID, "globalRestEvent");
-    if (event?.id && event.phase !== "complete" && metadata.eventId !== event.id) throw new Error("A global rest event is incomplete.");
+    if (event?.id && event.phase !== "complete" && metadata.eventId !== event.id) throw new Error(t("CB.RestAccess.AGlobalRestEventIsIncomplete"));
     state[type] = {
       eventId: null, calendarId: null, duration: null, worldTimeFrom: null, worldTimeTo: null, timeMode: null,
       foodProvided: false, drinksProvided: false, consumedAt: null, consumedBy: null,
@@ -207,21 +208,21 @@ export class RestAccessService {
       if (actor.getFlag(MODULE_ID, "restManagementSession")) update[`flags.${MODULE_ID}.restManagementSession`] = new operators.ForcedDeletion();
       if (this.globalReplacementBlocked(actor)) return null;
       await actor.update(update);
-      if (this.entry(actor, type)?.grantId !== state[type].grantId || actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error(`Could not verify the new rest authorization for ${actor.name}. Resume the global event.`);
+      if (this.entry(actor, type)?.grantId !== state[type].grantId || actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error(t("CB.RestAccess.CouldNotVerifyTheNewRest", { actorName: actor.name }));
     } else await actor.setFlag(MODULE_ID, this.FLAG, state);
     return foundry.utils.deepClone(state[type]);
   }
 
   static async #revoke(actor, type) {
     this.#assertGM();
-    if (!this.enabled()) throw new Error("GM-managed rests are disabled in Character Builder settings.");
-    if (!this.eligibleActor(actor)) throw new Error("Rest access can be revoked only from completed Player Characters.");
+    if (!this.enabled()) throw new Error(t("CB.RestAccess.GMManagedRestsAreDisabledIn"));
+    if (!this.eligibleActor(actor)) throw new Error(t("CB.RestAccess.RestAccessCanBeRevokedOnly"));
     const state = this.state(actor);
     const current = state[type];
     if (!current?.available) return foundry.utils.deepClone(current ?? null);
     const event = game.settings.get(MODULE_ID, "globalRestEvent");
-    if (event?.id && event.phase !== "complete") throw new Error("Resume the incomplete global rest before revoking grants.");
-    if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error("Cancel or complete the pending Character Keeper session before revoking this grant.");
+    if (event?.id && event.phase !== "complete") throw new Error(t("CB.RestAccess.ResumeTheIncompleteGlobalRestBefore"));
+    if (actor.getFlag(MODULE_ID, "restManagementSession")) throw new Error(t("CB.RestAccess.CancelOrCompleteThePendingCharacter"));
     state[type] = {
       ...current,
       available: false,
@@ -249,6 +250,6 @@ export class RestAccessService {
   }
 
   static #assertGM() {
-    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error("Only the active GM can change rest availability.");
+    if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM.id !== game.user.id)) throw new Error(t("CB.RestAccess.OnlyTheActiveGMCanChange"));
   }
 }

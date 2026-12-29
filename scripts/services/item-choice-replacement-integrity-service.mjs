@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, writeAdvancementRecords, readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Repairs and validates native D&D5e ItemChoice replacement records without
@@ -35,12 +36,12 @@ export class ItemChoiceReplacementIntegrityService {
           });
 
           if (!original || !replacement) {
-            const title = advancementName(advancement, owner.name || "Item Choice");
-            const message = `${title} contains an invalid native replacement record at level ${targetLevel}.`;
+            const title = advancementName(advancement, owner.name || t("CB.ItemChoiceReplacementIntegrity.ItemChoice"));
+            const message = t("CB.ItemChoiceReplacementIntegrity.ContainsAnInvalidNativeReplacementRecord", { title, targetLevel });
             if (throwOnFailure) {
               const error = new Error(message);
               error.structuralLevelUp = true;
-              error.reason = "The original or replacement Item could not be resolved to an embedded Item ID.";
+              error.reason = t("CB.ItemChoiceReplacementIntegrity.TheOriginalOrReplacementItemCould");
               error.diagnostic = JSON.stringify({
                 ownerId: owner.id,
                 advancementId: advancement._id,
@@ -82,9 +83,9 @@ export class ItemChoiceReplacementIntegrityService {
           for (const field of ["original", "replacement"]) {
             const value = record[field];
             if (!this.ID_PATTERN.test(String(value ?? ""))) {
-              const error = new Error(`${advancementName(advancement, owner.name || "Item Choice")} has an invalid ${field} embedded Item ID at level ${targetLevel}.`);
+              const error = new Error(t("CB.ItemChoiceReplacementIntegrity.HasAnInvalidEmbeddedItemID", { advancement: advancementName(advancement, owner.name || t("CB.ItemChoiceReplacementIntegrity.ItemChoice")), field, targetLevel }));
               error.structuralLevelUp = true;
-              error.reason = `Native ItemChoice replacement ${field} must be a 16-character embedded Item ID.`;
+              error.reason = t("CB.ItemChoiceReplacementIntegrity.NativeItemChoiceReplacementMustBeA", { field });
               error.diagnostic = JSON.stringify({ ownerId: owner.id, advancementId: advancement._id, targetLevel, field, value });
               throw error;
             }

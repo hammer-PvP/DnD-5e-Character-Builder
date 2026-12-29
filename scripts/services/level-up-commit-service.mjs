@@ -20,6 +20,7 @@ import { AdvancementCompletionGateService } from "./advancement-completion-gate-
 import { LevelUpFeatureService } from "./level-up-feature-service.mjs";
 import { InternalActorReferenceRebindingService } from "./internal-actor-reference-rebinding-service.mjs";
 import { SubclassSpellcastingService } from "./subclass-spellcasting-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Applies a completed Level Up draft as one recoverable transaction. The live
@@ -35,16 +36,16 @@ export class LevelUpCommitService {
   static async commit(actor, draft, { onProgress = null, transactionToken = null, registry = null } = {}) {
     const token = transactionToken ?? foundry.utils.randomID(24);
     if (actor.getFlag(MODULE_ID, "commitSafetyLock")) {
-      throw new Error("Character Builder changes are locked for this Actor because a previous rollback could not be verified. A GM must restore or inspect the Actor before another Level Up.");
+      throw new Error(t("CB.LevelUpCommit.CharacterBuilderChangesAreLockedFor"));
     }
     if (this.#activeTransactions.has(actor.id)) {
-      throw new Error("A Level Up commit is already running for this Actor.");
+      throw new Error(t("CB.LevelUpCommit.ALevelUpCommitIsAlready"));
     }
     // Register the guard synchronously, before the first await, so a delayed
     // double-click cannot start a second transaction.
     this.#activeTransactions.set(actor.id, token);
 
-    let stage = "Validating Draft";
+    let stage = t("CB.Common.ValidatingDraft");
     let snapshot = null;
     let snapshotFingerprint = null;
     let safetyBackup = null;
@@ -55,16 +56,16 @@ export class LevelUpCommitService {
     });
 
     try {
-      await progress(4, "Validating Draft", "Checking the completed Level Up draft.");
+      await progress(4, t("CB.Common.ValidatingDraft"), t("CB.LevelUpCommit.CheckingTheCompletedLevelUpDraft"));
       this.#assertToken(actor, token);
       const state = LevelUpDraftManager.getState(draft);
       await repairAdvancementRecords(draft);
       await ItemChoiceReplacementIntegrityService.reconcile(draft);
       if (!state.nativeComplete || !state.additionalComplete || !state.commitReady) {
-        throw new Error("Complete every Level Up step before committing the transaction.");
+        throw new Error(t("CB.LevelUpCommit.CompleteEveryLevelUpStepBefore"));
       }
       if (draft.getFlag(MODULE_ID, "sourceActorId") !== actor.id) {
-        throw new Error("This Level Up draft does not belong to the selected Actor.");
+        throw new Error(t("CB.LevelUpCommit.ThisLevelUpDraftDoesNot"));
       }
       const advancementMode = LevelUpService.settings().levelUpMode;
       const currentLevel = LevelUpService.actorLevel(actor);
@@ -72,7 +73,7 @@ export class LevelUpCommitService {
         ?? actor?.system?.details?.originalClass
         ?? null;
       if (currentLevel !== Number(state.sourceCharacterLevel)) {
-        throw new Error(`The live Actor is now level ${currentLevel}, but this Level Up began at level ${state.sourceCharacterLevel}. Ask the GM to reset the pending Level Up.`);
+        throw new Error(t("CB.LevelUpCommit.TheLiveActorIsNowLevel", { currentLevel, sourceCharacterLevel: state.sourceCharacterLevel }));
       }
       HitPointAdvancementService.validateLockedResult(actor, state);
 
@@ -85,11 +86,11 @@ export class LevelUpCommitService {
       await AdvancementCompletionGateService.assertComplete(draft, {
         registry,
         baselineActor: actor,
-        context: "Level Up"
+        context: t("CB.Common.LevelUp")
       });
 
-      stage = "Preparing Changes";
-      await progress(14, stage, "Creating the Actor safety snapshot and preparing document changes.");
+      stage = t("CB.Common.PreparingChanges");
+      await progress(14, stage, t("CB.LevelUpCommit.CreatingTheActorSafetySnapshotAnd"));
       this.#assertToken(actor, token);
       snapshot = this.#actorSnapshot(actor);
       snapshotFingerprint = this.#fingerprint(snapshot);
@@ -106,7 +107,7 @@ export class LevelUpCommitService {
       const revisions = state.sourceItemRevisions;
       const originalIds = revisions ? new Set(Object.keys(revisions)) : null;
       if (!originalIds && actor.items.some(item => !draft.items.has(item.id))) {
-        throw new Error("This older draft has no inventory baseline for a removal. Restart Class Selection to capture the current inventory.");
+        throw new Error(t("CB.LevelUpCommit.ThisOlderDraftHasNoInventory"));
       }
       if (originalIds) {
         for (const id of originalIds) {
@@ -114,11 +115,11 @@ export class LevelUpCommitService {
           if (!current && isManagedInspiration(draft.items.get(id))) continue;
           if (isManagedInspiration(current)) continue;
           if (!current || (current._stats?.modifiedTime ?? null) !== revisions[id]) {
-            throw new Error("An Item changed on the live Actor while Level Up was open. Restart Level Up to use the current inventory.");
+            throw new Error(t("CB.LevelUpCommit.AnItemChangedOnTheLive"));
           }
         }
         if (itemData.some(row => !originalIds.has(row._id) && actor.items.has(row._id))) {
-          throw new Error("An Item added during Level Up has the same ID as a new draft Item. Restart Level Up.");
+          throw new Error(t("CB.LevelUpCommit.AnItemAddedDuringLevelUp"));
         }
       }
       const sourceItemIds = new Set(actor.items.map(item => item.id));
@@ -134,12 +135,12 @@ export class LevelUpCommitService {
 
       if (advancementMode === "free") {
         const threshold = CONFIG.DND5E.CHARACTER_EXP_LEVELS?.[currentLevel] ?? actor.system?.details?.xp?.max;
-        if (!Number.isFinite(threshold)) throw new Error("The XP threshold for the new character level is unavailable.");
+        if (!Number.isFinite(threshold)) throw new Error(t("CB.LevelUpCommit.TheXPThresholdForTheNew"));
         baseUpdate["system.details.xp.value"] = threshold;
       }
 
-      stage = "Applying Class and Subclass Progression";
-      await progress(28, stage, "Applying the validated class, subclass, and Actor source data.");
+      stage = t("CB.LevelUpCommit.ApplyingClassAndSubclassProgression");
+      await progress(28, stage, t("CB.LevelUpCommit.ApplyingTheValidatedClassSubclassAnd"));
       this.#assertToken(actor, token);
       const liveHp = actor.system?.attributes?.hp ?? {};
       const oldMaximum = Number(liveHp.effectiveMax ?? liveHp.max ?? state.sourceHpMaximum ?? 0);
@@ -152,8 +153,8 @@ export class LevelUpCommitService {
         characterBuilderTransactionToken: token
       });
 
-      stage = "Creating Features and Spells";
-      await progress(44, stage, "Applying Item changes from the completed draft.");
+      stage = t("CB.LevelUpCommit.CreatingFeaturesAndSpells");
+      await progress(44, stage, t("CB.LevelUpCommit.ApplyingItemChangesFromTheCompleted"));
       this.#assertToken(actor, token);
       await reconcileEmbeddedDocuments(actor, "Item", itemData, {
         render: false,
@@ -169,11 +170,11 @@ export class LevelUpCommitService {
         await NativeFeatureCompatibilityService.reconcileActor(actor, { reason: "level-up-commit", render: false });
         InternalActorReferenceRebindingService.verify(actor, draft.id);
         const missing = itemData.filter(item => !actor.items.get(item._id));
-        if (missing.length) throw new Error(`${missing.length} Level Up Item document(s) were not created on the live Actor.`);
+        if (missing.length) throw new Error(t("CB.LevelUpCommit.LevelUpItemDocumentSWere", { missingCount: missing.length }));
       }
 
-      stage = "Updating Actor Data";
-      await progress(63, stage, "Restoring class identity and synchronizing current Hit Points and new spell slots.");
+      stage = t("CB.Common.UpdatingActorData");
+      await progress(63, stage, t("CB.LevelUpCommit.RestoringClassIdentityAndSynchronizingCurrent"));
       this.#assertToken(actor, token);
       // D&D5e automatically reassigns originalClass while the original Class
       // Item is temporarily absent. Restore the exact authoritative ID.
@@ -200,8 +201,8 @@ export class LevelUpCommitService {
         characterBuilderTransactionToken: token
       });
 
-      stage = "Saving Level-Up History";
-      await progress(80, stage, "Recording one complete transaction and its exact ownership changes.");
+      stage = t("CB.LevelUpCommit.SavingLevelUpHistory");
+      await progress(80, stage, t("CB.LevelUpCommit.RecordingOneCompleteTransactionAndIts"));
       this.#assertToken(actor, token);
       const previousHistory = actor.getFlag(MODULE_ID, "levelUpHistory") ?? [];
       const history = [...previousHistory, {
@@ -209,7 +210,7 @@ export class LevelUpCommitService {
         committedAt: Date.now(),
         committedBy: game.user.id,
         moduleVersion: MODULE_VERSION,
-        rulesCompatibility: "D&D 2024 / SRD 5.2 Modern",
+        rulesCompatibility: t("CB.LevelUpCommit.DD2024SRD52"),
         sourceCharacterLevel: state.sourceCharacterLevel,
         targetCharacterLevel: state.targetCharacterLevel,
         classItemId: state.selectedClassId,
@@ -255,8 +256,8 @@ export class LevelUpCommitService {
         characterBuilderTransactionToken: token
       });
 
-      stage = "Finalizing";
-      await progress(94, stage, "Clearing the pending draft and finalizing the Level Up.");
+      stage = t("CB.Common.Finalizing");
+      await progress(94, stage, t("CB.LevelUpCommit.ClearingThePendingDraftAndFinalizing"));
       this.#assertToken(actor, token);
       await HitPointAdvancementService.clearLockedRoll(actor, { reason: "committed", archive: false, render: false });
       const finalFlagCleanup = { [`flags.${MODULE_ID}.levelUpDraftId`]: new foundry.data.operators.ForcedDeletion() };
@@ -278,7 +279,7 @@ export class LevelUpCommitService {
       }
       await this.#deleteSafetyBackup(safetyBackup);
       safetyBackup = null;
-      await progress(100, "Complete", "The Level Up was applied successfully.");
+      await progress(100, t("CB.Common.Complete"), t("CB.LevelUpCommit.TheLevelUpWasAppliedSuccessfully"));
       await DASKnownFormsSyncService.safelySync(actor);
       return { actor, history: history.at(-1), newMaximum, newValue, transactionToken: token };
     } catch (error) {
@@ -291,14 +292,14 @@ export class LevelUpCommitService {
           error.commitStage = stage;
           throw error;
         }
-        const blocked = new Error(`Level Up was blocked during ${stage}. The live Actor was not changed. ${error.message}`);
+        const blocked = new Error(t("CB.LevelUpCommit.LevelUpWasBlockedDuringThe", { stage, message: error.message }));
         blocked.cause = error;
         blocked.actorRestored = true;
         blocked.commitStage = stage;
         throw blocked;
       }
 
-      await progress(96, "Rolling Back", `A failure occurred during ${stage}. Restoring the original Actor.`);
+      await progress(96, t("CB.LevelUpCommit.RollingBack"), t("CB.LevelUpCommit.AFailureOccurredDuringRestoringThe", { stage }));
       try {
         const generatedStarts = await this.#restore(actor, snapshot, token, attemptedItemIds);
         // Only timestamps observed during this specific recreation are allowed.
@@ -312,7 +313,7 @@ export class LevelUpCommitService {
         const restoredFingerprint = this.#fingerprint(this.#actorSnapshot(actor));
         if (restoredFingerprint !== snapshotFingerprint) {
           const path = firstDifference(JSON.parse(snapshotFingerprint), JSON.parse(restoredFingerprint));
-          throw new Error("Rollback mismatch after " + stage + " at " + path);
+          throw new Error(t("CB.LevelUpCommit.RollbackMismatchAfterAt", { stage, path }));
         }
         // A verified rollback may have recreated an Item with a new database
         // timestamp. Rebase only revisions the original draft actually tracked.
@@ -327,8 +328,8 @@ export class LevelUpCommitService {
         }
         await this.#deleteSafetyBackup(safetyBackup);
         safetyBackup = null;
-        await progress(100, "Actor Restored", "The original Actor was restored. Redo the Level Up.");
-        const restored = new Error(`Level Up failed during ${stage}. The original Actor was restored successfully. Redo the Level Up.`);
+        await progress(100, t("CB.Common.ActorRestored"), t("CB.LevelUpCommit.TheOriginalActorWasRestoredRedo"));
+        const restored = new Error(t("CB.LevelUpCommit.LevelUpFailedDuringTheOriginal", { stage }));
         restored.cause = error;
         restored.actorRestored = true;
         restored.commitStage = stage;
@@ -350,9 +351,9 @@ export class LevelUpCommitService {
         } catch (lockError) {
           console.error(`${MODULE_ID} | The critical Actor safety lock could not be persisted.`, lockError);
         }
-        await progress(100, "Critical Rollback Failure", "The Actor could not be verified after rollback. GM intervention is required.");
-        const backupReference = safetyBackup ? ` Safety backup Actor: ${safetyBackup.name}.` : "";
-        const critical = new Error(`Critical Level Up rollback failure. Character Builder changes are locked for this Actor. GM review required. Use Recover Failed Level Up or inspect the backup. ${rollbackError.message}${backupReference}`);
+        await progress(100, t("CB.Common.CriticalRollbackFailure"), t("CB.LevelUpCommit.TheActorCouldNotBeVerified"));
+        const backupReference = safetyBackup ? ` ${t("CB.LevelUpCommit.SafetyBackupActor", { safetyBackupName: safetyBackup.name })}` : "";
+        const critical = new Error(t("CB.LevelUpCommit.CriticalLevelUpRollbackFailureCharacter", { message: rollbackError.message, backupReference }));
         critical.cause = rollbackError;
         critical.criticalRollback = true;
         critical.commitStage = stage;
@@ -366,7 +367,7 @@ export class LevelUpCommitService {
   // A failed 0.9.934 rollback can leave all original documents intact plus
   // Items seen only in the draft. Recover that provable state on the original Actor.
   static inspectRecovery(actor) {
-    if (!game.user.isGM) throw new Error("A GM is required to recover a Level Up.");
+    if (!game.user.isGM) throw new Error(t("CB.LevelUpCommit.AGMIsRequiredToRecover"));
     const lock = actor.getFlag(MODULE_ID, "commitSafetyLock");
     const backup = game.actors.get(lock?.safetyBackupActorId);
     const draftId = actor.getFlag(MODULE_ID, "levelUpDraftId");
@@ -378,7 +379,7 @@ export class LevelUpCommitService {
       || backup.getFlag(MODULE_ID, "levelUpDraftId") !== draftId
       || draft.getFlag(MODULE_ID, "isLevelUpDraft") !== true
       || draft.getFlag(MODULE_ID, "sourceActorId") !== actor.id) {
-      throw new Error("Recovery requires the original Actor and the linked Level Up draft and safety backup from the same transaction.");
+      throw new Error(t("CB.LevelUpCommit.RecoveryRequiresTheOriginalActorAnd"));
     }
     const live = this.#actorSnapshot(actor);
     const before = this.#actorSnapshot(backup);
@@ -395,12 +396,12 @@ export class LevelUpCommitService {
       effects: data.effects, flags: { [MODULE_ID]: savedFlags }
     }, "Actor");
     if (actorState(live, flags) !== actorState(before, backupFlags)) {
-      throw new Error("The Actor data differs from the safety backup. Inspect the original and backup before restoring manually.");
+      throw new Error(t("CB.LevelUpCommit.TheActorDataDiffersFromThe"));
     }
     for (const row of before.items) {
       const item = actor.items.get(row._id);
       if (!item || documentFingerprint(item.toObject(), "Item") !== documentFingerprint(row, "Item")) {
-        throw new Error(`The original Item ${row.name} differs from the backup. Manual review is required.`);
+        throw new Error(t("CB.LevelUpCommit.TheOriginalItemDiffersFromThe", { rowName: row.name }));
       }
     }
     const remove = live.items.filter(row => !backup.items.has(row._id));
@@ -408,7 +409,7 @@ export class LevelUpCommitService {
       const source = draft.items.get(row._id);
       if (!source || documentFingerprint(row, "Item") !== documentFingerprint(source.toObject(), "Item")
         || Number(row._stats?.modifiedTime ?? 0) > Number(lock.lockedAt)) {
-        throw new Error(`Item ${row.name} cannot be attributed safely to this failed Level Up. Manual review is required.`);
+        throw new Error(t("CB.LevelUpCommit.ItemCannotBeAttributedSafelyTo", { rowName: row.name }));
       }
     }
     return { token: lock.transactionToken, draft, backup, remove };
@@ -418,7 +419,7 @@ export class LevelUpCommitService {
     const plan = this.inspectRecovery(actor);
     if (this.#activeTransactions.has(actor.id) || plan.token !== expectedToken
       || (confirmedIds && (plan.remove.length !== confirmedIds.length || plan.remove.some(row => !confirmedIds.includes(row._id))))) {
-      throw new Error("This transaction changed. Reopen recovery on the original Actor.");
+      throw new Error(t("CB.LevelUpCommit.ThisTransactionChangedReopenRecoveryOn"));
     }
     this.#activeTransactions.set(actor.id, plan.token);
     try {
@@ -428,18 +429,18 @@ export class LevelUpCommitService {
         });
       }
       const verified = this.inspectRecovery(actor);
-      if (verified.token !== plan.token || verified.remove.length) throw new Error("Recovery could not verify the original inventory.");
+      if (verified.token !== plan.token || verified.remove.length) throw new Error(t("CB.LevelUpCommit.RecoveryCouldNotVerifyTheOriginal"));
       await plan.draft.setFlag(MODULE_ID, "recoveredTransaction", plan.token);
-      if (plan.draft.getFlag(MODULE_ID, "recoveredTransaction") !== plan.token) throw new Error("Could not archive the failed draft.");
+      if (plan.draft.getFlag(MODULE_ID, "recoveredTransaction") !== plan.token) throw new Error(t("CB.LevelUpCommit.CouldNotArchiveTheFailedDraft"));
       // Keep the backup and the abandoned draft. A new attempt must capture fresh revisions.
       const final = this.inspectRecovery(actor);
-      if (final.token !== plan.token || final.remove.length) throw new Error("The Actor changed during recovery.");
+      if (final.token !== plan.token || final.remove.length) throw new Error(t("CB.LevelUpCommit.TheActorChangedDuringRecovery"));
       await actor.update({
         [`flags.${MODULE_ID}.levelUpDraftId`]: new foundry.data.operators.ForcedDeletion(),
         [`flags.${MODULE_ID}.commitSafetyLock`]: new foundry.data.operators.ForcedDeletion()
       }, { characterBuilderLevelUpRollback: true, characterBuilderTransactionToken: plan.token });
       if (actor.getFlag(MODULE_ID, "commitSafetyLock") || actor.getFlag(MODULE_ID, "levelUpDraftId")) {
-        throw new Error("Could not clear the verified transaction lock. Inspect the preserved safety backup.");
+        throw new Error(t("CB.LevelUpCommit.CouldNotClearTheVerifiedTransaction"));
       }
     } finally {
       this.#activeTransactions.delete(actor.id);
@@ -448,7 +449,7 @@ export class LevelUpCommitService {
 
   static #assertToken(actor, token) {
     if (this.#activeTransactions.get(actor.id) !== token) {
-      throw new Error("The Level Up transaction guard rejected a stale or duplicate commit.");
+      throw new Error(t("CB.LevelUpCommit.TheLevelUpTransactionGuardRejected"));
     }
   }
 
@@ -481,47 +482,47 @@ export class LevelUpCommitService {
         && (!acquisition.subclassItemId || acquisition.subclassItemId === caster.subclass.id);
     });
     if (invalid) {
-      throw new Error(`${invalid.name} is a level ${invalid.system?.level} spell, but ${caster.subclass.name} level ${level} can learn spells only through level ${maximum}. Return to Spells and select an eligible spell.`);
+      throw new Error(t("CB.LevelUpCommit.IsALevelSpellButLevel", { invalidName: invalid.name, level: invalid.system?.level, subclassName: caster.subclass.name, level2: level, maximum }));
     }
   }
 
   static async #validateClassIntegrity(actor, draft, state) {
     const draftClass = draft.items.get(state.selectedClassId)
       ?? draft.items.find(item => item.type === "class" && item.system?.identifier === state.selectedClassIdentifier);
-    if (!draftClass) throw new Error("The advanced Class is missing from the Level Up draft.");
+    if (!draftClass) throw new Error(t("CB.LevelUpCommit.TheAdvancedClassIsMissingFrom"));
     if (Number(draftClass.system?.levels ?? 0) !== Number(state.targetClassLevel)) {
-      throw new Error(`${draftClass.name} should be Class level ${state.targetClassLevel}, but the draft contains level ${draftClass.system?.levels ?? 0}.`);
+      throw new Error(t("CB.LevelUpCommit.ShouldBeClassLevelButThe", { draftClassName: draftClass.name, targetClassLevel: state.targetClassLevel, levels: draftClass.system?.levels ?? 0 }));
     }
 
     const reference = state.multiclass
       ? await fromUuid(state.selectedClassSourceUuid)
       : actor.items.get(state.selectedClassId)
         ?? actor.items.find(item => item.type === "class" && item.system?.identifier === state.selectedClassIdentifier);
-    if (!reference) throw new Error("The source Class document could not be found for integrity validation.");
+    if (!reference) throw new Error(t("CB.LevelUpCommit.TheSourceClassDocumentCouldNot"));
 
     const committedHero = reference.flags?.["dnd-world-warcraft"]?.heroClass;
     const fixed = activeWarcraft()?.config?.heroClasses?.[reference.system?.identifier]
       ?.find(hero => hero.identifier === committedHero && hero.subclass);
     if (fixed && draftClass.flags?.["dnd-world-warcraft"]?.heroClass !== committedHero) {
-      throw new Error("The committed heroic class changed on the draft. Restart Class Selection.");
+      throw new Error(t("CB.LevelUpCommit.TheCommittedHeroicClassChangedOn"));
     }
 
     const comparisons = [
       ["identifier", reference.system?.identifier, draftClass.system?.identifier],
-      ["Hit Die", reference.system?.hd?.denomination, draftClass.system?.hd?.denomination],
-      ["spellcasting progression", reference.system?.spellcasting?.progression, draftClass.system?.spellcasting?.progression],
-      ["spellcasting ability", reference.system?.spellcasting?.ability, draftClass.system?.spellcasting?.ability]
+      [t("CB.Common.HitDie"), reference.system?.hd?.denomination, draftClass.system?.hd?.denomination],
+      [t("CB.LevelUpCommit.SpellcastingProgression"), reference.system?.spellcasting?.progression, draftClass.system?.spellcasting?.progression],
+      [t("CB.LevelUpCommit.SpellcastingAbility"), reference.system?.spellcasting?.ability, draftClass.system?.spellcasting?.ability]
     ];
     for (const [label, expected, actual] of comparisons) {
       if (expected == null || expected === "") continue;
       if (expected !== actual) {
-        throw new Error(`${draftClass.name} ${label} changed unexpectedly during Level Up (${expected} → ${actual ?? "empty"}). The transaction was blocked before modifying the live Actor.`);
+        throw new Error(t("CB.LevelUpCommit.ChangedUnexpectedlyDuringLevelUpThe", { draftClassName: draftClass.name, label, expected, actual: actual ?? t("CB.LevelUpCommit.EmptyValue") }));
       }
     }
     const sourceDescription = String(reference.system?.description?.value ?? "").trim();
     const draftDescription = String(draftClass.system?.description?.value ?? "").trim();
     if (sourceDescription && !draftDescription) {
-      throw new Error(`${draftClass.name} lost its Class description during Level Up. The transaction was blocked before modifying the live Actor.`);
+      throw new Error(t("CB.LevelUpCommit.LostItsClassDescriptionDuringLevel", { draftClassName: draftClass.name }));
     }
   }
 

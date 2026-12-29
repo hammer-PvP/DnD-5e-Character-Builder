@@ -10,11 +10,11 @@
 
   {{#if preview.advancements.length}}
   <section class="cb-advancement-preview">
-    <h3>Advancements</h3>
+    <h3>{{localize "CB.SourcePreview.Advancements"}}</h3>
     {{#each preview.advancements}}
     <article>
       <strong>{{title}}</strong>
-      <small>{{type}}{{#if level}} · Level {{level}}{{/if}}</small>
+      <small>{{type}}{{#if level}} {{dnd5eCharacterBuilderText "CB.SourcePreview.Level" level=level}}{{/if}}</small>
       {{#if hint}}<p>{{hint}}</p>{{/if}}
     </article>
     {{/each}}
@@ -26,22 +26,22 @@
     <h3>{{preview.warcraft.heading}}</h3>
     {{{preview.warcraft.rules}}}
     {{#each preview.warcraft.levels}}
-    <h4>Level {{level}}</h4><ul>{{{html}}}</ul>
+    <h4>{{dnd5eCharacterBuilderText "CB.Common.Level" level=level}}</h4><ul>{{{html}}}</ul>
     {{/each}}
-    <details><summary>{{preview.warcraft.baseName}} class details</summary>{{{preview.description}}}</details>
+    <details><summary>{{dnd5eCharacterBuilderText "CB.SourcePreview.ClassDetails" baseName=preview.warcraft.baseName}}</summary>{{{preview.description}}}</details>
   </section>
   {{else}}
   <div class="cb-source-description">{{{preview.description}}}</div>
   {{/if}}
   <footer>
     <button type="button" data-action="open-preview" data-uuid="{{#if preview.sourceDocumentUuid}}{{preview.sourceDocumentUuid}}{{else}}{{preview.uuid}}{{/if}}">
-      <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Source Document
+      <i class="fa-solid fa-arrow-up-right-from-square"></i> {{localize "CB.Common.OpenSourceDocument"}}
     </button>
   </footer>
   {{else}}
   <div class="cb-empty-preview">
     <i class="fa-solid fa-book-open"></i>
-    <p>Select an option to view its native image, description, links, and Advancements.</p>
+    <p>{{localize "CB.SourcePreview.SelectAnOptionToViewIts"}}</p>
   </div>
   {{/if}}
 </section>

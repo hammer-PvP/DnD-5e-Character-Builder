@@ -1,13 +1,14 @@
 import { MODULE_ID, SPELL_ACCESS_MODELS, SPELL_PREPARATION_CADENCE_BY_CLASS, SPELL_PREPARATION_CADENCES } from "../constants.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { longRest, longRestReplaceOne, levelUp } = SPELL_PREPARATION_CADENCES;
 
 /** What the GM can choose for a class, in the words of the settings window. */
 export const SPELLCASTING_RULES = Object.freeze([
-  { id: levelUp, access: "limited", label: "Only the chosen spells; one swap per level" },
-  { id: longRestReplaceOne, access: "fullList", label: "The whole class list; one swap after a Long Rest" },
-  { id: longRest, access: "fullList", label: "The whole class list; any swap after a Long Rest" }
+  { id: levelUp, access: "limited", get label() { return t("CB.SpellcastingRules.OnlyTheChosenSpellsOneSwap"); } },
+  { id: longRestReplaceOne, access: "fullList", get label() { return t("CB.SpellcastingRules.TheWholeClassListOneSwap"); } },
+  { id: longRest, access: "fullList", get label() { return t("CB.SpellcastingRules.TheWholeClassListAnySwap"); } }
 ]);
 
 /**
@@ -66,7 +67,7 @@ export class SpellcastingRulesService {
 
   static notice(cls) {
     return this.forClass(cls)?.source === "default"
-      ? `Character Builder could not read when ${cls.name} changes its prepared spells, so it uses the rule of a Bard. The GM can choose another one in the settings.`
+      ? t("CB.SpellcastingRules.CharacterBuilderCouldNotReadWhen", { clsName: cls.name })
       : "";
   }
 

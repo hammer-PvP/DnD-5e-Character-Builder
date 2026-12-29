@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * LIMITATION (Phantyr Mecânicas 1.4.0): the class level that a superior mixture
@@ -16,7 +17,7 @@ export class MixtureLockService {
     if (game.modules.get(SOURCE_MODULE)?.active !== true) return;
     try {
       const { mixtureLocked } = await load("alquimista/mixture-choices.mjs");
-      if (typeof mixtureLocked !== "function") throw new Error("Missing: mixtureLocked.");
+      if (typeof mixtureLocked !== "function") throw new Error(t("CB.MixtureLock.MissingMixtureLocked"));
       this.#locked = mixtureLocked;
     } catch (error) {
       console.error(`${MODULE_ID} | The installed Phantyr mixture data could not be read.`, error);

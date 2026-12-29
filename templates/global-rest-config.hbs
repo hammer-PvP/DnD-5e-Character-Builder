@@ -1,17 +1,17 @@
 <section class="cb-rest-dialog-body">
-  <header class="cb-app-header"><i class="fa-solid {{#if long}}fa-bed{{else}}fa-mug-hot{{/if}}"></i><div><h1>Global {{label}}</h1><p>Grant a rest to all eligible Player Characters.</p></div></header>
-  <div class="cb-rest-dialog-status"><strong><i class="fa-solid fa-calendar-days"></i> World Calendar — {{#if clock.active}}Active{{else}}Unavailable{{/if}}</strong><span>{{clock.label}}</span><div class="cb-rest-calendar-buttons"><button type="button" data-action="calendar">Calendar Configuration</button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>
-  <div class="cb-rest-dialog-line"><span>Eligible Characters</span><strong>{{count}}</strong></div>
-  <div class="cb-rest-dialog-line"><span>Rest Duration</span><strong>{{duration}}</strong></div>
-  <fieldset><legend>World Time</legend>
-    <label><input type="radio" name="mode" value="duration" {{checked durationMode}}> Advance World Time — {{duration}}</label>
-    {{#if long}}<label><input type="radio" name="mode" value="newDay" {{checked newDayMode}}> Start a New Day</label>{{/if}}
-    <label><input type="radio" name="mode" value="none" {{checked noneMode}}> Do Not Advance World Time</label>
+  <header class="cb-app-header"><i class="fa-solid {{#if long}}fa-bed{{else}}fa-mug-hot{{/if}}"></i><div><h1>{{dnd5eCharacterBuilderText "CB.GlobalRestConfig.Global" label=label}}</h1><p>{{localize "CB.GlobalRestConfig.GrantARestToAllEligible"}}</p></div></header>
+  <div class="cb-rest-dialog-status"><strong><i class="fa-solid fa-calendar-days"></i> {{localize "CB.GlobalRestConfig.WorldCalendar"}} {{#if clock.active}}{{localize "CB.Common.Active"}}{{else}}{{localize "CB.Common.Unavailable"}}{{/if}}</strong><span>{{clock.label}}</span><div class="cb-rest-calendar-buttons"><button type="button" data-action="calendar">{{localize "CB.GlobalRestConfig.CalendarConfiguration"}}</button><button type="button" data-action="refresh"><i class="fa-solid fa-rotate"></i> {{localize "CB.GlobalRestConfig.Refresh"}}</button></div></div>
+  <div class="cb-rest-dialog-line"><span>{{localize "CB.GlobalRestConfig.EligibleCharacters"}}</span><strong>{{count}}</strong></div>
+  <div class="cb-rest-dialog-line"><span>{{localize "CB.GlobalRestConfig.RestDuration"}}</span><strong>{{duration}}</strong></div>
+  <fieldset><legend>{{localize "CB.GlobalRestConfig.WorldTime"}}</legend>
+    <label><input type="radio" name="mode" value="duration" {{checked durationMode}}> {{dnd5eCharacterBuilderText "CB.GlobalRestConfig.AdvanceWorldTime" duration=duration}}</label>
+    {{#if long}}<label><input type="radio" name="mode" value="newDay" {{checked newDayMode}}> {{localize "CB.GlobalRestConfig.StartANewDay"}}</label>{{/if}}
+    <label><input type="radio" name="mode" value="none" {{checked noneMode}}> {{localize "CB.GlobalRestConfig.DoNotAdvanceWorldTime"}}</label>
   </fieldset>
-  {{#if long}}<fieldset><legend>Supplies Provided by the GM</legend><label><input type="checkbox" name="foodProvided" {{checked foodProvided}}> Food Provided</label><label><input type="checkbox" name="drinksProvided" {{checked drinksProvided}}> Drinks Provided</label></fieldset>{{/if}}
-  <p>Unused rest grants and unexecuted Keeper choices are replaced by this rest.</p>
+  {{#if long}}<fieldset><legend>{{localize "CB.GlobalRestConfig.SuppliesProvidedByTheGM"}}</legend><label><input type="checkbox" name="foodProvided" {{checked foodProvided}}> {{localize "CB.GlobalRestConfig.FoodProvided"}}</label><label><input type="checkbox" name="drinksProvided" {{checked drinksProvided}}> {{localize "CB.GlobalRestConfig.DrinksProvided"}}</label></fieldset>{{/if}}
+  <p>{{localize "CB.GlobalRestConfig.UnusedRestGrantsAndUnexecutedKeeper"}}</p>
   {{#if protectedNotice}}<div class="cb-rest-dialog-warnings" role="status"><p>{{protectedNotice}}</p></div>{{/if}}
   {{#if reasons}}<div class="cb-rest-dialog-warnings" role="status">{{#each reasons}}<p><i class="fa-solid fa-triangle-exclamation"></i> {{this}}</p>{{/each}}</div>{{/if}}
-  {{#if pending}}<button type="button" data-action="resume" {{#unless canResume}}disabled{{/unless}}>Resume Incomplete Global Rest</button>{{/if}}
-  <footer class="cb-footer"><button type="button" data-action="cancel" {{#if busy}}disabled{{/if}}>Cancel</button><button type="button" class="gold-button" data-action="grant" {{#if disabled}}disabled{{/if}}>Grant {{label}}</button></footer>
+  {{#if pending}}<button type="button" data-action="resume" {{#unless canResume}}disabled{{/unless}}>{{localize "CB.GlobalRestConfig.ResumeIncompleteGlobalRest"}}</button>{{/if}}
+  <footer class="cb-footer"><button type="button" data-action="cancel" {{#if busy}}disabled{{/if}}>{{localize "CB.Common.Cancel"}}</button><button type="button" class="gold-button" data-action="grant" {{#if disabled}}disabled{{/if}}>{{dnd5eCharacterBuilderText "CB.GlobalRestConfig.Grant" label=label}}</button></footer>
 </section>

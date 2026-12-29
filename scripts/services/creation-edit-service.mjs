@@ -1,4 +1,5 @@
 import { ABILITIES } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Pure policy helpers for reversible Character Creation stages and Array-based
@@ -137,7 +138,7 @@ export class CreationEditService {
     }
     if (!assignedAbilityKey || assignedAbilityKey === destinationAbilityKey) return String(slot?.value);
     const assigned = ABILITIES.find(ability => ability.key === assignedAbilityKey);
-    return assigned ? `${slot.value} — currently assigned to ${assigned.label}` : String(slot?.value);
+    return assigned ? t("CB.CreationEdit.CurrentlyAssignedTo", { value: slot.value, label: assigned.label }) : String(slot?.value);
   }
 
   // Compatibility helpers retained for beta Drafts and external callers. They

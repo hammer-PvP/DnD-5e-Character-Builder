@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { connected, offline } from "./pending-state.mjs";
+import { t } from "./i18n.mjs";
 
 /** Long enough for the browser to draw the notice. A hidden tab never gives an animation frame. */
 const painted = () => new Promise(resolve => {
@@ -10,7 +11,7 @@ const painted = () => new Promise(resolve => {
 /** After the connection is back, work that shows no sign of life for this long has lost its answer. */
 const SILENCE = 10000;
 const SIGNS = Object.freeze(["updateActor", "createItem", "updateItem", "deleteItem"]);
-const staleNotice = () => "The connection dropped while Character Builder was saving. Reload Foundry (F5) and open Character Builder again: it goes back to the last confirmed point.";
+const staleNotice = () => t("CB.StepProgress.TheConnectionDroppedWhileCharacterBuilder");
 /** The connection dropped in the middle of a save, so what this browser knows about the draft may be wrong. */
 let stale = false;
 
@@ -63,10 +64,10 @@ export class StepProgress {
     const start = performance.now();
     this.#show(label);
     try {
-      this.step(8, "Checking your choices");
+      this.step(8, t("CB.StepProgress.CheckingYourChoices"));
       await painted();
       const result = await this.#watch(work);
-      this.step(80, "Opening the screen");
+      this.step(80, t("CB.StepProgress.OpeningTheScreen"));
       await painted();
       this.#drawing = true;
       // The player may have closed the window meanwhile. The draft is saved, and it stays closed.
@@ -103,7 +104,7 @@ export class StepProgress {
       const drop = () => {
         dropped = true;
         clearTimeout(timer);
-        this.step(0, "The connection dropped. Waiting for the server.");
+        this.step(0, t("CB.StepProgress.TheConnectionDroppedWaitingForThe"));
       };
       const signs = SIGNS.map(name => [name, Hooks.on(name, wait)]);
       socket.on("disconnect", drop);

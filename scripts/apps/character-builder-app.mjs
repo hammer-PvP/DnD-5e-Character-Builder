@@ -33,6 +33,7 @@ import { needsReload, StepProgress } from "../utils/step-progress.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
 import { connected, offline, workMark } from "../utils/pending-state.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const ARRAY_METHODS = Object.freeze(["standardArray", "customArray", "roll"]);
@@ -94,7 +95,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     classes: ["dnd5e-character-builder", "character-builder", "standard-form"],
     tag: "form",
     position: { width: 1240, height: 840 },
-    window: { title: "Character Builder", resizable: true }
+    window: { title: "CB.Common.CharacterBuilder", resizable: true }
   };
 
   static PARTS = {
@@ -138,7 +139,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     let state = DraftManager.getBuildState(this.draft);
     const migratedStep = this.#normalizeStep(state.step);
-    const migratedCharacterName = String(state.characterName ?? this.actor.name ?? "").trim() || "Player Character";
+    const migratedCharacterName = String(state.characterName ?? this.actor.name ?? "").trim() || t("CB.CharacterBuilder.PlayerCharacter");
     if (migratedStep !== state.step || !state.characterName) {
       await DraftManager.setBuildState(this.draft, {
         step: migratedStep,
@@ -255,7 +256,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         tiles: backgroundTiles(choices.background),
         sourceLabel: CustomBackgroundService.isCustom(selectedBackgroundUuid)
           ? "CUSTOM"
-          : this.registry.findOption(selectedBackgroundUuid)?.sourceLabel ?? "Enabled Source"
+          : this.registry.findOption(selectedBackgroundUuid)?.sourceLabel ?? t("CB.Common.EnabledSource")
       };
     }
 
@@ -270,7 +271,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     const steps = CreationStepGateService.decorateSteps(this.draft, state, step);
     if (spellAccess.noSpellcasting && CreationPlanService.classApplied(this.draft, state)) {
-      steps.find(entry => entry.id === "spells").statusLabel = "Not Needed";
+      steps.find(entry => entry.id === "spells").statusLabel = t("CB.CharacterBuilder.NotNeeded");
     }
     const complete = CreationStepGateService.completion(this.draft, state);
     const canCommit = stage => CreationStepGateService.canCommit(this.draft, state, stage);
@@ -303,7 +304,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           row.hasVariants = Boolean(children.length);
           row.variants = children.map(child => ({ ...child, uuid: row.uuid, expanded: row.expanded,
             checked: row.expanded && child.id === identity,
-            search: (row.name + " " + child.name + " Warcraft").toLowerCase() }));
+            search: (row.name + " " + child.name + ` ${t("CB.CharacterBuilder.Warcraft")}`).toLowerCase() }));
           if (children.length) {
             row.search += " " + children.map(child => child.name.toLowerCase()).join(" ");
             row.checked &&= identity === "standard";
@@ -313,25 +314,24 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (preview?.uuid === effectiveClassUuid) preview = await warcraftClassPreview(preview, identity, this.registry);
     }
 
-    const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"} left`;
     const nextStep = (save, saved, blocked, open = "", kind = null) => ({ save, kind, action: saved ? "continue" : save,
       disabled: saved ? !canCommit(step) : blocked, ready: saved || !blocked && !open,
-      label: CreationStepGateService.LABELS[CreationStepGateService.ORDER[CreationStepGateService.ORDER.indexOf(step) + 1]] ?? "Review",
-      note: saved ? "This stage is complete" : open || (!canCommit(step) ? "Complete the previous stages first" : "Everything is chosen") });
-    const featuresNote = choices.left ? plural(choices.left, "choice") : choices.error ? "A choice is not valid" : choices.complete ? "" : "Something is still open";
+      label: CreationStepGateService.LABELS[CreationStepGateService.ORDER[CreationStepGateService.ORDER.indexOf(step) + 1]] ?? t("CB.Common.Review"),
+      note: saved ? t("CB.CharacterBuilder.ThisStageIsComplete") : open || (!canCommit(step) ? t("CB.CharacterBuilder.CompleteThePreviousStagesFirst") : t("CB.Common.EverythingIsChosen")) });
+    const featuresNote = choices.left ? tn("CB.Common.ChoicesLeft", choices.left, { left: choices.left }) : choices.error ? t("CB.Common.AChoiceIsNotValid") : choices.complete ? "" : t("CB.CharacterBuilder.SomethingIsStillOpen");
     const speciesDone = complete.species && !pendingSpeciesUuid;
     const classDone = complete.class && !pendingClassUuid;
     const spellsDone = Boolean(state.spellAccessSaved && !editingStages.spells);
     const next = {
       abilitiesBackground: () => nextStep("save-abilities-background", complete.abilitiesBackground, this.abilityBackgroundBusy
         || !selectedBackgroundUuid || Boolean(choices.background && bonusPoints),
-      !selectedBackgroundUuid ? "Choose a Background" : choices.background && bonusPoints ? plural(bonusPoints, "bonus point") : ""),
+      !selectedBackgroundUuid ? t("CB.CharacterBuilder.ChooseABackground2") : choices.background && bonusPoints ? tn("CB.CharacterBuilder.BonusPointsLeft", bonusPoints, { bonusPoints }) : ""),
       species: () => nextStep("confirm-primary", speciesDone, this.primarySelectionBusy || !effectiveSpeciesUuid || !canCommit("species"),
-        effectiveSpeciesUuid ? "" : "Choose a Species", "species"),
+        effectiveSpeciesUuid ? "" : t("CB.CharacterBuilder.ChooseASpecies"), "species"),
       originFeatures: () => nextStep("save-origin-features", complete.originFeatures,
         this.primarySelectionBusy || !canCommit("originFeatures") || choices.left > 0 || !choices.complete, featuresNote),
       class: () => nextStep("confirm-primary", classDone, this.primarySelectionBusy || !effectiveClassUuid || !canCommit("class"),
-        effectiveClassUuid ? "" : "Choose a Class", "class"),
+        effectiveClassUuid ? "" : t("CB.CharacterBuilder.ChooseAClass"), "class"),
       classFeatures: () => nextStep("save-class-features", complete.classFeatures,
         this.primarySelectionBusy || !canCommit("classFeatures") || choices.left > 0 || !choices.complete, featuresNote),
       spells: () => nextStep("save-spell-access", spellsDone, this.spellAccessBusy || !characterClass || !canCommit("spells"))
@@ -379,7 +379,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       enabledMethods,
       rollSets: (state.rollSets ?? []).map((values, index) => ({
         index,
-        label: `Set ${index + 1}`,
+        label: t("CB.CharacterBuilder.Set", { index: index + 1 }),
         valuesText: values.join(", "),
         selected: state.selectedRollSet != null && Number(state.selectedRollSet) === index
       })),
@@ -454,8 +454,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         const sourceFeats = species ? await SourceFeatChoiceService.buildContext(species.actor, this.registry) : { active: false };
         const names = this.#buildNames(state);
         result.columns = [
-          { column: await choiceColumn(background, { extra: species?.firstLevel, name: names.background }), empty: "Choose a Background first." },
-          { column: await choiceColumn(species, { name: names.species }), empty: "Choose a Species first." }
+          { column: await choiceColumn(background, { extra: species?.firstLevel, name: names.background }), empty: t("CB.CharacterBuilder.ChooseABackgroundFirst") },
+          { column: await choiceColumn(species, { name: names.species }), empty: t("CB.CharacterBuilder.ChooseASpeciesFirst") }
         ];
         result.sourceFeats = sourceFeats;
         result.nothing = !sourceFeats.active && result.columns.every(row => row.column && !row.column.groups.length);
@@ -494,7 +494,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const name = kind => {
       const uuid = CreationPlanService.uuid(state, kind);
       if (!uuid) return "";
-      if (CustomBackgroundService.isCustom(uuid)) return "Custom Background";
+      if (CustomBackgroundService.isCustom(uuid)) return t("CB.Common.CustomBackground");
       return this.registry.findOption(uuid)?.name ?? fromUuidSync(uuid)?.name ?? "";
     };
     const option = this.registry.findOption(CreationPlanService.uuid(state, "class"));
@@ -570,10 +570,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       input.addEventListener("change", async () => {
         if (this.spellAccessBusy) return this.render({ force: true });
         const allowed = await this.#authorizeConfirmedStageChange("spells", {
-          choiceLabel: "Spell Selection"
+          choiceLabel: t("CB.Common.SpellSelection")
         });
         if (!allowed) return this.render({ force: true });
-        this.hold.choice("Spell choice");
+        this.hold.choice(t("CB.CharacterBuilder.SpellChoice"));
         this.#storeVisibleSpellSelections();
         // The prepared spells of a spellbook are picked among the ones in the book.
         if (input.name === "spellAccess.spells" && this.lastCreationContext?.spellAccess?.model === "spellbook") return this.render({ force: true });
@@ -587,10 +587,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       input.addEventListener("change", async () => {
         if (this.equipmentBusy) return this.render({ force: true });
         const allowed = await this.#authorizeConfirmedStageChange("equipment", {
-          choiceLabel: "Starting Equipment"
+          choiceLabel: t("CB.Common.StartingEquipment")
         });
         if (!allowed) return this.render({ force: true });
-        this.hold.choice("Equipment choice");
+        this.hold.choice(t("CB.CharacterBuilder.EquipmentChoice"));
         this.#refreshEquipmentVisibility();
         await this.#captureEquipmentSelection();
         this.render({ force: true });
@@ -649,7 +649,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const { choiceKey: key, index } = control.dataset;
     const stage = DraftManager.getBuildState(this.draft).step;
     if (this.primarySelectionBusy || !this.#allowStageCommit(stage)) return this.render({ force: true });
-    this.hold.choice(control.getAttribute("aria-label") || "Choice");
+    this.hold.choice(control.getAttribute("aria-label") || t("CB.Common.Choice"));
     const lists = [...this.element.querySelectorAll("[data-choice-key]")]
       .filter(row => row.dataset.choiceKey === key && (row.type !== "checkbox" || row.checked)).map(row => row.value);
     DraftManager.stageBuildState(this.draft, CreationPlanService.answerChanges(DraftManager.getBuildState(this.draft), key, lists));
@@ -674,7 +674,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     for (const value of CreationPlanService.answers(state).get(question.key) ?? question.selected) add(value);
     if (delta > 0 ? !add(ability) : !selected.includes(ability)) return;
     if (delta < 0) selected.splice(selected.lastIndexOf(ability), 1);
-    this.hold.choice("Background bonus");
+    this.hold.choice(t("CB.CharacterBuilder.BackgroundBonus"));
     DraftManager.stageBuildState(this.draft, { ...this.#abilityChanges(state),
       ...CreationPlanService.answerChanges(state, question.key, selected, { repeat: true }) });
     question.selected = selected;
@@ -718,7 +718,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     const left = this.element.querySelector("[data-bonus-left]");
     const points = question ? question.count - question.selected.length : 0;
-    if (left) left.textContent = points ? `${points} Background Bonus Left` : "Background Bonus Assigned";
+    if (left) left.textContent = points ? t("CB.CharacterBuilder.BackgroundBonusLeft2", { points }) : t("CB.CharacterBuilder.BackgroundBonusAssigned");
   }
 
   #bindSpellCardDetails(root) {
@@ -737,7 +737,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       await this.#onAction(event);
     } catch (error) {
       console.error(`${MODULE_ID} | The change could not be saved.`, error);
-      ui.notifications.error(`Character Builder could not save this change: ${error.message}`);
+      ui.notifications.error(t("CB.CharacterBuilder.CharacterBuilderCouldNotSaveThis", { message: error.message }));
       this.render({ force: true });
     }
   }
@@ -772,7 +772,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     switch (action) {
       case "step":
-        await this.progress.run("Opening the stage", () => this.#navigateToStep(target.dataset.step));
+        await this.progress.run(t("CB.CharacterBuilder.OpeningTheStage"), () => this.#navigateToStep(target.dataset.step));
         break;
       case "pick-class-identity":
         await this.#pickClassIdentity(target.dataset.uuid, target.dataset.identity);
@@ -786,7 +786,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "open-preview": {
         const document = await fromUuid(target.dataset.uuid || this.previewUuid);
         if (document?.sheet) ModalStackService.renderChild(this, document.sheet, true, {
-          label: `${document.name ?? "Document"} Details`
+          label: t("CB.Common.Details", { documentName: document.name ?? t("CB.Common.Document") })
         });
         break;
       }
@@ -800,7 +800,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#rememberPrimaryListScroll(kind);
         const uuid = this.pendingPrimaryUuid[kind] ?? CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
         target.disabled = true;
-        await this.#save(kind === "class" ? "Saving the Class" : "Saving the Species", kind === "class" ? "class" : "origin",
+        await this.#save(kind === "class" ? t("CB.CharacterBuilder.SavingTheClass") : t("CB.CharacterBuilder.SavingTheSpecies"), kind === "class" ? "class" : "origin",
           async () => { if (await this.#configurePreview(uuid, kind)) await this.#continue(); });
         break;
       }
@@ -808,10 +808,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#selectBackground(target.dataset.uuid || null);
         break;
       case "continue":
-        await this.progress.run("Opening the next stage", () => this.#continue());
+        await this.progress.run(t("CB.CharacterBuilder.OpeningTheNextStage"), () => this.#continue());
         break;
       case "back":
-        await this.progress.run("Going back", () => this.#back());
+        await this.progress.run(t("CB.Common.GoingBack"), () => this.#back());
         break;
       case "roll-set":
         await this.#rollSet();
@@ -823,7 +823,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#adjustAbility(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-abilities-background":
-        await this.#save("Saving Ability Scores and Background", "origin",
+        await this.#save(t("CB.CharacterBuilder.SavingAbilityScoresAndBackground"), "origin",
           async () => { if (await this.#saveAbilitiesAndBackground()) await this.#continue(); });
         break;
       case "bonus-adjust":
@@ -831,17 +831,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         break;
       case "save-origin-features":
         DraftManager.stageBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
-        await this.#save("Saving Origin Features", "origin", async () => {
-          if (await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
+        await this.#save(t("CB.CharacterBuilder.SavingOriginFeatures"), "origin", async () => {
+          if (await this.#applyFeatures(t("CB.Common.OriginFeatures"), () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
         });
         break;
       case "save-class-features":
-        await this.#save("Saving Class Features", "class", async () => {
-          if (await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
+        await this.#save(t("CB.Common.SavingClassFeatures"), "class", async () => {
+          if (await this.#applyFeatures(t("CB.Common.ClassFeatures"), () => CreationBuildService.applyClass(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
         });
         break;
       case "save-spell-access":
-        await this.#save("Saving Spells", "spells", async () => { if (await this.#saveSpellAccess()) await this.#continue(); });
+        await this.#save(t("CB.Common.SavingSpells"), "spells", async () => { if (await this.#saveSpellAccess()) await this.#continue(); });
         break;
       case "open-shop":
         await this.#openShop();
@@ -850,7 +850,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#removeCartItem(target.dataset.uuid);
         break;
       case "save-equipment":
-        await this.#save("Saving Equipment", "equipment", () => this.#saveEquipment({ advance: true }));
+        await this.#save(t("CB.CharacterBuilder.SavingEquipment"), "equipment", () => this.#saveEquipment({ advance: true }));
         break;
       case "finalize":
         await this.#finalize();
@@ -879,7 +879,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       case "open-document": {
         const document = await fromUuid(target.dataset.uuid);
         if (document?.sheet) ModalStackService.renderChild(this, document.sheet, true, {
-          label: `${document.name ?? "Document"} Details`
+          label: t("CB.Common.Details", { documentName: document.name ?? t("CB.Common.Document") })
         });
         break;
       }
@@ -919,7 +919,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const settings = this.#settings();
     const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
     if (method === state.abilityMethod) return;
-    this.hold.choice("Ability Score method");
+    this.hold.choice(t("CB.CharacterBuilder.AbilityScoreMethod"));
     DraftManager.stageBuildState(this.draft, this.#abilityChanges(this.#withAbilityMethod(method, state, settings)));
     this.render({ force: true });
   }
@@ -930,7 +930,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const requested = String(uuid ?? "");
     if (requested === current) return;
 
-    this.hold.choice("Background");
+    this.hold.choice(t("CB.CharacterBuilder.Background2"));
     DraftManager.stageBuildState(this.draft, {
       selectedBackgroundUuid: requested || null,
       abilitiesSaved: false
@@ -1036,7 +1036,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return this.#authorizeConfirmedStageChange(stage, options);
   }
 
-  async #authorizeConfirmedStageChange(stage, { choiceLabel = "choice" } = {}) {
+  async #authorizeConfirmedStageChange(stage, { choiceLabel = t("CB.CharacterBuilder.PlainChoice") } = {}) {
     if (!this.#allowStageCommit(stage)) return false;
     if (this.abilityBackgroundBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy || this.rollBusy) {
       NativeAdvancementModalGuard.focusActive();
@@ -1054,15 +1054,15 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.editConfirmationBusy = true;
     try {
       const stageLabel = {
-        spells: "Spell Selection",
-        equipment: "Starting Equipment"
-      }[stage] ?? "Character Creation";
+        spells: t("CB.Common.SpellSelection"),
+        equipment: t("CB.Common.StartingEquipment")
+      }[stage] ?? t("CB.Common.CharacterCreation");
       const escapedStage = foundry.utils.escapeHTML(stageLabel);
       const escapedChoice = foundry.utils.escapeHTML(choiceLabel);
       const content = `
         <section class="cb-stage-edit-confirmation">
-          <p><strong>${escapedStage}</strong> has already been confirmed.</p>
-          <p>Do you want to change the confirmed ${escapedChoice} choice? You will need to confirm this stage again. The other stages stay as they are.</p>
+          <p>${t("CB.CharacterBuilder.HasAlreadyBeenConfirmed", { escapedStage })}</p>
+          <p>${t("CB.CharacterBuilder.DoYouWantToChangeThe", { escapedChoice })}</p>
         </section>`;
       const confirmed = await ProtectedTransactionDialogService.confirm({
         key: `creation-stage-edit:${this.actor.id}:${stage}`,
@@ -1074,13 +1074,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
             "cb-protected-transaction-dialog",
             "cb-creation-stage-edit-dialog"
           ],
-          window: { title: "Change Confirmed Choice", modal: true },
+          window: { title: t("CB.CharacterBuilder.ChangeConfirmedChoice"), modal: true },
           content,
-          yes: { label: "Change It", icon: "fa-solid fa-rotate-left" },
-          no: { label: "Keep Confirmed Choice", icon: "fa-solid fa-xmark" }
+          yes: { label: t("CB.CharacterBuilder.ChangeIt"), icon: "fa-solid fa-rotate-left" },
+          no: { label: t("CB.CharacterBuilder.KeepConfirmedChoice"), icon: "fa-solid fa-xmark" }
         },
         fallback: () => Dialog.confirm({
-          title: "Change Confirmed Choice",
+          title: t("CB.CharacterBuilder.ChangeConfirmedChoice"),
           content,
           defaultYes: false
         })
@@ -1110,25 +1110,25 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (!current) return true;
     const state = DraftManager.getBuildState(this.draft);
     const cls = this.draft.items.find(item => item.type === "class");
-    const lose = [`The choices of ${current.name} and what it gave`];
+    const lose = [t("CB.CharacterBuilder.TheChoicesOfAndWhatIt", { currentName: current.name })];
     const keep = [];
     if (kind !== "class") {
-      keep.push("Your Ability Scores", kind === "background" ? "The species and its choices" : "The background, its bonus and its choices");
-      if (cls) keep.push(`${cls.name}, its choices${state.spellAccessSaved ? " and its spells" : ""}`);
+      keep.push(t("CB.CharacterBuilder.YourAbilityScores"), kind === "background" ? t("CB.CharacterBuilder.TheSpeciesAndItsChoices") : t("CB.CharacterBuilder.TheBackgroundItsBonusAndIts"));
+      if (cls) keep.push((state.spellAccessSaved ? t("CB.CharacterBuilder.ItsChoicesAndItsSpells", { clsName: cls.name }) : t("CB.CharacterBuilder.ItsChoices", { clsName: cls.name })));
     } else {
-      keep.push("Ability Scores, background, species and their choices");
-      if (state.spellAccessSaved) lose.push("The spells you selected");
+      keep.push(t("CB.CharacterBuilder.AbilityScoresBackgroundSpeciesAndTheir"));
+      if (state.spellAccessSaved) lose.push(t("CB.CharacterBuilder.TheSpellsYouSelected"));
     }
-    if (cls && kind !== "species" && state.equipmentSaved) lose.push("Starting equipment and Shop purchases");
-    else if (cls && state.equipmentSaved) keep.push("Starting equipment and Shop purchases");
+    if (cls && kind !== "species" && state.equipmentSaved) lose.push(t("CB.CharacterBuilder.StartingEquipmentAndShopPurchases"));
+    else if (cls && state.equipmentSaved) keep.push(t("CB.CharacterBuilder.StartingEquipmentAndShopPurchases"));
     const escape = foundry.utils.escapeHTML;
     const list = rows => `<ul>${rows.map(row => `<li>${escape(row)}</li>`).join("")}</ul>`;
     const content = `<section class="cb-change-impact">
-      <p>${escape(current.name)} will be replaced by <strong>${escape(nextName)}</strong>.</p>
-      <div><article class="keep"><h3><i class="fa-solid fa-circle-check"></i> You keep</h3>${list(keep)}</article>
-      <article class="lose"><h3><i class="fa-solid fa-circle-xmark"></i> You lose</h3>${list(lose)}</article></div>
-      <p>A kept choice that is no longer allowed opens again for you to review.</p></section>`;
-    const title = "Change Confirmed Choice";
+      <p>${t("CB.CharacterBuilder.WillBeReplacedBy", { currentName: escape(current.name), nextName: escape(nextName) })}</p>
+      <div><article class="keep"><h3><i class="fa-solid fa-circle-check"></i> ${t("CB.CharacterBuilder.YouKeep")}</h3>${list(keep)}</article>
+      <article class="lose"><h3><i class="fa-solid fa-circle-xmark"></i> ${t("CB.CharacterBuilder.YouLose")}</h3>${list(lose)}</article></div>
+      <p>${t("CB.CharacterBuilder.AKeptChoiceThatIsNo")}</p></section>`;
+    const title = t("CB.CharacterBuilder.ChangeConfirmedChoice");
     return ProtectedTransactionDialogService.confirm({
       key: `creation-source-change:${this.actor.id}:${kind}`,
       matchClass: "cb-creation-stage-edit-dialog",
@@ -1137,8 +1137,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         position: { width: 620 },
         window: { title, modal: true },
         content,
-        yes: { label: "Change It", icon: "fa-solid fa-check" },
-        no: { label: "Go Back", icon: "fa-solid fa-xmark" }
+        yes: { label: t("CB.CharacterBuilder.ChangeIt"), icon: "fa-solid fa-check" },
+        no: { label: t("CB.CharacterBuilder.GoBack"), icon: "fa-solid fa-xmark" }
       },
       fallback: () => Dialog.confirm({ title, content, defaultYes: false })
     });
@@ -1158,8 +1158,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const { review } = await apply();
       if (review) {
         const stage = CreationStepGateService.LABELS[review];
-        ui.notifications.warn(`${label} confirmed. ${stage} needs another look: a previous choice is no longer available.`);
-      } else ui.notifications.info(`${label} confirmed.`);
+        ui.notifications.warn(t("CB.CharacterBuilder.ConfirmedNeedsAnotherLookAPrevious", { label, stage }));
+      } else ui.notifications.info(t("CB.CharacterBuilder.StageConfirmed", { stage: label }));
       return !review;
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) NativeAdvancementModalGuard.focusActive();
@@ -1194,7 +1194,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (!uuid || !kind || this.primarySelectionBusy) return;
     if (!this.#allowStageCommit(kind)) return;
     if (!this.registry.isUuidAllowed(uuid)) {
-      return ui.notifications.error("That document belongs to a disabled content source.");
+      return ui.notifications.error(t("CB.CharacterBuilder.ThatDocumentBelongsToADisabled"));
     }
 
     this.primarySelectionBusy = true;
@@ -1202,7 +1202,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.previewUuid = uuid;
       this.previewKind = kind;
       const document = await fromUuid(uuid);
-      if (!document) return ui.notifications.error("The selected source document could not be loaded.");
+      if (!document) return ui.notifications.error(t("CB.CharacterBuilder.TheSelectedSourceDocumentCouldNot"));
 
       const state = DraftManager.getBuildState(this.draft);
       const identity = this.pendingPrimaryUuid.class ? this.pendingClassIdentity : state.selectedClassIdentity ?? "standard";
@@ -1225,7 +1225,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         return;
       }
       console.error(`${MODULE_ID} | ${kind} selection failed.`, error);
-      ui.notifications.error(`Character Builder could not select that ${kind}: ${error.message}`);
+      ui.notifications.error(t("CB.CharacterBuilder.CharacterBuilderCouldNotSelectThat", { kind, message: error.message }));
     } finally {
       this.primarySelectionBusy = false;
       this.render({ force: true });
@@ -1309,13 +1309,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   #stepValidation(step) {
     if (CreationStepGateService.completion(this.draft, DraftManager.getBuildState(this.draft))[step]) return null;
     return {
-      abilitiesBackground: "Confirm the Ability Scores, the Background and its bonus before continuing.",
-      species: "Confirm the Species before continuing.",
-      originFeatures: "Confirm Origin Features before continuing.",
-      class: "Confirm the Class before continuing.",
-      classFeatures: "Confirm Class Features before continuing.",
-      spells: "Complete and confirm the Class spell access selections before continuing.",
-      equipment: "Save and confirm Starting Equipment before continuing."
+      abilitiesBackground: t("CB.CharacterBuilder.ConfirmTheAbilityScoresTheBackground"),
+      species: t("CB.CharacterBuilder.ConfirmTheSpeciesBeforeContinuing"),
+      originFeatures: t("CB.CharacterBuilder.ConfirmOriginFeaturesBeforeContinuing"),
+      class: t("CB.CharacterBuilder.ConfirmTheClassBeforeContinuing"),
+      classFeatures: t("CB.CharacterBuilder.ConfirmClassFeaturesBeforeContinuing"),
+      spells: t("CB.CharacterBuilder.CompleteAndConfirmTheClassSpell"),
+      equipment: t("CB.CharacterBuilder.SaveAndConfirmStartingEquipmentBefore")
     }[step] ?? null;
   }
 
@@ -1326,7 +1326,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
     const rollSets = foundry.utils.deepClone(state.rollSets ?? []);
     if (!this.#canRollMore(settings, rollSets)) {
-      return ui.notifications.warn("The configured roll-set limit has been reached.");
+      return ui.notifications.warn(t("CB.CharacterBuilder.TheConfiguredRollSetLimitHas"));
     }
 
     this.rollBusy = true;
@@ -1371,7 +1371,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (next < 8 || next > 15) return;
     base[key] = next;
     if (this.#pointBuySummary(base).remaining < 0) return;
-    this.hold.choice("Ability Score");
+    this.hold.choice(t("CB.Common.AbilityScore"));
     this.#storeBaseAbilities(state, base);
     this.#paintAbilities();
     this.render({ force: true });
@@ -1389,13 +1389,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const base = { ...this.#methodBaseAbilities("manual", state) };
     const value = input.value.trim() === "" ? NaN : Number(input.value);
     if (!Number.isInteger(value) || value < 1 || value > MANUAL_ABILITY_MAXIMUM) {
-      const label = ABILITIES.find(ability => ability.key === key)?.label ?? "An Ability Score";
-      ui.notifications.warn(`${label} must be a whole number from 1 to ${MANUAL_ABILITY_MAXIMUM}. It is ${base[key]} again.`);
+      const label = ABILITIES.find(ability => ability.key === key)?.label ?? t("CB.CharacterBuilder.AnAbilityScore");
+      ui.notifications.warn(t("CB.CharacterBuilder.MustBeAWholeNumberFrom", { label, MANUALABILITYMAXIMUM: MANUAL_ABILITY_MAXIMUM, base: base[key] }));
       input.value = base[key];
       return;
     }
     base[key] = value;
-    this.hold.choice("Ability Score");
+    this.hold.choice(t("CB.Common.AbilityScore"));
     this.#storeBaseAbilities(state, base);
     this.#paintAbilities();
     // The browser tells about the change before the next score has the focus, which holds the screen.
@@ -1408,7 +1408,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
     const method = state.abilityMethod;
     if (!ARRAY_METHODS.includes(method)) return this.render({ force: true });
-    this.hold.choice("Ability Score");
+    this.hold.choice(t("CB.Common.AbilityScore"));
     const slots = CreationEditService.assignArraySlot(this.#arraySlotsForMethod(method, settings, state), abilityKey, String(selectedId ?? ""));
     DraftManager.stageBuildState(this.draft, this.#abilityChanges({ ...state,
       baseAbilities: CreationEditService.baseAbilitiesFromArraySlots(slots),
@@ -1424,7 +1424,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     if (NativeAdvancementModalGuard.busy) {
       NativeAdvancementModalGuard.focusActive();
-      return ui.notifications.warn("Complete or close the active D&D5e Advancement window before confirming this stage.");
+      return ui.notifications.warn(t("CB.CharacterBuilder.CompleteOrCloseTheActiveD"));
     }
 
     this.abilityBackgroundBusy = true;
@@ -1451,17 +1451,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (baseError) return ui.notifications.error(baseError);
 
       const backgroundUuid = String(form.get("selectedBackgroundUuid") ?? state.selectedBackgroundUuid ?? "");
-      if (!backgroundUuid) return ui.notifications.error("Select a Background.");
+      if (!backgroundUuid) return ui.notifications.error(t("CB.CharacterBuilder.SelectABackground"));
       if (!CustomBackgroundService.isCustom(backgroundUuid) && !this.registry.isUuidAllowed(backgroundUuid)) {
-        return ui.notifications.error("The selected Background belongs to a disabled content source.");
+        return ui.notifications.error(t("CB.CharacterBuilder.TheSelectedBackgroundBelongsToA"));
       }
 
       const source = await this.#resolveBackgroundDocument(backgroundUuid);
-      if (!source) return ui.notifications.error("The selected Background could not be loaded.");
+      if (!source) return ui.notifications.error(t("CB.Common.TheSelectedBackgroundCouldNotBe"));
 
       const reading = await this.reader.background(this.draft, { ...state, baseAbilities: base, selectedBackgroundUuid: backgroundUuid }, this.registry);
       const bonus = reading.questions.find(question => question.kind === "asi" && question.owners.length === 1);
-      if (bonus && !bonus.complete) return ui.notifications.error(`Assign the ${bonus.count} Background bonus points.`);
+      if (bonus && !bonus.complete) return ui.notifications.error(t("CB.CharacterBuilder.AssignTheBackgroundBonusPoints", { count: bonus.count }));
 
       const applied = this.draft.items.find(item => item.type === "background");
       const changed = Boolean(applied) && this.#primarySourceUuid(applied) !== backgroundUuid;
@@ -1491,10 +1491,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       let settled = true;
       if (next.appliedOrigin && next.speciesSaved && !CreationPlanService.originApplied(this.draft, next)) {
         const { review } = await CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep });
-        if (review) ui.notifications.warn(`${CreationStepGateService.LABELS[review]} needs another look: a previous choice is no longer available.`);
+        if (review) ui.notifications.warn(t("CB.CharacterBuilder.NeedsAnotherLookAPreviousChoice", { LABELS: CreationStepGateService.LABELS[review] }));
         settled = !review;
       }
-      ui.notifications.info("Ability Scores and Background confirmed.");
+      ui.notifications.info(t("CB.CharacterBuilder.AbilityScoresAndBackgroundConfirmed"));
       return settled;
     } catch (error) {
       if (NativeAdvancementBusyError.is(error)) {
@@ -1512,33 +1512,33 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   #validateBaseAbilities(method, base, state, settings, assignments = {}) {
     if (Object.values(base).length !== ABILITIES.length || Object.values(base).some(value => !Number.isFinite(value))) {
-      return "Every Ability Score requires a value.";
+      return t("CB.CharacterBuilder.EveryAbilityScoreRequiresAValue");
     }
     if (method === "pointBuy") {
       if (Object.values(base).some(value => value < 8 || value > 15 || !Number.isInteger(value))) {
-        return "Point Buy values must be whole numbers from 8 to 15.";
+        return t("CB.CharacterBuilder.PointBuyValuesMustBeWhole");
       }
       const cost = Object.values(base).reduce((total, value) => total + POINT_BUY_COSTS[value], 0);
-      if (cost > POINT_BUY_BUDGET) return `Point Buy exceeds the ${POINT_BUY_BUDGET}-point budget (${cost}/${POINT_BUY_BUDGET}).`;
+      if (cost > POINT_BUY_BUDGET) return t("CB.CharacterBuilder.PointBuyExceedsThePointBudget", { POINTBUYBUDGET: POINT_BUY_BUDGET, cost });
     }
     if (["standardArray", "customArray", "roll"].includes(method)) {
       const slots = this.#abilitySlots(method, settings, state);
       if (slots.length !== ABILITIES.length) {
         return method === "roll"
-          ? "Roll and select a complete Ability Score set first."
-          : "The configured Ability Score array is incomplete.";
+          ? t("CB.CharacterBuilder.RollAndSelectACompleteAbility")
+          : t("CB.CharacterBuilder.TheConfiguredAbilityScoreArrayIs");
       }
       const assignedIds = ABILITIES.map(ability => assignments[ability.key]).filter(Boolean);
       const validIds = new Set(slots.map(slot => slot.id));
       if (assignedIds.length !== ABILITIES.length || new Set(assignedIds).size !== ABILITIES.length ||
           assignedIds.some(id => !validIds.has(id))) {
-        const label = method === "standardArray" ? "Standard Array"
-          : method === "customArray" ? "Custom Array" : "selected roll set";
-        return `Assign every slot from the ${label} exactly once.`;
+        const label = method === "standardArray" ? t("CB.Common.StandardArray")
+          : method === "customArray" ? t("CB.Common.CustomArray") : t("CB.CharacterBuilder.SelectedRollSet");
+        return t("CB.CharacterBuilder.AssignEverySlotFromTheExactly", { label });
       }
     }
     if (method === "manual" && Object.values(base).some(value => !Number.isInteger(value) || value < 1 || value > MANUAL_ABILITY_MAXIMUM)) {
-      return `Manual Ability Scores must be whole numbers from 1 to ${MANUAL_ABILITY_MAXIMUM}.`;
+      return t("CB.CharacterBuilder.ManualAbilityScoresMustBeWhole", { MANUALABILITYMAXIMUM: MANUAL_ABILITY_MAXIMUM });
     }
     return null;
   }
@@ -1551,7 +1551,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const form = new FormData(this.element);
       const result = await SpellAccessService.save(this.draft, this.registry, form);
       this.#setStageEditing("spells", false);
-      ui.notifications.info(`Class spell access saved (${result.created} Spell Items added).`);
+      ui.notifications.info(t("CB.CharacterBuilder.ClassSpellAccessSavedSpellItems", { created: result.created }));
       return true;
     } catch (error) {
       console.error(`${MODULE_ID} | Spell access failure`, error);
@@ -1578,7 +1578,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         staged: true
       });
       if (shop.resetPurchases) {
-        ui.notifications.info("Shop purchases were reset because the starting equipment choices changed.");
+        ui.notifications.info(t("CB.CharacterBuilder.ShopPurchasesWereResetBecauseThe"));
       }
       return plan;
     } catch (error) {
@@ -1590,18 +1590,18 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   async #openShop() {
     if (!this.#allowStageCommit("equipment")) return;
     const plan = await this.#captureEquipmentSelection();
-    if (!plan) return ui.notifications.error("Starting Equipment selections could not be prepared for the Shop.");
+    if (!plan) return ui.notifications.error(t("CB.CharacterBuilder.StartingEquipmentSelectionsCouldNotBe"));
     const shopApp = new EquipmentShopApp(this.draft, this.registry, this);
     ModalStackService.renderChild(this, shopApp, { force: true }, {
-      label: "Starting Equipment Shop",
-      message: "Complete or close the Shop to return to Character Creation."
+      label: t("CB.Common.StartingEquipmentShop"),
+      message: t("CB.CharacterBuilder.CompleteOrCloseTheShopTo")
     });
   }
 
   async #removeCartItem(uuid) {
     if (!uuid) return;
     const allowed = await this.#authorizeConfirmedStageChange("equipment", {
-      choiceLabel: "Shop purchases"
+      choiceLabel: t("CB.Common.ShopPurchases")
     });
     if (!allowed) return this.render({ force: true });
     try {
@@ -1629,7 +1629,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         editingStages: CreationEditService.withEditing(state, "equipment", false),
         ...(advance ? { step: "review" } : {})
       });
-      ui.notifications.info("Starting Equipment saved to the draft.");
+      ui.notifications.info(t("CB.CharacterBuilder.StartingEquipmentSavedToTheDraft"));
     } catch (error) {
       console.error(`${MODULE_ID} | Starting Equipment failure`, error);
       ui.notifications.error(error.message);
@@ -1653,7 +1653,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const characterName = String(
       characterNameInput?.value ?? this.pendingCharacterName ?? state.characterName ?? this.actor.name ?? ""
     ).trim();
-    if (!characterName) return ui.notifications.error("Enter a Character Name before finishing the character.");
+    if (!characterName) return ui.notifications.error(t("CB.CharacterBuilder.EnterACharacterNameBeforeFinishing"));
     await DraftManager.setBuildState(this.draft, { characterName });
     this.pendingCharacterName = characterName;
 
@@ -1663,7 +1663,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     try {
       await AdvancementCompletionGateService.assertComplete(this.draft, {
         registry: this.registry,
-        context: "Character Creation"
+        context: t("CB.Common.CharacterCreation")
       });
     } catch (error) {
       console.warn(`${MODULE_ID} | Character Creation completeness gate blocked finalization.`, error);
@@ -1673,11 +1673,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.commitDialog = {
       open: true,
       mode: "confirmation",
-      title: "Create Character",
+      title: t("CB.CharacterBuilder.CreateCharacter"),
       actorName: characterName,
       percent: 0,
-      stage: "Ready to Create",
-      detail: "The original Actor has not been changed yet."
+      stage: t("CB.CharacterBuilder.ReadyToCreate"),
+      detail: t("CB.CharacterBuilder.TheOriginalActorHasNotBeen")
     };
     this.#protectCommitDialog();
     this.render({ force: true });
@@ -1696,10 +1696,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       ...(this.commitDialog ?? {}),
       open: true,
       mode: "progress",
-      title: "Creating Character",
+      title: t("CB.CharacterBuilder.CreatingCharacter"),
       percent: 1,
-      stage: "Starting",
-      detail: "Preparing the protected Character Creation transaction."
+      stage: t("CB.Common.Starting"),
+      detail: t("CB.CharacterBuilder.PreparingTheProtectedCharacterCreationTransaction")
     };
 
     try {
@@ -1724,7 +1724,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       AlwaysPreparedSpellReconciliationService.validate(this.draft, { context: "creation", state: creationState });
       await AdvancementCompletionGateService.assertComplete(this.draft, {
         registry: this.registry,
-        context: "Character Creation"
+        context: t("CB.Common.CharacterCreation")
       });
 
       await EquipmentService.verifySaved(this.draft,this.registry);
@@ -1736,13 +1736,13 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       this.commitDialog = {
         ...this.commitDialog,
         mode: "success",
-        title: "Character Created",
+        title: t("CB.CharacterBuilder.CharacterCreated"),
         percent: 100,
-        stage: "Complete",
-        detail: `${this.actor.name} was completed successfully.`
+        stage: t("CB.Common.Complete"),
+        detail: t("CB.CharacterBuilder.WasCompletedSuccessfully", { actorName: this.actor.name })
       };
       this.render({ force: true });
-      ui.notifications.info(`${this.actor.name} was completed with Character Builder.`);
+      ui.notifications.info(t("CB.CharacterBuilder.WasCompletedWithCharacterBuilder", { actorName: this.actor.name }));
       await new Promise(resolve => setTimeout(resolve, 700));
       this.draft = null;
       this.commitInProgress = false;
@@ -1768,14 +1768,14 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         ...(this.commitDialog ?? {}),
         open: true,
         mode: critical ? "critical" : "error",
-        title: critical ? "Critical Rollback Failure" : "Character Not Created",
+        title: critical ? t("CB.Common.CriticalRollbackFailure") : t("CB.CharacterBuilder.CharacterNotCreated"),
         percent: 100,
-        stage: critical ? "GM Intervention Required" : (commitError?.actorRestored ? "Actor Restored" : "Draft Not Applied"),
+        stage: critical ? t("CB.Common.GMInterventionRequired") : (commitError?.actorRestored ? t("CB.Common.ActorRestored") : t("CB.CharacterBuilder.DraftNotApplied")),
         detail: critical
-          ? "The Actor could not be verified after rollback. Character Builder changes are locked for this Actor until a GM restores or inspects it."
+          ? t("CB.Common.TheActorCouldNotBeVerified")
           : commitError?.actorRestored
-            ? "The Character Creation transaction failed. The original Actor was restored and the Draft was preserved."
-            : "The Character Creation transaction was blocked before changing the live Actor. Review the Draft and try again.",
+            ? t("CB.CharacterBuilder.TheCharacterCreationTransactionFailedThe")
+            : t("CB.CharacterBuilder.TheCharacterCreationTransactionWasBlocked"),
         error: commitError.message
       };
       this.render({ force: true });
@@ -1808,8 +1808,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       return this.commitModalToken;
     }
     this.commitModalToken = ModalStackService.beginRoot(this, {
-      label: "Character Creation Commit",
-      message: "Complete or cancel the Character Creation transaction before using another window."
+      label: t("CB.CharacterBuilder.CharacterCreationCommit"),
+      message: t("CB.CharacterBuilder.CompleteOrCancelTheCharacterCreation")
     });
     return this.commitModalToken;
   }
@@ -1839,7 +1839,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   async close(options = {}) {
     if (this.commitInProgress) {
       this.#focusCommitDialog();
-      ui.notifications.warn("The Character Creation commit is in progress and cannot be closed.");
+      ui.notifications.warn(t("CB.CharacterBuilder.TheCharacterCreationCommitIsIn"));
       return this;
     }
     this.#releaseCommitDialog();
@@ -1861,7 +1861,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       await DraftManager.setBuildState(this.draft, {});
     } catch (error) {
       console.error(`${MODULE_ID} | The open choices could not be saved.`, error);
-      ui.notifications.warn("The choices of this screen could not be saved. The draft stays at its last confirmed point.");
+      ui.notifications.warn(t("CB.CharacterBuilder.TheChoicesOfThisScreenCould"));
     }
   }
 
@@ -1876,8 +1876,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #discard() {
     if (this.commitInProgress) return this.#focusCommitDialog();
-    const title = "Discard Character Builder Draft";
-    const content = "<p>Delete the current Character Builder draft? The original Actor will remain unchanged.</p>";
+    const title = t("CB.CharacterBuilder.DiscardCharacterBuilderDraft");
+    const content = `<p>${t("CB.CharacterBuilder.DeleteTheCurrentCharacterBuilderDraft")}</p>`;
     const confirmed = await ProtectedTransactionDialogService.confirm({
       key: `discard-character-builder-draft:${this.actor.id}`,
       matchClass: "cb-discard-character-builder-draft-dialog",
@@ -1885,8 +1885,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         classes: ["dnd5e-character-builder", "character-builder", "cb-protected-transaction-dialog", "cb-discard-character-builder-draft-dialog"],
         window: { title, modal: true },
         content,
-        yes: { label: "Discard Draft", icon: "fa-solid fa-trash" },
-        no: { label: "Keep Draft", icon: "fa-solid fa-xmark" }
+        yes: { label: t("CB.CharacterBuilder.DiscardDraft"), icon: "fa-solid fa-trash" },
+        no: { label: t("CB.CharacterBuilder.KeepDraft"), icon: "fa-solid fa-xmark" }
       },
       fallback: () => Dialog.confirm({ title, content, defaultYes: false })
     });
@@ -1973,14 +1973,14 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   #rollStatus(settings, rollSets) {
     const configuration = this.#rollConfiguration(settings);
     const used = rollSets.length;
-    if (configuration.mode === "unlimited") return { mode: "unlimited", text: `${used} set${used === 1 ? "" : "s"} generated · Unlimited` };
+    if (configuration.mode === "unlimited") return { mode: "unlimited", text: tn("CB.CharacterBuilder.SetsGeneratedUnlimited", used, { used }) };
     const remaining = Math.max(0, configuration.limit - used);
     return {
       mode: configuration.mode,
       used,
       remaining,
       limit: configuration.limit,
-      text: `${used}/${configuration.limit} sets generated · ${remaining} remaining`
+      text: t("CB.CharacterBuilder.SetsGeneratedRemaining", { used, limit: configuration.limit, remaining })
     };
   }
 
@@ -1991,11 +1991,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   #abilityMethodLabel(id) {
     return {
-      pointBuy: "Point Buy",
-      standardArray: "Standard Array",
-      customArray: "Custom Array",
-      roll: "Roll",
-      manual: "Manual"
+      pointBuy: t("CB.Common.PointBuy"),
+      standardArray: t("CB.Common.StandardArray"),
+      customArray: t("CB.Common.CustomArray"),
+      roll: t("CB.Common.Roll"),
+      manual: t("CB.CharacterBuilder.Manual")
     }[id] ?? id;
   }
 
@@ -2018,15 +2018,15 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       ["weapon", "equipment", "consumable", "tool", "container", "loot"].includes(item.type)
     );
     return {
-      species: species?.name ?? "Not selected",
-      background: background?.name ?? "Not selected",
-      class: cls ? `${cls.name} ${cls.system.levels ?? 1}` : "Not selected",
+      species: species?.name ?? t("CB.CharacterBuilder.NotSelected"),
+      background: background?.name ?? t("CB.CharacterBuilder.NotSelected"),
+      class: cls ? `${cls.name} ${cls.system.levels ?? 1}` : t("CB.CharacterBuilder.NotSelected"),
       hp: this.draft.system.attributes.hp.value ?? 0,
       feats: feats.map(item => ({
         name: item.name,
         img: item.img,
         uuid: item.uuid,
-        source: this.#itemSource(item, "Feature or Feat"),
+        source: this.#itemSource(item, t("CB.CharacterBuilder.FeatureOrFeat")),
       })),
       spells: spells.map(item => {
         const projected = projectedAlwaysPreparedBySpell.get(item.id);
@@ -2036,7 +2036,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           uuid: item.uuid,
           prepared: projected ? 2 : Number(item.system.prepared ?? 0),
           source: projected
-            ? `${this.#spellSource(item)} · Always Prepared — ${projected.source}`
+            ? t("CB.CharacterBuilder.AlwaysPrepared", { item: this.#spellSource(item), source: projected.source })
             : this.#spellSource(item)
         };
       }),
@@ -2051,7 +2051,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         img: item.img,
         uuid: item.uuid,
         quantity: item.system.quantity ?? 1,
-        source: this.#itemSource(item, "Starting Equipment")
+        source: this.#itemSource(item, t("CB.Common.StartingEquipment"))
       })),
       currency: this.draft.system.currency,
       abilities: ABILITIES.map(ability => ({ ...ability, value: this.draft.system.abilities[ability.key].value }))
@@ -2061,10 +2061,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   #spellSource(spell) {
     const source = this.#itemSource(spell, null);
     if (source) return source;
-    return "Spell Selection";
+    return t("CB.Common.SpellSelection");
   }
 
-  #itemSource(item, fallback = "Character Builder") {
+  #itemSource(item, fallback = t("CB.Common.CharacterBuilder")) {
     const equipmentSource = item.getFlag(MODULE_ID, "sourceItemName");
     if (equipmentSource) return equipmentSource;
 
@@ -2086,7 +2086,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const classItem = this.draft.items.find(candidate =>
         candidate.type === "class" && candidate.system.identifier === classIdentifier
       );
-      return classItem?.name ?? "Class";
+      return classItem?.name ?? t("CB.Common.Class");
     }
     if (systemSourceItem) {
       const directSource = this.draft.items.get(systemSourceItem)
@@ -2097,7 +2097,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const advancementOrigin = item.getFlag("dnd5e", "advancementOrigin");
     if (advancementOrigin) {
       const [itemId] = advancementOrigin.split(".");
-      return this.draft.items.get(itemId)?.name ?? "Granted Feature";
+      return this.draft.items.get(itemId)?.name ?? t("CB.CharacterBuilder.GrantedFeature");
     }
 
     return fallback;
@@ -2144,7 +2144,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         input.disabled = baseDisabled || duplicate || atMaximum;
         const card = input.closest("[data-spell-option], .cb-spell-option");
         card?.classList.toggle("duplicate-disabled", baseDisabled || duplicate);
-        if (card && duplicate && !baseDisabled) card.title = "Already selected through another spell choice.";
+        if (card && duplicate && !baseDisabled) card.title = t("CB.Common.AlreadySelectedThroughAnotherSpellChoice");
         else if (card && !baseDisabled) card.removeAttribute("title");
       }
       const complete = selected === maximum;

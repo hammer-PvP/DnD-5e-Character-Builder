@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * LIMITATION (Phantyr Mecânicas 1.4.0): the Archcaster feat asks which class gets
@@ -29,7 +30,7 @@ export class ArchcasterPreparationService {
     if (!this.active) return;
     try {
       const { preparationTargets } = await load("feats/archcaster-preparation.mjs");
-      if (typeof preparationTargets !== "function") throw new Error("Missing: preparationTargets.");
+      if (typeof preparationTargets !== "function") throw new Error(t("CB.ArchcasterPreparation.MissingPreparationTargets"));
       this.#targets = preparationTargets;
     } catch (error) {
       console.error(`${MODULE_ID} | The installed Phantyr Archcaster data could not be read.`, error);
@@ -91,7 +92,7 @@ export class ArchcasterPreparationService {
 
   static issue(draft) {
     const pending = this.#pending(draft);
-    return pending ? { ownerId: pending.feat.id, title: `${pending.feat.name} — class for the prepared-spell bonus` } : null;
+    return pending ? { ownerId: pending.feat.id, title: t("CB.ArchcasterPreparation.ClassForThePreparedSpellBonus", { featName: pending.feat.name }) } : null;
   }
 
   static buildContext(draft) {
@@ -107,7 +108,7 @@ export class ArchcasterPreparationService {
     if (!pending) return;
     const { feat, targets } = pending;
     const target = targets.find(row => row.id === String(formData.get(FIELD) ?? ""));
-    if (!target) throw new Error(`Choose the class that receives the ${feat.name} bonus.`);
+    if (!target) throw new Error(t("CB.ArchcasterPreparation.ChooseTheClassThatReceivesThe", { featName: feat.name }));
     // Same effect as Phantyr's chooser, so its sheet button and its cleanup keep working.
     const [created] = await draft.items.get(target.id).createEmbeddedDocuments("ActiveEffect", [{
       name: `${feat.name} — Magias preparadas`, type: "enchantment", transfer: true, disabled: false, img: feat.img,
@@ -115,6 +116,6 @@ export class ArchcasterPreparationService {
       system: { magical: false, changes: [{ _id: foundry.utils.randomID(), key: "system.spellcasting.preparation.formula",
         value: "@prof", type: "add", phase: "initial", priority: null }] }
     }]);
-    if (!created || this.#pending(draft)) throw new Error(`The ${feat.name} bonus could not be saved on the class.`);
+    if (!created || this.#pending(draft)) throw new Error(t("CB.ArchcasterPreparation.TheBonusCouldNotBeSaved", { featName: feat.name }));
   }
 }

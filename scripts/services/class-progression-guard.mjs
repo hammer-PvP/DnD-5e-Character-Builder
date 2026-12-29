@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { PlayerSheetIntegritySettingsService } from "./player-sheet-integrity-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Keeps class progression on live Player Character Actors inside Character
@@ -54,7 +55,7 @@ export class ClassProgressionGuard {
     // guard to those interactive paths (and native Advancement completion) so
     // unrelated programmatic Actor maintenance is not silently intercepted.
     if (!options.keepId && !options.isAdvancement) return;
-    ui.notifications.warn("Class and subclass content must be added through Character Builder.");
+    ui.notifications.warn(t("CB.ClassProgressionGuard.ClassAndSubclassContentMustBe"));
     return false;
   }
 
@@ -62,7 +63,7 @@ export class ClassProgressionGuard {
     const actor = manager?.actor;
     if (!this.isProtectedActor(actor) || game.user?.isGM || this.isAuthorized(manager?.options ?? {}) || this.allowsDirectProgression()) return;
     if (!toCreate.some(data => this.isClassProgressionItem(data))) return;
-    ui.notifications.warn("Class and subclass content must be added through Character Builder.");
+    ui.notifications.warn(t("CB.ClassProgressionGuard.ClassAndSubclassContentMustBe"));
     return false;
   }
 }

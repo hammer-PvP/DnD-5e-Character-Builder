@@ -5,6 +5,7 @@ import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { firstValue } from "../utils/safe-collections.mjs";
 import { advancementName, writeAdvancementValue, repairAdvancementRecords, hasSerializedAdvancementReplacement, readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Shared mandatory ItemGrant integrity audit for both Character Creation and
@@ -108,7 +109,7 @@ export class ItemGrantIntegrityService {
               transactionId: this.#transactionId(draft, resolvedState, context)
             });
             if (!data) {
-              throw new Error(`Unable to restore mandatory ItemGrant ${configuredUuid} from ${owner.name}.`);
+              throw new Error(t("CB.ItemGrantIntegrity.UnableToRestoreMandatoryItemGrantFrom", { configuredUuid, ownerName: owner.name }));
             }
 
             data._id = itemId;
@@ -128,7 +129,7 @@ export class ItemGrantIntegrityService {
               keepId: true,
               characterBuilderItemGrantIntegrity: true
             });
-            if (!created) throw new Error(`D&D5e did not create a required Item from ${owner.name}.`);
+            if (!created) throw new Error(t("CB.ItemGrantIntegrity.DD5eDidNotCreateA", { ownerName: owner.name }));
             value.added[created.id] = configuredUuid;
             valid.push(created.id);
             repairedItemIds.push(created.id);
@@ -245,7 +246,7 @@ export class ItemGrantIntegrityService {
         }));
         if (!expectedCounts.size) continue;
         if (hasSerializedAdvancementReplacement(raw)) {
-          failures.push(`${owner.name}: ${advancementName(raw, "Item Grant")} (invalid saved record)`);
+          failures.push(t("CB.ItemGrantIntegrity.InvalidSavedRecord", { ownerName: owner.name, raw: advancementName(raw, t("CB.ItemGrantIntegrity.ItemGrant")) }));
           continue;
         }
         const origin = `${owner.id}.${advancementId}`;
@@ -255,14 +256,14 @@ export class ItemGrantIntegrityService {
             configuredUuid === uuid && this.#isGrantInstance(draft.items.get(id), origin)
           ).length;
           if (actual < expectedCount) {
-            failures.push(`${owner.name}: ${advancementName(raw, "Item Grant")} (${actual}/${expectedCount})`);
+            failures.push(`${owner.name}: ${advancementName(raw, t("CB.ItemGrantIntegrity.ItemGrant"))} (${actual}/${expectedCount})`);
           }
         }
       }
     }
     if (failures.length) {
-      const workflow = context === "creation" ? "Character Creation" : "Level Up";
-      throw new Error(`Mandatory D&D5e ItemGrant integrity is incomplete during ${workflow}: ${failures.join("; ")}.`);
+      const workflow = context === "creation" ? t("CB.Common.CharacterCreation") : t("CB.Common.LevelUp");
+      throw new Error(t("CB.ItemGrantIntegrity.MandatoryDD5eItemGrantIntegrityIs", { workflow, failures: failures.join("; ") }));
     }
     return true;
   }
@@ -595,7 +596,7 @@ export class ItemGrantIntegrityService {
         foundry.utils.setProperty(itemData, `system.activities.${newId}`, {
           _id: newId,
           type: "forward",
-          name: `${activity.name ?? "Cast"} (free casting)`,
+          name: t("CB.ItemGrantIntegrity.FreeCasting", { activityName: activity.name ?? t("CB.ItemGrantIntegrity.Cast") }),
           sort: Number(activity.sort ?? 0) + 1,
           activity: { id: activity._id },
           consumption: { targets: [{ type: "itemUses", target: "", value: "1" }] }

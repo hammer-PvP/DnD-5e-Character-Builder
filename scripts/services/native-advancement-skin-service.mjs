@@ -5,6 +5,7 @@ import { NativeAdvancementTraitCards } from "./native-advancement-trait-cards.mj
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
 import { NativeAdvancementChoiceGridService } from "./native-advancement-choice-grid-service.mjs";
+import { t } from "../utils/i18n.mjs";
 /**
  * Presentation-only adapter for D&D5e AdvancementManager instances opened by
  * Character Builder. Source DataModels, form submission, item grants, feat
@@ -125,7 +126,7 @@ export class NativeAdvancementSkinService {
     }
     const flow = manager.step?.flow;
     const nativeTitle = step.querySelector('[data-application-part="header"] > h3');
-    const name = String(flow?.advancement?.name || nativeTitle?.textContent?.trim() || "Character progression");
+    const name = String(flow?.advancement?.name || nativeTitle?.textContent?.trim() || t("CB.Common.CharacterProgression"));
     nativeTitle?.classList.toggle("cb-native-repeated-heading", !nativeTitle.childElementCount
       && name === nativeTitle.textContent.trim());
     const title = heading.querySelector("[data-cb-native-step-name]");
@@ -133,7 +134,7 @@ export class NativeAdvancementSkinService {
     const visibleSteps = (manager.steps ?? []).filter(item => !item.automatic);
     const index = visibleSteps.indexOf(manager.step);
     const counter = heading.querySelector(".cb-native-advancement-step-counter");
-    const label = index >= 0 && visibleSteps.length ? `Step ${index + 1} of ${visibleSteps.length}` : "Native D&D5e choice";
+    const label = index >= 0 && visibleSteps.length ? t("CB.NativeAdvancementSkin.StepOf", { index: index + 1, visibleStepsCount: visibleSteps.length }) : t("CB.NativeAdvancementSkin.NativeDD5eChoice");
     // The v6 manager already includes the current step in its window subtitle.
     if (counter) counter.hidden = !!manager.step?.flow?.item?.name && index >= 0 && !!manager.subtitle;
     if (counter && counter.textContent !== label) counter.textContent = label;
@@ -167,8 +168,8 @@ export class NativeAdvancementSkinService {
     if (!tabs) {
       tabs = document.createElement("nav");
       tabs.className = "cb-native-asi-tabs";
-      tabs.setAttribute("aria-label", "Ability Score Improvement choices");
-      for (const [id, label] of [["asi", "Ability Scores"], ["feats", "Feats"]]) {
+      tabs.setAttribute("aria-label", t("CB.NativeAdvancementSkin.AbilityScoreImprovementChoices"));
+      for (const [id, label] of [["asi", t("CB.Common.AbilityScores")], ["feats", t("CB.NativeAdvancementSkin.Feats")]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "cb-native-asi-tab";
@@ -176,7 +177,7 @@ export class NativeAdvancementSkinService {
         const allowed = id === "asi" ? policy.enableAbilityScoreImprovement : policy.enableFeats;
         if (!allowed) {
           button.disabled = true;
-          button.title = "Disabled by the GM";
+          button.title = t("CB.NativeAdvancementSkin.DisabledByTheGM");
         }
         button.textContent = label;
         tabs.append(button);
@@ -211,14 +212,14 @@ export class NativeAdvancementSkinService {
       if (!hint) {
         hint = document.createElement("p");
         hint.className = "cb-native-asi-hint";
-        hint.textContent = "Select Ability Score Improvement to distribute your points using the native D&D5e controls.";
+        hint.textContent = t("CB.NativeAdvancementSkin.SelectAbilityScoreImprovementToDistribute");
         asiPanel.append(hint);
       }
     }
     if (!featPanel.querySelector(".cb-native-feat-source-hint")) {
       const hint = document.createElement("p");
       hint.className = "cb-native-feat-source-hint";
-      hint.textContent = "Select a feat with the square. Click the name or icon to read its details.";
+      hint.textContent = t("CB.NativeAdvancementSkin.SelectAFeatWithTheSquare");
       featPanel.prepend(hint);
     }
     this.#applyTab(form, state.tab);
@@ -245,11 +246,11 @@ export class NativeAdvancementSkinService {
     if (!search) {
       search = document.createElement("label");
       search.className = "cb-native-choice-search";
-      search.textContent = "Search choices";
+      search.textContent = t("CB.NativeAdvancementSkin.SearchChoices");
       const input = document.createElement("input");
       input.type = "search";
       input.dataset.cbNativeChoiceSearch = "true";
-      input.placeholder = "Filter by name…";
+      input.placeholder = t("CB.NativeAdvancementSkin.FilterByName");
       search.append(input);
       firstSection?.before(search);
     }
@@ -305,7 +306,7 @@ export class NativeAdvancementSkinService {
       button.type = 'button';
       button.className = 'cb-native-skip';
       button.dataset.cbAdvancementSkip = 'true';
-      button.textContent = 'Skip optional grants';
+      button.textContent = t("CB.NativeAdvancementSkin.SkipOptionalGrants");
       nav.querySelector('[data-action="next"], [data-action="complete"]')?.before(button);
     }
   }
@@ -313,7 +314,7 @@ export class NativeAdvancementSkinService {
   static #labelNavigation(root) {
     for (const button of root.querySelectorAll('nav [data-action="next"], nav [data-action="complete"]')) {
       const action = button.dataset.action;
-      const label = action === 'next' ? 'Continue' : 'Confirm Choice';
+      const label = action === 'next' ? t("CB.NativeAdvancementSkin.Continue") : t("CB.NativeAdvancementSkin.ConfirmChoice");
       if (button.dataset.cbNativeRelabeled === `${action}:${label}`) continue;
       // The original button and its action remain native; replace all text
       // nodes once to avoid "Continue >> Continue" on some localization builds.
@@ -368,7 +369,7 @@ export class NativeAdvancementSkinService {
         }
       } catch (error) {
         console.error("dnd5e-character-builder | Native ASI/Feat switch failed", error);
-        ui.notifications.error("Could not change ASI or Feat. Check the current selection.");
+        ui.notifications.error(t("CB.NativeAdvancementSkin.CouldNotChangeASIOrFeat"));
         if (manager.step?.flow === flow && state.root.isConnected) await flow.render();
       } finally { state.transition = false; }
       return;

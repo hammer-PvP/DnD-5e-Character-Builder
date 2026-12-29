@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { hasHeroProgression, warcraftPackEnabled } from "./warcraft-content-compatibility.mjs";
 import { reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const FAITHFUL = "Compendium.dnd-world-warcraft.classes.Item.wowpdnFaithfStee";
 const UNDEAD = "Compendium.dnd-world-warcraft.actors.Actor.wowostUndead0000";
@@ -70,7 +71,7 @@ export async function projectSteed(actor, issue = steedIssue(actor)) {
     const feat = copy.items.get(feature._id);
     const adv = feat.advancement?.byId?.[step] ?? feat.system.advancement?.get?.(step);
     if (!adv || typeof adv.apply !== "function" || !adv.configuration?.changes?.[0]?.identifiers?.add)
-      throw new Error("Native ModifyItem support is unavailable.");
+      throw new Error(t("CB.WarcraftSteedCompatibility.NativeModifyItemSupportIsUnavailable"));
     for (const id of change.identifiers) adv.configuration.changes[0].identifiers.add(id);
     // Scope to the confirmed owned spell, including on systems with a stale derived index.
     const matches = copy.identifiedItems?.get("find-steed");
@@ -106,7 +107,7 @@ export async function projectSteed(actor, issue = steedIssue(actor)) {
     const id = foundry.utils.randomID();
     const forward = foundry.utils.deepClone(free);
     forward._id = id;
-    forward.name = (mount.name || "Summon Undead Steed") + " (free casting)";
+    forward.name = t("CB.WarcraftSteedCompatibility.FreeCasting", { mountName: mount.name || t("CB.WarcraftSteedCompatibility.SummonUndeadSteed") });
     forward.activity.id = mount._id;
     forward.flags = {dnd5e:{dependentOn:receipt.effect},[MODULE_ID]:{steedForward:true}};
     activities[id] = forward;
@@ -127,5 +128,5 @@ export async function ensureSteed(draft) {
   const rows = await projectSteed(draft,issue);
   if (!rows) return;
   await reconcileEmbeddedDocuments(draft,"Item",rows,{characterBuilderSteedCompatibility:true,render:false},new Set());
-  if (steedIssue(draft)) throw new Error("The Undead Steed grant could not be verified.");
+  if (steedIssue(draft)) throw new Error(t("CB.WarcraftSteedCompatibility.TheUndeadSteedGrantCouldNot"));
 }

@@ -1,11 +1,12 @@
 import { lockedError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RECOVERY_ACTIONS = new Set(["arcane-recovery", "natural-recovery"]);
 const REST_ACTIVITY_PREFIX = "rest-activity-";
 const NATIVE_ACTIVITY_NAMES = Object.freeze({
-  "sorcerous-restoration": "Restore Sorcery Points",
+  get "sorcerous-restoration"() { return t("CB.RestDecisionAssistance.RestoreSorceryPoints"); },
 
 });
 
@@ -59,7 +60,7 @@ export class RestDecisionAssistanceService {
         "arcane-recovery",
         arcane,
         "spell-slot-recovery",
-        "Choose expended spell slots to recover when this Short Rest finishes.",
+        t("CB.RestDecisionAssistance.ChooseExpendedSpellSlotsToRecover"),
         { order: 12 }
       );
     }
@@ -70,7 +71,7 @@ export class RestDecisionAssistanceService {
         "natural-recovery",
         natural,
         "spell-slot-recovery",
-        "Choose expended spell slots to recover when this Short Rest finishes.",
+        t("CB.RestDecisionAssistance.ChooseExpendedSpellSlotsToRecover"),
         { order: 13 }
       );
     }
@@ -81,7 +82,7 @@ export class RestDecisionAssistanceService {
         "sorcerous-restoration",
         sorcerous,
         "native-rest-feature",
-        "Regain expended Sorcery Points after the Short Rest through the source-native D&D5e Activity.",
+        t("CB.RestDecisionAssistance.RegainExpendedSorceryPointsAfterThe"),
         {
           nativeActivityName: NATIVE_ACTIVITY_NAMES["sorcerous-restoration"],
           postRestNative: true,
@@ -98,7 +99,7 @@ export class RestDecisionAssistanceService {
         if (!this.#recoversAtShortRest(activity)) continue;
         if (!session?.operations?.[id] && !this.#restActivityReady(actor, feature, activity)) continue;
         add(id, feature, "native-rest-feature",
-          "Give back what you spent, after the Short Rest, through the source-native D&D5e Activity. Leave it unconfirmed to keep the use.",
+          t("CB.RestDecisionAssistance.GiveBackWhatYouSpentAfter"),
           { nativeActivityName: activity.name || feature.name, postRestNative: true, order: 14 });
       }
     }
@@ -128,39 +129,39 @@ export class RestDecisionAssistanceService {
     const id = String(actionId ?? "");
     if (RECOVERY_ACTIONS.has(id)) {
       const feature = this.#feature(actor, id);
-      if (!feature) throw new Error(`${this.#label(id)} is no longer present on this Actor.`);
+      if (!feature) throw new Error(t("CB.RestDecisionAssistance.IsNoLongerPresentOnThis", { id: this.#label(id) }));
       const tracker = this.#recoveryTracker(feature, id);
-      if (!tracker || !this.#trackerAvailable(tracker)) throw new Error(`${this.#label(id)} has no use remaining.`);
+      if (!tracker || !this.#trackerAvailable(tracker)) throw new Error(t("CB.RestDecisionAssistance.HasNoUseRemaining", { id: this.#label(id) }));
       const context = this.#recoveryContext(actor, id, session);
       const selection = this.#normalizeRecoverySelection(payload?.slots);
       const points = this.#selectionPoints(selection);
-      if (points <= 0) throw new Error("Choose at least one expended spell slot to recover.");
-      if (points > context.budget) throw new Error(`${this.#label(id)} can recover at most ${context.budget} combined spell levels.`);
+      if (points <= 0) throw new Error(t("CB.Common.ChooseAtLeastOneExpendedSpell"));
+      if (points > context.budget) throw new Error(t("CB.RestDecisionAssistance.CanRecoverAtMostCombinedSpell", { id: this.#label(id), budget: context.budget }));
       for (const row of context.levels) {
         const quantity = Number(selection[row.slotKey] ?? 0);
-        if (quantity < 0 || !Number.isInteger(quantity)) throw new Error("Spell-slot recovery quantities must be whole numbers.");
+        if (quantity < 0 || !Number.isInteger(quantity)) throw new Error(t("CB.RestDecisionAssistance.SpellSlotRecoveryQuantitiesMustBe"));
         if (quantity > row.selectableMissing) {
-          throw new Error(`Not enough expended ${row.label} slots remain available for this recovery choice.`);
+          throw new Error(t("CB.RestDecisionAssistance.NotEnoughExpendedSlotsRemainAvailable", { label: row.label }));
         }
       }
       for (const [slotKey, quantity] of Object.entries(selection)) {
-        if (!/^spell[1-5]$/.test(slotKey) && quantity) throw new Error("Only spell slots of levels 1–5 can be recovered.");
+        if (!/^spell[1-5]$/.test(slotKey) && quantity) throw new Error(t("CB.RestDecisionAssistance.OnlySpellSlotsOfLevels1"));
       }
       return true;
     }
 
     if (id === "sorcerous-restoration") {
       const feature = this.#feature(actor, id);
-      if (!feature) throw new Error("Sorcerous Restoration is no longer present on this Actor.");
-      if (!this.#itemUseAvailable(feature)) throw new Error("Sorcerous Restoration has no use remaining.");
-      if (!this.#fontOfMagicMissing(actor)) throw new Error("No expended Sorcery Points are available to restore.");
+      if (!feature) throw new Error(t("CB.RestDecisionAssistance.SorcerousRestorationIsNoLongerPresent"));
+      if (!this.#itemUseAvailable(feature)) throw new Error(t("CB.RestDecisionAssistance.SorcerousRestorationHasNoUseRemaining"));
+      if (!this.#fontOfMagicMissing(actor)) throw new Error(t("CB.RestDecisionAssistance.NoExpendedSorceryPointsAreAvailable"));
       return true;
     }
 
     if (this.isPostRestAction(id)) {
       const { feature, activity } = this.#restActivity(actor, id);
-      if (!activity) throw new Error("This feature is no longer present on this Actor.");
-      if (!this.#restActivityReady(actor, feature, activity)) throw new Error(`${feature.name} has no use remaining, or nothing to give back.`);
+      if (!activity) throw new Error(t("CB.RestDecisionAssistance.ThisFeatureIsNoLongerPresent"));
+      if (!this.#restActivityReady(actor, feature, activity)) throw new Error(t("CB.RestDecisionAssistance.HasNoUseRemainingOrNothing", { featureName: feature.name }));
       return true;
     }
 
@@ -208,7 +209,7 @@ export class RestDecisionAssistanceService {
         const currentPrepared = updatePath in actorUpdates ? Number(actorUpdates[updatePath]) : Number(slot?.value ?? 0);
         const max = Math.max(0, Number(slot?.max ?? 0));
         const next = Math.min(max, currentPrepared + quantity);
-        if (next - currentPrepared !== quantity) throw new Error(`The staged ${this.#label(actionId)} choice no longer fits the Actor's available ${level}th-level slots.`);
+        if (next - currentPrepared !== quantity) throw new Error(t("CB.RestDecisionAssistance.TheStagedChoiceNoLongerFits", { actionId: this.#label(actionId), level }));
         actorUpdates[`system.spells.${slotKey}.value`] = next;
       }
 
@@ -256,7 +257,7 @@ export class RestDecisionAssistanceService {
         await this.#restoreSnapshot(actor, preparation);
       } catch (rollbackError) {
         await this.#safetyLock(actor, preparation, error, rollbackError);
-        throw lockedError(`Character Keeper could not verify rollback of the prepared rest decision and safety-locked this Actor for GM inspection. Original error: ${error.message}`);
+        throw lockedError(t("CB.RestDecisionAssistance.CharacterKeeperCouldNotVerifyRollback", { message: error.message }));
       }
       throw error;
     }
@@ -264,14 +265,14 @@ export class RestDecisionAssistanceService {
 
   static async rollbackPreparation(actor, session = null) {
     const current = RestSessionService.get(actor);
-    if (session?.id && current?.id !== session.id) throw new Error("The rest session expired before preparation rollback.");
+    if (session?.id && current?.id !== session.id) throw new Error(t("CB.RestDecisionAssistance.TheRestSessionExpiredBeforePreparation"));
     const preparation = current?.restDecisionPreparation;
     if (!preparation?.prepared || current?.nativeRestCompleted) return current;
     try {
       await this.#restoreSnapshot(actor, preparation);
     } catch (rollbackError) {
-      await this.#safetyLock(actor, preparation, new Error("The authoritative rest was cancelled or failed."), rollbackError);
-      throw lockedError("Character Keeper could not verify restoration of the pre-rest spell-slot/use state and safety-locked this Actor for GM inspection.");
+      await this.#safetyLock(actor, preparation, new Error(t("CB.RestDecisionAssistance.TheAuthoritativeRestWasCancelledOr")), rollbackError);
+      throw lockedError(t("CB.RestDecisionAssistance.CharacterKeeperCouldNotVerifyRestoration"));
     }
     return RestSessionService.update(actor, { restDecisionPreparation: null }, current.id);
   }
@@ -283,7 +284,7 @@ export class RestDecisionAssistanceService {
 
   static async applyPreparedRecovery(_actor, actionId, _payload, _transactionId, session = null) {
     if (!this.isPrepared(session, actionId)) {
-      throw new Error(`${this.#label(actionId)} must be prepared before the authoritative Short Rest.`);
+      throw new Error(t("CB.RestDecisionAssistance.MustBePreparedBeforeTheAuthoritative", { actionId: this.#label(actionId) }));
     }
     return {
       changed: false,
@@ -296,7 +297,7 @@ export class RestDecisionAssistanceService {
   static async applyPostRestNative(actor, actionId, transactionId = null) {
     if (actionId !== "sorcerous-restoration") return this.#applyRestActivity(actor, actionId, transactionId);
     const feature = this.#feature(actor, actionId);
-    if (!feature) throw new Error("Sorcerous Restoration is no longer present on this Actor.");
+    if (!feature) throw new Error(t("CB.RestDecisionAssistance.SorcerousRestorationIsNoLongerPresent"));
     if (!this.#fontOfMagicMissing(actor)) {
       return { changed: false, actionId, skipped: "resource-full", transactionId };
     }
@@ -309,7 +310,7 @@ export class RestDecisionAssistanceService {
 
   static async #applyRestActivity(actor, actionId, transactionId) {
     const { feature, activity } = this.#restActivity(actor, actionId);
-    if (!activity?.use) throw new Error("The feature for this Short Rest is no longer present on this Actor.");
+    if (!activity?.use) throw new Error(t("CB.RestDecisionAssistance.TheFeatureForThisShortRest"));
     // The rest itself may have given everything back. The use is kept then.
     if (!this.#restActivityReady(actor, feature, activity)) return { changed: false, actionId, skipped: "nothing-to-recover", transactionId };
     const result = await activity.use({});
@@ -429,7 +430,7 @@ export class RestDecisionAssistanceService {
       selectedPoints,
       remainingPoints: Math.max(0, budget - selectedPoints),
       levels,
-      trackerLabel: actionId === "natural-recovery" ? "Recover Spell Slots Activity" : "Arcane Recovery use"
+      trackerLabel: actionId === "natural-recovery" ? t("CB.RestDecisionAssistance.RecoverSpellSlotsActivity") : t("CB.RestDecisionAssistance.ArcaneRecoveryUse")
     };
   }
 
@@ -566,7 +567,7 @@ export class RestDecisionAssistanceService {
 
   static async #invokeActivity(feature, activityName) {
     const activity = this.#activity(feature, activityName);
-    if (!activity?.use) throw new Error(`The source-native ${activityName} Activity could not be found on ${feature.name}.`);
+    if (!activity?.use) throw new Error(t("CB.RestDecisionAssistance.TheSourceNativeActivityCouldNot", { activityName, featureName: feature.name }));
     return activity.use({});
   }
 
@@ -618,11 +619,11 @@ export class RestDecisionAssistanceService {
   }
 
   static #label(actionId) {
-    return actionId === "natural-recovery" ? "Natural Recovery" : "Arcane Recovery";
+    return actionId === "natural-recovery" ? t("CB.RestDecisionAssistance.NaturalRecovery") : t("CB.RestDecisionAssistance.ArcaneRecovery");
   }
 
   static #spellLevelLabel(level) {
     const suffix = level === 1 ? "st" : level === 2 ? "nd" : level === 3 ? "rd" : "th";
-    return `${level}${suffix} Level`;
+    return t("CB.RestDecisionAssistance.SpellLevel", { level, ordinal: `${level}${suffix}` });
   }
 }

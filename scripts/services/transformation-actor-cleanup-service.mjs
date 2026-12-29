@@ -1,6 +1,7 @@
 import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const CLEANUP_RULE_ID = "temporary-transformation-actor-cleanup";
 const WILD_SHAPE_RULE_ID = "druid-wild-shape-restore-lifecycle";
@@ -193,9 +194,9 @@ export class TransformationActorCleanupService {
     const requester = game.users?.get?.(String(request?.requesterId ?? ""));
     const originalActorId = String(request?.originalActorId ?? "").trim();
     const original = game.actors?.get?.(originalActorId);
-    if (!requester || !original) throw new Error("The requesting user or original Actor could not be resolved.");
+    if (!requester || !original) throw new Error(t("CB.TransformationActorCleanup.TheRequestingUserOrOriginalActor"));
     if (!requester.isGM && !original.testUserPermission?.(requester, "OWNER")) {
-      throw new Error("The requesting user does not own the original transformed Actor.");
+      throw new Error(t("CB.TransformationActorCleanup.TheRequestingUserDoesNotOwn"));
     }
 
     const requestedIds = [...new Set(this.#values(request?.temporaryActorIds).map(String))];

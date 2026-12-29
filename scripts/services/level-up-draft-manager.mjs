@@ -2,6 +2,7 @@ import { MODULE_ID, DRAFT_FOLDER_NAME } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { TemporaryActorService } from "./temporary-actor-service.mjs";
 import { PendingState } from "../utils/pending-state.mjs";
+import { t } from "../utils/i18n.mjs";
 
 export class LevelUpDraftManager {
   static #state = new PendingState("levelUpState");
@@ -12,7 +13,7 @@ export class LevelUpDraftManager {
     if (existing) {
       if (existing.id === actor.id || existing.type !== "character" || !existing.getFlag(MODULE_ID, "isLevelUpDraft")
         || existing.getFlag(MODULE_ID, "sourceActorId") !== actor.id || existing.getFlag(MODULE_ID, "recoveredTransaction")) {
-        throw new Error("Invalid Level Up Draft reference. Ask the GM to review Character Data Normalizer before continuing.");
+        throw new Error(t("CB.LevelUpDraft.InvalidLevelUpDraftReferenceAsk"));
       }
       return existing;
     }
@@ -46,7 +47,7 @@ export class LevelUpDraftManager {
   }
 
   static async restartClassSelection(actor) {
-    if (!actor?.isOwner) throw new Error("You do not own this Actor.");
+    if (!actor?.isOwner) throw new Error(t("CB.Common.YouDoNotOwnThisActor"));
     const draftId = actor.getFlag(MODULE_ID, "levelUpDraftId");
     const draft = draftId ? game.actors.get(draftId) : null;
     const { HitPointAdvancementService } = await import("./hit-point-advancement-service.mjs");
@@ -74,7 +75,7 @@ export class LevelUpDraftManager {
 
   static async discard(actor, { gmReset = false } = {}) {
     if (!game.user.isGM || !gmReset) {
-      throw new Error("Only an explicit GM reset can delete a pending Level Up and release its locked Hit Die result.");
+      throw new Error(t("CB.LevelUpDraft.OnlyAnExplicitGMResetCan"));
     }
     const draftId = actor.getFlag(MODULE_ID, "levelUpDraftId");
     const draft = draftId ? game.actors.get(draftId) : null;

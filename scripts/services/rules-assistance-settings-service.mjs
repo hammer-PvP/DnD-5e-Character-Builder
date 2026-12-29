@@ -4,6 +4,7 @@ import {
   RULES_ASSISTANCE_DEFINITIONS,
   defaultSettings
 } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Resolves the GM world-level master switch and the persisted per-rule choices.
@@ -82,7 +83,7 @@ export class RulesAssistanceSettingsService {
   }
 
   static summaryText({ enabledCount, totalCount, delegatedCount }) {
-    return `${enabledCount} of ${totalCount} assistance rules enabled in CB. ${delegatedCount} managed by DAS.`;
+    return t("CB.RulesAssistanceSettings.OfAssistanceRulesEnabledInCB", { enabledCount, totalCount, delegatedCount });
   }
 
   static #deepMerge(base, other) {

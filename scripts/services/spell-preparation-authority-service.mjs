@@ -3,6 +3,7 @@ import { ClassProgressionGuard } from "./class-progression-guard.mjs";
 import { PlayerSheetIntegritySettingsService } from "./player-sheet-integrity-settings-service.mjs";
 import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { SpellPreparationCadenceService } from "./spell-preparation-cadence-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Authoritative policy for direct player changes to Spell.system.prepared.
@@ -61,18 +62,18 @@ export class SpellPreparationAuthorityService {
 
     const cls = this.classForSpell(actor, spell);
     const cadence = SpellPreparationCadenceService.forClass(cls);
-    let timing = "through a Character Builder preparation window";
-    if (cadence === SpellPreparationCadenceService.LONG_REST) timing = "through Character Keeper during a Long Rest";
+    let timing = t("CB.SpellPreparationAuthority.ThroughACharacterBuilderPreparationWindow");
+    if (cadence === SpellPreparationCadenceService.LONG_REST) timing = t("CB.SpellPreparationAuthority.ThroughCharacterKeeperDuringALong");
     else if (cadence === SpellPreparationCadenceService.LONG_REST_REPLACE_ONE) {
-      timing = "during Character Creation or an eligible Level Up, with one optional one-for-one replacement after a Long Rest";
-    } else if (cadence === SpellPreparationCadenceService.LEVEL_UP) timing = "through the class's Character Builder progression choices";
+      timing = t("CB.SpellPreparationAuthority.DuringCharacterCreationOrAnEligible");
+    } else if (cadence === SpellPreparationCadenceService.LEVEL_UP) timing = t("CB.SpellPreparationAuthority.ThroughTheClasssCharacterBuilderProgression");
 
     return {
       allowed: false,
       classItemId: cls?.id ?? null,
       classIdentifier: String(cls?.system?.identifier ?? "").trim().toLowerCase(),
       cadence,
-      message: `${cls?.name ?? "This class"} spell preparation is managed ${timing}. The GM can still change preparation directly from the sheet.`
+      message: t("CB.SpellPreparationAuthority.SpellPreparationIsManagedTheGM", { clsName: cls?.name ?? t("CB.SpellPreparationAuthority.ThisClass"), timing })
     };
   }
 }

@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "lay-on-hands-remove-poison";
 const LAY_ON_HANDS_IDENTIFIER = "lay-on-hands";
@@ -104,7 +105,7 @@ export class LayOnHandsAssistanceService {
 
     const activeGM = game.users?.activeGM;
     if (!activeGM) {
-      ui.notifications.warn("Lay on Hands spent its points, but Poisoned could not be removed automatically because no active GM can update the target.");
+      ui.notifications.warn(t("CB.LayOnHandsAssistance.LayOnHandsSpentItsPoints"));
       return;
     }
     game.socket.emit(SOCKET_CHANNEL, { type: SOCKET_REMOVE, ...request });
@@ -135,7 +136,7 @@ export class LayOnHandsAssistanceService {
     const operation = (async () => {
       await target.toggleStatusEffect(POISONED_STATUS, { active: false });
       if (target.statuses?.has?.(POISONED_STATUS)) {
-        throw new Error(`The native Poisoned status remained active on ${target.name}.`);
+        throw new Error(t("CB.LayOnHandsAssistance.TheNativePoisonedStatusRemainedActive", { targetName: target.name }));
       }
       this.#recordAudit(sourceActor, {
         action: "Removed native Poisoned status after Lay on Hands: Remove Poison",

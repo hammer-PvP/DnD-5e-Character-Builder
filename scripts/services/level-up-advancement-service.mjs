@@ -21,6 +21,7 @@ import { RulesCompatibilityService } from "./rules-compatibility-service.mjs";
 import { normalizedAdvancementName, repairAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { AdvancementCompletionGateService } from "./advancement-completion-gate-service.mjs";
 import { interrupted, workMark } from "../utils/pending-state.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** Decisions of CB itself, stored with the answers. */
 export const DECISIONS = Object.freeze({ hero: "decision/identity", hunter: "decision/ranger-6", legacy: "decision/ebon-blade" });
@@ -47,7 +48,7 @@ export class LevelUpAdvancementService {
    */
   static async createManager(draft, registry, state, identity) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const options = { automaticApplication: true, showVisualizer: false };
     const hpValue = HitPointAdvancementService.advancementValue(state.hpResult);
     let classIdentifier = state.selectedClassIdentifier;
@@ -56,7 +57,7 @@ export class LevelUpAdvancementService {
 
     if (state.multiclass) {
       const document = await fromUuid(state.selectedClassSourceUuid);
-      if (!document) throw new Error("The selected multiclass source document could not be loaded.");
+      if (!document) throw new Error(t("CB.LevelUpAdvancement.TheSelectedMulticlassSourceDocumentCould"));
       let data = await selectWarcraftClass(document.toObject(), registry, identity);
       data = SourceResolver.filterAdvancementPools(data, registry);
       data = RulesCompatibilityService.prepareClassData(data, { sourceUuid: document.uuid ?? state.selectedClassSourceUuid });
@@ -68,12 +69,12 @@ export class LevelUpAdvancementService {
       classIdentifier = data.system.identifier;
     } else {
       const classItem = draft.items.get(state.selectedClassId);
-      if (!classItem) throw new Error("The selected Class no longer exists on the Level Up draft.");
+      if (!classItem) throw new Error(t("CB.LevelUpAdvancement.TheSelectedClassNoLongerExists"));
       await RulesCompatibilityService.ensureClassItemPolicy(classItem);
       manager = Manager.forLevelChange(draft, classItem.id, 1, options);
       hero = nativeHeroChoice(manager, classItem, state.targetClassLevel, registry);
       const cloneClass = manager.clone.items.get(classItem.id);
-      if (!cloneClass) throw advancementError("The native Advancement clone did not contain the selected Class.");
+      if (!cloneClass) throw advancementError(t("CB.LevelUpAdvancement.TheNativeAdvancementCloneDidNot"));
       const source = cloneClass.toObject();
       this.#setHitPointValue(source, state.targetClassLevel, hpValue);
       cloneClass.updateSource({ "system.advancement": source.system.advancement });
@@ -103,11 +104,11 @@ export class LevelUpAdvancementService {
   /** The manager for the Advancements that Class Progression left out. */
   static createFeatureManager(draft, state) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = new Manager(draft, { automaticApplication: true, showVisualizer: false });
     for (const { itemId, advancementId, level } of state.pendingAdvancements ?? []) {
       const flow = Manager.flowsForLevel(manager.clone.items.get(itemId), level).find(row => row.advancement?.id === advancementId);
-      if (!flow) throw new Error("D&D5e did not prepare a choice of this level.");
+      if (!flow) throw new Error(t("CB.Common.DD5eDidNotPrepareA"));
       manager.steps.push({ type: "forward", flow, level: Number(state.targetCharacterLevel) });
     }
     return manager;
@@ -132,7 +133,7 @@ export class LevelUpAdvancementService {
   static async apply(draft, registry, identity, { onStep = () => {} } = {}) {
     const state = LevelUpDraftManager.getState(draft);
     if (state.nativeComplete) return { completed: true, classItem: draft.items.get(state.selectedClassId) };
-    if (!state.hpResult) throw new Error("Resolve Hit Points before confirming Class Progression.");
+    if (!state.hpResult) throw new Error(t("CB.LevelUpAdvancement.ResolveHitPointsBeforeConfirmingClass"));
 
     const rollbackSnapshot = this.#snapshot(draft);
     const beforeItemIds = new Set(draft.items.map(item => item.id));
@@ -149,13 +150,13 @@ export class LevelUpAdvancementService {
 
       if (!state.multiclass) {
         const classItem = draft.items.get(state.selectedClassId);
-        if (!classItem) throw new Error("The selected Class no longer exists on the Level Up draft.");
+        if (!classItem) throw new Error(t("CB.LevelUpAdvancement.TheSelectedClassNoLongerExists"));
         await resolveHeroProgression(draft, classItem, state.targetClassLevel, registry, identity,
           { legacyChoice: decision(DECISIONS.legacy), runManager });
         await prepareHunterChoice(draft, classItem, state.targetClassLevel, registry, decision(DECISIONS.hunter));
       }
       const { manager, classIdentifier, hero } = await this.createManager(draft, registry, state, identity);
-      onStep(25, "Applying the level");
+      onStep(25, t("CB.LevelUpAdvancement.ApplyingTheLevel"));
       await LevelUpDraftManager.setState(draft, { nativeRunning: true });
       const result = await this.#run(manager, registry, state, { only: PROGRESSION_TYPES, hero, deferred, classIdentifier, draft });
       if (!result.completed) {
@@ -164,7 +165,7 @@ export class LevelUpAdvancementService {
         return result;
       }
 
-      onStep(45, "Checking what the level gave");
+      onStep(45, t("CB.LevelUpAdvancement.CheckingWhatTheLevelGave"));
       await hero?.finish(draft, runManager);
       if (!state.multiclass) validateHunterChoice(draft, draft.items.get(state.selectedClassId), state.targetClassLevel);
       await this.#settle(draft, registry, { state, beforeItemIds, previousRunes, deferred, recoveryActor: manager.clone,
@@ -173,7 +174,7 @@ export class LevelUpAdvancementService {
       const classItem = state.multiclass
         ? draft.items.find(item => item.type === "class" && item.system?.identifier === classIdentifier)
         : draft.items.get(state.selectedClassId);
-      if (!classItem) throw advancementError("The advanced Class was not found after native Advancement completed.");
+      if (!classItem) throw advancementError(t("CB.LevelUpAdvancement.TheAdvancedClassWasNotFound"));
 
       if (state.multiclass) {
         const source = await fromUuid(state.selectedClassSourceUuid);
@@ -229,13 +230,13 @@ export class LevelUpAdvancementService {
       if (!current.featuresApplied) await CreationPlanService.setRecord(draft, FEATURES, { ...snapshot, flags: undefined, state: current });
       const previousRunes = draft.items.filter(isWarcraftRune);
       const manager = this.createFeatureManager(draft, state);
-      onStep(30, "Applying your choices");
+      onStep(30, t("CB.LevelUpAdvancement.ApplyingYourChoices"));
       const result = await this.#run(manager, registry, state, { classIdentifier: state.selectedClassIdentifier, draft });
       if (!result.completed) {
         await this.#restore(draft, snapshot);
         return result;
       }
-      onStep(50, "Checking what the choices gave");
+      onStep(50, t("CB.LevelUpAdvancement.CheckingWhatTheChoicesGave"));
       await this.#settle(draft, registry, { state, beforeItemIds: new Set(baseline.map(item => item._id)), previousRunes,
         recoveryActor: manager.clone, baseline });
       await LevelUpDraftManager.setState(draft, { pendingAdvancements: this.#open(draft, later), featuresApplied: true });
@@ -267,7 +268,7 @@ export class LevelUpAdvancementService {
         choiceForm: choiceForm ?? [], hpMethod, hpResult,
         ...(working.record && working.stage !== "progression" ? { screen: working.stage, menu, spellsRecorded: false } : {}) });
     } else await LevelUpDraftManager.setState(draft, { working: null });
-    ui.notifications.info("The last save was interrupted. This Level Up is back at the last confirmed point: confirm the open screen again.");
+    ui.notifications.info(t("CB.LevelUpAdvancement.TheLastSaveWasInterruptedThis"));
     return true;
   }
 
@@ -287,7 +288,7 @@ export class LevelUpAdvancementService {
     }
     const name = stage === "progression" ? BASE : stage === "features" && state.featuresApplied ? FEATURES : SPELLS;
     const record = CreationPlanService.record(draft, name);
-    if (!record) throw new Error("There is nothing to go back to. Use Restart Class Selection instead.");
+    if (!record) throw new Error(t("CB.LevelUpAdvancement.ThereIsNothingToGoBack"));
     await LevelUpDraftManager.setState(draft, { working: workMark(stage, { record: name }) });
     const before = this.#snapshot(draft);
     try {
@@ -305,7 +306,7 @@ export class LevelUpAdvancementService {
 
   /** Checks and repairs after each pass, on the draft. */
   static async #settle(draft, registry, { state, beforeItemIds, previousRunes, recoveryActor, baseline, deferred = [] }) {
-    await SourceResolver.enforceAllowedSources(draft, registry, { beforeItemIds, context: "current Level Up" });
+    await SourceResolver.enforceAllowedSources(draft, registry, { beforeItemIds, context: t("CB.LevelUpAdvancement.CurrentLevelUp") });
     await ItemChoiceReplacementIntegrityService.reconcile(draft);
     await retireReplacedRunes(draft, previousRunes);
     const invalid = draft.items.filter(item => invalidListGrant(draft, item));
@@ -336,8 +337,8 @@ export class LevelUpAdvancementService {
     }
     const message = String(error?.message ?? error ?? "");
     if (isChoiceProblem(error, { advancement: true })) {
-      throw new StructuralLevelUpError("A native Advancement choice could not be applied safely.", {
-        reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected native option is invalid.",
+      throw new StructuralLevelUpError(t("CB.LevelUpAdvancement.ANativeAdvancementChoiceCouldNot"), {
+        reason: message.replace(/^\[[^\]]+\]\s*/, "") || t("CB.LevelUpAdvancement.TheSelectedNativeOptionIsInvalid"),
         diagnostic: message,
         returnStep
       });
@@ -348,7 +349,7 @@ export class LevelUpAdvancementService {
   static #setHitPointValue(itemData, targetClassLevel, value) {
     const advancements = itemData.system?.advancement ?? {};
     const hitPoints = Object.values(advancements).find(entry => entry.type === "HitPoints");
-    if (!hitPoints) throw advancementError("The selected Class does not contain a Hit Points Advancement.");
+    if (!hitPoints) throw advancementError(t("CB.LevelUpAdvancement.TheSelectedClassDoesNotContain"));
     hitPoints.value ??= {};
     hitPoints.value[String(targetClassLevel)] = value;
   }

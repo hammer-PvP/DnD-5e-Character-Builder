@@ -1,5 +1,6 @@
 import { MODULE_ID, GLANCING_BLOW_BAND_DEFINITIONS, defaultSettings } from "../constants.mjs";
 import { GlancingBlowsService } from "../services/glancing-blows-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -16,7 +17,7 @@ export class GlancingBlowsConfigApp extends HandlebarsApplicationMixin(Applicati
     classes: ["dnd5e-character-builder", "character-builder", "glancing-blows-config-app"],
     tag: "form",
     position: { width: 690, height: 520 },
-    window: { title: "Configure Glancing Blows", resizable: true, modal: false }
+    window: { title: "CB.GlancingBlowsConfig.ConfigureGlancingBlows", resizable: true, modal: false }
   };
 
   static PARTS = {
@@ -24,7 +25,7 @@ export class GlancingBlowsConfigApp extends HandlebarsApplicationMixin(Applicati
   };
 
   async _prepareContext() {
-    if (!game.user?.isGM) throw new Error("Only the GM can configure Glancing Blows.");
+    if (!game.user?.isGM) throw new Error(t("CB.GlancingBlowsConfig.OnlyTheGMCanConfigureGlancing"));
     const nativeOptions = GlancingBlowsService.multiplierOptions();
     const rows = GLANCING_BLOW_BAND_DEFINITIONS.map(definition => {
       const band = this.bands?.[definition.key] ?? {};
@@ -87,7 +88,7 @@ export class GlancingBlowsConfigApp extends HandlebarsApplicationMixin(Applicati
       settings.rulesAssistance.glancingBlows ??= {};
       settings.rulesAssistance.glancingBlows.bands = foundry.utils.deepClone(this.bands);
       await game.settings.set(MODULE_ID, "settings", settings);
-      ui.notifications.info("Glancing Blows configuration saved.");
+      ui.notifications.info(t("CB.GlancingBlowsConfig.GlancingBlowsConfigurationSaved"));
       await this.close();
     } catch (error) {
       console.error(`${MODULE_ID} | Could not save Glancing Blows configuration.`, error);

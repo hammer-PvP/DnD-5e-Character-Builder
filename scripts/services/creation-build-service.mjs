@@ -15,6 +15,7 @@ import { SourceResolver } from "./source-resolver.mjs";
 import { SpellAccessService } from "./spell-access-service.mjs";
 import { selectWarcraftClass } from "./warcraft-progression-service.mjs";
 import { interrupted } from "../utils/pending-state.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const TYPES = Object.freeze({ background: "background", species: "race", class: "class" });
 /** Always spread into a new object: Foundry writes into the options that it receives. */
@@ -61,7 +62,7 @@ async function featureSpellQuestions({ actor, granted }, state, registry) {
     const owners = granted.find(row => row.id === itemId)?.owners;
     if (!owners) return [];
     const options = groups.flatMap(group => group.items.map(item => ({ value: item.identifier, label: item.name, uuid: item.uuid, img: item.img,
-      group: group.label, reason: item.disabled ? item.disabledReason || "Not available" : "" })));
+      group: group.label, reason: item.disabled ? item.disabledReason || t("CB.CreationBuild.NotAvailable") : "" })));
     const open = options.filter(option => !option.reason);
     const key = CreationPlanService.featureSpellKey(state, owners.at(-1).uuid, kind);
     const selected = CreationPlanService.featureSpells(state, owners.at(-1).uuid, kind).filter(value => open.some(option => option.value === value)).slice(0, count);
@@ -105,7 +106,7 @@ export class CreationReader {
     const key = [abilities, uuid, CreationPlanService.segment(state, "background"), CreationPlanService.uuid(state, "species")];
     return this.#segment("background", key, async () => {
       const document = await sourceDocument(state, "background", registry);
-      if (!document) throw new Error("The selected Background could not be loaded.");
+      if (!document) throw new Error(t("CB.Common.TheSelectedBackgroundCouldNotBe"));
       return CreationChoiceService.read(this.#memory(draft, CreationPlanService.record(draft, BASELINE), abilities), document, "background",
         { registry, answers: CreationPlanService.answers(state), sources: CreationPlanService.sources(state), species: await chosenSpecies(state, registry) });
     });
@@ -119,7 +120,7 @@ export class CreationReader {
       CreationPlanService.segment(state, "background"), uuid, CreationPlanService.segment(state, "species")];
     return this.#segment("species", key, async () => {
       const document = await sourceDocument(state, "species", registry);
-      if (!document) throw new Error("The selected Species could not be loaded.");
+      if (!document) throw new Error(t("CB.CreationBuild.TheSelectedSpeciesCouldNotBe"));
       const actor = background?.actor
         ?? this.#memory(draft, CreationPlanService.record(draft, BASELINE), CreationPlanService.baseAbilities(state));
       const options = { registry, answers: CreationPlanService.answers(state), sources: CreationPlanService.sources(state) };
@@ -134,7 +135,7 @@ export class CreationReader {
     const applied = CreationPlanService.originApplied(draft, state);
     return this.#segment("class", [CreationPlanService.classSignature(state), applied], async () => {
       const document = await sourceDocument(state, "class", registry);
-      if (!document) throw new Error("The selected Class could not be loaded.");
+      if (!document) throw new Error(t("CB.CreationBuild.TheSelectedClassCouldNotBe"));
       const actor = applied ? this.#memory(draft, CreationPlanService.record(draft, ORIGIN))
         : (await this.species(draft, state, registry))?.actor ?? (await this.background(draft, state, registry))?.actor
           ?? this.#memory(draft, CreationPlanService.record(draft, BASELINE), CreationPlanService.baseAbilities(state));
@@ -176,9 +177,9 @@ export class CreationBuildService {
       carried.selectedClassUuid = known(owned("class"));
       carried.selectedClassIdentity = owned("class")?.flags?.["dnd-world-warcraft"]?.heroClass ?? "standard";
       draft = await DraftManager.restart(actor, draft);
-      ui.notifications.info("This draft is from an earlier version. Your selections are kept; confirm each stage to choose its options again.");
+      ui.notifications.info(t("CB.CreationBuild.ThisDraftIsFromAnEarlier"));
     }
-    const [originals, reservation] = [["class", "species", "background"], NativeAdvancementModalGuard.reserve("Prepare Character Draft")];
+    const [originals, reservation] = [["class", "species", "background"], NativeAdvancementModalGuard.reserve(t("CB.CreationBuild.PrepareCharacterDraft"))];
     try {
       for (const kind of originals) {
         const item = draft.items.find(row => row.type === TYPES[kind]);
@@ -187,7 +188,7 @@ export class CreationBuildService {
         const uuid = known(item);
         carried[field] ??= uuid && await fromUuid(uuid) ? uuid : `${actor.uuid}.Item.${item.id}`;
         if (!await AdvancementService.removeItem(draft, item, { reservationToken: reservation })) {
-          throw new Error(`${item.name} could not be opened for editing.`);
+          throw new Error(t("CB.CreationBuild.CouldNotBeOpenedForEditing", { itemName: item.name }));
         }
       }
     } finally {
@@ -224,7 +225,7 @@ export class CreationBuildService {
     } else if (working === "spells") changes.spellAccessSaved = false;
     else if (working === "equipment") changes.equipmentSaved = false;
     await DraftManager.setBuildState(draft, changes);
-    ui.notifications.info("The last save was interrupted. This character is back at the last confirmed point: confirm the open stage again.");
+    ui.notifications.info(t("CB.CreationBuild.TheLastSaveWasInterruptedThis"));
     return true;
   }
 
@@ -282,7 +283,7 @@ export class CreationBuildService {
   /** A different background or species: the draft returns to the start, and the rest waits. */
   static async clearOrigin(draft) {
     if (!DraftManager.getBuildState(draft).appliedOrigin) return;
-    await this.#protected(draft, "Change Origin", async () => {
+    await this.#protected(draft, t("CB.CreationBuild.ChangeOrigin"), async () => {
       await this.#park(draft);
       await this.#replace(draft, CreationPlanService.record(draft, BASELINE));
       await DraftManager.setBuildState(draft, { appliedOrigin: null, appliedClass: null });
@@ -291,7 +292,7 @@ export class CreationBuildService {
 
   static async clearClass(draft) {
     if (!DraftManager.getBuildState(draft).appliedClass) return;
-    await this.#protected(draft, "Change Class", async () => {
+    await this.#protected(draft, t("CB.CreationBuild.ChangeClass"), async () => {
       await this.#park(draft);
       await this.#replace(draft, CreationPlanService.record(draft, ORIGIN));
       await DraftManager.setBuildState(draft, { appliedClass: null });
@@ -306,14 +307,14 @@ export class CreationBuildService {
     const state = DraftManager.getBuildState(draft);
     const readings = [await reader.background(draft, state, registry), await reader.species(draft, state, registry)];
     this.#assertComplete(readings);
-    return this.#protected(draft, "Apply Origin Features", async reservationToken => {
+    return this.#protected(draft, t("CB.CreationBuild.ApplyOriginFeatures"), async reservationToken => {
       await this.#park(draft);
       await this.#replace(draft, CreationPlanService.record(draft, BASELINE));
       const abilities = CreationPlanService.baseAbilities(state);
       await draft.update(Object.fromEntries(ABILITIES.map(({ key }, index) => [`system.abilities.${key}.value`, abilities[index]])));
-      onStep(25, "Applying the background");
+      onStep(25, t("CB.CreationBuild.ApplyingTheBackground"));
       await this.#add(draft, state, registry, "background", reservationToken);
-      onStep(40, "Applying the species");
+      onStep(40, t("CB.CreationBuild.ApplyingTheSpecies"));
       await this.#add(draft, state, registry, "species", reservationToken);
       if (CustomBackgroundService.isCustom(state.selectedBackgroundUuid)) await this.#ensureCommon(draft);
       const feats = await SourceFeatChoiceService.buildContext(draft, registry);
@@ -324,7 +325,7 @@ export class CreationBuildService {
         await ItemGrantIntegrityService.reconcile(draft, registry, { context: "creation" });
       }
       const [issue] = SourceFeatChoiceService.issues(draft);
-      if (issue) throw new Error(`Complete this choice: ${issue.title}.`);
+      if (issue) throw new Error(t("CB.CreationBuild.CompleteThisChoice", { title: issue.title }));
       await CreationPlanService.setRecord(draft, ORIGIN, this.#capture(draft));
       await DraftManager.setBuildState(draft, { appliedOrigin: CreationPlanService.originSignature(state), appliedClass: null });
       const parked = CreationPlanService.record(draft, PARKED);
@@ -337,9 +338,9 @@ export class CreationBuildService {
 
   static async applyClass(draft, registry, reader, { onStep = () => {} } = {}) {
     const state = DraftManager.getBuildState(draft);
-    if (!CreationPlanService.originApplied(draft, state)) throw new Error("Confirm Origin Features first.");
+    if (!CreationPlanService.originApplied(draft, state)) throw new Error(t("CB.CreationBuild.ConfirmOriginFeaturesFirst"));
     this.#assertComplete([await reader.class(draft, state, registry)]);
-    return this.#protected(draft, "Apply Class Features", async reservationToken => {
+    return this.#protected(draft, t("CB.CreationBuild.ApplyClassFeatures"), async reservationToken => {
       await this.#park(draft);
       if (draft.items.some(item => item.type === "class")) await this.#replace(draft, CreationPlanService.record(draft, ORIGIN));
       return this.#applyClass(draft, registry, state, reservationToken, onStep);
@@ -347,10 +348,10 @@ export class CreationBuildService {
   }
 
   static async #applyClass(draft, registry, state, reservationToken, onStep) {
-    onStep(55, "Applying the class");
+    onStep(55, t("CB.CreationBuild.ApplyingTheClass"));
     await this.#add(draft, state, registry, "class", reservationToken);
     await DraftManager.setBuildState(draft, { featureSpells: true, appliedClass: CreationPlanService.classSignature(state) });
-    onStep(68, "Checking spells and equipment");
+    onStep(68, t("CB.CreationBuild.CheckingSpellsAndEquipment"));
     const result = await this.#unpark(draft, registry);
     // Nothing to pick: the Spells stage does not ask for a confirmation.
     if ((await SpellAccessService.buildContext(draft, registry)).noSpellcasting) {
@@ -361,13 +362,13 @@ export class CreationBuildService {
 
   static #assertComplete(readings) {
     const [open] = readings.flatMap(incomplete);
-    if (readings.includes(null)) throw new Error("Confirm the previous stages first.");
-    if (open) throw new Error(open.error || `Complete this choice: ${open.owners.at(-1).name} — ${open.title}.`);
+    if (readings.includes(null)) throw new Error(t("CB.CreationBuild.ConfirmThePreviousStagesFirst"));
+    if (open) throw new Error(open.error || t("CB.Common.CompleteThisChoice", { name: open.owners.at(-1).name, title: open.title }));
   }
 
   static async #add(draft, state, registry, kind, reservationToken) {
     const document = await sourceDocument(state, kind, registry);
-    if (!document) throw new Error("A selected source document could not be loaded.");
+    if (!document) throw new Error(t("CB.CreationBuild.ASelectedSourceDocumentCouldNot"));
     const species = kind === "background" ? await chosenSpecies(state, registry) : null;
     const added = await AdvancementService.addItem(draft, document, TYPES[kind], null, {
       registry, reservationToken,
@@ -378,7 +379,7 @@ export class CreationBuildService {
         return () => session.detach();
       }
     });
-    if (!added) throw new Error(`${document.name} was not applied.`);
+    if (!added) throw new Error(t("CB.CreationBuild.WasNotApplied", { documentName: document.name }));
     if (kind === "species") {
       await CreationChoiceService.recordLaterAbilities(draft, { registry, sources: CreationPlanService.sources(state), answers: CreationPlanService.answers(state) });
     }

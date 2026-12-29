@@ -1,4 +1,5 @@
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Plays the configured Level Up-ready cue when an Actor transitions from not
@@ -80,9 +81,9 @@ export class LevelUpReadySoundService {
     const src = this.path();
     if (!src) return { played: false, reason: "not-configured" };
     const AudioHelper = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
-    if (!AudioHelper?.play) throw new Error("Foundry AudioHelper is unavailable.");
+    if (!AudioHelper?.play) throw new Error(t("CB.LevelUpReadySound.FoundryAudioHelperIsUnavailable"));
     if (AudioHelper.hasAudioExtension && !AudioHelper.hasAudioExtension(src)) {
-      throw new Error("The configured Level Up Ready Sound is not a supported audio file.");
+      throw new Error(t("CB.LevelUpReadySound.TheConfiguredLevelUpReadySound"));
     }
 
     const recipients = this.#recipientIds(actor);
@@ -99,11 +100,11 @@ export class LevelUpReadySoundService {
 
   static async playLocal(src) {
     const path = String(src ?? "").trim();
-    if (!path) throw new Error("Choose a Level Up Ready Sound first.");
+    if (!path) throw new Error(t("CB.LevelUpReadySound.ChooseALevelUpReadySound"));
     const AudioHelper = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
-    if (!AudioHelper?.play) throw new Error("Foundry AudioHelper is unavailable.");
+    if (!AudioHelper?.play) throw new Error(t("CB.LevelUpReadySound.FoundryAudioHelperIsUnavailable"));
     if (AudioHelper.hasAudioExtension && !AudioHelper.hasAudioExtension(path)) {
-      throw new Error("Choose a supported audio file.");
+      throw new Error(t("CB.LevelUpReadySound.ChooseASupportedAudioFile"));
     }
     AudioHelper.play({
       src: path,

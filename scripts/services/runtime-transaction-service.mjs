@@ -1,6 +1,7 @@
 import { lockedError } from "../utils/errors.mjs";
 import { reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Atomic transaction wrapper for Character Keeper mutations. The snapshot is
@@ -10,10 +11,10 @@ import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 export class RuntimeTransactionService {
   static LOCK_FLAG = "runtimeManagementCommitLock";
 
-  static async run(actor, { session, label = "Character Keeper" } = {}, callback) {
-    if (!actor || actor.type !== "character") throw new Error("Character Keeper requires a Player Character Actor.");
-    if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) throw new Error("A GM must inspect the previous Character Keeper rollback before continuing.");
-    if (actor.getFlag(MODULE_ID, this.LOCK_FLAG)) throw new Error("Character Keeper is already applying changes to this Actor.");
+  static async run(actor, { session, label = t("CB.Common.CharacterKeeper") } = {}, callback) {
+    if (!actor || actor.type !== "character") throw new Error(t("CB.RuntimeTransaction.CharacterKeeperRequiresAPlayerCharacter"));
+    if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) throw new Error(t("CB.RuntimeTransaction.AGMMustInspectThePrevious"));
+    if (actor.getFlag(MODULE_ID, this.LOCK_FLAG)) throw new Error(t("CB.RuntimeTransaction.CharacterKeeperIsAlreadyApplyingChanges"));
     const token = foundry.utils.randomID();
     await actor.setFlag(MODULE_ID, this.LOCK_FLAG, {
       token,
@@ -55,7 +56,7 @@ export class RuntimeTransactionService {
           error: String(error?.message ?? error),
           rollbackError: String(rollbackError?.message ?? rollbackError)
         });
-        throw lockedError(`Character Keeper failed and could not verify a complete rollback. The Actor has been safety-locked for GM inspection. Original error: ${error.message}`);
+        throw lockedError(t("CB.RuntimeTransaction.CharacterKeeperFailedAndCouldNot", { message: error.message }));
       }
       throw error;
     } finally {

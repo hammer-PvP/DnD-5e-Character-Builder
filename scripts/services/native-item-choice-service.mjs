@@ -11,6 +11,7 @@ import { MixtureLockService } from "./mixture-lock-service.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { acceptsClassSpell } from "./warcraft-content-compatibility.mjs";
 import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const HANDLER = "native-item-choice";
 const FIELD = "levelUp.nativeChoice";
@@ -39,7 +40,6 @@ const WRITTEN_FEAT_SWAPS = Object.freeze(["magic-initiate"]);
 const sharesSwap = owner => swapsChosenSpell(owner) || WRITTEN_FEAT_SWAPS.includes(owner.system?.identifier);
 
 const values = value => Array.from(value ?? []);
-const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /**
  * Choices of spells, features or items with an optional swap on later levels, whatever
@@ -116,10 +116,10 @@ export class NativeItemChoiceService {
 
   /** Why D&D5e or the source module would refuse this option now. */
   static unavailable(draft, { owner, id, record }, document, level) {
-    if (MixtureLockService.locked(owner, id, record, level, document.uuid)) return "Requires a higher class level";
+    if (MixtureLockService.locked(owner, id, record, level, document.uuid)) return t("CB.NativeItemChoice.RequiresAHigherClassLevel");
     if (document.type === "spell") return "";
     const result = document.system.assertPrerequisites?.(draft, { level }) ?? true;
-    return result === true ? "" : values(result).join(" ") || "Prerequisite not met";
+    return result === true ? "" : values(result).join(" ") || t("CB.Common.PrerequisiteNotMet");
   }
 
   static async #options(draft, cls, row, registry, notes) {
@@ -167,9 +167,9 @@ export class NativeItemChoiceService {
   }
 
   static #noun({ type, restriction }) {
-    if (type === "spell") return Number(restriction.level) === 0 ? "Cantrip" : "Spell";
+    if (type === "spell") return Number(restriction.level) === 0 ? t("CB.Common.Cantrip") : t("CB.NativeItemChoice.Spell");
     const label = CONFIG.DND5E.featureTypes?.[restriction?.type]?.subtypes?.[restriction?.subtype];
-    return label ? game.i18n.localize(label) : "Option";
+    return label ? game.i18n.localize(label) : t("CB.NativeItemChoice.Option");
   }
 
   static #isFeat(owner) {
@@ -207,14 +207,14 @@ export class NativeItemChoiceService {
       const onList = feat ? this.#chosenList(draft, owner, record) : null;
       const options = (await this.#options(draft, cls, row, registry, notes)).filter(option => !onList || onList(option.identifier));
       const noun = this.#noun(configuration);
-      const kind = spellLevel ? `Level ${spellLevel}` : noun;
+      const kind = spellLevel ? t("CB.Common.Level3", { spellLevel }) : noun;
       const title = advancementName(record, owner.name);
       const count = row.asked || Object.keys(record.value?.added?.[ownLevel] ?? {}).length ? 0 : Number(choice.count ?? 0);
       if (count) {
         const available = options.filter(option => !option.reason).length;
         context.sections.push({ key, title, img: owner.img, count, kind, spell: configuration.type === "spell", items: options, field: `${FIELD}.add.${key}`,
-          note: `Choose ${plural(count, `new ${noun.toLowerCase()}`)} for level ${ownLevel}.`,
-          error: available < count ? `The enabled sources offer only ${available} of the ${count} required.` : "" });
+          note: tn("CB.NativeItemChoice.ChooseNewSForLevel", count, { count, noun: noun.toLowerCase(), ownLevel }),
+          error: available < count ? t("CB.NativeItemChoice.TheEnabledSourcesOfferOnlyOf", { available, count }) : "" });
       }
       if (!choice.replacement || record.value?.replaced?.[ownLevel]) continue;
       const existing = this.#existing(draft, row);
@@ -222,9 +222,9 @@ export class NativeItemChoiceService {
       const shared = SHARED_SWAP.test(owner.system?.identifier ?? "");
       const id = shared ? "shared" : feat ? `${owner.id}.spells` : key;
       const swap = swaps.get(id) ?? { id, img: owner.img, kind: feat ? "Spell" : kind, spell: configuration.type === "spell", removeField: `${FIELD}.${id}.remove`, addField: `${FIELD}.${id}.with`,
-        cantrip: noun === "Cantrip" && !feat, reason: owner.name,
-        title: shared ? "Optional Legacy Spell Swap" : feat ? `Optional Spell Swap — ${owner.name}` : `Optional ${noun} Swap${noun === title ? "" : ` — ${title}`}`,
-        note: `Gaining ${ownLevel === level && !this.#isFeat(owner) ? `${cls.name} level ${level}` : `character level ${ownLevel}`} lets you swap ${shared ? "one Legacy spell for another of the same level" : feat ? "one spell of this feat for another of the same level, from the same list" : `one ${noun.toLowerCase()} for another`}. Leave it blank to keep what you have.`,
+        cantrip: configuration.type === "spell" && !spellLevel && !feat, reason: owner.name,
+        title: shared ? t("CB.NativeItemChoice.OptionalLegacySpellSwap") : feat ? t("CB.NativeItemChoice.OptionalSpellSwap", { ownerName: owner.name }) : (noun === title ? t("CB.NativeItemChoice.OptionalSwap", { noun }) : t("CB.NativeItemChoice.OptionalSwap2", { noun, title })),
+        note: (ownLevel === level && !this.#isFeat(owner) ? t("CB.NativeItemChoice.GainingLevelLetsYouSwapLeave", { clsName: cls.name, level, value: shared ? t("CB.NativeItemChoice.OneLegacySpellForAnotherOf") : feat ? t("CB.NativeItemChoice.OneSpellOfThisFeatFor") : t("CB.NativeItemChoice.OneForAnother", { noun: noun.toLowerCase() }) }) : t("CB.NativeItemChoice.GainingCharacterLevelLetsYouSwap", { ownLevel, value: shared ? t("CB.NativeItemChoice.OneLegacySpellForAnotherOf") : feat ? t("CB.NativeItemChoice.OneSpellOfThisFeatFor") : t("CB.NativeItemChoice.OneForAnother", { noun: noun.toLowerCase() }) })),
         existing: [], options: [] };
       swap.existing.push(...await Promise.all(existing.map(item => this.#describe({ value: `${key}|${item.id}`, name: item.name, img: item.img,
         uuid: item.getFlag?.("dnd5e", "sourceId") ?? item.uuid, level: spellLevel }, item))));
@@ -250,7 +250,7 @@ export class NativeItemChoiceService {
       const options = selected.map(uuid => section.items.find(row => row.uuid === uuid));
       if (section.error) throw new Error(`${section.title}: ${section.error}`);
       if (options.length !== section.count || options.some(row => !row || row.reason)) {
-        throw new Error(`Choose exactly ${section.count} for ${section.title}.`);
+        throw new Error(t("CB.NativeItemChoice.ChooseExactlyFor", { count: section.count, title: section.title }));
       }
       answer(section.key).selected.push(...selected);
       picks.push(...options.map(row => row.pick));
@@ -259,16 +259,16 @@ export class NativeItemChoiceService {
       const remove = String(formData.get(swap.removeField) ?? "");
       const add = String(formData.get(swap.addField) ?? "");
       if (!remove && !add) continue;
-      if (!remove || !add) throw new Error(`Choose both sides of ${swap.title}, or leave both blank.`);
+      if (!remove || !add) throw new Error(t("CB.Common.ChooseBothSidesOfOrLeave", { title: swap.title }));
       const original = swap.existing.find(row => row.value === remove);
       const option = swap.options.find(row => row.value === add);
       const [key, originalId] = remove.split("|");
-      if (!original || !option || option.reason || !add.startsWith(`${key}|`)) throw new Error(`The two sides of ${swap.title} do not match.`);
+      if (!original || !option || option.reason || !add.startsWith(`${key}|`)) throw new Error(t("CB.NativeItemChoice.TheTwoSidesOfDoNot", { title: swap.title }));
       // D&D5e records the first new Item as the one that takes the place of the original.
       Object.assign(answer(key), { replace: originalId, selected: [option.uuid, ...answer(key).selected] });
       picks.push(option.pick);
     }
-    if (new Set(picks).size !== picks.length) throw new Error("Choose each new option only once.");
+    if (new Set(picks).size !== picks.length) throw new Error(t("CB.NativeItemChoice.ChooseEachNewOptionOnlyOnce"));
     return answers;
   }
 
@@ -277,7 +277,7 @@ export class NativeItemChoiceService {
     const answers = this.#answers(await this.buildContext(draft, cls, registry, level), formData);
     if (!answers.size) return { createdItemIds: [], deleted: 0, choices: null };
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const rows = new Map(this.#records(draft, cls, level).map(row => [row.key, row]));
     for (const [key] of answers) {
       const { owner, id, written, level: ownLevel } = rows.get(key);
@@ -292,7 +292,7 @@ export class NativeItemChoiceService {
       const [ownerId, advancementId] = key.split(".");
       const flow = Manager.flowsForLevel(manager.clone.items.get(ownerId), rows.get(key).level)
         .find(row => row.advancement?.id === advancementId);
-      if (!flow) throw new Error("D&D5e did not prepare a choice of this level.");
+      if (!flow) throw new Error(t("CB.Common.DD5eDidNotPrepareA"));
       const { ability } = flow.advancement.configuration.spell ?? {};
       let answered = false;
       // Answered once: if D&D5e rejects the answer, its window shows the reason instead of trying it forever.
@@ -305,7 +305,7 @@ export class NativeItemChoiceService {
     }
     const previousRunes = draft.items.filter(isWarcraftRune);
     const result = await NativeAdvancementModalGuard.run(manager, { reservationToken });
-    if (!result.completed) throw new Error("The choices were cancelled.");
+    if (!result.completed) throw new Error(t("CB.NativeItemChoice.TheChoicesWereCancelled"));
 
     const createdItemIds = [];
     const choices = [];
@@ -321,7 +321,7 @@ export class NativeItemChoiceService {
       if (!saved || added.length !== selected.length
         || replace && (replaced?.original !== replace || value.added[ownLevel][replaced.replacement] !== selected[0] || draft.items.get(replace))) {
         console.error(`${MODULE_ID} | A native choice was not saved.`, { key, level: ownLevel, selected, replace, value });
-        throw new Error("A choice was not saved on the draft.");
+        throw new Error(t("CB.NativeItemChoice.AChoiceWasNotSavedOn"));
       }
       createdItemIds.push(...added.map(([id]) => id));
       choices.push({ ownerId, advancementId, selected, replace: replace ?? null });

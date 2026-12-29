@@ -7,6 +7,7 @@ import { LevelUpFeatureService } from "./level-up-feature-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { hunterDecision, legacyKnight } from "./warcraft-progression-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const FEAT_SETTINGS = Object.freeze(["enableFeats", "enableAbilityScoreImprovement", "enableEpicBoons"]);
 
@@ -82,24 +83,24 @@ export class LevelUpChoiceReader {
     const [subclass] = questions.find(question => question.itemType === "subclass")?.selected ?? [];
     const shared = subclass ? hero?.shared(subclass) : null;
     if (shared) {
-      rows.push(decision({ key: DECISIONS.hero, title: "Class Identity", answers, item: cls, level,
-        hint: "Both the base class and this Warcraft identity use this subclass.",
+      rows.push(decision({ key: DECISIONS.hero, title: t("CB.Common.ClassIdentity"), answers, item: cls, level,
+        hint: t("CB.LevelUpChoice.BothTheBaseClassAndThis"),
         options: [{ value: "standard", label: cls.name }, { value: shared.identifier, label: game.i18n.localize(shared.name), img: shared.img }] }));
     }
     const hunter = hunterDecision(draft, cls, level, registry);
     if (hunter) {
       const pet = await fromUuid(hunter.petUuid);
-      rows.push(decision({ key: DECISIONS.hunter, title: "Beast Master · Ranger Level 6", answers, item: cls, level,
-        hint: "World of Warcraft lets a Beast Master take Pet Specialization instead of Roving.",
-        options: [{ value: "keep", label: hunter.owned ? "Keep Roving" : "Gain Roving" },
-          { value: "pet", label: hunter.owned ? `Replace Roving with ${pet?.name}` : `Gain ${pet?.name}`, uuid: hunter.petUuid, img: pet?.img }] }));
+      rows.push(decision({ key: DECISIONS.hunter, title: t("CB.LevelUpChoice.BeastMasterRangerLevel6"), answers, item: cls, level,
+        hint: t("CB.LevelUpChoice.WorldOfWarcraftLetsABeast"),
+        options: [{ value: "keep", label: hunter.owned ? t("CB.LevelUpChoice.KeepRoving") : t("CB.LevelUpChoice.GainRoving") },
+          { value: "pet", label: hunter.owned ? t("CB.LevelUpChoice.ReplaceRovingWith", { petName: pet?.name }) : t("CB.LevelUpChoice.Gain", { petName: pet?.name }), uuid: hunter.petUuid, img: pet?.img }] }));
     }
     const legacy = legacyKnight(draft, cls, level, registry);
     if (legacy) {
-      rows.push(decision({ key: DECISIONS.legacy, title: "Oath of the Ebon Blade Progression", answers, item: cls, level,
-        hint: "This character took the oath before its class identity was tracked. The answer is kept.",
-        options: [{ value: "standard", label: "Keep current class features" },
-          { value: legacy.identifier, label: `Apply ${game.i18n.localize(legacy.name)} progression`, img: legacy.img }] }));
+      rows.push(decision({ key: DECISIONS.legacy, title: t("CB.LevelUpChoice.OathOfTheEbonBladeProgression"), answers, item: cls, level,
+        hint: t("CB.LevelUpChoice.ThisCharacterTookTheOathBefore"),
+        options: [{ value: "standard", label: t("CB.LevelUpChoice.KeepCurrentClassFeatures") },
+          { value: legacy.identifier, label: t("CB.LevelUpChoice.ApplyProgression", { legacyName: game.i18n.localize(legacy.name) }), img: legacy.img }] }));
     }
     return rows;
   }
@@ -138,7 +139,7 @@ export const unanswered = reading => (reading?.questions ?? []).filter(question 
 
 export function assertAnswered(reading) {
   const [open] = unanswered(reading);
-  if (open) throw new Error(open.error || `Complete this choice: ${open.owners.at(-1).name} — ${open.title}.`);
+  if (open) throw new Error(open.error || t("CB.Common.CompleteThisChoice", { name: open.owners.at(-1).name, title: open.title }));
 }
 
 /** Keep one answer of the screen until Continue. An empty selection clears it. */

@@ -2,6 +2,7 @@ import { byLevelThenName, requiredLevel } from "../utils/option-order.mjs";
 import { NativeAdvancementSupportService } from "./native-advancement-support-service.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { missingFeatLevel } from "./warcraft-content-compatibility.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** The answer that raises ability scores instead of taking a feat. */
 export const ABILITY_SCORES = "ability-scores";
@@ -24,15 +25,15 @@ function category(document) {
   const subtype = document.system.type?.subtype ?? "";
   const label = CONFIG.DND5E.featureTypes?.feat?.subtypes?.[subtype];
   const text = typeof label === "object" ? label?.label : label;
-  return { subtype, label: text ? game.i18n.localize(text) : "Other Feats" };
+  return { subtype, label: text ? game.i18n.localize(text) : t("CB.FeatChoiceOptions.OtherFeats") };
 }
 
 function reason(actor, document, level) {
-  if (!NativeFeatChoiceGuard.isRepeatable(document) && NativeFeatChoiceGuard.findOwnedEquivalent(document, actor)) return "You already have it";
+  if (!NativeFeatChoiceGuard.isRepeatable(document) && NativeFeatChoiceGuard.findOwnedEquivalent(document, actor)) return t("CB.Common.YouAlreadyHaveIt");
   const missing = NativeAdvancementSupportService.missingRequirement(actor, document, level);
-  if (missing) return `Requires ${missing}`;
+  if (missing) return t("CB.FeatChoiceOptions.Requires", { missing });
   const result = document.system.assertPrerequisites?.(actor, { level, showMessage: false }) ?? true;
-  return result === true ? "" : Array.from(result || []).join(" ") || "Prerequisite not met";
+  return result === true ? "" : Array.from(result || []).join(" ") || t("CB.Common.PrerequisiteNotMet");
 }
 
 /**
@@ -58,8 +59,8 @@ export async function featChoiceOptions(actor, { registry, settings, level, epic
     .sort((left, right) => left.rank - right.rank || left.group.localeCompare(right.group, game.i18n.lang)
       || Number(right.recommended) - Number(left.recommended) || byLevelThenName(row => row.level, row => row.label)(left, right));
   if (settings.enableAbilityScoreImprovement) {
-    rows.unshift({ value: ABILITY_SCORES, uuid: null, label: "Ability Score Improvement", img: "icons/magic/symbols/star-solid-gold.webp",
-      group: "Ability Scores", rank: 0, reason: "", requirements: "", recommended: false });
+    rows.unshift({ value: ABILITY_SCORES, uuid: null, label: t("CB.Common.AbilityScoreImprovement"), img: "icons/magic/symbols/star-solid-gold.webp",
+      group: t("CB.Common.AbilityScores"), rank: 0, reason: "", requirements: "", recommended: false });
   }
   return rows;
 }

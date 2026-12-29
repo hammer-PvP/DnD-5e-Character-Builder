@@ -1,3 +1,4 @@
+import { t } from "./i18n.mjs";
 /**
  * Lists with a picture for each option, in Character Creation and Level Up. The browser's own menu shows no
  * pictures, so a button and a panel are drawn over the field of the form. The field stays there and keeps the value,
@@ -25,7 +26,7 @@ export function selectRows(select) {
     img: option.dataset.img ?? "", blocked: option.disabled, selected: option.value === select.value,
     group: option.dataset.group ?? (option.parentElement?.matches?.("optgroup") ? option.parentElement.label : "") }));
   const blank = [...select.options].find(option => !option.value);
-  if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? "Clear this choice" : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
+  if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? t("CB.IconPicker.ClearThisChoice") : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
   return rows;
 }
 
@@ -40,7 +41,7 @@ function selectSource(select) {
   return {
     anchor: select,
     label: select.getAttribute("aria-label") || select.closest("label")?.firstChild?.textContent.trim() || "",
-    placeholder: () => [...select.options].find(option => !option.value)?.textContent.trim() ?? "Choose…",
+    placeholder: () => [...select.options].find(option => !option.value)?.textContent.trim() ?? t("CB.Common.Choose"),
     asks: () => asksForChoice([...select.options].find(option => !option.value)),
     rows: () => selectRows(select),
     locked: () => select.disabled,
@@ -58,7 +59,7 @@ function placeSources(section, kept) {
   const sync = () => { places.splice(0, places.length, ... assignPlaces(places, count, boxes.filter(box => box.checked).map(box => box.value))); };
   const title = section.querySelector("h4")?.textContent.trim() ?? "";
   return Array.from({ length: count }, (_, index) => ({
-    anchor: null, label: `${title} ${index + 1}`, placeholder: () => "Choose…", asks: () => true, locked: () => false,
+    anchor: null, label: `${title} ${index + 1}`, placeholder: () => t("CB.Common.Choose"), asks: () => true, locked: () => false,
     rows: () => {
       sync();
       const rows = boxes.map(box => {
@@ -66,10 +67,10 @@ function placeSources(section, kept) {
         const elsewhere = places.includes(box.value) && places[index] !== box.value;
         const blocked = elsewhere || box.dataset.baseDisabled === "true" || !box.checked && card.classList.contains("duplicate-disabled");
         return { value: box.value, name: card.querySelector("strong").textContent, img: card.querySelector("img")?.getAttribute("src") ?? "",
-          detail: elsewhere ? "Already chosen here" : blocked ? card.title || card.querySelector("small").textContent : "", blocked,
+          detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.title || card.querySelector("small").textContent : "", blocked,
           selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
       });
-      if (places[index]) rows.unshift({ value: "", name: "Clear this choice", detail: "", img: "", blocked: false, selected: false, group: "" });
+      if (places[index]) rows.unshift({ value: "", name: t("CB.IconPicker.ClearThisChoice"), detail: "", img: "", blocked: false, selected: false, group: "" });
       return rows;
     },
     choose: value => {
@@ -238,9 +239,9 @@ class PickerView {
     const parts = [list];
     if (rows.length >= SEARCH_FROM) {
       const input = element(document, "input");
-      Object.assign(input, { type: "search", placeholder: "Search", autocomplete: "off" });
-      input.setAttribute("aria-label", "Search");
-      const nothing = element(document, "p", "", "No matches");
+      Object.assign(input, { type: "search", placeholder: t("CB.IconPicker.Search"), autocomplete: "off" });
+      input.setAttribute("aria-label", t("CB.IconPicker.Search"));
+      const nothing = element(document, "p", "", t("CB.Common.NoMatches"));
       nothing.hidden = true;
       input.addEventListener("input", () => {
         const query = normalize(input.value.trim());

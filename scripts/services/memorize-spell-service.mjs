@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.mjs";
 import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Wizard level-5 Memorize Spell maintenance.
@@ -32,7 +33,7 @@ export class MemorizeSpellService {
   static context(actor, operation = null) {
     const feature = this.feature(actor);
     const cls = this.wizardClass(actor);
-    if (!feature || !cls) throw new Error("Memorize Spell is no longer available on this Wizard.");
+    if (!feature || !cls) throw new Error(t("CB.MemorizeSpell.MemorizeSpellIsNoLongerAvailable"));
 
     const ordinary = this.#sorted(PreparedSpellLimitService.ordinaryClassSpells(actor, cls));
     const prepared = ordinary.filter(spell => Number(spell.system?.prepared ?? 0) === SpellPreparationPolicyService.PREPARED);
@@ -58,12 +59,12 @@ export class MemorizeSpellService {
   static validate(actor, payload = {}) {
     const feature = this.feature(actor);
     const cls = this.wizardClass(actor);
-    if (!feature || !cls) throw new Error("Memorize Spell is no longer available on this Wizard.");
+    if (!feature || !cls) throw new Error(t("CB.MemorizeSpell.MemorizeSpellIsNoLongerAvailable"));
 
     const removeItemId = String(payload?.removeItemId ?? "");
     const addItemId = String(payload?.addItemId ?? "");
     if (!removeItemId || !addItemId || removeItemId === addItemId) {
-      throw new Error("Choose exactly one prepared Wizard spell to forget and one different spellbook spell to prepare.");
+      throw new Error(t("CB.MemorizeSpell.ChooseExactlyOnePreparedWizardSpell"));
     }
 
     const ordinary = PreparedSpellLimitService.ordinaryClassSpells(actor, cls);
@@ -71,10 +72,10 @@ export class MemorizeSpellService {
     const remove = byId.get(removeItemId);
     const add = byId.get(addItemId);
     if (!remove || Number(remove.system?.prepared ?? 0) !== SpellPreparationPolicyService.PREPARED) {
-      throw new Error("The spell selected to remove is no longer an eligible prepared Wizard spell.");
+      throw new Error(t("CB.MemorizeSpell.TheSpellSelectedToRemoveIs"));
     }
     if (!add || Number(add.system?.prepared ?? 0) !== SpellPreparationPolicyService.UNPREPARED) {
-      throw new Error("The spell selected to prepare is no longer an eligible unprepared Wizard spell in this spellbook.");
+      throw new Error(t("CB.MemorizeSpell.TheSpellSelectedToPrepareIs"));
     }
     return { feature, cls, remove, add };
   }
@@ -107,7 +108,7 @@ export class MemorizeSpellService {
       name: spell.name,
       img: spell.img,
       level,
-      levelLabel: `Level ${level}`,
+      levelLabel: t("CB.Common.Level", { level }),
       school: String(spell.system?.school ?? "").trim(),
       selected: Boolean(selected),
       uuid: spell.uuid,

@@ -1,4 +1,5 @@
 import { mundaneStock } from "./starting-shop-catalog.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const scrollRegions = [".step",".cb-native-trait-choices",".cb-native-candidates-grid",".item-list"];
 const targets = "[data-cb-trait-select],[data-cb-candidate-select],li[data-uuid],li[data-key]";
@@ -94,8 +95,8 @@ export function masteryTools(step,flow,state) {
   tools.className="cb-mastery-tools";
   const search=document.createElement("input");
   search.type="search";
-  search.placeholder="Search weapons…";
-  search.setAttribute("aria-label","Search weapons");
+  search.placeholder=t("CB.AdvancementView.SearchWeapons");
+  search.setAttribute("aria-label",t("CB.Common.SearchWeapons"));
   search.value=prefs.query;
   const count=document.createElement("small");
   count.setAttribute("role","status");
@@ -135,16 +136,16 @@ export function masteryTools(step,flow,state) {
         || !match(["melee","ranged"]) || !match(["simple","martial"]);
       if (!card.hidden) visible++;
     }
-    count.textContent=visible+" / "+cards.length+" shown";
+    count.textContent=t("CB.WeaponFilter.Shown",{visible,total:cards.length});
     for (const b of tools.querySelectorAll("[data-category]")) b.setAttribute("aria-pressed",String(prefs.filters.has(b.dataset.category)));
   };
-  for (const label of ["Melee","Ranged","Simple","Martial","Clear"]) {
+  for (const [category,label] of [["melee",t("CB.WeaponFilter.Melee")],["ranged",t("CB.WeaponFilter.Ranged")],
+    ["simple",t("CB.WeaponFilter.Simple")],["martial",t("CB.WeaponFilter.Martial")],["",t("CB.WeaponFilter.Clear")]]) {
     const button=document.createElement("button");
     button.type="button";button.textContent=label;
-    const category=label.toLowerCase();
-    if (label!=="Clear") button.dataset.category=category;
+    if (category) button.dataset.category=category;
     button.onclick=()=>{
-      if (label==="Clear") {prefs.filters.clear();prefs.query=search.value="";}
+      if (!category) {prefs.filters.clear();prefs.query=search.value="";}
       else if (!prefs.filters.delete(category)) prefs.filters.add(category);
       refresh();
     };

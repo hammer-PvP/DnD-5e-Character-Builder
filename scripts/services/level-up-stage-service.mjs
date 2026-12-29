@@ -6,6 +6,7 @@ import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * What the level itself asks about magic is in Spells. Every other choice is in Class Progression or Class Features,
@@ -47,9 +48,9 @@ export class LevelUpStageService {
       .map(item => {
         const uses = String(item.system?.uses?.max ?? "");
         const always = Number(item.system?.prepared) === SpellPreparationPolicyService.ALWAYS_PREPARED;
-        const kind = Number(item.system?.level) === 0 ? "Cantrip" : always ? "Always Prepared" : `Level ${item.system?.level}`;
+        const kind = Number(item.system?.level) === 0 ? t("CB.Common.Cantrip") : always ? t("CB.Common.AlwaysPrepared") : t("CB.Common.Level", { level: item.system?.level });
         return { uuid: item.uuid, name: item.name, img: item.img,
-          text: [kind, uses && uses !== "0" ? `${uses} free use${uses === "1" ? "" : "s"}` : "", spellSourceLabel(item, draft)].filter(Boolean).join(" · ") };
+          text: [kind, uses && uses !== "0" ? (uses === "1" ? t("CB.LevelUpStage.FreeUse", { uses }) : t("CB.LevelUpStage.FreeUses", { uses })) : "", spellSourceLabel(item, draft)].filter(Boolean).join(" · ") };
       }).sort((left, right) => left.name.localeCompare(right.name, game.i18n.lang)) : [];
   }
 

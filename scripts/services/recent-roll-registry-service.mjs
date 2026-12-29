@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const ROLL_FLAG = "dnd5eCharacterBuilderRollResolution";
 
@@ -56,7 +57,7 @@ export class RecentRollRegistryService {
       messageId: message.id,
       messageUuid: message.uuid ?? null,
       actorUuid,
-      actorName: actor?.name ?? message.speaker?.alias ?? "Creature",
+      actorName: actor?.name ?? message.speaker?.alias ?? t("CB.RecentRollRegistry.Creature"),
       rollType,
       total: currentTotal,
       originalTotal,

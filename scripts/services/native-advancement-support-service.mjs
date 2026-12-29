@@ -6,6 +6,7 @@ import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
 import { SpellPreparationPolicyService } from "./spell-preparation-policy-service.mjs";
 import { advancementName, readAdvancementRecords } from "../utils/advancement-utils.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 /**
  * Error raised when a source-native Advancement completed in a state that the
@@ -15,7 +16,7 @@ import { advancementName, readAdvancementRecords } from "../utils/advancement-ut
  */
 export class StructuralLevelUpError extends Error {
   constructor(message, {
-    title = "Native Choice Must Be Reopened",
+    title = t("CB.Common.NativeChoiceMustBeReopened"),
     choiceName = null,
     reason = null,
     diagnostic = null,
@@ -58,7 +59,7 @@ export class NativeAdvancementSupportService {
     this.#validateGenericAbilityScoreImprovementItem(added, draft, workflow);
     this.#validateSpellChoices(draft, beforeItemIds);
     const invalidChoice=ItemChoiceIntegrityService.invalidChoices(draft).find(row=>!beforeItemIds.has(row.item.id));
-    if(invalidChoice)throw new StructuralLevelUpError(`${invalidChoice.item.name} is not an eligible choice for ${invalidChoice.owner.name}. Reopen the Advancement.`,{choiceName:invalidChoice.owner.name});
+    if(invalidChoice)throw new StructuralLevelUpError(t("CB.NativeAdvancementSupport.IsNotAnEligibleChoiceFor", { itemName: invalidChoice.item.name, ownerName: invalidChoice.owner.name }),{choiceName:invalidChoice.owner.name});
 
     this.#validateNonRepeatableDuplicates(draft, added, workflow);
     this.#validateProgressionChoicePolicy(draft, added, state, workflow);
@@ -74,13 +75,13 @@ export class NativeAdvancementSupportService {
     if (!invalid) return;
 
     throw new StructuralLevelUpError(
-      `${invalid.name} cannot be selected from the Feat Browser.`,
+      t("CB.NativeAdvancementSupport.CannotBeSelectedFromTheFeat", { invalidName: invalid.name }),
       {
-        title: "Invalid Ability Score Improvement Selection",
+        title: t("CB.NativeAdvancementSupport.InvalidAbilityScoreImprovementSelection"),
         choiceName: invalid.name,
-        reason: "The Ability Score Improvement item from the Feat Browser is not a valid choice here. Use Ability Score Improvement Feat in the Advancement window to assign your two Ability Score points.",
+        reason: t("CB.NativeAdvancementSupport.TheAbilityScoreImprovementItemFrom"),
         diagnostic: `[Character Builder Level Up] ${draft.name} selected the generic Ability Score Improvement Item from the native Feat Browser during ${workflow}. The attempt was rejected so the native ASI assignment route can be chosen instead.`,
-        actionLabel: "Choose Ability Score Improvement Feat"
+        actionLabel: t("CB.NativeAdvancementSupport.ChooseAbilityScoreImprovementFeat")
       }
     );
   }
@@ -89,11 +90,11 @@ export class NativeAdvancementSupportService {
     const invalid = this.invalidSpellChoices(draft).find(({ owner, spell }) =>
       !beforeItemIds.has(owner.id) || !beforeItemIds.has(spell.id));
     if (!invalid) return;
-    throw new StructuralLevelUpError("Invalid native spell choice.", {
-      title: `Invalid Spell for ${invalid.owner.name}`,
+    throw new StructuralLevelUpError(t("CB.NativeAdvancementSupport.InvalidNativeSpellChoice"), {
+      title: t("CB.NativeAdvancementSupport.InvalidSpellFor", { ownerName: invalid.owner.name }),
       choiceName: invalid.spell.name,
       reason: this.spellRejectionMessage(invalid),
-      actionLabel: "Choose Another Spell",
+      actionLabel: t("CB.NativeAdvancementSupport.ChooseAnotherSpell"),
       concise: true
     });
   }
@@ -122,13 +123,13 @@ export class NativeAdvancementSupportService {
     const list = new Intl.ListFormat(game.i18n.lang, { type: "disjunction" });
     const school = key => {
       const label = globalThis.CONFIG?.DND5E?.spellSchools?.[key]?.label;
-      return label ? game.i18n.localize(label) : ({ div: "Divination", enc: "Enchantment" }[key] ?? key);
+      return label ? game.i18n.localize(label) : ({ div: t("CB.NativeAdvancementSupport.Divination"), enc: t("CB.NativeAdvancementSupport.Enchantment") }[key] ?? key);
     };
     const actual = spell.system?.school;
     const description = actual && !rule.schools.includes(actual)
-      ? `${spell.name} belongs to the ${school(actual)} school.`
-      : `${spell.name} is not eligible.`;
-    return `${description} ${owner.name} requires a level ${rule.spellLevel} ${list.format(rule.schools.map(school))} spell. Choose another spell.`;
+      ? t("CB.NativeAdvancementSupport.BelongsToTheSchool", { spellName: spell.name, actual: school(actual) })
+      : t("CB.NativeAdvancementSupport.IsNotEligible", { spellName: spell.name });
+    return t("CB.NativeAdvancementSupport.RequiresALevelSpellChooseAnother", { description, ownerName: owner.name, spellLevel: rule.spellLevel, schools: list.format(rule.schools.map(school)) });
   }
 
   static invalidSpellChoices(actor) {
@@ -203,10 +204,10 @@ export class NativeAdvancementSupportService {
       if (!duplicate) continue;
 
       throw new StructuralLevelUpError(
-        `${item.name} cannot be selected again.`,
+        t("CB.NativeAdvancementSupport.CannotBeSelectedAgain", { itemName: item.name }),
         {
           choiceName: item.name,
-          reason: "Already owned — this option cannot be selected more than once.",
+          reason: t("CB.NativeAdvancementSupport.AlreadyOwnedThisOptionCannotBe"),
           diagnostic: `[Character Builder Level Up] ${draft.name} already owns the non-repeatable ${item.name} during ${workflow}.`
         }
       );
@@ -281,16 +282,16 @@ export class NativeAdvancementSupportService {
         const choiceType = String(advancement.value?.type ?? "");
         if (choiceType === "asi" && !settings.enableAbilityScoreImprovement) {
           throw new StructuralLevelUpError(
-            "ASI +2 is not allowed for this advancement.",
+            t("CB.NativeAdvancementSupport.ASI2IsNotAllowedFor"),
             {
-              title: "ASI +2 Not Allowed",
-              choiceName: "ASI +2",
+              title: t("CB.NativeAdvancementSupport.ASI2NotAllowed"),
+              choiceName: t("CB.NativeAdvancementSupport.ASI2"),
               reason: settings.enableFeats
-                ? "The GM does not allow ASI +2 for this advancement. Select a different Feat."
-                : "The GM does not allow ASI +2 or Feats for this advancement. Select another permitted option.",
+                ? t("CB.NativeAdvancementSupport.TheGMDoesNotAllowASI")
+                : t("CB.NativeAdvancementSupport.TheGMDoesNotAllowASI2"),
               diagnostic: `[Character Builder Level Up] ${draft.name} selected the generic two-point ASI while it was disabled during ${workflow} (${owner.name}.${advancementId}).`,
               concise: true,
-              actionLabel: settings.enableFeats ? "Select Another Feat" : "Select Another Option"
+              actionLabel: settings.enableFeats ? t("CB.NativeAdvancementSupport.SelectAnotherFeat") : t("CB.NativeAdvancementSupport.SelectAnotherOption")
             }
           );
         }
@@ -303,29 +304,29 @@ export class NativeAdvancementSupportService {
           const epicBoon = NativeFeatChoiceGuard.isEpicBoon(feat);
           if (epicBoon && !settings.enableEpicBoons) {
             throw new StructuralLevelUpError(
-              `${feat.name} cannot be selected.`,
+              t("CB.NativeAdvancementSupport.CannotBeSelected", { featName: feat.name }),
               {
-                title: "Epic Boon Not Allowed",
+                title: t("CB.NativeAdvancementSupport.EpicBoonNotAllowed"),
                 choiceName: feat.name,
-                reason: "The GM does not allow Epic Boons for this advancement. Select another permitted option.",
+                reason: t("CB.NativeAdvancementSupport.TheGMDoesNotAllowEpic"),
                 diagnostic: `[Character Builder Level Up] ${draft.name} selected Epic Boon ${feat.name} while Epic Boons were disabled during ${workflow}.`,
                 concise: true,
-                actionLabel: "Select Another Option"
+                actionLabel: t("CB.NativeAdvancementSupport.SelectAnotherOption")
               }
             );
           }
           if (!epicBoon && !settings.enableFeats) {
             throw new StructuralLevelUpError(
-              `${feat.name} cannot be selected.`,
+              t("CB.NativeAdvancementSupport.CannotBeSelected", { featName: feat.name }),
               {
-                title: "Feat Not Allowed",
+                title: t("CB.NativeAdvancementSupport.FeatNotAllowed"),
                 choiceName: feat.name,
                 reason: settings.enableAbilityScoreImprovement
-                  ? "The GM only allows ASI +2 for this advancement. Choose +2 to one Ability Score or +1 to two different Ability Scores."
-                  : "The GM does not allow Feats or ASI +2 for this advancement. Select another permitted option.",
+                  ? t("CB.NativeAdvancementSupport.TheGMOnlyAllowsASI2")
+                  : t("CB.NativeAdvancementSupport.TheGMDoesNotAllowFeats"),
                 diagnostic: `[Character Builder Level Up] ${draft.name} selected Feat ${feat.name} while Feats were disabled during ${workflow}.`,
                 concise: true,
-                actionLabel: settings.enableAbilityScoreImprovement ? "Choose ASI +2" : "Select Another Option"
+                actionLabel: settings.enableAbilityScoreImprovement ? t("CB.NativeAdvancementSupport.ChooseASI2") : t("CB.NativeAdvancementSupport.SelectAnotherOption")
               }
             );
           }
@@ -355,10 +356,10 @@ export class NativeAdvancementSupportService {
     const invalid = added.find(item => NativeFeatChoiceGuard.isEpicBoon(item));
     if (!invalid) return;
     throw new StructuralLevelUpError(
-      `${invalid.name} cannot be selected.`,
+      t("CB.NativeAdvancementSupport.CannotBeSelected2", { invalidName: invalid.name }),
       {
         choiceName: invalid.name,
-        reason: `Epic Boon feats require character level 19 or higher. The projected character level is ${projectedCharacterLevel}.`,
+        reason: t("CB.NativeAdvancementSupport.EpicBoonFeatsRequireCharacterLevel", { projectedCharacterLevel }),
         diagnostic: `[Character Builder Level Up] ${draft.name} selected Epic Boon ${invalid.name} below character level 19 during ${workflow}.`
       }
     );
@@ -371,10 +372,10 @@ export class NativeAdvancementSupportService {
       const missing = this.#missingRequirement(draft, requirement, state);
       if (!missing) continue;
       throw new StructuralLevelUpError(
-        `${item.name} cannot be selected.`,
+        t("CB.NativeAdvancementSupport.CannotBeSelected3", { itemName: item.name }),
         {
           choiceName: item.name,
-          reason: `Missing prerequisite: ${missing}.`,
+          reason: t("CB.NativeAdvancementSupport.MissingPrerequisite", { missing }),
           diagnostic: `[Character Builder Level Up] ${draft.name} failed ${item.name} requirement during ${workflow}: ${missing}.`
         }
       );
@@ -385,7 +386,7 @@ export class NativeAdvancementSupportService {
     for (const item of added) {
       const minimum = missingFeatLevel(item);
       if (minimum && Number(state?.targetCharacterLevel ?? draft.system?.details?.level ?? 0) < minimum) {
-        throw new StructuralLevelUpError(item.name + " requires character level " + minimum + ".", { choiceName:item.name });
+        throw new StructuralLevelUpError(t("CB.NativeAdvancementSupport.RequiresCharacterLevel", { itemName: item.name, minimum }), { choiceName:item.name });
       }
       const validator = item.system?.assertPrerequisites;
       if (typeof validator !== "function") continue;
@@ -397,10 +398,10 @@ export class NativeAdvancementSupportService {
         });
       } catch (error) {
         throw new StructuralLevelUpError(
-          `${item.name} cannot be selected.`,
+          t("CB.NativeAdvancementSupport.CannotBeSelected3", { itemName: item.name }),
           {
             choiceName: item.name,
-            reason: this.#cleanNativeMessage(error?.message) || "One or more prerequisites are not satisfied.",
+            reason: this.#cleanNativeMessage(error?.message) || t("CB.NativeAdvancementSupport.OneOrMorePrerequisitesAreNot"),
             diagnostic: `[Character Builder Level Up] Native prerequisite validation failed for ${item.name} during ${workflow}: ${error?.message ?? error}`
           }
         );
@@ -452,12 +453,12 @@ export class NativeAdvancementSupportService {
           : this.#countEmbeddedIds(addedNode[String(targetClassLevel)] ?? addedNode, draft);
         if (selected >= expected) continue;
 
-        const title = advancementName(advancement, owner.name || "Required Advancement choice");
+        const title = advancementName(advancement, owner.name || t("CB.NativeAdvancementSupport.RequiredAdvancementChoice"));
         throw new StructuralLevelUpError(
-          `${title} was not completed safely.`,
+          t("CB.NativeAdvancementSupport.WasNotCompletedSafely", { title }),
           {
             choiceName: title,
-            reason: `Expected ${expected} selection${expected === 1 ? "" : "s"}, but only ${selected} valid selection${selected === 1 ? " was" : "s were"} recorded.`,
+            reason: (selected === 1 ? tn("CB.NativeAdvancementSupport.ExpectedSelectionsButOnlyValidSelection", expected, { expected, selected }) : tn("CB.NativeAdvancementSupport.ExpectedSelectionsButOnlyValidSelections", expected, { expected, selected })),
             diagnostic: `[Character Builder Level Up] ${owner.name}.${advancementId} is incomplete during ${workflow}: expected ${expected}, found ${selected}.`
           }
         );
@@ -492,30 +493,30 @@ export class NativeAdvancementSupportService {
     const identifiers = new Set(draft.items.map(item => String(item.system?.identifier ?? "")).filter(Boolean));
 
     const armorChecks = [
-      [/medium armor training/i, "med", "Medium Armor Training"],
-      [/heavy armor training/i, "hvy", "Heavy Armor Training"],
-      [/light armor training/i, "lgt", "Light Armor Training"],
-      [/shield training/i, "shl", "Shield Training"]
+      [/medium armor training/i, "med", t("CB.NativeAdvancementSupport.MediumArmorTraining")],
+      [/heavy armor training/i, "hvy", t("CB.NativeAdvancementSupport.HeavyArmorTraining")],
+      [/light armor training/i, "lgt", t("CB.NativeAdvancementSupport.LightArmorTraining")],
+      [/shield training/i, "shl", t("CB.NativeAdvancementSupport.ShieldTraining")]
     ];
     for (const [pattern, key, label] of armorChecks) {
       if (pattern.test(requirement) && !armor.has(key)) return label;
     }
 
-    if (/martial weapon training/i.test(requirement) && !weapons.has("mar")) return "Martial Weapon Training";
-    if (/simple weapon training/i.test(requirement) && !weapons.has("sim")) return "Simple Weapon Training";
+    if (/martial weapon training/i.test(requirement) && !weapons.has("mar")) return t("CB.NativeAdvancementSupport.MartialWeaponTraining");
+    if (/simple weapon training/i.test(requirement) && !weapons.has("sim")) return t("CB.NativeAdvancementSupport.SimpleWeaponTraining");
 
     if (/spellcasting or pact magic/i.test(requirement)
       && !identifiers.has("spellcasting") && !identifiers.has("pact-magic")) {
-      return "Spellcasting or Pact Magic feature";
+      return t("CB.NativeAdvancementSupport.SpellcastingOrPactMagicFeature");
     }
     if (/\bspellcasting\b/i.test(requirement) && !/or pact magic/i.test(requirement)
-      && !identifiers.has("spellcasting")) return "Spellcasting feature";
+      && !identifiers.has("spellcasting")) return t("CB.NativeAdvancementSupport.SpellcastingFeature");
     if (/\bpact magic\b/i.test(requirement) && !/spellcasting or/i.test(requirement)
-      && !identifiers.has("pact-magic")) return "Pact Magic feature";
+      && !identifiers.has("pact-magic")) return t("CB.NativeAdvancementSupport.PactMagicFeature");
 
     const levelMatch = normalized.match(/level\s+(\d+)\+?/i);
     if (levelMatch && Number(state?.targetCharacterLevel ?? 0) < Number(levelMatch[1])) {
-      return `Character Level ${levelMatch[1]}`;
+      return t("CB.NativeAdvancementSupport.CharacterLevel", { levelMatch: levelMatch[1] });
     }
     return null;
   }
@@ -523,7 +524,7 @@ export class NativeAdvancementSupportService {
   static #cleanNativeMessage(message) {
     return String(message ?? "")
       .replace(/^\[[^\]]+\]\s*/, "")
-      .replace(/^.*? must /i, "The character must ")
+      .replace(/^.*? must /i, `${t("CB.NativeAdvancementSupport.TheCharacterMust")} `)
       .trim();
   }
 

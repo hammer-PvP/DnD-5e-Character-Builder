@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /**
  * Foreground coordinator for Character Builder transactional workflows.
@@ -60,8 +61,8 @@ export class ModalStackService {
   static beginRoot(app, {
     ownerApp = null,
     ownerElement = null,
-    label = "Character Builder modal workflow",
-    message = "Complete or cancel the active window to continue."
+    label = t("CB.ModalStack.CharacterBuilderModalWorkflow"),
+    message = t("CB.ModalStack.CompleteOrCancelTheActiveWindow")
   } = {}) {
     if (!app) return null;
     this.initialize();
@@ -96,7 +97,7 @@ export class ModalStackService {
   }
 
   /** Add a child window above the current top entry. */
-  static pushChild(app, { label = "Selection window", message = null } = {}) {
+  static pushChild(app, { label = t("CB.ModalStack.SelectionWindow"), message = null } = {}) {
     if (!app) return null;
     this.initialize();
 
@@ -107,7 +108,7 @@ export class ModalStackService {
     }
 
     if (!this.#scope?.entries?.length) {
-      return this.beginRoot(app, { label, message: message ?? "Complete or cancel the active selection to continue." });
+      return this.beginRoot(app, { label, message: message ?? t("CB.ModalStack.CompleteOrCancelTheActiveSelection") });
     }
 
     const token = Symbol(label);
@@ -161,8 +162,8 @@ export class ModalStackService {
    * details view) under the same parent/child safety rules.
    */
   static renderChild(parentApp, childApp, renderOptions = { force: true }, {
-    label = "Details window",
-    message = "Close this window to return to the previous Character Builder screen."
+    label = t("CB.ModalStack.DetailsWindow"),
+    message = t("CB.ModalStack.CloseThisWindowToReturnTo")
   } = {}) {
     if (!childApp?.render) return null;
     const token = this.beginRoot(childApp, {
@@ -191,11 +192,11 @@ export class ModalStackService {
   static async runDetachedSelection(factory, {
     ownerApp = null,
     ownerElement = null,
-    label = "Character Builder selection",
-    message = "Complete or cancel the active selection to continue.",
+    label = t("CB.ModalStack.CharacterBuilderSelection"),
+    message = t("CB.ModalStack.CompleteOrCancelTheActiveSelection"),
     match = null
   } = {}) {
-    if (typeof factory !== "function") throw new TypeError("A detached selection factory is required.");
+    if (typeof factory !== "function") throw new TypeError(t("CB.ModalStack.ADetachedSelectionFactoryIsRequired"));
     this.initialize();
 
     const capture = {
@@ -277,7 +278,7 @@ export class ModalStackService {
         this.beginRoot(app, {
           ownerElement: owner,
           label: this.#applicationLabel(app),
-          message: "Complete or cancel this dialog before returning to Character Builder."
+          message: t("CB.ModalStack.CompleteOrCancelThisDialogBefore")
         });
       }
       return;
@@ -285,7 +286,7 @@ export class ModalStackService {
     if (this.#isChildOfActiveStack(app) || this.#isReferenceApplication(app)) {
       this.pushChild(app, {
         label: this.#applicationLabel(app),
-        message: "Complete or cancel the active selection to return to the previous window."
+        message: t("CB.ModalStack.CompleteOrCancelTheActiveSelectionTo")
       });
       return;
     }
@@ -418,7 +419,7 @@ export class ModalStackService {
   }
 
   static #applicationLabel(app) {
-    return String(app?.window?.title ?? app?.options?.window?.title ?? app?.title ?? app?.constructor?.name ?? "Selection window");
+    return String(app?.window?.title ?? app?.options?.window?.title ?? app?.title ?? app?.constructor?.name ?? t("CB.ModalStack.SelectionWindow"));
   }
 
   static #attachListeners() {

@@ -1,4 +1,5 @@
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "require-ammunition";
 
@@ -32,7 +33,7 @@ export class AmmunitionRequirementService {
       && Number(option.item?.system?.quantity ?? 0) > 0);
 
     if (!hasEligibleAmmunition) {
-      ui.notifications?.warn?.("No eligible ammunition is available in this character's inventory.");
+      ui.notifications?.warn?.(t("CB.AmmunitionRequirement.NoEligibleAmmunitionIsAvailableIn"));
       return null;
     }
 

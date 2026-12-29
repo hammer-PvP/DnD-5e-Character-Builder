@@ -2,6 +2,7 @@ import { MODULE_ID, defaultSettings } from "../constants.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { PlayerSheetIntegrityService } from "../services/player-sheet-integrity-service.mjs";
 import { PlayerSheetIntegritySettingsService } from "../services/player-sheet-integrity-settings-service.mjs";
+import { t, tn } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -18,7 +19,7 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
     classes: ["dnd5e-character-builder", "character-builder", "player-sheet-integrity-config-app"],
     tag: "form",
     position: { width: 780, height: 660 },
-    window: { title: "Configure Sheet Integrity", resizable: true, modal: true }
+    window: { title: "CB.Common.ConfigureSheetIntegrity", resizable: true, modal: true }
   };
 
   static PARTS = {
@@ -26,7 +27,7 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
   };
 
   async _prepareContext() {
-    if (!game.user.isGM) throw new Error("Only the GM can configure Player Character Sheet Integrity.");
+    if (!game.user.isGM) throw new Error(t("CB.PlayerSheetIntegrityConfig.OnlyTheGMCanConfigurePlayer"));
     const settings = PlayerSheetIntegritySettingsService.settings();
     const masterInput = this.parentApp?.element?.querySelector?.('[name="playerSheetIntegrity"]');
     const masterEnabled = masterInput ? Boolean(masterInput.checked) : settings.playerSheetIntegrity === true;
@@ -47,8 +48,8 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
     this.modalStackToken ??= ModalStackService.beginRoot(this, {
       ownerApp: this.parentApp,
       ownerElement: this.parentApp?.element,
-      label: "Configure Sheet Integrity",
-      message: "Save or close this window to return to Character Builder Settings."
+      label: t("CB.Common.ConfigureSheetIntegrity"),
+      message: t("CB.PlayerSheetIntegrityConfig.SaveOrCloseThisWindowTo")
     });
     this.element.querySelector('[data-action="cancel"]')?.addEventListener("click", event => {
       event.preventDefault();
@@ -83,8 +84,8 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
     const enabled = inputs.filter(input => input.checked).length;
     const summary = this.element.querySelector("[data-integrity-rule-summary]");
     const usage = this.element.querySelector('[name="unpreparedSpellUsage"]');
-    const usageLabel = usage?.selectedOptions?.[0]?.textContent?.trim?.() ?? "On";
-    if (summary) summary.innerHTML = `<strong>${enabled}</strong> of <strong>${inputs.length}</strong> integrity protections enabled. <span>Allow Casting Unprepared Spells: <strong>${usageLabel}</strong>.</span>`;
+    const usageLabel = usage?.selectedOptions?.[0]?.textContent?.trim?.() ?? t("CB.Common.On");
+    if (summary) summary.innerHTML = `${t("CB.PlayerSheetIntegrityConfig.OfIntegrityProtectionsEnabled2", { enabled, inputsCount: inputs.length })} <span>${t("CB.PlayerSheetIntegrityConfig.AllowCastingUnpreparedSpells3", { usageLabel })}</span>`;
   }
 
   async #save(event) {
@@ -108,9 +109,9 @@ export class PlayerSheetIntegrityConfigApp extends HandlebarsApplicationMixin(Ap
       const reconciliation = await PlayerSheetIntegrityService.onSettingsChanged(previousStored, settings);
       this.parentApp?.refreshPlayerSheetIntegritySummary?.(settings);
       const suffix = reconciliation?.preparedSpellsChanged
-        ? ` ${reconciliation.preparedSpellsChanged} excess prepared spell${reconciliation.preparedSpellsChanged === 1 ? " was" : "s were"} automatically unprepared.`
+        ? ` ${tn("CB.PlayerSheetIntegrityConfig.ExcessPreparedSpellsWereAutomaticallyUnprepared", reconciliation.preparedSpellsChanged, { preparedSpellsChanged: reconciliation.preparedSpellsChanged })}`
         : "";
-      ui.notifications.info(`Player Character Sheet Integrity configuration saved.${suffix}`);
+      ui.notifications.info(t("CB.PlayerSheetIntegrityConfig.PlayerCharacterSheetIntegrityConfigurationSaved", { suffix }));
       await this.close();
     } catch (error) {
       console.error(`${MODULE_ID} | Could not save Player Character Sheet Integrity rules.`, error);

@@ -2,6 +2,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { SharedRollResolutionQueueService } from "./shared-roll-resolution-queue-service.mjs";
 import { ConcentrationDecisionService } from "./concentration-decision-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "concentration-effect-lifecycle";
 const FLAG_KEY = "contextualEffect";
@@ -131,7 +132,7 @@ export class EffectLifecycleService {
   }
 
   static async createManagedEffect(actor, effectData, lifecycle = {}) {
-    if (!actor) throw new TypeError("A target Actor is required for a managed effect.");
+    if (!actor) throw new TypeError(t("CB.EffectLifecycle.ATargetActorIsRequiredFor"));
     const data = this.bindEffectData(effectData, lifecycle);
     const created = globalThis.ActiveEffect?.implementation?.create
       ? await ActiveEffect.implementation.create(data, { parent: actor })

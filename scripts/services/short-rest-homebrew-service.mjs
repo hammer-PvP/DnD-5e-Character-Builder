@@ -1,6 +1,7 @@
 import { MODULE_ID, defaultSettings } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
 import { RuntimeTransactionService } from "./runtime-transaction-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 const SOCKET_REQUEST = "shortRestHomebrewRequest";
@@ -78,7 +79,7 @@ export class ShortRestHomebrewService {
     this.ready();
     const activeGM = this.#activeGM();
     if (!activeGM) {
-      throw new Error("A connected GM is required to apply the configured Short Rest homebrew recovery.");
+      throw new Error(t("CB.ShortRestHomebrew.AConnectedGMIsRequiredTo"));
     }
     if (game.user?.id === activeGM.id) {
       return this.#execute({
@@ -98,7 +99,7 @@ export class ShortRestHomebrewService {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.#pending.delete(requestId);
-        reject(new Error("The active GM did not complete the configured Short Rest homebrew recovery in time."));
+        reject(new Error(t("CB.ShortRestHomebrew.TheActiveGMDidNotComplete")));
       }, REQUEST_TIMEOUT_MS);
       this.#pending.set(requestId, { resolve, reject, timeout });
       game.socket.emit(SOCKET_CHANNEL, request);
@@ -133,19 +134,19 @@ export class ShortRestHomebrewService {
     clearTimeout(pending.timeout);
     this.#pending.delete(payload.requestId);
     if (payload.success) pending.resolve(payload.result ?? {});
-    else pending.reject(new Error(payload.error || "The GM rejected the configured Short Rest homebrew recovery."));
+    else pending.reject(new Error(payload.error || t("CB.ShortRestHomebrew.TheGMRejectedTheConfiguredShort")));
   }
 
   static async #execute(request) {
     if (String(request?.action ?? "") !== APPLY_ACTION) {
-      throw new Error("The requested Short Rest homebrew operation is not allowed.");
+      throw new Error(t("CB.ShortRestHomebrew.TheRequestedShortRestHomebrewOperation"));
     }
     const requester = game.users.get(String(request.requesterId ?? ""));
-    if (!requester) throw new Error("The requesting Foundry user could not be resolved.");
+    if (!requester) throw new Error(t("CB.Common.TheRequestingFoundryUserCouldNot"));
     const actor = game.actors.get(String(request.actorId ?? ""));
-    if (!actor || actor.type !== "character") throw new Error("The requested Player Character Actor could not be resolved.");
+    if (!actor || actor.type !== "character") throw new Error(t("CB.ShortRestHomebrew.TheRequestedPlayerCharacterActorCould"));
     if (!requester.isGM && !this.#userOwnsActor(requester, actor)) {
-      throw new Error("The requesting user does not own the Player Character Actor.");
+      throw new Error(t("CB.ShortRestHomebrew.TheRequestingUserDoesNotOwn"));
     }
 
     const lockKey = actor.id;
@@ -164,10 +165,10 @@ export class ShortRestHomebrewService {
 
     const session = RestSessionService.get(actor);
     if (!session?.id || session.id !== String(request.sessionId ?? "")) {
-      throw new Error("The Short Rest homebrew request does not match the Actor's active rest session.");
+      throw new Error(t("CB.ShortRestHomebrew.TheShortRestHomebrewRequestDoes"));
     }
     if (session.restType !== "short" || !session.nativeRestCompleted) {
-      throw new Error("The native Short Rest must complete before homebrew recovery can be applied.");
+      throw new Error(t("CB.ShortRestHomebrew.TheNativeShortRestMustComplete"));
     }
 
     const previous = foundry.utils.deepClone(actor.getFlag(MODULE_ID, this.FLAG) ?? {});
@@ -226,7 +227,7 @@ export class ShortRestHomebrewService {
 
     await RuntimeTransactionService.run(actor, {
       session,
-      label: "Homebrew Short Rest Recovery"
+      label: t("CB.ShortRestHomebrew.HomebrewShortRestRecovery")
     }, async () => {
       if (Object.keys(plan.actorUpdates).length) {
         await actor.update(plan.actorUpdates, { characterBuilderShortRestHomebrew: true });
@@ -269,7 +270,7 @@ export class ShortRestHomebrewService {
       const levelLabel = CONFIG.DND5E?.spellLevels?.[level];
       recoveries.push({
         kind: "spell-slot",
-        label: levelLabel ? `Spell Slot — ${game.i18n.localize(levelLabel)}` : `Spell Slot — Level ${level || key}`,
+        label: levelLabel ? t("CB.ShortRestHomebrew.SpellSlot", { levelLabel: game.i18n.localize(levelLabel) }) : t("CB.ShortRestHomebrew.SpellSlotLevel", { level: level || key }),
         amount
       });
     }
@@ -314,7 +315,7 @@ export class ShortRestHomebrewService {
         itemUpdate[`system.activities.${activityId}.uses.spent`] = Math.max(0, spent - amount);
         recoveries.push({
           kind: "activity-use",
-          label: `${item.name} — ${activity.name || "Activity"}`,
+          label: `${item.name} — ${activity.name || t("CB.ShortRestHomebrew.Activity")}`,
           amount
         });
         changed = true;
@@ -372,18 +373,18 @@ export class ShortRestHomebrewService {
     `).join("");
     let body;
     if (result.status === "applied") {
-      body = `<p>Short Rest completed successfully. The configured homebrew recovery restored:</p><ul>${rows}</ul>`;
+      body = `<p>${t("CB.ShortRestHomebrew.ShortRestCompletedSuccessfullyTheConfigured")}</p><ul>${rows}</ul>`;
     } else if (result.status === "cooldown") {
-      body = `<p>Short Rest completed successfully. Homebrew Short Rest Recovery is still on cooldown.</p>
-        <p><strong>Available again in ${this.formatDuration(result.remainingMs)}.</strong></p>`;
+      body = `<p>${t("CB.ShortRestHomebrew.ShortRestCompletedSuccessfullyHomebrewShort")}</p>
+        <p><strong>${t("CB.ShortRestHomebrew.AvailableAgainIn", { remainingMs: this.formatDuration(result.remainingMs) })}</strong></p>`;
     } else {
-      body = "<p>Short Rest completed successfully. No additional Long-Rest-only resource was eligible for homebrew recovery.</p>";
+      body = `<p>${t("CB.ShortRestHomebrew.ShortRestCompletedSuccessfullyNoAdditional")}</p>`;
     }
     const content = `
       <section class="dnd5e chat-card item-card" data-actor-id="${this.#escape(actor.id)}">
         <header class="card-header flexrow">
           <img src="${this.#escape(actor.img)}" alt="${this.#escape(actor.name)}">
-          <h3>Homebrew Short Rest Recovery</h3>
+          <h3>${t("CB.ShortRestHomebrew.HomebrewShortRestRecovery")}</h3>
         </header>
         <div class="card-content">${body}</div>
       </section>`;

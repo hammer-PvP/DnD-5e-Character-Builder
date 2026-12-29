@@ -3,6 +3,7 @@ import { RulesAssistanceService } from "../services/rules-assistance-service.mjs
 import { RulesAssistanceSettingsService } from "../services/rules-assistance-settings-service.mjs";
 import { HealingPotionConfigApp } from "./healing-potion-config-app.mjs";
 import { GlancingBlowsConfigApp } from "./glancing-blows-config-app.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -18,7 +19,7 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
     classes: ["dnd5e-character-builder", "character-builder", "rules-assistance-app"],
     tag: "form",
     position: { width: 760, height: 650 },
-    window: { title: "Configure Assistance Rules", resizable: true, modal: false }
+    window: { title: "CB.Common.ConfigureAssistanceRules", resizable: true, modal: false }
   };
 
   static PARTS = {
@@ -26,7 +27,7 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
   };
 
   async _prepareContext() {
-    if (!game.user.isGM) throw new Error("Only the GM can configure Rules Automation Assistance.");
+    if (!game.user.isGM) throw new Error(t("CB.RulesAssistanceConfig.OnlyTheGMCanConfigureRules"));
     const settings = RulesAssistanceSettingsService.settings();
     const masterInput = this.parentApp?.element?.querySelector?.('[name="assistWithDiceAutomation"]');
     const masterEnabled = masterInput ? Boolean(masterInput.checked) : settings.assistWithDiceAutomation === true;
@@ -107,7 +108,7 @@ export class RulesAssistanceConfigApp extends HandlebarsApplicationMixin(Applica
       await game.settings.set(MODULE_ID, "settings", settings);
       await RulesAssistanceService.refresh();
       this.parentApp?.refreshRulesAssistanceSummary?.(settings);
-      ui.notifications.info("Rules Automation Assistance configuration saved.");
+      ui.notifications.info(t("CB.RulesAssistanceConfig.RulesAutomationAssistanceConfigurationSaved"));
       await this.close();
     } catch (error) {
       console.error(`${MODULE_ID} | Could not save assistance rules.`, error);

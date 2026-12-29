@@ -1,4 +1,5 @@
 import { wildShapeScales } from "../utils/advancement-utils.mjs";
+import { t } from "../utils/i18n.mjs";
 
 /** One source-driven rule set for learning, replacing and using known forms.
  * Learning considers all acquired, resource-linked Wild Shape activities;
@@ -122,12 +123,12 @@ export class WildShapeEligibilityService {
             const rollData = { ...data, classes: { ...data.classes, [cls.system.identifier]: { ...data.classes?.[cls.system.identifier], levels: level } }, subclasses: { ...data.subclasses } };
             if (subclass) rollData.subclasses[subclass.system.identifier] = { ...rollData.subclasses[subclass.system.identifier], levels: level };
             const simplify = globalThis.dnd5e?.utils?.simplifyBonus;
-            if (typeof simplify !== "function") throw new Error("The native CR formula evaluator is unavailable.");
-            if (globalThis.Roll && !new Roll(formula, rollData).isDeterministic) throw new Error(`Non-deterministic Wild Shape CR formula on ${owner.name}.`);
+            if (typeof simplify !== "function") throw new Error(t("CB.WildShapeEligibility.TheNativeCRFormulaEvaluatorIs"));
+            if (globalThis.Roll && !new Roll(formula, rollData).isDeterministic) throw new Error(t("CB.WildShapeEligibility.NonDeterministicWildShapeCRFormula", { ownerName: owner.name }));
             cr = this.number(simplify(formula, rollData, { strict: true }));
           }
           if (cr === null && !formula) cr = subclassCr ?? baseCr; // Known forms still have a finite entitlement.
-          if (cr === null) throw new Error(`Invalid Wild Shape CR formula on ${owner.name}.`);
+          if (cr === null) throw new Error(t("CB.WildShapeEligibility.InvalidWildShapeCRFormulaOn", { ownerName: owner.name }));
           // Explicit subclass CR ScaleValue defines the known-form ceiling. In
           // imported sources an activity can use an unrounded formula instead.
           if (subclassCr !== null) cr = Math.min(cr, Math.max(baseCr, subclassCr));

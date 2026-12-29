@@ -6,6 +6,7 @@ import { normalizedAdvancementName } from "../utils/advancement-utils.mjs";
 import { SpellcastingRulesService } from "./spellcasting-rules-service.mjs";
 import { isCastCopy } from "../utils/spell-source.mjs";
 import { AdditionalNativeSpellProgressionService } from "./additional-native-spell-progression-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const PREPARED = SpellPreparationPolicyService.PREPARED;
 const ALWAYS_PREPARED = SpellPreparationPolicyService.ALWAYS_PREPARED;
@@ -29,7 +30,7 @@ export class PreparedSpellLimitService {
     if (state === PREPARED || state === ALWAYS_PREPARED) return { allowed: true };
     if (Number(spell.system?.level ?? 0) <= 0) return { allowed: true };
 
-    if (invalidListGrant(actor, spell)) return { allowed: false, message: "This character does not meet the Warcraft spell prerequisite." };
+    if (invalidListGrant(actor, spell)) return { allowed: false, message: t("CB.PreparedSpellLimit.ThisCharacterDoesNotMeetThe") };
     const context = this.classContextForSpell(actor, spell);
     if (!context?.limit) return { allowed: true };
 
@@ -50,7 +51,7 @@ export class PreparedSpellLimitService {
       className: context.cls.name,
       current: prepared.length,
       limit: context.limit,
-      message: `${context.cls.name} prepared spell limit reached (${prepared.length}/${context.limit}). Unprepare another spell before preparing this one.`
+      message: t("CB.PreparedSpellLimit.PreparedSpellLimitReachedUnprepareAnother", { clsName: context.cls.name, preparedCount: prepared.length, limit: context.limit })
     };
   }
 

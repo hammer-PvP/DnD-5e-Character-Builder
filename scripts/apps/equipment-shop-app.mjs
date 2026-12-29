@@ -3,6 +3,7 @@ import { ShopService } from "../services/shop-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
 import { connected, offline } from "../utils/pending-state.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -34,7 +35,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     classes: ["dnd5e-character-builder", "character-builder", "cb-shop-app"],
     tag: "section",
     position: { width: 1180, height: 760 },
-    window: { title: "Starting Equipment Shop", resizable: true }
+    window: { title: "CB.Common.StartingEquipmentShop", resizable: true }
   };
 
   static PARTS = {
@@ -64,8 +65,8 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.modalStackToken ??= ModalStackService.beginRoot(this, {
       ownerApp: this.parentApp,
       ownerElement: this.parentApp?.element,
-      label: "Starting Equipment Shop",
-      message: "Complete or close this window to return to the previous Character Builder screen."
+      label: t("CB.Common.StartingEquipmentShop"),
+      message: t("CB.EquipmentShop.CompleteOrCloseThisWindowTo")
     });
     const root = this.element;
     this.hold.bind(root);
@@ -96,7 +97,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
         event.preventDefault();
         const document = await fromUuid(event.currentTarget.dataset.uuid);
         if (document?.sheet) ModalStackService.renderChild(this, document.sheet, true, {
-          label: `${document.name ?? "Equipment"} Details`
+          label: t("CB.Common.Details", { documentName: document.name ?? t("CB.EquipmentShop.Equipment") })
         });
       });
     });
@@ -136,14 +137,14 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     if (this.checkoutBusy) return;
     // The event target is only valid during synchronous event dispatch.
     const { action, uuid } = event.currentTarget.dataset;
-    this.hold.choice("Shopping cart");
+    this.hold.choice(t("CB.EquipmentShop.ShoppingCart"));
     this.cartQueue = this.cartQueue.then(() => this.#applyQuantity(action, uuid));
   }
 
   async #applyQuantity(action, uuid) {
     try {
       const allowed = await this.parentApp?.requestCreationStageEdit?.("equipment", {
-        choiceLabel: "Shop purchases"
+        choiceLabel: t("CB.Common.ShopPurchases")
       });
       if (allowed === false) return;
       const delta = action === "shop-remove"
@@ -166,13 +167,13 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     try {
       await this.cartQueue;
       const result = await ShopService.checkout(this.draft, this.registry, this.localCart ?? []);
-      ui.notifications.info(`Shop Checkout completed. ${ShopService.formatCp(result.remainingCp)} remains.`);
+      ui.notifications.info(t("CB.EquipmentShop.ShopCheckoutCompletedRemains", { remainingCp: ShopService.formatCp(result.remainingCp) }));
       this.hold.end();
       await super.close();
       this.parentApp?.render({ force: true });
     } catch (error) {
       console.error(`${MODULE_ID} | Shop checkout failed.`, error);
-      ui.notifications.error(`Shop Checkout failed: ${error.message}`);
+      ui.notifications.error(t("CB.EquipmentShop.ShopCheckoutFailed", { message: error.message }));
       this.checkoutBusy = false;
       this.render({ force: true });
     }
@@ -200,7 +201,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.cartScroll = cart?.scrollTop ?? 0;
   }
 
-  #categoryPath(categories, selectedId, missing = "All Items") {
+  #categoryPath(categories, selectedId, missing = t("CB.EquipmentShop.AllItems")) {
     if (!selectedId || selectedId === "all") return missing;
     const visit = (rows, trail = []) => {
       for (const row of rows ?? []) {

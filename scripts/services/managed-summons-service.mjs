@@ -4,6 +4,7 @@ import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 import { RulesAssistanceSettingsService } from "./rules-assistance-settings-service.mjs";
 import { PrimalCompanionAssistanceService } from "./primal-companion-assistance-service.mjs";
 import { FindSteedAssistanceService } from "./find-steed-assistance-service.mjs";
+import { t } from "../utils/i18n.mjs";
 
 const RULE_ID = "managed-summons";
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
@@ -80,7 +81,7 @@ export class ManagedSummonsService {
     Hooks.on("dnd5e.postSummon", (activity, profile, createdTokens, options) => {
       void this.#afterSummon(activity, profile, createdTokens, options).catch(error => {
         console.warn(`${MODULE_ID} | Managed Summons post-summon lifecycle failed.`, error);
-        ui.notifications?.error?.(`Managed Summons failed: ${error.message}`);
+        ui.notifications?.error?.(t("CB.ManagedSummons.ManagedSummonsFailed", { message: error.message }));
       });
     });
 
@@ -182,7 +183,7 @@ export class ManagedSummonsService {
     if (this.#isActiveGM()) return this.#execute(payload);
     const activeGM = this.#activeGM();
     if (!activeGM) {
-      ui.notifications?.warn?.("Summons were created, but a connected GM is required to finish Managed Summons ownership and lifecycle setup.");
+      ui.notifications?.warn?.(t("CB.ManagedSummons.SummonsWereCreatedButAConnected"));
       return;
     }
     game.socket.emit(SOCKET_CHANNEL, { type: SOCKET_REQUEST, ...payload });
@@ -197,9 +198,9 @@ export class ManagedSummonsService {
     try {
       const summoner = await this.#resolveSummoner(request);
       const requester = game.users?.get?.(String(request?.requesterId ?? ""));
-      if (!summoner || !requester) throw new Error("The summoner or requesting user could not be resolved.");
+      if (!summoner || !requester) throw new Error(t("CB.ManagedSummons.TheSummonerOrRequestingUserCould"));
       if (!requester.isGM && !summoner.testUserPermission?.(requester, "OWNER")) {
-        throw new Error("The requesting user does not own the Actor that created these summons.");
+        throw new Error(t("CB.ManagedSummons.TheRequestingUserDoesNotOwn"));
       }
 
       const tokenDocs = [];
@@ -331,7 +332,7 @@ export class ManagedSummonsService {
       managedSummonInstanceId: request?.instanceId ?? null,
       summonerActorId: summoner.id
     });
-    if (!managed) throw new Error("Character Builder could not create a managed summon Actor.");
+    if (!managed) throw new Error(t("CB.ManagedSummons.CharacterBuilderCouldNotCreateA"));
     await this.#reconcileFreshHitPoints(managed);
     return managed;
   }
@@ -394,15 +395,15 @@ export class ManagedSummonsService {
       status: "pending",
       summonerActorId: summoner.id,
       summonerActorUuid: summoner.uuid ?? null,
-      summonerName: summoner.name ?? "Summoner",
+      summonerName: summoner.name ?? t("CB.ManagedSummons.Summoner"),
       sourceItemUuid: request?.sourceItemUuid ?? null,
-      sourceItemName: request?.sourceItemName ?? "Summon source",
+      sourceItemName: request?.sourceItemName ?? t("CB.ManagedSummons.SummonSource"),
       activityId: request?.activityId ?? null,
-      activityName: request?.activityName ?? "Summon",
+      activityName: request?.activityName ?? t("CB.Common.Summon"),
       currentInstanceId,
       currentActorIds: [...new Set(currentActorIds.map(String).filter(Boolean))],
       previousActorIds: previousActors.map(actor => String(actor.id)),
-      previousActorNames: previousActors.map(actor => String(actor.name ?? "Summon")),
+      previousActorNames: previousActors.map(actor => String(actor.name ?? t("CB.Common.Summon"))),
       requestedAt: Date.now(),
       resolvedAt: null,
       resolvedBy: null,
@@ -518,12 +519,12 @@ export class ManagedSummonsService {
       zeroHpEventId: eventId,
       actorId: actor.id,
       actorUuid: actor.uuid ?? null,
-      actorName: actor.name ?? "Summon",
+      actorName: actor.name ?? t("CB.Common.Summon"),
       summonerActorId: metadata.summonerActorId ?? null,
       summonerActorUuid: metadata.summonerActorUuid ?? null,
-      summonerName: summoner?.name ?? "Summoner",
-      sourceItemName: metadata.sourceItemName ?? "Summon source",
-      activityName: metadata.activityName ?? "Summon",
+      summonerName: summoner?.name ?? t("CB.ManagedSummons.Summoner"),
+      sourceItemName: metadata.sourceItemName ?? t("CB.ManagedSummons.SummonSource"),
+      activityName: metadata.activityName ?? t("CB.Common.Summon"),
       policyId: metadata.policyId ?? DEFAULT_POLICY.policyId,
       canRevivePrimalCompanion: primal,
       spellSlots: primal ? this.#availableSpellSlots(summoner) : [],
@@ -554,7 +555,7 @@ export class ManagedSummonsService {
     for (const button of root.querySelectorAll?.(`[data-action="${ACTION_RESOLVE_DECISION}"]`) ?? []) {
       const choice = String(button.dataset.decision ?? "");
       button.disabled = !canResolve || (choice === "revive" && !(decision.spellSlots ?? []).length);
-      if (!this.#isActiveGM()) button.title = "Waiting for the active GM decision";
+      if (!this.#isActiveGM()) button.title = t("CB.ManagedSummons.WaitingForTheActiveGMDecision");
       if (button.dataset.cbManagedSummonDecisionBound === "true") continue;
       button.dataset.cbManagedSummonDecisionBound = "true";
       button.addEventListener("click", event => {
@@ -568,7 +569,7 @@ export class ManagedSummonsService {
 
   static async #resolveDecision(message, choice, { slotKey = null } = {}) {
     if (!this.#isActiveGM()) {
-      ui.notifications?.warn?.("Only the active GM can resolve Managed Summon decisions.");
+      ui.notifications?.warn?.(t("CB.ManagedSummons.OnlyTheActiveGMCanResolve"));
       return;
     }
     if (!message?.id || this.#executing.has(`decision:${message.id}`)) return;
@@ -607,10 +608,10 @@ export class ManagedSummonsService {
             await this.#removeManagedActorIds([actor.id], "gm-zero-hp-remove", { decisionId: decision.id });
           }
         } else if (choice === "keep") {
-          if (!actor) throw new Error("The managed summon no longer exists.");
+          if (!actor) throw new Error(t("CB.ManagedSummons.TheManagedSummonNoLongerExists"));
           await this.#markZeroHpEventResolved(actor, decision, "keep");
         } else if (choice === "revive") {
-          if (!actor) throw new Error("The Primal Companion no longer exists.");
+          if (!actor) throw new Error(t("CB.ManagedSummons.ThePrimalCompanionNoLongerExists"));
           await this.#revivePrimalCompanion(actor, decision, slotKey);
         }
       }
@@ -629,7 +630,7 @@ export class ManagedSummonsService {
       });
     } catch (error) {
       console.warn(`${MODULE_ID} | Managed Summon decision failed.`, error);
-      ui.notifications?.error?.(`Managed Summon decision failed: ${error.message}`);
+      ui.notifications?.error?.(t("CB.ManagedSummons.ManagedSummonDecisionFailed", { message: error.message }));
     } finally {
       this.#executing.delete(executionKey);
     }
@@ -663,14 +664,14 @@ export class ManagedSummonsService {
       const key = `spell${level}`;
       const value = Number(spells?.[key]?.value ?? 0);
       if (!Number.isFinite(value) || value <= 0) continue;
-      rows.push({ key, label: `Level ${level} Spell Slot`, available: Math.trunc(value) });
+      rows.push({ key, label: t("CB.ManagedSummons.LevelSpellSlot", { level }), available: Math.trunc(value) });
     }
     const pactValue = Number(spells?.pact?.value ?? 0);
     if (Number.isFinite(pactValue) && pactValue > 0) {
       const pactLevel = Number(spells?.pact?.level ?? 0);
       rows.push({
         key: "pact",
-        label: pactLevel > 0 ? `Pact Magic Slot (Level ${pactLevel})` : "Pact Magic Slot",
+        label: pactLevel > 0 ? t("CB.ManagedSummons.PactMagicSlotLevel", { pactLevel }) : t("CB.ManagedSummons.PactMagicSlot"),
         available: Math.trunc(pactValue)
       });
     }
@@ -679,26 +680,26 @@ export class ManagedSummonsService {
 
   static async #revivePrimalCompanion(actor, decision, slotKey) {
     if (String(decision?.policyId ?? "") !== String(PrimalCompanionAssistanceService.policyId)) {
-      throw new Error("This summon is not a Primal Companion.");
+      throw new Error(t("CB.ManagedSummons.ThisSummonIsNotAPrimal"));
     }
     if (!/^(?:spell[1-9]|pact)$/.test(String(slotKey ?? ""))) {
-      throw new Error("Choose an available spell slot.");
+      throw new Error(t("CB.ManagedSummons.ChooseAnAvailableSpellSlot"));
     }
     const metadata = actor.getFlag?.(MODULE_ID, FLAG_KEY) ?? {};
     if (String(metadata.zeroHpEvent?.id ?? "") !== String(decision.zeroHpEventId ?? "")) {
-      throw new Error("This zero-HP event is no longer current.");
+      throw new Error(t("CB.ManagedSummons.ThisZeroHPEventIsNo"));
     }
     const hpValue = Number(actor.system?.attributes?.hp?.value ?? 0);
     const hpMax = Number(actor.system?.attributes?.hp?.max ?? 0);
     if (!Number.isFinite(hpMax) || hpMax <= 0 || hpValue > 0) {
-      throw new Error("The companion is no longer at 0 HP or has no valid maximum HP.");
+      throw new Error(t("CB.ManagedSummons.TheCompanionIsNoLongerAt"));
     }
 
     const summoner = await this.#resolveSummonerFromMetadata(metadata);
-    if (!summoner) throw new Error("The Ranger that owns this companion could not be resolved.");
+    if (!summoner) throw new Error(t("CB.ManagedSummons.TheRangerThatOwnsThisCompanion"));
     const slotPath = `system.spells.${slotKey}.value`;
     const before = Number(foundry.utils.getProperty(summoner, slotPath) ?? 0);
-    if (!Number.isFinite(before) || before <= 0) throw new Error("That spell slot is no longer available.");
+    if (!Number.isFinite(before) || before <= 0) throw new Error(t("CB.ManagedSummons.ThatSpellSlotIsNoLonger"));
 
     await summoner.update({ [slotPath]: before - 1 }, {
       characterBuilderManagedSummon: true,
@@ -784,48 +785,48 @@ export class ManagedSummonsService {
     if (decision.type === "duplicate-source") {
       const previous = (decision.previousActorNames ?? []).map(name => `<li>${esc(name)}</li>`).join("");
       body = `
-        <p><strong>${esc(decision.summonerName)}</strong> created another summon from <strong>${esc(decision.sourceItemName)}</strong>${decision.activityName ? ` — ${esc(decision.activityName)}` : ""}.</p>
-        <p>An earlier managed instance from this same Summon Activity is still active.</p>
+        <p>${(decision.activityName ? t("CB.ManagedSummons.CreatedAnotherSummonFrom", { summonerName: esc(decision.summonerName), sourceItemName: esc(decision.sourceItemName), activityName: esc(decision.activityName) }) : t("CB.ManagedSummons.CreatedAnotherSummonFrom2", { summonerName: esc(decision.summonerName), sourceItemName: esc(decision.sourceItemName) }))}</p>
+        <p>${t("CB.ManagedSummons.AnEarlierManagedInstanceFromThis")}</p>
         ${previous ? `<ul>${previous}</ul>` : ""}
         ${resolved ? this.#decisionResolvedStatus(decision) : `
           <div class="cb-managed-summon-actions">
-            <button type="button" class="danger" data-action="${ACTION_RESOLVE_DECISION}" data-decision="replace"><i class="fa-solid fa-arrows-rotate"></i> Replace Previous</button>
-            <button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="keep-both"><i class="fa-solid fa-clone"></i> Keep Both</button>
+            <button type="button" class="danger" data-action="${ACTION_RESOLVE_DECISION}" data-decision="replace"><i class="fa-solid fa-arrows-rotate"></i> ${t("CB.ManagedSummons.ReplacePrevious")}</button>
+            <button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="keep-both"><i class="fa-solid fa-clone"></i> ${t("CB.ManagedSummons.KeepBoth")}</button>
           </div>`}`;
     } else if (decision.type === "zero-hp") {
-      const slots = (decision.spellSlots ?? []).map(slot => `<option value="${esc(slot.key)}">${esc(slot.label)} — ${Number(slot.available) || 0} available</option>`).join("");
+      const slots = (decision.spellSlots ?? []).map(slot => `<option value="${esc(slot.key)}">${t("CB.ManagedSummons.Available", { label: esc(slot.label), available: Number(slot.available) || 0 })}</option>`).join("");
       body = `
-        <p><strong>${esc(decision.actorName)}</strong> reached <strong>0 HP</strong>.</p>
-        <p><strong>Summoner:</strong> ${esc(decision.summonerName)}<br><strong>Source:</strong> ${esc(decision.sourceItemName)}</p>
+        <p>${t("CB.ManagedSummons.Reached0HP", { actorName: esc(decision.actorName) })}</p>
+        <p>${t("CB.ManagedSummons.Summoner2", { summonerName: esc(decision.summonerName) })}<br>${t("CB.ManagedSummons.Source", { sourceItemName: esc(decision.sourceItemName) })}</p>
         ${resolved ? this.#decisionResolvedStatus(decision) : `
           ${decision.canRevivePrimalCompanion ? `
-            <label class="cb-managed-summon-slot-picker"><span>Primal Companion revival slot</span>
-              <select data-cb-managed-summon-slot>${slots || `<option value="">No spell slots available</option>`}</select>
+            <label class="cb-managed-summon-slot-picker"><span>${t("CB.ManagedSummons.PrimalCompanionRevivalSlot")}</span>
+              <select data-cb-managed-summon-slot>${slots || `<option value="">${t("CB.ManagedSummons.NoSpellSlotsAvailable")}</option>`}</select>
             </label>` : ""}
           <div class="cb-managed-summon-actions">
-            ${decision.canRevivePrimalCompanion ? `<button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="revive"><i class="fa-solid fa-heart-pulse"></i> Spend Slot & Revive</button>` : ""}
-            <button type="button" class="danger" data-action="${ACTION_RESOLVE_DECISION}" data-decision="remove"><i class="fa-solid fa-trash"></i> Remove Summon</button>
-            <button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="keep"><i class="fa-solid fa-hand"></i> Keep Summon</button>
+            ${decision.canRevivePrimalCompanion ? `<button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="revive"><i class="fa-solid fa-heart-pulse"></i> ${t("CB.ManagedSummons.SpendSlotRevive")}</button>` : ""}
+            <button type="button" class="danger" data-action="${ACTION_RESOLVE_DECISION}" data-decision="remove"><i class="fa-solid fa-trash"></i> ${t("CB.ManagedSummons.RemoveSummon")}</button>
+            <button type="button" data-action="${ACTION_RESOLVE_DECISION}" data-decision="keep"><i class="fa-solid fa-hand"></i> ${t("CB.ManagedSummons.KeepSummon")}</button>
           </div>
-          ${decision.canRevivePrimalCompanion ? `<p class="notes">The Primal Companion rule still requires the in-world revival time; this button handles the spell-slot cost and restores the existing managed companion.</p>` : ""}`}`;
+          ${decision.canRevivePrimalCompanion ? `<p class="notes">${t("CB.ManagedSummons.ThePrimalCompanionRuleStillRequires")}</p>` : ""}`}`;
     }
 
     return `
       <section class="cb-managed-summon-decision-card" data-cb-managed-summon-decision>
-        <header><i class="fa-solid fa-paw"></i><div><strong>Managed Summon</strong><small>GM decision</small></div></header>
+        <header><i class="fa-solid fa-paw"></i><div><strong>${t("CB.ManagedSummons.ManagedSummon")}</strong><small>${t("CB.ManagedSummons.GMDecision")}</small></div></header>
         <div class="cb-managed-summon-decision-body">${body}</div>
       </section>`;
   }
 
   static #decisionResolvedStatus(decision) {
     const labels = {
-      replace: "Previous summon removed; the new instance was kept.",
-      "keep-both": "Both summon instances were kept.",
-      remove: "Summon removed by the GM.",
-      keep: "Summon kept at 0 HP by the GM.",
-      revive: "Primal Companion revived using a spell slot."
+      replace: t("CB.ManagedSummons.PreviousSummonRemovedTheNewInstance"),
+      "keep-both": t("CB.ManagedSummons.BothSummonInstancesWereKept"),
+      remove: t("CB.ManagedSummons.SummonRemovedByTheGM"),
+      keep: t("CB.ManagedSummons.SummonKeptAt0HPBy"),
+      revive: t("CB.ManagedSummons.PrimalCompanionRevivedUsingASpell")
     };
-    return `<p class="cb-managed-summon-resolution"><i class="fa-solid fa-circle-check"></i> ${this.#escape(labels[decision.resolution] ?? "Decision resolved.")}</p>`;
+    return `<p class="cb-managed-summon-resolution"><i class="fa-solid fa-circle-check"></i> ${this.#escape(labels[decision.resolution] ?? t("CB.ManagedSummons.DecisionResolved"))}</p>`;
   }
 
   static async #removePreviousExclusiveInstances({ summoner, keepActorIds, keepTokenUuids, sourceFeatureUuid, policyId }) {
@@ -903,7 +904,7 @@ export class ManagedSummonsService {
     if (game.user?.isGM && this.#isActiveGM()) return this.#cleanupConcentration(concentrationUuid);
     const activeGM = this.#activeGM();
     if (!activeGM) {
-      ui.notifications?.warn?.("Concentration ended, but Managed Summons cleanup is waiting for a connected GM.");
+      ui.notifications?.warn?.(t("CB.ManagedSummons.ConcentrationEndedButManagedSummonsCleanup"));
       return;
     }
     game.socket.emit(SOCKET_CHANNEL, { type: SOCKET_CLEANUP, concentrationUuid });
@@ -983,8 +984,8 @@ export class ManagedSummonsService {
 
   static async #managedFolder(summoner) {
     if (!RulesAssistanceSettingsService.managedSummonFoldersEnabled()) return null;
-    const firstName = String(summoner?.name ?? "Character").trim().split(/\s+/)[0] || "Character";
-    const name = `${firstName} - Companions`;
+    const firstName = String(summoner?.name ?? t("CB.Common.Character")).trim().split(/\s+/)[0] || t("CB.Common.Character");
+    const name = t("CB.ManagedSummons.Companions", { firstName });
     const existing = game.folders?.find?.(folder => folder.type === "Actor"
       && folder.getFlag?.(MODULE_ID, "managedSummonFolder") === true
       && String(folder.getFlag?.(MODULE_ID, "summonerActorId") ?? "") === String(summoner.id));
