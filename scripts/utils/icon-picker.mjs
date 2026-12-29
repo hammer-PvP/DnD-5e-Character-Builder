@@ -45,11 +45,13 @@ function selectSource(select) {
 }
 
 /** `data-pick-places` is a list of checkboxes of which the player marks N: it becomes N lists. */
-function placeSources(section) {
+function placeSources(section, kept) {
   const boxes = [...section.querySelectorAll("input[type=checkbox]")];
   const count = Number(section.dataset.required ?? 0);
-  let places = [];
-  const sync = () => { places = assignPlaces(places, count, boxes.filter(box => box.checked).map(box => box.value)); };
+  // The window draws again between two choices: each value stays in the list where the player put it.
+  const places = kept.get(boxes[0]?.name) ?? [];
+  kept.set(boxes[0]?.name, places);
+  const sync = () => { places.splice(0, places.length, ... assignPlaces(places, count, boxes.filter(box => box.checked).map(box => box.value))); };
   const title = section.querySelector("h4")?.textContent.trim() ?? "";
   return Array.from({ length: count }, (_, index) => ({
     anchor: null, label: `${title} ${index + 1}`, placeholder: () => "Choose…", locked: () => false,
@@ -137,13 +139,17 @@ class IconPicker {
 /** The lists of one window, and its panel. */
 class PickerView {
   open = null;
+  places = new Map();
 
   constructor(root) {
     this.root = root;
     const document = root.ownerDocument;
     this.panel = element(document, "div", "cb-icon-panel");
     this.panel.setAttribute("popover", "auto");
-    this.panel.addEventListener("toggle", event => { if (event.newState === "closed") this.open = null; });
+    this.panel.addEventListener("toggle", event => { if (event.newState !== "closed") return;
+      if (!this.panel.matches(":popover-open")) this.open = null;
+      root.dispatchEvent(new Event("cb-picker-closed"));
+    });
     this.panel.addEventListener("keydown", event => this.#key(event));
     // The panel does not follow the screen behind it. The end of an earlier scroll, which moves nothing now, does not count.
     root.addEventListener("scroll", () => {
@@ -162,7 +168,7 @@ class PickerView {
       this.pickers.push(picker);
     }
     for (const section of this.root.querySelectorAll("[data-pick-places]")) {
-      const sources = placeSources(section);
+      const sources = placeSources(section, this.places);
       const row = element(this.root.ownerDocument, "div", "cb-choice-selects");
       row.style.setProperty("--cb-columns", sources.length);
       for (const source of sources) {
@@ -295,6 +301,11 @@ class PickerView {
     control?.dispatchEvent(new Event("change", { bubbles: true }));
     this.refresh();
   }
+}
+
+/** Whether the player has a list of this window open. */
+export function pickerOpen(root) {
+  return Boolean(windows.get(root)?.open);
 }
 
 /** Draw the lists of a window that has just been rendered. */

@@ -1,3 +1,5 @@
+import { assignPlaces } from "./icon-picker.mjs";
+
 /** Turns the questions of a background, species or class into the groups of the Features screens. */
 const SUMMARY_LENGTH = 230;
 const STAGE_ROOT = Object.freeze({ background: "Proficiencies", species: null, class: "Proficiencies" });
@@ -38,9 +40,10 @@ function groupOptions(options, selected, own) {
 
 export async function choiceField(question) {
   const labels = new Map(question.options.map(option => [option.value, option.label]));
+  const places = assignPlaces(question.places ?? question.selected, question.count, question.selected);
   const selects = Array.from({ length: question.count }, (_, index) => ({ index,
     label: question.count > 1 ? `${question.title} ${index + 1}` : question.title,
-    options: groupOptions(question.options, question.selected, question.selected[index]) }));
+    options: groupOptions(question.options, question.selected, places[index]) }));
   const details = question.kind === "item"
     ? (await Promise.all(question.selected.map(value => describe(question.options.find(option => option.value === value)?.uuid)))).filter(Boolean) : [];
   return { key: question.key, title: question.title, hint: plainSummary(question.hint, 160), count: question.count, optional: question.optional,

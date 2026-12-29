@@ -152,10 +152,10 @@
             <h3>Ability Scores</h3>
             <div class="cb-budgets">
               {{#if (dnd5eCharacterBuilderEq abilityMethod "pointBuy")}}
-              <span class="cb-budget {{#unless pointBuy.valid}}invalid{{/unless}}">{{pointBuy.remaining}} Points Remaining</span>
+              <span class="cb-budget {{#unless pointBuy.valid}}invalid{{/unless}}"><b data-points-left>{{pointBuy.remaining}}</b> Points Remaining</span>
               {{/if}}
               {{#if bonusTotal}}
-              <span class="cb-budget {{#if bonusPoints}}pending{{/if}}">{{#if bonusPoints}}{{bonusPoints}} Background Bonus Left{{else}}Background Bonus Assigned{{/if}}</span>
+              <span class="cb-budget {{#if bonusPoints}}pending{{/if}}" data-bonus-left>{{#if bonusPoints}}{{bonusPoints}} Background Bonus Left{{else}}Background Bonus Assigned{{/if}}</span>
               {{/if}}
             </div>
           </header>
@@ -164,13 +164,13 @@
               <span>Ability</span><span>Base</span><span>Background</span><span>Final</span>
             </div>
             {{#each abilities}}
-            <div class="cb-ability-row">
+            <div class="cb-ability-row" data-ability-row="{{key}}">
               <strong>{{label}}</strong>
               {{#if pointBuy}}
               <div class="cb-score-stepper">
                 <button type="button" data-action="ability-adjust" data-ability="{{key}}" data-delta="-1"
                         {{#unless canDecrease}}disabled{{/unless}} aria-label="Decrease {{label}}">−</button>
-                <output>{{base}}</output>
+                <output data-base-score>{{base}}</output>
                 <button type="button" data-action="ability-adjust" data-ability="{{key}}" data-delta="1"
                         {{#unless canIncrease}}disabled{{/unless}} aria-label="Increase {{label}}">+</button>
               </div>
@@ -180,14 +180,15 @@
                 {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
               </select>
               {{else}}
-              <input type="number" name="abilities.{{key}}" value="{{base}}" min="1" max="20" step="1">
+              <input type="number" name="abilities.{{key}}" value="{{base}}" min="1" max="30" step="1" data-holds-screen>
               {{/if}}
               {{#if offered}}
               <div class="cb-score-stepper cb-bonus-stepper">
-                <button type="button" data-action="bonus-adjust" data-ability="{{key}}" data-delta="-1"
+                {{!-- Tab goes from one score to the next, and not through the bonus of each one. --}}
+                <button type="button" data-action="bonus-adjust" data-ability="{{key}}" data-delta="-1" {{#unless pointBuy}}tabindex="-1"{{/unless}}
                         {{#unless canRemoveBonus}}disabled{{/unless}} aria-label="Remove Background bonus from {{label}}">−</button>
-                <output>{{#if bonus}}+{{bonus}}{{else}}0{{/if}}</output>
-                <button type="button" data-action="bonus-adjust" data-ability="{{key}}" data-delta="1"
+                <output data-bonus-score>{{#if bonus}}+{{bonus}}{{else}}0{{/if}}</output>
+                <button type="button" data-action="bonus-adjust" data-ability="{{key}}" data-delta="1" {{#unless pointBuy}}tabindex="-1"{{/unless}}
                         {{#unless canAddBonus}}disabled{{/unless}} aria-label="Add Background bonus to {{label}}">+</button>
               </div>
               {{else}}<span class="cb-bonus">{{#if bonus}}+{{bonus}}{{else}}—{{/if}}</span>{{/if}}

@@ -102,7 +102,7 @@ export class ShopService {
     registry,
     budgetBreakdown,
     settings,
-    { equipmentFingerprint = null, resetOnEquipmentChange = true, markEquipmentDirty = true } = {}
+    { equipmentFingerprint = null, resetOnEquipmentChange = true, markEquipmentDirty = true, staged = false } = {}
   ) {
     const state = DraftManager.getBuildState(draft);
     const previous = state.shop ?? {};
@@ -141,8 +141,11 @@ export class ShopService {
       Array.from(previous.committedCart ?? []).length
     );
 
-    if (equipmentChanged) {
-      const rootIds = this.#shopPurchaseRootIds(draft);
+    const rootIds = equipmentChanged ? this.#shopPurchaseRootIds(draft) : [];
+    // Nothing on the draft depends on this choice yet: the ledger waits for Continue with the choice itself.
+    // The coins of the draft are written when the equipment is confirmed.
+    const waits = staged && !rootIds.length;
+    if (equipmentChanged && !waits) {
       if (rootIds.length) await draft.deleteEmbeddedDocuments("Item", rootIds, { deleteContents: true });
       // A changed Class/Background equipment choice creates a brand-new Shop
       // budget. Restore that full budget and require any purchases to be made
@@ -182,13 +185,14 @@ export class ShopService {
     const checkoutCurrent = Boolean(shop.checkout?.transactionId && shop.checkout.budgetFingerprint === budgetFingerprint);
     const appliedSpentCp = checkoutCurrent ? committedSpentCp : 0;
     const reconciledCurrency = this.cpToCurrency(Math.max(0, totalBudgetCp - appliedSpentCp));
-    if (this.currencyToCp(draft.system.currency ?? {}) !== this.currencyToCp(reconciledCurrency)) {
+    if (!waits && this.currencyToCp(draft.system.currency ?? {}) !== this.currencyToCp(reconciledCurrency)) {
       await draft.update({ "system.currency": reconciledCurrency });
     }
-    await DraftManager.setBuildState(draft, {
-      shop,
-      ...(markEquipmentDirty ? { equipmentSaved: false } : {})
-    });
+    const changes = { shop, ...(markEquipmentDirty ? { equipmentSaved: false } : {}) };
+    if (!waits) await DraftManager.setBuildState(draft, changes);
+    else if (JSON.stringify({ ...previous, ...shop }) !== JSON.stringify(previous) || markEquipmentDirty && state.equipmentSaved) {
+      DraftManager.stageBuildState(draft, changes);
+    }
     return { ...shop, resetPurchases: equipmentChanged && hadPurchases };
   }
 
@@ -312,8 +316,7 @@ export class ShopService {
   static async savePendingCart(draft, registry, cart) {
     const state = DraftManager.getBuildState(draft);
     const shop = foundry.utils.deepClone(state.shop ?? {});
-    const catalog = await this.buildCatalog(registry);
-    const pendingCart = this.#sanitizeCart(cart ?? [], catalog);
+    const pendingCart = this.#sanitizeCart(cart ?? [], await this.buildCatalog(registry));
     const spentCp = this.#cartSpent(pendingCart);
     const totalBudgetCp = Number(shop.totalBudgetCp ?? 0);
     if (spentCp > totalBudgetCp) throw new Error("The Shopping Cart exceeds the available starting gold.");
@@ -321,7 +324,7 @@ export class ShopService {
     shop.cart = pendingCart;
     shop.spentCp = spentCp;
     shop.remainingCp = totalBudgetCp - spentCp;
-    await DraftManager.setBuildState(draft, { shop, equipmentSaved: false });
+    DraftManager.stageBuildState(draft, { shop, equipmentSaved: false });
     return shop;
   }
 
@@ -604,6 +607,15 @@ export class ShopService {
     return parts.join(" · ");
   }
 
+
+  /** What a Checkout that never finished left on the draft, or the purchases that it was replacing. */
+  static orphanRootIds(draft, transactionId = null) {
+    const kept = new Set(this.#shopPurchaseRootIds(draft).filter(id => {
+      const own = draft.items.get(id).getFlag(MODULE_ID, "shopTransactionId");
+      return !own || own === transactionId;
+    }));
+    return this.#shopPurchaseRootIds(draft).filter(id => !kept.has(id));
+  }
 
   static #shopPurchaseRootIds(draft, transactionId = null) {
     return draft.items

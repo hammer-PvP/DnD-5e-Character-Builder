@@ -1,6 +1,6 @@
 import { classVariants, warcraftClassPreview } from "../services/warcraft-class-preview.mjs";
 import {
-  MODULE_ID, ABILITIES, STANDARD_ARRAY, CUSTOM_ARRAY_SLOT_COUNT, POINT_BUY_COSTS, POINT_BUY_BUDGET, defaultSettings
+  MODULE_ID, ABILITIES, STANDARD_ARRAY, CUSTOM_ARRAY_SLOT_COUNT, MANUAL_ABILITY_MAXIMUM, POINT_BUY_COSTS, POINT_BUY_BUDGET, defaultSettings
 } from "../constants.mjs";
 import { SourceRegistry } from "../services/source-registry.mjs";
 import { DraftManager } from "../services/draft-manager.mjs";
@@ -29,10 +29,13 @@ import { CreationPlanService } from "../services/creation-plan-service.mjs";
 import { CreationBuildService, CreationReader } from "../services/creation-build-service.mjs";
 import { CreationChoiceService } from "../services/creation-choice-service.mjs";
 import { backgroundTiles, choiceColumn } from "../utils/creation-choice-view.mjs";
-import { StepProgress } from "../utils/step-progress.mjs";
+import { needsReload, StepProgress } from "../utils/step-progress.mjs";
+import { ScreenHold } from "../utils/screen-hold.mjs";
+import { connected, OFFLINE, workMark } from "../utils/pending-state.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const ARRAY_METHODS = Object.freeze(["standardArray", "customArray", "roll"]);
 const TextEditorImplementation = foundry.applications.ux.TextEditor.implementation;
 
 export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -78,11 +81,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.commitModalToken = null;
     this.rollBusy = false;
     this.abilityBackgroundBusy = false;
-    this.arrayAssignmentBusy = false;
     this.spellAccessBusy = false;
     this.equipmentBusy = false;
     this.editConfirmationBusy = false;
     this.progress = new StepProgress(this);
+    this.hold = new ScreenHold(this);
+    this.recovered = false;
   }
 
   static DEFAULT_OPTIONS = {
@@ -103,7 +107,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   /** While a stage changes, the window draws once, when the next one is ready. */
   render(options = {}) {
-    if (this.progress.holdsRender) return Promise.resolve(this);
+    if (this.progress.holdsRender || needsReload()) return Promise.resolve(this);
+    return this.hold.draw(() => this.#draw(options), { now: this.progress.active || Boolean(this.commitDialog) });
+  }
+
+  #draw(options) {
     const visibleStep = this.renderedStep;
     const targetStep = this.draft ? DraftManager.getBuildState(this.draft).step ?? "abilitiesBackground" : visibleStep;
     const content = this.element?.querySelector?.(".cb-step-content");
@@ -124,6 +132,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.draft ??= await DraftManager.getOrCreate(this.actor);
     await this.registry.load();
     this.draft = await CreationBuildService.prepare(this.actor, this.draft, this.registry);
+
+    if (!this.recovered) await CreationBuildService.recover(this.draft);
+    this.recovered = true;
 
     let state = DraftManager.getBuildState(this.draft);
     const migratedStep = this.#normalizeStep(state.step);
@@ -168,23 +179,23 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const enabledMethods = Object.entries(settings.abilityMethods ?? {})
       .filter(([, enabled]) => enabled)
       .map(([id]) => ({ id, label: this.#abilityMethodLabel(id) }));
-    const configuredMethod = state.abilityMethod ?? "pointBuy";
-    const effectiveMethod = enabledMethods.some(method => method.id === configuredMethod)
-      ? configuredMethod : enabledMethods[0]?.id ?? "pointBuy";
+    const effectiveMethod = this.#abilityMethod(state, settings);
+    // The questions of the background count on the scores that the screen shows.
+    if (!state.abilitiesSaved) state = this.#abilityState(state, settings);
 
     const backgroundSource = selectedBackgroundUuid
       ? await this.#resolveBackgroundDocument(selectedBackgroundUuid)
       : null;
-    const usesArrayMethod = ["standardArray", "customArray", "roll"].includes(effectiveMethod);
+    const usesArrayMethod = ARRAY_METHODS.includes(effectiveMethod);
     const abilitySlotDefinitions = this.#abilitySlots(effectiveMethod, settings, state);
-    let methodArraySlots = usesArrayMethod
+    const methodArraySlots = usesArrayMethod
       ? CreationEditService.normalizeAbilityArraySlots(
         abilitySlotDefinitions,
         state.abilityArraySlots?.[effectiveMethod] ?? [],
         state.abilitySlotAssignments?.[effectiveMethod] ?? {}
       )
       : [];
-    let methodAssignments = CreationEditService.assignmentsFromArraySlots(methodArraySlots);
+    const methodAssignments = CreationEditService.assignmentsFromArraySlots(methodArraySlots);
 
     // One-way migration and repair for pre-v0.9.8i Drafts. The live source of
     // truth is now slot -> assignedAbility. The old ability -> slot object is
@@ -198,12 +209,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         const allAssignments = foundry.utils.deepClone(state.abilitySlotAssignments ?? {});
         allArraySlots[effectiveMethod] = methodArraySlots;
         allAssignments[effectiveMethod] = methodAssignments;
-        await DraftManager.setBuildState(this.draft, {
+        state = DraftManager.stageBuildState(this.draft, {
           abilityArraySlots: allArraySlots,
           abilitySlotAssignments: allAssignments,
           baseAbilities: CreationEditService.baseAbilitiesFromArraySlots(methodArraySlots)
         });
-        state = DraftManager.getBuildState(this.draft);
       }
     }
 
@@ -214,40 +224,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const choices = await this.#choiceContext(step, state);
     const bonusQuestion = choices.background?.questions.find(question => question.kind === "asi" && question.owners.length === 1) ?? null;
     const bonusPoints = bonusQuestion ? bonusQuestion.count - bonusQuestion.selected.length : 0;
+    this.abilityScreen = { method: effectiveMethod, bonusQuestion, fixed: choices.background?.fixedAbilities };
 
-    const abilities = ABILITIES.map(ability => {
-      const selectedSlot = methodArraySlots.find(slot => slot.assignedAbility === ability.key) ?? null;
-      const selectedSlotId = selectedSlot?.id ?? null;
-      const rawBase = Number(baseAbilities[ability.key] ?? 8);
-      const base = selectedSlot ? selectedSlot.value : rawBase;
-      const hasAssignedSlot = Boolean(selectedSlot);
-      const nextCost = base < 15 ? POINT_BUY_COSTS[base + 1] - POINT_BUY_COSTS[base] : Infinity;
-      const chosenBonus = bonusQuestion?.selected.filter(value => value === ability.key).length ?? 0;
-      const bonus = chosenBonus + Number(bonusQuestion?.fixed?.[ability.key] ?? choices.background?.fixedAbilities?.[ability.key] ?? 0);
-      const offered = bonusQuestion?.options.some(option => option.value === ability.key && !option.reason) ?? false;
-      const final = base + bonus;
-      const usesSelect = ["standardArray", "customArray", "roll"].includes(effectiveMethod);
-      return {
-        ...ability,
-        base: usesSelect && !hasAssignedSlot ? null : base,
-        bonus, offered,
-        canRemoveBonus: chosenBonus > 0,
-        canAddBonus: offered && bonusPoints > 0 && chosenBonus < bonusQuestion.cap && final < bonusQuestion.maximum[ability.key],
-        final: usesSelect && !hasAssignedSlot ? null : final,
-        pointBuy: effectiveMethod === "pointBuy",
-        usesSelect,
-        unassigned: usesSelect && !hasAssignedSlot,
-        usesInput: effectiveMethod === "manual",
-        canDecrease: base > 8,
-        canIncrease: base < 15 && pointBuy.remaining >= nextCost,
-        options: methodArraySlots.map(slot => ({
-          id: slot.id,
-          value: slot.value,
-          label: CreationEditService.optionLabel(slot, methodArraySlots, ability.key),
-          selected: slot.id === selectedSlotId
-        }))
-      };
-    });
+    const abilities = this.#abilityRows({ method: effectiveMethod, baseAbilities, slots: methodArraySlots, bonusQuestion,
+      fixed: choices.background?.fixedAbilities });
 
     const backgroundGroups = [
       { id: "custom", label: "CUSTOM", items: [CustomBackgroundService.option(this.registry)] },
@@ -343,7 +323,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const classDone = complete.class && !pendingClassUuid;
     const spellsDone = Boolean(state.spellAccessSaved && !editingStages.spells);
     const next = {
-      abilitiesBackground: () => nextStep("save-abilities-background", complete.abilitiesBackground, this.abilityBackgroundBusy || this.arrayAssignmentBusy
+      abilitiesBackground: () => nextStep("save-abilities-background", complete.abilitiesBackground, this.abilityBackgroundBusy
         || !selectedBackgroundUuid || Boolean(choices.background && bonusPoints),
       !selectedBackgroundUuid ? "Choose a Background" : choices.background && bonusPoints ? plural(bonusPoints, "bonus point") : ""),
       species: () => nextStep("confirm-primary", speciesDone, this.primarySelectionBusy || !effectiveSpeciesUuid || !canCommit("species"),
@@ -419,9 +399,52 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     };
   }
 
+  /** One row per ability. The screen is drawn from it, and a click on + or − shows its numbers at once. */
+  #abilityRows({ method, baseAbilities, slots = [], bonusQuestion, fixed }) {
+    const pointBuy = this.#pointBuySummary(baseAbilities);
+    const bonusPoints = bonusQuestion ? bonusQuestion.count - bonusQuestion.selected.length : 0;
+    return ABILITIES.map(ability => {
+      const selectedSlot = slots.find(slot => slot.assignedAbility === ability.key) ?? null;
+      const selectedSlotId = selectedSlot?.id ?? null;
+      const rawBase = Number(baseAbilities[ability.key] ?? 8);
+      const base = selectedSlot ? selectedSlot.value : rawBase;
+      const hasAssignedSlot = Boolean(selectedSlot);
+      const nextCost = base < 15 ? POINT_BUY_COSTS[base + 1] - POINT_BUY_COSTS[base] : Infinity;
+      const chosenBonus = bonusQuestion?.selected.filter(value => value === ability.key).length ?? 0;
+      const bonus = chosenBonus + Number(bonusQuestion?.fixed?.[ability.key] ?? fixed?.[ability.key] ?? 0);
+      const offered = bonusQuestion?.options.some(option => option.value === ability.key && !option.reason) ?? false;
+      const final = base + bonus;
+      const usesSelect = ARRAY_METHODS.includes(method);
+      return {
+        ...ability,
+        base: usesSelect && !hasAssignedSlot ? null : base,
+        bonus, offered,
+        canRemoveBonus: chosenBonus > 0,
+        canAddBonus: offered && bonusPoints > 0 && chosenBonus < bonusQuestion.cap && final < bonusQuestion.maximum[ability.key],
+        final: usesSelect && !hasAssignedSlot ? null : final,
+        pointBuy: method === "pointBuy",
+        usesSelect,
+        unassigned: usesSelect && !hasAssignedSlot,
+        usesInput: method === "manual",
+        canDecrease: base > 8,
+        canIncrease: base < 15 && pointBuy.remaining >= nextCost,
+        options: slots.map(slot => ({
+          id: slot.id,
+          value: slot.value,
+          label: CreationEditService.optionLabel(slot, slots, ability.key),
+          selected: slot.id === selectedSlotId
+        }))
+      };
+    });
+  }
+
   /** What the visible stage asks, read from the selected sources. */
   async #choiceContext(step, state) {
-    const read = async kind => this.reader[kind](this.draft, state, this.registry);
+    const read = async kind => {
+      const reading = await this.reader[kind](this.draft, state, this.registry);
+      CreationPlanService.place(state, [...reading?.questions ?? [], ...reading?.firstLevel?.questions ?? []]);
+      return reading;
+    };
     const result = { left: 0, complete: false, columns: [], error: "" };
     try {
       if (step === "abilitiesBackground") {
@@ -464,7 +487,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       if (!uuid || CustomBackgroundService.isCustom(uuid) || uuid.startsWith("Actor.") || this.registry.isUuidAllowed(uuid)) continue;
       Object.assign(changes, { [field]: null, [saved]: false });
     }
-    if (Object.keys(changes).length) await DraftManager.setBuildState(this.draft, changes);
+    if (Object.keys(changes).length) DraftManager.stageBuildState(this.draft, changes);
   }
 
   #buildNames(state) {
@@ -482,6 +505,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   _onRender() {
     const root = this.element;
+    this.hold.bind(root);
     bindIconPickers(root);
     this.#bindChoices(root);
 
@@ -489,12 +513,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     characterNameInput?.addEventListener("input", event => {
       this.pendingCharacterName = event.currentTarget.value;
     });
-    characterNameInput?.addEventListener("change", async event => {
-      await this.#storeCharacterName(event.currentTarget.value);
+    characterNameInput?.addEventListener("change", event => {
+      this.#storeCharacterName(event.currentTarget.value);
     });
 
     root.querySelectorAll("[data-action]").forEach(element => {
-      element.addEventListener("click", event => this.#onAction(event));
+      element.addEventListener("click", event => this.#act(event));
     });
 
     root.querySelectorAll("[data-filter-target]").forEach(input => {
@@ -503,35 +527,37 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
     root.querySelectorAll('[name="abilityMethod"]').forEach(input => {
       input.addEventListener("change", async event => {
-        if (this.arrayAssignmentBusy) return;
         if (this.abilityBackgroundBusy || NativeAdvancementModalGuard.busy) {
           NativeAdvancementModalGuard.focusActive();
           return this.render({ force: true });
         }
-        await this.#changeAbilityMethod(event.currentTarget);
+        this.#changeAbilityMethod(event.currentTarget);
       });
     });
 
     root.querySelectorAll('[name^="abilities."]').forEach(input => {
       input.addEventListener("change", async event => {
-        if (this.arrayAssignmentBusy) return;
         if (this.abilityBackgroundBusy || NativeAdvancementModalGuard.busy) {
           NativeAdvancementModalGuard.focusActive();
           return this.render({ force: true });
         }
 
-        // Capture the requested value before any protected confirmation can
-        // rerender the Application and detach the original form control.
         const control = event.currentTarget;
-        const isSelect = control.tagName === "SELECT";
-        const abilityKey = String(control.name ?? "").replace(/^abilities\./, "");
-        const selectedId = isSelect ? String(control.value ?? "") : null;
-
-        if (isSelect) return this.#storeAbilitySlotAssignment(abilityKey, selectedId);
-
-        await this.#storeVisibleBaseAbilities();
+        const ability = control.name.replace(/^abilities\./, "");
+        if (control.tagName === "SELECT") this.#storeAbilitySlotAssignment(ability, control.value);
+        else this.#storeManualAbility(ability, control);
       });
     });
+
+    const scores = [...root.querySelectorAll('.cb-ability-table [name^="abilities."]')];
+    scores.forEach((field, index) => field.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const next = scores[index + 1];
+      if (!next) return field.blur();
+      next.focus();
+      next.select?.();
+    }));
 
     root.querySelectorAll('input[name="pendingSpecies"], input[name="pendingClass"]').forEach(input => {
       input.addEventListener("click", async event => {
@@ -547,10 +573,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           choiceLabel: "Spell Selection"
         });
         if (!allowed) return this.render({ force: true });
-        await this.#storeVisibleSpellSelections();
+        this.hold.choice("Spell choice");
+        this.#storeVisibleSpellSelections();
         // The prepared spells of a spellbook are picked among the ones in the book.
         if (input.name === "spellAccess.spells" && this.lastCreationContext?.spellAccess?.model === "spellbook") return this.render({ force: true });
         this.#updateSpellCounters();
+        this.hold.settled();
       });
     });
     this.#updateSpellCounters();
@@ -562,6 +590,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
           choiceLabel: "Starting Equipment"
         });
         if (!allowed) return this.render({ force: true });
+        this.hold.choice("Equipment choice");
         this.#refreshEquipmentVisibility();
         await this.#captureEquipmentSelection();
         this.render({ force: true });
@@ -602,10 +631,10 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     const confirm = root.querySelector('[data-action="save-origin-features"]');
     let ready = false;
-    bindSourceFeatChoices(root, async complete => {
+    bindSourceFeatChoices(root, complete => {
       if (confirm) confirm.disabled ||= !complete;
       if (!ready) return;
-      await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+      DraftManager.stageBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
       this.render({ force: true });
     });
     ready = true;
@@ -615,31 +644,81 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return [...sourceFeatFormData(this.element)].filter(([, value]) => value);
   }
 
-  /** One dropdown changed. The answer is saved, and the questions are read again. */
-  async #storeChoice(control) {
+  /** One dropdown changed. The screen follows at once, and the answer is saved with the others on Continue. */
+  #storeChoice(control) {
     const { choiceKey: key, index } = control.dataset;
     const stage = DraftManager.getBuildState(this.draft).step;
     if (this.primarySelectionBusy || !this.#allowStageCommit(stage)) return this.render({ force: true });
-    const controls = [...this.element.querySelectorAll("[data-choice-key]")].filter(row => row.dataset.choiceKey === key);
-    const selected = controls.filter(row => row.type !== "checkbox" || row.checked).map(row => row.value).filter(Boolean);
-    const state = DraftManager.getBuildState(this.draft);
-    await DraftManager.setBuildState(this.draft, { choiceAnswers: CreationPlanService.withAnswer(state, key, [...new Set(selected)]) });
+    this.hold.choice(control.getAttribute("aria-label") || "Choice");
+    const lists = [...this.element.querySelectorAll("[data-choice-key]")]
+      .filter(row => row.dataset.choiceKey === key && (row.type !== "checkbox" || row.checked)).map(row => row.value);
+    DraftManager.stageBuildState(this.draft, CreationPlanService.answerChanges(DraftManager.getBuildState(this.draft), key, lists));
     if (control.tagName === "SELECT") this.pendingFocus = { key, index };
     this.render({ force: true });
   }
 
-  async #adjustBonus(ability, delta) {
-    const state = DraftManager.getBuildState(this.draft);
-    const reading = await this.reader.background(this.draft, state, this.registry);
-    const question = reading?.questions.find(row => row.kind === "asi" && row.owners.length === 1);
+  /** + and − of the Background bonus. Every click counts from what the previous one left, not from what is drawn. */
+  #adjustBonus(ability, delta) {
+    const question = this.abilityScreen?.bonusQuestion;
     if (!question) return;
-    const selected = [...question.selected];
-    if (delta > 0) selected.push(ability);
-    else if (selected.includes(ability)) selected.splice(selected.indexOf(ability), 1);
-    else return;
-    await DraftManager.setBuildState(this.draft, { abilitiesSaved: false,
-      choiceAnswers: CreationPlanService.withAnswer(state, question.key, selected.slice(0, question.count)) });
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft));
+    const base = this.#methodBaseAbilities(state.abilityMethod, state);
+    const selected = [];
+    const add = value => {
+      const option = question.options.find(row => row.value === value);
+      const added = selected.filter(row => row === value).length;
+      if (!option || option.reason === "Not offered here" || selected.length >= question.count || added >= question.cap
+        || Number(base[value] ?? 8) + Number(question.fixed?.[value] ?? 0) + added >= question.maximum[value]) return false;
+      return selected.push(value) > 0;
+    };
+    for (const value of CreationPlanService.answers(state).get(question.key) ?? question.selected) add(value);
+    if (delta > 0 ? !add(ability) : !selected.includes(ability)) return;
+    if (delta < 0) selected.splice(selected.lastIndexOf(ability), 1);
+    this.hold.choice("Background bonus");
+    DraftManager.stageBuildState(this.draft, { ...this.#abilityChanges(state),
+      ...CreationPlanService.answerChanges(state, question.key, selected, { repeat: true }) });
+    question.selected = selected;
+    this.#paintAbilities();
     this.render({ force: true });
+  }
+
+  /** Show the numbers of a click before the questions are read again. */
+  #paintAbilities() {
+    const table = this.element.querySelector(".cb-ability-table");
+    if (!table || !this.abilityScreen) return;
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft));
+    const { method, bonusQuestion } = this.abilityScreen;
+    if (ARRAY_METHODS.includes(method)) return this.#paintBonus(table, this.#abilityRows({ ...this.abilityScreen,
+      baseAbilities: state.baseAbilities ?? {}, slots: this.#arraySlotsForMethod(method, this.#settings(), state) }));
+    const baseAbilities = this.#methodBaseAbilities(method, state);
+    const rows = this.#abilityRows({ ...this.abilityScreen, baseAbilities });
+    for (const row of rows) {
+      const line = table.querySelector(`[data-ability-row="${row.key}"]`);
+      const output = line?.querySelector("[data-base-score]");
+      if (!output) continue;
+      output.textContent = row.base;
+      line.querySelector('[data-action="ability-adjust"][data-delta="-1"]').disabled = !row.canDecrease;
+      line.querySelector('[data-action="ability-adjust"][data-delta="1"]').disabled = !row.canIncrease;
+    }
+    const points = this.element.querySelector("[data-points-left]");
+    if (points) points.textContent = this.#pointBuySummary(baseAbilities).remaining;
+    this.#paintBonus(table, rows, bonusQuestion);
+  }
+
+  #paintBonus(table, rows, question = this.abilityScreen.bonusQuestion) {
+    for (const row of rows) {
+      const line = table.querySelector(`[data-ability-row="${row.key}"]`);
+      if (!line) continue;
+      line.querySelector(".cb-final-score").textContent = row.final ?? "";
+      const output = line.querySelector("[data-bonus-score]");
+      if (!output) continue;
+      output.textContent = row.bonus ? `+${row.bonus}` : "0";
+      line.querySelector('[data-action="bonus-adjust"][data-delta="-1"]').disabled = !row.canRemoveBonus;
+      line.querySelector('[data-action="bonus-adjust"][data-delta="1"]').disabled = !row.canAddBonus;
+    }
+    const left = this.element.querySelector("[data-bonus-left]");
+    const points = question ? question.count - question.selected.length : 0;
+    if (left) left.textContent = points ? `${points} Background Bonus Left` : "Background Bonus Assigned";
   }
 
   #bindSpellCardDetails(root) {
@@ -652,13 +731,39 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
   }
 
+  /** An action that the server refuses tells the player, and the screen stays where it is. */
+  async #act(event) {
+    try {
+      await this.#onAction(event);
+    } catch (error) {
+      console.error(`${MODULE_ID} | The change could not be saved.`, error);
+      ui.notifications.error(`Character Builder could not save this change: ${error.message}`);
+      this.render({ force: true });
+    }
+  }
+
+  /**
+   * Behind the notice, one stage goes to the draft. The first write sends every choice of the screen together, and
+   * marks the stage as unfinished: after a lost connection, `CreationBuildService.recover` clears what was half done.
+   */
+  #save(label, stage, work) {
+    return this.progress.run(label, async () => {
+      await DraftManager.setBuildState(this.draft, { working: workMark(stage) });
+      try {
+        return await work();
+      } finally {
+        if (DraftManager.getBuildState(this.draft).working) await DraftManager.setBuildState(this.draft, { working: null });
+      }
+    });
+  }
+
   async #onAction(event) {
     event.preventDefault();
     const target = event.currentTarget;
     const action = target.dataset.action;
     if (this.progress.active) return;
 
-    if ((this.abilityBackgroundBusy || this.arrayAssignmentBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy || this.editConfirmationBusy) && ![
+    if ((this.abilityBackgroundBusy || this.primarySelectionBusy || this.spellAccessBusy || this.equipmentBusy || this.editConfirmationBusy) && ![
       "open-preview", "open-document"
     ].includes(action)) {
       NativeAdvancementModalGuard.focusActive();
@@ -695,12 +800,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         this.#rememberPrimaryListScroll(kind);
         const uuid = this.pendingPrimaryUuid[kind] ?? CreationPlanService.uuid(DraftManager.getBuildState(this.draft), kind);
         target.disabled = true;
-        await this.progress.run(kind === "class" ? "Saving the Class" : "Saving the Species",
+        await this.#save(kind === "class" ? "Saving the Class" : "Saving the Species", kind === "class" ? "class" : "origin",
           async () => { if (await this.#configurePreview(uuid, kind)) await this.#continue(); });
         break;
       }
       case "select-background":
-        await this.#selectBackground(target.dataset.uuid || null);
+        this.#selectBackground(target.dataset.uuid || null);
         break;
       case "continue":
         await this.progress.run("Opening the next stage", () => this.#continue());
@@ -712,31 +817,31 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#rollSet();
         break;
       case "select-roll-set":
-        await this.#selectRollSet(Number(target.dataset.index));
+        this.#selectRollSet(Number(target.dataset.index));
         break;
       case "ability-adjust":
-        await this.#adjustAbility(target.dataset.ability, Number(target.dataset.delta));
+        this.#adjustAbility(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-abilities-background":
-        await this.progress.run("Saving Ability Scores and Background",
+        await this.#save("Saving Ability Scores and Background", "origin",
           async () => { if (await this.#saveAbilitiesAndBackground()) await this.#continue(); });
         break;
       case "bonus-adjust":
-        await this.#adjustBonus(target.dataset.ability, Number(target.dataset.delta));
+        this.#adjustBonus(target.dataset.ability, Number(target.dataset.delta));
         break;
       case "save-origin-features":
-        await this.progress.run("Saving Origin Features", async () => {
-          await DraftManager.setBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+        DraftManager.stageBuildState(this.draft, { sourceFeatAnswers: this.#sourceFeatAnswers() });
+        await this.#save("Saving Origin Features", "origin", async () => {
           if (await this.#applyFeatures("Origin Features", () => CreationBuildService.applyOrigin(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
         });
         break;
       case "save-class-features":
-        await this.progress.run("Saving Class Features", async () => {
+        await this.#save("Saving Class Features", "class", async () => {
           if (await this.#applyFeatures("Class Features", () => CreationBuildService.applyClass(this.draft, this.registry, this.reader, { onStep: this.#onStep }))) await this.#continue();
         });
         break;
       case "save-spell-access":
-        await this.progress.run("Saving Spells", async () => { if (await this.#saveSpellAccess()) await this.#continue(); });
+        await this.#save("Saving Spells", "spells", async () => { if (await this.#saveSpellAccess()) await this.#continue(); });
         break;
       case "open-shop":
         await this.#openShop();
@@ -745,7 +850,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         await this.#removeCartItem(target.dataset.uuid);
         break;
       case "save-equipment":
-        await this.progress.run("Saving Equipment", () => this.#saveEquipment({ advance: true }));
+        await this.#save("Saving Equipment", "equipment", () => this.#saveEquipment({ advance: true }));
         break;
       case "finalize":
         await this.#finalize();
@@ -780,47 +885,60 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
   }
 
-  async #changeAbilityMethod(input) {
-    const method = String(input?.value ?? "pointBuy");
-    const state = DraftManager.getBuildState(this.draft);
-    if (method === String(state.abilityMethod ?? "pointBuy")) return;
+  /** The method on the screen. One that the GM turned off, also the one that a new draft starts with, gives way to another. */
+  #abilityMethod(state, settings = this.#settings()) {
+    const enabled = Object.keys(settings.abilityMethods ?? {}).filter(id => settings.abilityMethods[id]);
+    const chosen = state.abilityMethod ?? "pointBuy";
+    return enabled.includes(chosen) ? chosen : enabled[0] ?? "pointBuy";
+  }
 
+  /** The state with the method and the scores that the screen shows. */
+  #abilityState(state, settings = this.#settings()) {
+    const method = this.#abilityMethod(state, settings);
+    return method === state.abilityMethod ? state : this.#withAbilityMethod(method, state, settings);
+  }
+
+  /** What a changed score writes: with it goes the method, which may not be the one on the draft. */
+  #abilityChanges({ abilityMethod, baseAbilities, abilityMethodValues, abilityArraySlots, abilitySlotAssignments }) {
+    return { abilityMethod, baseAbilities, abilityMethodValues: abilityMethodValues ?? {}, abilityArraySlots: abilityArraySlots ?? {},
+      abilitySlotAssignments: abilitySlotAssignments ?? {}, abilitiesSaved: false };
+  }
+
+  #withAbilityMethod(method, state, settings) {
+    const next = { ...state, abilityMethod: method };
+    if (!ARRAY_METHODS.includes(method)) return { ...next, baseAbilities: this.#methodBaseAbilities(method, state) };
+    const slots = this.#arraySlotsForMethod(method, settings, state);
+    return { ...next, baseAbilities: CreationEditService.baseAbilitiesFromArraySlots(slots),
+      abilityArraySlots: { ...state.abilityArraySlots, [method]: slots },
+      abilitySlotAssignments: { ...state.abilitySlotAssignments, [method]: CreationEditService.assignmentsFromArraySlots(slots) } };
+  }
+
+  #changeAbilityMethod(input) {
+    const method = String(input?.value ?? "pointBuy");
     const settings = this.#settings();
-    const usesArrayMethod = ["standardArray", "customArray", "roll"].includes(method);
-    const arraySlots = usesArrayMethod ? this.#arraySlotsForMethod(method, settings, state) : [];
-    const allArraySlots = foundry.utils.deepClone(state.abilityArraySlots ?? {});
-    const allAssignments = foundry.utils.deepClone(state.abilitySlotAssignments ?? {});
-    if (usesArrayMethod) {
-      allArraySlots[method] = arraySlots;
-      allAssignments[method] = CreationEditService.assignmentsFromArraySlots(arraySlots);
-    }
-    await DraftManager.setBuildState(this.draft, {
-      abilityMethod: method,
-      baseAbilities: usesArrayMethod
-        ? CreationEditService.baseAbilitiesFromArraySlots(arraySlots)
-        : this.#methodBaseAbilities(method, state),
-      abilityArraySlots: allArraySlots,
-      abilitySlotAssignments: allAssignments,
-      abilitiesSaved: false
-    });
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
+    if (method === state.abilityMethod) return;
+    this.hold.choice("Ability Score method");
+    DraftManager.stageBuildState(this.draft, this.#abilityChanges(this.#withAbilityMethod(method, state, settings)));
     this.render({ force: true });
   }
 
-  async #selectBackground(uuid) {
+  #selectBackground(uuid) {
     const state = DraftManager.getBuildState(this.draft);
     const current = String(state.selectedBackgroundUuid ?? "");
     const requested = String(uuid ?? "");
     if (requested === current) return;
 
-    await DraftManager.setBuildState(this.draft, {
+    this.hold.choice("Background");
+    DraftManager.stageBuildState(this.draft, {
       selectedBackgroundUuid: requested || null,
       abilitiesSaved: false
     });
     this.render({ force: true });
   }
 
-  async #selectRollSet(index) {
-    const state = DraftManager.getBuildState(this.draft);
+  #selectRollSet(index) {
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft));
     if (state.selectedRollSet != null && Number(state.selectedRollSet) === Number(index)) return;
 
     const nextState = { ...state, selectedRollSet: Number(index) };
@@ -830,7 +948,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const allAssignments = foundry.utils.deepClone(state.abilitySlotAssignments ?? {});
     allArraySlots.roll = rollSlots;
     allAssignments.roll = {};
-    await DraftManager.setBuildState(this.draft, {
+    DraftManager.stageBuildState(this.draft, {
+      ...this.#abilityChanges(state),
       selectedRollSet: Number(index),
       abilityArraySlots: allArraySlots,
       abilitySlotAssignments: allAssignments,
@@ -966,7 +1085,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         })
       });
       if (!confirmed) return false;
-      await this.#setStageEditing(stage, true);
+      this.#setStageEditing(stage, true);
       return true;
     } finally {
       this.editConfirmationBusy = false;
@@ -1057,18 +1176,17 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     return false;
   }
 
-  async #setStageEditing(stage, editing) {
+  #setStageEditing(stage, editing) {
     const state = DraftManager.getBuildState(this.draft);
-    const editingStages = CreationEditService.withEditing(state, stage, editing);
     if (CreationEditService.isEditing(state, stage) === Boolean(editing)) return;
-    await DraftManager.setBuildState(this.draft, { editingStages });
+    DraftManager.stageBuildState(this.draft, { editingStages: CreationEditService.withEditing(state, stage, editing) });
   }
 
-  async #storeCharacterName(value) {
+  #storeCharacterName(value) {
     const characterName = String(value ?? "").trim();
     if (!characterName) return;
     this.pendingCharacterName = characterName;
-    await DraftManager.setBuildState(this.draft, { characterName });
+    DraftManager.stageBuildState(this.draft, { characterName });
   }
 
   async #configurePreview(uuid = this.previewUuid, kind = this.previewKind) {
@@ -1176,7 +1294,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.#clearTransientPrimaryState();
     if (["species", "class"].includes(normalized)) this.primaryListScroll[normalized] = 0;
     this.pendingStepScroll = null;
-    await DraftManager.setBuildState(this.draft, { step: normalized });
+    await DraftManager.setBuildState(this.draft, { step: normalized, working: null });
     this.render({ force: true });
   }
 
@@ -1202,8 +1320,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #rollSet() {
     if (this.rollBusy) return;
+    if (!connected()) return ui.notifications.warn(OFFLINE);
     const settings = this.#settings();
-    const state = DraftManager.getBuildState(this.draft);
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
     const rollSets = foundry.utils.deepClone(state.rollSets ?? []);
     if (!this.#canRollMore(settings, rollSets)) {
       return ui.notifications.warn("The configured roll-set limit has been reached.");
@@ -1225,7 +1344,9 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       const allAssignments = foundry.utils.deepClone(state.abilitySlotAssignments ?? {});
       allArraySlots.roll = rollSlots;
       allAssignments.roll = {};
+      // Written at once, not on Continue: leaving the game must not give another roll.
       await DraftManager.setBuildState(this.draft, {
+        ...this.#abilityChanges(state),
         rollSets,
         selectedRollSet,
         abilityArraySlots: allArraySlots,
@@ -1239,102 +1360,61 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     this.render({ force: true });
   }
 
-  async #adjustAbility(key, delta) {
+  #adjustAbility(key, delta) {
     if (!ABILITIES.some(ability => ability.key === key) || ![-1, 1].includes(delta)) return;
-    const state = DraftManager.getBuildState(this.draft);
-    if ((state.abilityMethod ?? "pointBuy") !== "pointBuy") return;
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft));
+    if (state.abilityMethod !== "pointBuy") return;
 
-    const base = foundry.utils.deepClone(state.baseAbilities ?? {});
-    const current = Number(base[key] ?? 8);
-    const next = current + delta;
+    const base = { ...this.#methodBaseAbilities("pointBuy", state) };
+    const next = Number(base[key] ?? 8) + delta;
     if (next < 8 || next > 15) return;
     base[key] = next;
     if (this.#pointBuySummary(base).remaining < 0) return;
-
-    const abilityMethodValues = foundry.utils.deepClone(state.abilityMethodValues ?? {});
-    abilityMethodValues.pointBuy = foundry.utils.deepClone(base);
-    await DraftManager.setBuildState(this.draft, {
-      baseAbilities: base,
-      abilityMethodValues,
-      abilitiesSaved: false
-    });
+    this.hold.choice("Ability Score");
+    this.#storeBaseAbilities(state, base);
+    this.#paintAbilities();
     this.render({ force: true });
   }
 
-  async #storeVisibleBaseAbilities() {
-    const form = new FormData(this.element);
-    const state = DraftManager.getBuildState(this.draft);
-    const base = foundry.utils.deepClone(state.baseAbilities ?? {});
-    for (const ability of ABILITIES) {
-      const value = Number(form.get(`abilities.${ability.key}`));
-      if (Number.isFinite(value)) base[ability.key] = value;
+  #storeBaseAbilities(state, base) {
+    DraftManager.stageBuildState(this.draft, this.#abilityChanges({ ...state, baseAbilities: base,
+      abilityMethodValues: { ...state.abilityMethodValues, [state.abilityMethod]: base } }));
+  }
+
+  /** One score of Manual. A value that is not allowed goes back to the previous one, and the other scores stay. */
+  #storeManualAbility(key, input) {
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft));
+    if (state.abilityMethod !== "manual") return this.render({ force: true });
+    const base = { ...this.#methodBaseAbilities("manual", state) };
+    const value = input.value.trim() === "" ? NaN : Number(input.value);
+    if (!Number.isInteger(value) || value < 1 || value > MANUAL_ABILITY_MAXIMUM) {
+      const label = ABILITIES.find(ability => ability.key === key)?.label ?? "An Ability Score";
+      ui.notifications.warn(`${label} must be a whole number from 1 to ${MANUAL_ABILITY_MAXIMUM}. It is ${base[key]} again.`);
+      input.value = base[key];
+      return;
     }
-    const method = String(state.abilityMethod ?? "manual");
-    const abilityMethodValues = foundry.utils.deepClone(state.abilityMethodValues ?? {});
-    if (["pointBuy", "manual"].includes(method)) abilityMethodValues[method] = foundry.utils.deepClone(base);
-    await DraftManager.setBuildState(this.draft, {
-      baseAbilities: base,
-      abilityMethodValues,
-      abilitiesSaved: false
-    });
-    this.render({ force: true });
+    base[key] = value;
+    this.hold.choice("Ability Score");
+    this.#storeBaseAbilities(state, base);
+    this.#paintAbilities();
+    // The browser tells about the change before the next score has the focus, which holds the screen.
+    setTimeout(() => this.render({ force: true }), 0);
   }
 
-  async #storeAbilitySlotAssignment(abilityKey, selectedId) {
+  #storeAbilitySlotAssignment(abilityKey, selectedId) {
     if (!ABILITIES.some(ability => ability.key === abilityKey)) return;
-    if (this.arrayAssignmentBusy) return this.render({ force: true });
-
-    this.arrayAssignmentBusy = true;
-    this.#setAbilitySelectsDisabled(true);
-    try {
-      this.#reflectAbilitySlotIntention(abilityKey, String(selectedId ?? ""));
-      const settings = this.#settings();
-      await DraftManager.mutateAbilityArrayState(this.draft, currentState => {
-        const method = String(currentState.abilityMethod ?? "pointBuy");
-        if (!["standardArray", "customArray", "roll"].includes(method)) return null;
-
-        const currentSlots = this.#arraySlotsForMethod(method, settings, currentState);
-        const nextSlots = CreationEditService.assignArraySlot(
-          currentSlots,
-          abilityKey,
-          String(selectedId ?? "")
-        );
-        if (JSON.stringify(nextSlots) === JSON.stringify(currentSlots)) return null;
-
-        const allArraySlots = foundry.utils.deepClone(currentState.abilityArraySlots ?? {});
-        const allAssignments = foundry.utils.deepClone(currentState.abilitySlotAssignments ?? {});
-        allArraySlots[method] = nextSlots;
-        allAssignments[method] = CreationEditService.assignmentsFromArraySlots(nextSlots);
-        return {
-          abilityArraySlots: allArraySlots,
-          abilitySlotAssignments: allAssignments,
-          baseAbilities: CreationEditService.baseAbilitiesFromArraySlots(nextSlots),
-          abilitiesSaved: false
-        };
-      });
-    } finally {
-      this.arrayAssignmentBusy = false;
-      this.render({ force: true });
-    }
+    const settings = this.#settings();
+    const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
+    const method = state.abilityMethod;
+    if (!ARRAY_METHODS.includes(method)) return this.render({ force: true });
+    this.hold.choice("Ability Score");
+    const slots = CreationEditService.assignArraySlot(this.#arraySlotsForMethod(method, settings, state), abilityKey, String(selectedId ?? ""));
+    DraftManager.stageBuildState(this.draft, this.#abilityChanges({ ...state,
+      baseAbilities: CreationEditService.baseAbilitiesFromArraySlots(slots),
+      abilityArraySlots: { ...state.abilityArraySlots, [method]: slots },
+      abilitySlotAssignments: { ...state.abilitySlotAssignments, [method]: CreationEditService.assignmentsFromArraySlots(slots) } }));
+    this.render({ force: true });
   }
-
-  #setAbilitySelectsDisabled(disabled) {
-    this.element?.querySelectorAll?.('select[name^="abilities."]').forEach(control => {
-      control.disabled = Boolean(disabled);
-    });
-  }
-
-  #reflectAbilitySlotIntention(targetAbilityKey, selectedSlotId) {
-    const selects = [...(this.element?.querySelectorAll?.('select[name^="abilities."]') ?? [])];
-    for (const select of selects) {
-      const abilityKey = String(select.name ?? "").replace(/^abilities\./, "");
-      if (abilityKey !== targetAbilityKey && selectedSlotId && String(select.value ?? "") === selectedSlotId) {
-        select.value = "";
-      }
-    }
-  }
-
-
 
   async #saveAbilitiesAndBackground() {
     if (this.abilityBackgroundBusy) {
@@ -1456,8 +1536,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
         return `Assign every slot from the ${label} exactly once.`;
       }
     }
-    if (method === "manual" && Object.values(base).some(value => !Number.isInteger(value) || value < 1 || value > 20)) {
-      return "Manual Ability Scores must be whole numbers from 1 to 20.";
+    if (method === "manual" && Object.values(base).some(value => !Number.isInteger(value) || value < 1 || value > MANUAL_ABILITY_MAXIMUM)) {
+      return `Manual Ability Scores must be whole numbers from 1 to ${MANUAL_ABILITY_MAXIMUM}.`;
     }
     return null;
   }
@@ -1469,7 +1549,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     try {
       const form = new FormData(this.element);
       const result = await SpellAccessService.save(this.draft, this.registry, form);
-      await this.#setStageEditing("spells", false);
+      this.#setStageEditing("spells", false);
       ui.notifications.info(`Class spell access saved (${result.created} Spell Items added).`);
       return true;
     } catch (error) {
@@ -1481,14 +1561,20 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
   }
 
-  async #captureEquipmentSelection() {
+  /** One at a time, each with what the screen shows then: the last choice wins. */
+  #captureEquipmentSelection() {
+    return this.equipmentCapture = Promise.resolve(this.equipmentCapture).then(() => this.#readEquipmentSelection());
+  }
+
+  async #readEquipmentSelection() {
     if (!this.element?.querySelector?.(".equipment-step")) return null;
     try {
       const formData = Object.fromEntries(new FormData(this.element).entries());
       const plan = await EquipmentService.captureSelection(this.draft, this.registry, formData);
       const settings = this.#settings();
       const shop = await ShopService.initializeDraft(this.draft, this.registry, plan.budgetBreakdown, settings, {
-        equipmentFingerprint: EquipmentService.selectionFingerprint(plan.equipmentState)
+        equipmentFingerprint: EquipmentService.selectionFingerprint(plan.equipmentState),
+        staged: true
       });
       if (shop.resetPurchases) {
         ui.notifications.info("Shop purchases were reset because the starting equipment choices changed.");
@@ -1533,6 +1619,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     if (!this.#allowStageCommit("equipment")) return;
     this.equipmentBusy = true;
     try {
+      await this.equipmentCapture;
       const formData = Object.fromEntries(new FormData(this.element).entries());
       await EquipmentService.apply(this.draft, this.registry, formData);
       const state = DraftManager.getBuildState(this.draft);
@@ -1748,12 +1835,33 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
       return this;
     }
     this.#releaseCommitDialog();
+    await this.#keepChoices();
     const result = await super.close(options);
     const key = this.actor?.uuid ?? this.actor?.id;
     if (key && CharacterBuilderApp.#instances.get(key) === this) {
       CharacterBuilderApp.#instances.delete(key);
     }
     return result;
+  }
+
+  /** Closing the window keeps what is marked. Without a connection, the draft stays at its last confirmed point. */
+  async #keepChoices() {
+    if (!this.draft || this.progress.active || !connected() || !DraftManager.hasPendingState(this.draft)) return;
+    if (!game.actors.get(this.draft.id)) return;
+    try {
+      await DraftManager.setBuildState(this.draft, {});
+    } catch (error) {
+      console.error(`${MODULE_ID} | The open choices could not be saved.`, error);
+      ui.notifications.warn("The choices of this screen could not be saved. The draft stays at its last confirmed point.");
+    }
+  }
+
+  /** The connection dropped in the middle of a save. */
+  async connectionLost() {
+    const key = this.actor?.uuid ?? this.actor?.id;
+    if (CharacterBuilderApp.#instances.get(key) === this) CharacterBuilderApp.#instances.delete(key);
+    this.#releaseCommitDialog();
+    await super.close();
   }
 
   async #discard() {
@@ -1804,13 +1912,12 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     }
     const saved = state.abilityMethodValues?.[method] ?? state.baseAbilities ?? fallback;
     const normalized = Object.fromEntries(ABILITIES.map(ability => [ability.key, Number(saved?.[ability.key])]));
+    if (method === "manual") {
+      const allowed = value => Number.isInteger(value) && value >= 1 && value <= MANUAL_ABILITY_MAXIMUM;
+      return Object.fromEntries(Object.entries(normalized).map(([key, value]) => [key, allowed(value) ? value : fallback[key]]));
+    }
     const complete = ABILITIES.every(ability => Number.isInteger(normalized[ability.key]));
     if (!complete) return foundry.utils.deepClone(fallback);
-    if (method === "manual") {
-      return ABILITIES.every(ability => normalized[ability.key] >= 1 && normalized[ability.key] <= 20)
-        ? normalized
-        : foundry.utils.deepClone(fallback);
-    }
     const inRange = ABILITIES.every(ability => normalized[ability.key] >= 8 && normalized[ability.key] <= 15);
     if (!inRange || !this.#pointBuySummary(normalized).valid) return foundry.utils.deepClone(fallback);
     return normalized;
@@ -2051,11 +2158,11 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
   }
 
 
-  async #storeVisibleSpellSelections() {
+  #storeVisibleSpellSelections() {
     const form = new FormData(this.element);
     const cls = this.draft.items.find(item => item.type === "class");
     if (!cls) return;
-    await DraftManager.setBuildState(this.draft, {
+    DraftManager.stageBuildState(this.draft, {
       spellAccess: {
         classIdentifier: cls.system.identifier,
         cantrips: [...new Set(form.getAll("spellAccess.cantrips").map(String))],

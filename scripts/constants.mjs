@@ -61,6 +61,8 @@ export const DEFAULT_CUSTOM_BACKGROUND_GOLD = 50;
 export function normalizeCustomBackgroundGold(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : DEFAULT_CUSTOM_BACKGROUND_GOLD;
 }
+/** Manual accepts the highest score of the rules. The Background bonus still stops at 20. */
+export const MANUAL_ABILITY_MAXIMUM = 30;
 export const POINT_BUY_BUDGET = 27;
 export const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 

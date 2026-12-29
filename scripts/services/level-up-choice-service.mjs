@@ -141,8 +141,7 @@ export function assertAnswered(reading) {
   if (open) throw new Error(open.error || `Complete this choice: ${open.owners.at(-1).name} — ${open.title}.`);
 }
 
-/** Store one answer. An empty selection clears it. */
-export async function storeAnswer(draft, key, selected) {
-  const state = LevelUpDraftManager.getState(draft);
-  return LevelUpDraftManager.setState(draft, { choiceAnswers: CreationPlanService.withAnswer(state, key, selected) });
+/** Keep one answer of the screen until Continue. An empty selection clears it. */
+export function storeAnswer(draft, key, lists, options = {}) {
+  return LevelUpDraftManager.stageState(draft, CreationPlanService.answerChanges(LevelUpDraftManager.getState(draft), key, lists, options));
 }

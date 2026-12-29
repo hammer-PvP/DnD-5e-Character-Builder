@@ -1,8 +1,11 @@
 import { MODULE_ID, DRAFT_FOLDER_NAME } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { TemporaryActorService } from "./temporary-actor-service.mjs";
+import { PendingState } from "../utils/pending-state.mjs";
 
 export class LevelUpDraftManager {
+  static #state = new PendingState("levelUpState");
+
   static async getOrCreate(actor) {
     const draftId = actor.getFlag(MODULE_ID, "levelUpDraftId");
     const existing = draftId ? game.actors.get(draftId) : null;
@@ -19,26 +22,28 @@ export class LevelUpDraftManager {
     });
   }
 
+  /** The state as the screen shows it: what is on the server, and the choices that still wait for Continue. */
   static getState(draft) {
-    return foundry.utils.deepClone(draft.getFlag(MODULE_ID, "levelUpState") ?? {});
+    return this.#state.read(draft);
   }
 
-  static async setState(draft, changes) {
-    const current = this.getState(draft);
-    const next = foundry.utils.mergeObject(current, changes, {
-      inplace: false,
-      insertKeys: true,
-      insertValues: true,
-      overwrite: true
-    });
-    for (const [key, value] of Object.entries(changes ?? {})) {
-      if (value && value.constructor === Object && Object.keys(value).length === 0) next[key] = {};
-      if (Array.isArray(value) && value.length === 0) next[key] = [];
-    }
-    await draft.setFlag(MODULE_ID, "levelUpState", next);
-    return next;
+  /** Keep a choice of the current screen. The next `setState` writes it together with everything else. */
+  static stageState(draft, changes) {
+    return this.#state.stage(draft, changes);
   }
 
+  static hasPendingState(draft) {
+    return this.#state.pending(draft);
+  }
+
+  /** After a write of the whole state by other means. */
+  static dropPendingState(draft) {
+    this.#state.drop(draft);
+  }
+
+  static setState(draft, changes) {
+    return this.#state.write(draft, changes);
+  }
 
   static async restartClassSelection(actor) {
     if (!actor?.isOwner) throw new Error("You do not own this Actor.");
@@ -110,6 +115,7 @@ export class LevelUpDraftManager {
       restartClassSelection: false,
       retainedHitPointRoll: null,
       choiceAnswers: [],
+      choicePlaces: [],
       pendingAdvancements: [],
       featuresApplied: false,
       nativeRunning: false,

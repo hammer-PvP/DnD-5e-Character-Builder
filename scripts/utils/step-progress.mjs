@@ -1,10 +1,26 @@
 import { MODULE_ID } from "../constants.mjs";
+import { connected, OFFLINE } from "./pending-state.mjs";
 
 /** Long enough for the browser to draw the notice. A hidden tab never gives an animation frame. */
 const painted = () => new Promise(resolve => {
   const timer = setTimeout(resolve, 60);
   globalThis.requestAnimationFrame?.(() => { clearTimeout(timer); setTimeout(resolve, 0); });
 });
+
+/** After the connection is back, work that shows no sign of life for this long has lost its answer. */
+const SILENCE = 10000;
+const SIGNS = Object.freeze(["updateActor", "createItem", "updateItem", "deleteItem"]);
+const STALE = "The connection dropped while Character Builder was saving. Reload Foundry (F5) and open Character Builder again: it goes back to the last confirmed point.";
+/** The connection dropped in the middle of a save, so what this browser knows about the draft may be wrong. */
+let stale = false;
+
+/** Says why Character Builder waits for a reload. A window that gets `true` does not open or draw. */
+export function needsReload() {
+  if (stale) ui.notifications.error(STALE);
+  return stale;
+}
+
+class ConnectionLost extends Error {}
 
 /**
  * The small notice in the middle of a Character Builder window while it goes to another screen.
@@ -18,6 +34,7 @@ export class StepProgress {
   #element = null;
   #percent = 0;
   #timings = [];
+  #release = null;
 
   constructor(app) {
     this.#app = app;
@@ -35,6 +52,11 @@ export class StepProgress {
   /** Run `work` behind the notice, then draw the window. A second click while it runs does nothing. */
   async run(label, work) {
     if (this.#active) return;
+    // Nothing starts without a server. The choices stay on the screen.
+    if (!connected()) {
+      ui.notifications.warn(OFFLINE);
+      return;
+    }
     this.#active = true;
     this.#percent = 0;
     this.#timings = [];
@@ -43,7 +65,7 @@ export class StepProgress {
     try {
       this.step(8, "Checking your choices");
       await painted();
-      const result = await work();
+      const result = await this.#watch(work);
       this.step(80, "Opening the screen");
       await painted();
       this.#drawing = true;
@@ -51,12 +73,50 @@ export class StepProgress {
       if (this.#app.element?.isConnected) await this.#app.render({ force: true });
       this.step(100);
       return result;
+    } catch (error) {
+      if (!(error instanceof ConnectionLost)) throw error;
+      stale = true;
+      needsReload();
+      await this.#app.connectionLost();
     } finally {
       this.#hide();
       this.#active = false;
       this.#drawing = false;
       this.#report(label, start);
     }
+  }
+
+  /**
+   * An answer of the server that is lost with the connection never arrives, and the notice would stay forever.
+   * Work that goes on by itself after the connection is back is left alone.
+   */
+  #watch(work) {
+    const { socket } = globalThis.game ?? {};
+    if (!socket?.on || !socket.off) return work();
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      let dropped = false;
+      const wait = () => {
+        clearTimeout(timer);
+        if (dropped && connected()) timer = setTimeout(() => reject(new ConnectionLost()), SILENCE);
+      };
+      const drop = () => {
+        dropped = true;
+        clearTimeout(timer);
+        this.step(0, "The connection dropped. Waiting for the server.");
+      };
+      const signs = SIGNS.map(name => [name, Hooks.on(name, wait)]);
+      socket.on("disconnect", drop);
+      socket.on("connect", wait);
+      const done = () => {
+        clearTimeout(timer);
+        socket.off("disconnect", drop);
+        socket.off("connect", wait);
+        for (const [name, id] of signs) Hooks.off(name, id);
+      };
+      Promise.resolve().then(work).then(resolve, reject);
+      this.#release = done;
+    }).finally(() => this.#release?.());
   }
 
   /** A stage of the work starts. The bar never goes back, also when two stages run the same service. */

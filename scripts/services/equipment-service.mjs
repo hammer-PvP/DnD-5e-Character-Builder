@@ -36,7 +36,8 @@ export class EquipmentService {
     }
     const shop = await ShopService.initializeDraft(draft, registry, plan.budgetBreakdown, resolvedSettings, {
       equipmentFingerprint: this.selectionFingerprint(plan.equipmentState),
-      markEquipmentDirty: false
+      markEquipmentDirty: false,
+      staged: true
     });
     return { plan, shop };
   }
@@ -121,11 +122,14 @@ export class EquipmentService {
    * rolled only once per Draft and retained if the player switches modes.
    */
   static async captureSelection(draft, registry, formData) {
+    const previous = DraftManager.getBuildState(draft).equipment ?? {};
     const plan = await this.#buildSelectionPlan(draft, registry, formData, { requireChoices: false });
-    await DraftManager.setBuildState(draft, {
-      equipment: plan.equipmentState,
-      equipmentSaved: false
-    });
+    const changes = { equipment: plan.equipmentState, equipmentSaved: false };
+    // Starting gold that was just rolled is kept at once, so that leaving the game cannot roll it again.
+    const rolled = Object.entries(plan.equipmentState)
+      .some(([itemId, row]) => Number.isFinite(row.wealthAmount) && row.wealthAmount !== previous[itemId]?.wealthAmount);
+    if (rolled) await DraftManager.setBuildState(draft, changes);
+    else DraftManager.stageBuildState(draft, changes);
     return plan;
   }
 

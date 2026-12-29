@@ -9,10 +9,12 @@ import { HitPointService } from "./hit-point-service.mjs";
 import { ItemGrantIntegrityService } from "./item-grant-integrity-service.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
 import { PactOfTheTomeService } from "./pact-of-the-tome-service.mjs";
+import { ShopService } from "./shop-service.mjs";
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { SourceResolver } from "./source-resolver.mjs";
 import { SpellAccessService } from "./spell-access-service.mjs";
 import { selectWarcraftClass } from "./warcraft-progression-service.mjs";
+import { interrupted } from "../utils/pending-state.mjs";
 
 const TYPES = Object.freeze({ background: "background", species: "race", class: "class" });
 /** Always spread into a new object: Foundry writes into the options that it receives. */
@@ -196,6 +198,34 @@ export class CreationBuildService {
       choiceAnswers: state.choiceAnswers ?? [], sourceFeatAnswers: [], appliedOrigin: null, appliedClass: null,
       spellAccessSaved: false, equipmentSaved: false });
     return draft;
+  }
+
+  /**
+   * A save that the connection or a reload interrupted left its mark. What it was doing is undone, and the player
+   * confirms that stage again: the choices themselves were already saved, with the mark.
+   */
+  static async recover(draft) {
+    const { working: mark, shop } = DraftManager.getBuildState(draft);
+    if (mark && !interrupted(mark)) return false;
+    const working = mark?.stage;
+    const changes = { working: null };
+    const orphans = ShopService.orphanRootIds(draft, shop?.checkout?.transactionId);
+    if (!working && !orphans.length) return false;
+    if (orphans.length) {
+      await draft.deleteEmbeddedDocuments("Item", orphans, { deleteContents: true });
+      changes.equipmentSaved = false;
+    }
+    if (["origin", "class"].includes(working)) {
+      // The spells and the equipment wait apart while the class is rebuilt. If they already do, that copy is the whole one.
+      if (!CreationPlanService.record(draft, PARKED)) await this.#park(draft);
+      const originSaved = working === "class" && CreationPlanService.record(draft, ORIGIN);
+      await this.#replace(draft, originSaved || CreationPlanService.record(draft, BASELINE));
+      Object.assign(changes, { appliedClass: null }, originSaved ? {} : { appliedOrigin: null });
+    } else if (working === "spells") changes.spellAccessSaved = false;
+    else if (working === "equipment") changes.equipmentSaved = false;
+    await DraftManager.setBuildState(draft, changes);
+    ui.notifications.info("The last save was interrupted. This character is back at the last confirmed point: confirm the open stage again.");
+    return true;
   }
 
   /** Up to 0.12.3-rc.12 the Spells stage asked for the spells of a class feature. Class Features asks for them now. */

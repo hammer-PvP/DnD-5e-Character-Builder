@@ -34,6 +34,27 @@ export class CreationPlanService {
     return [...answers];
   }
 
+  /**
+   * What the lists of one question show, from left to right, as changes of the state. The answer has no gaps, because
+   * the rules only ask what was chosen. `choicePlaces` remembers in which list each value is while one is still open.
+   */
+  static answerChanges(state, key, lists, { repeat = false } = {}) {
+    const places = lists.map((value, index) => repeat || lists.indexOf(value) === index ? value : "");
+    const selected = places.filter(Boolean);
+    const open = new Map(Array.isArray(state?.choicePlaces) ? state.choicePlaces : []);
+    if (selected.length && selected.length < places.length) open.set(key, places);
+    else open.delete(key);
+    return { choiceAnswers: this.withAnswer(state, key, selected), choicePlaces: [...open] };
+  }
+
+  /** Tell each question in which list its values go, so that a choice stays where the player made it. */
+  static place(state, questions) {
+    const open = new Map(Array.isArray(state?.choicePlaces) ? state.choicePlaces : []);
+    const answers = this.answers(state);
+    for (const question of questions) question.places = open.get(question.key) ?? answers.get(question.key) ?? null;
+    return questions;
+  }
+
   /** The spells that a feature of the class lets the player choose, such as the ones of Pact of the Tome. */
   static featureSpellKey(state, featureUuid, kind) {
     return `class:${this.sourceId(state, "class")}/spells:${tail(featureUuid)}/${kind}`;
