@@ -1,3 +1,4 @@
+import { registerStageSetting } from "./utils/stage-window.mjs";
 import { badgeText } from "./utils/badge-text.mjs";
 import { CharacterFixesApp } from "./apps/character-fixes-app.mjs";
 import { CharacterDataNormalizerApp } from "./apps/character-data-normalizer-app.mjs";
@@ -60,6 +61,7 @@ Hooks.once("init", async () => {
   await loadTemplates([
     `modules/${MODULE_ID}/templates/partials/warcraft-class-options.hbs`,
     `modules/${MODULE_ID}/templates/partials/source-preview.hbs`,
+    `modules/${MODULE_ID}/templates/partials/stage-details.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-choice-field.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-choices.hbs`,
     `modules/${MODULE_ID}/templates/partials/creation-gives.hbs`,
@@ -85,6 +87,8 @@ Hooks.once("init", async () => {
       }
     }
   });
+
+  registerStageSetting();
 
   game.settings.register(MODULE_ID, GlobalRestService.KEY, { scope: "world", config: false, type: Object, default: {} });
 

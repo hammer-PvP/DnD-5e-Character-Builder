@@ -1,4 +1,4 @@
-# Character Builder 0.14.0 — Complete Manual
+# Character Builder 0.99.1 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -175,7 +175,14 @@ The choices are drop-down lists in collapsible groups, read from the native Adva
 
 Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
 
-**Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
+**The screen.** Character creation fills the area beside Foundry's sidebar and follows it when the sidebar opens, closes or changes size. It opens the chat tab when it opens. **Back** and **Continue to** are together at the top; the steps, the choices and the details start on the same line below them. In a narrow or low area, the details go below the choices, and the lists scroll. On a very large screen, everything grows together and stays in the center.
+
+- **Details** shows the option under the mouse, or the one with the keyboard focus: the text of a background, species, class, feature or item, and the casting time, range, components and duration of a spell. Each text is read once while the window is open. Moving the mouse changes nothing in the draft.
+- **See the Map** hides the window without closing it. **Back to Character Builder**, at the bottom of the screen, shows it again.
+- **Window** and **Full Screen** switch between an ordinary window and the whole area. The layout is the same. The choice is kept for each person in each browser.
+- At full size the window takes its place in front when it opens and stays there: a click on it does not cover a sheet, a roll prompt or a dialog that opened later. Windows that were already open stay behind it.
+
+**Spell Selection** starts with cards about the spellcasting of the class, below one search field and a school filter that work on every list of the screen. The cards say: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 

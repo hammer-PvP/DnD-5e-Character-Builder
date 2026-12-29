@@ -1,13 +1,27 @@
-{{!-- The only button of a stage: it saves what the stage asks, when there is something to save, and opens the next one. --}}
-{{#*inline "cbNextStep"}}{{#with @root.next}}
-<div class="cb-primary-actions cb-next-step">
-  <button type="button" class="cb-primary-confirm" data-action="{{action}}" data-save-action="{{save}}" {{#if kind}}data-kind="{{kind}}"{{/if}} {{#if disabled}}disabled{{/if}}>
-    <i class="fa-solid {{#if ready}}fa-circle-check{{else}}fa-circle-half-stroke{{/if}}"></i>
-    <span><strong>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.ContinueTo" label=label}}</strong><small data-confirm-note>{{note}}</small></span>
-  </button>
-</div>
-{{/with}}{{/inline}}
-<div class="cb-shell {{#if commitDialog.open}}cb-commit-modal-open{{/if}}">
+{{!-- What is chosen so far. It stands on the right, or below the stages when there is little room. --}}
+{{#*inline "cbCurrentBuild"}}
+<section class="cb-draft-summary {{place}}">
+  <h3>{{localize "CB.CharacterBuilder.CurrentBuild"}}</h3>
+  <p><strong>{{localize "CB.CharacterBuilder.Background"}}</strong> <span>{{#if build.background}}{{build.background}}{{else}}—{{/if}}</span></p>
+  <p><strong>{{localize "CB.CharacterBuilder.Species"}}</strong> <span>{{#if build.species}}{{build.species}}{{else}}—{{/if}}</span></p>
+  <p><strong>{{localize "CB.CharacterBuilder.Class"}}</strong> <span>{{#if build.class}}{{build.class}} 1{{else}}—{{/if}}</span></p>
+</section>
+{{/inline}}
+{{#*inline "cbSpellRules"}}
+      {{#if spellAccess.rules}}
+      <div class="cb-spell-rules">
+        {{#each spellAccess.rules.cards}}
+        <article><i class="fa-solid {{icon}}"></i><span><small>{{label}}</small><strong>{{value}}</strong><em>{{detail}}</em></span></article>
+        {{/each}}
+      </div>
+      {{#if spellAccess.rules.assumed}}
+      <p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{dnd5eCharacterBuilderText "CB.CharacterBuilder.TheDataOfDoesNotSay" className=spellAccess.className}}</p>
+      {{/if}}
+      {{else}}
+      <p class="cb-spell-note">{{spellAccess.note}}</p>
+      {{/if}}
+{{/inline}}
+<div class="cb-shell cb-stage-shell {{#if commitDialog.open}}cb-commit-modal-open{{/if}}">
   {{#if commitDialog.open}}
   <div class="cb-commit-transaction-backdrop" aria-hidden="false">
     <section class="cb-commit-transaction-dialog {{commitDialog.mode}}" role="dialog" aria-modal="true" aria-labelledby="cb-creation-commit-title" tabindex="-1">
@@ -59,16 +73,35 @@
     </section>
   </div>
   {{/if}}
-  <aside class="cb-sidebar">
-    <header>
-      <h1>{{localize "CB.Common.CharacterBuilder"}}</h1>
-    </header>
-
+  <div class="cb-stage-frame" data-step="{{step}}">
+  <header class="cb-stage-head">
+    <h1>{{localize "CB.Common.CharacterBuilder"}}</h1>
     <label class="cb-character-name">
       <span>{{localize "CB.CharacterBuilder.CharacterName"}}</span>
       <input type="text" name="characterName" value="{{characterName}}" autocomplete="off" maxlength="100">
     </label>
+  </header>
 
+  <div class="cb-stage-bar">
+    <div class="cb-stage-title"><h2>{{heading.title}}</h2><p title="{{heading.intro}}">{{heading.intro}}</p></div>
+    <div class="cb-stage-go">
+      <button type="button" class="cb-stage-previous" data-action="back" {{#if (dnd5eCharacterBuilderEq step 'abilitiesBackground')}}disabled{{/if}}><i class="fa-solid fa-chevron-left"></i> {{localize "CB.Common.Back"}}</button>
+      {{#if next}}{{#with next}}
+      {{!-- The only button of a stage: it saves what the stage asks, when there is something to save, and opens the next one. --}}
+      <button type="button" class="cb-stage-next" data-action="{{action}}" data-save-action="{{save}}" {{#if kind}}data-kind="{{kind}}"{{/if}} {{#if disabled}}disabled{{/if}}>
+        <i class="fa-solid {{#if ready}}fa-circle-check{{else}}fa-circle-half-stroke{{/if}}"></i>
+        <span><strong>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.ContinueTo" label=label}}</strong><small data-confirm-note>{{note}}</small></span>
+      </button>
+      {{/with}}{{else}}
+      <button type="button" class="cb-stage-next cb-finish-character" data-action="finalize" {{#unless canFinalize}}disabled{{/unless}}>
+        <i class="fa-solid fa-circle-check"></i>
+        <span><strong>{{localize "CB.CharacterBuilder.FinishCharacter"}}</strong><small>{{localize "CB.CharacterBuilder.ApplyTheCompletedDraft"}}</small></span>
+      </button>
+      {{/if}}
+    </div>
+  </div>
+
+  <aside class="cb-stage-steps">
     <nav class="cb-steps">
       {{#each steps}}
       <button type="button" class="cb-step {{#if nested}}nested{{/if}} {{#if active}}active{{/if}} {{#if complete}}complete{{/if}} {{#if current}}current{{/if}} {{#if browseOnly}}browse-only{{/if}}"
@@ -78,14 +111,7 @@
       </button>
       {{/each}}
     </nav>
-
-    <section class="cb-draft-summary">
-      <h3>{{localize "CB.CharacterBuilder.CurrentBuild"}}</h3>
-      <p><strong>{{localize "CB.CharacterBuilder.Background"}}</strong> {{#if build.background}}{{build.background}}{{else}}—{{/if}}</p>
-      <p><strong>{{localize "CB.CharacterBuilder.Species"}}</strong> {{#if build.species}}{{build.species}}{{else}}—{{/if}}</p>
-      <p><strong>{{localize "CB.CharacterBuilder.Class"}}</strong> {{#if build.class}}{{build.class}} 1{{else}}—{{/if}}</p>
-    </section>
-
+    {{> cbCurrentBuild place="narrow"}}
     <button type="button" class="cb-danger" data-action="discard">
       <i class="fa-solid fa-trash"></i> {{localize "CB.CharacterBuilder.DiscardDraft"}}
     </button>
@@ -103,28 +129,28 @@
     </aside>
     {{/if}}
     {{#if (dnd5eCharacterBuilderEq step "abilitiesBackground")}}
-    <section class="cb-step-content abilities-background-step">
-            <div class="cb-creation-fixed-header">
-<header class="cb-section-header">
-        <div>
-          <h2>{{localize "CB.Common.AbilityScoresBackground"}}</h2>
-          <p>{{localize "CB.CharacterBuilder.SetTheBaseScoresChooseThe"}}</p>
-        </div>
-      </header>
-
-      <div class="cb-step-toolbar">
-        <div class="cb-methods">
-          {{#each enabledMethods}}
-          <label class="cb-method-card">
-            <input type="radio" name="abilityMethod" value="{{id}}" {{checked (dnd5eCharacterBuilderEq ../abilityMethod id)}}>
-            <strong>{{label}}</strong>
-          </label>
-          {{/each}}
-        </div>
-        {{> cbNextStep}}
-      </div>
-      </div>
-
+    <section class="cb-step-content cb-stage-two abilities-background-step">
+        <section class="cb-stage-card cb-compact-abilities">
+          <header>
+            <h3>{{localize "CB.Common.AbilityScores"}}</h3>
+            <div class="cb-budgets">
+              {{#if (dnd5eCharacterBuilderEq abilityMethod "pointBuy")}}
+              <span class="cb-budget {{#unless pointBuy.valid}}invalid{{/unless}}"><b data-points-left>{{pointBuy.remaining}}</b> {{localize "CB.CharacterBuilder.PointsRemaining"}}</span>
+              {{/if}}
+              {{#if bonusTotal}}
+              <span class="cb-budget {{#if bonusPoints}}pending{{/if}}" data-bonus-left>{{#if bonusPoints}}{{dnd5eCharacterBuilderText "CB.CharacterBuilder.BackgroundBonusLeft" bonusPoints=bonusPoints}}{{else}}{{localize "CB.CharacterBuilder.BackgroundBonusAssigned"}}{{/if}}</span>
+              {{/if}}
+            </div>
+          </header>
+          <div class="cb-stage-scroll" data-keep-scroll>
+          <div class="cb-methods">
+            {{#each enabledMethods}}
+            <label class="cb-method-card">
+              <input type="radio" name="abilityMethod" value="{{id}}" {{checked (dnd5eCharacterBuilderEq ../abilityMethod id)}}>
+              <strong>{{label}}</strong>
+            </label>
+            {{/each}}
+          </div>
       {{#if (dnd5eCharacterBuilderEq abilityMethod "roll")}}
       <section class="cb-roll-panel">
         <div class="cb-inline-heading">
@@ -146,19 +172,6 @@
       </section>
       {{/if}}
 
-      <div class="cb-theorycraft-grid">
-        <section class="cb-compact-abilities">
-          <header>
-            <h3>{{localize "CB.Common.AbilityScores"}}</h3>
-            <div class="cb-budgets">
-              {{#if (dnd5eCharacterBuilderEq abilityMethod "pointBuy")}}
-              <span class="cb-budget {{#unless pointBuy.valid}}invalid{{/unless}}"><b data-points-left>{{pointBuy.remaining}}</b> {{localize "CB.CharacterBuilder.PointsRemaining"}}</span>
-              {{/if}}
-              {{#if bonusTotal}}
-              <span class="cb-budget {{#if bonusPoints}}pending{{/if}}" data-bonus-left>{{#if bonusPoints}}{{dnd5eCharacterBuilderText "CB.CharacterBuilder.BackgroundBonusLeft" bonusPoints=bonusPoints}}{{else}}{{localize "CB.CharacterBuilder.BackgroundBonusAssigned"}}{{/if}}</span>
-              {{/if}}
-            </div>
-          </header>
           <div class="cb-ability-table compact">
             <div class="cb-ability-row header">
               <span>{{localize "CB.CharacterBuilder.Ability"}}</span><span>{{localize "CB.CharacterBuilder.Base"}}</span><span>{{localize "CB.CharacterBuilder.Background2"}}</span><span>{{localize "CB.CharacterBuilder.Final"}}</span>
@@ -196,75 +209,36 @@
             </div>
             {{/each}}
           </div>
+          </div>
         </section>
-
-        <section class="cb-background-builder">
-          <header><h3>{{localize "CB.CharacterBuilder.Background2"}}</h3></header>
+        <section class="cb-stage-card cb-background-builder">
+          <header><h3>{{localize "CB.CharacterBuilder.Background2"}}</h3><small>{{localize "CB.CharacterBuilder.EnabledSourcesOnly"}}</small></header>
           <input type="hidden" name="selectedBackgroundUuid" value="{{selectedBackgroundUuid}}">
-          <details class="cb-background-picker">
-            <summary>
-              {{#if selectedBackgroundOption}}
-              <img src="{{selectedBackgroundOption.img}}" alt="">
-              <span><strong>{{selectedBackgroundOption.name}}</strong><small>{{selectedBackgroundOption.sourceLabel}}</small></span>
-              {{else}}
-              <i class="fa-solid fa-scroll"></i>
-              <span><strong>{{localize "CB.CharacterBuilder.ChooseABackground"}}</strong><small>{{localize "CB.CharacterBuilder.EnabledSourcesOnly"}}</small></span>
-              {{/if}}
-              <i class="fa-solid fa-chevron-down"></i>
-            </summary>
-            <div class="cb-background-picker-menu">
-              {{#each backgroundGroups}}
-              <section>
-                <h4>{{label}}</h4>
+          {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
+          <div id="cb-background-options" class="cb-stage-scroll">
+            {{#each backgroundGroups}}
+            <section class="cb-source-group">
+              <h4>{{label}}</h4>
+              <div class="cb-stage-options">
                 {{#each items}}
-                <button type="button" class="cb-background-picker-option {{#if selected}}selected{{/if}}"
-                        data-action="select-background" data-uuid="{{uuid}}">
-                  <img src="{{img}}" alt=""><span>{{name}}</span>
+                <button type="button" class="cb-stage-option {{#if selected}}selected{{/if}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"
+                        data-action="select-background" data-uuid="{{uuid}}" data-details="{{uuid}}">
+                  <img src="{{img}}" alt="" loading="lazy"><span>{{name}}</span>{{#if selected}}<i class="fa-solid fa-circle-check"></i>{{/if}}
                 </button>
                 {{/each}}
-              </section>
-              {{/each}}
-            </div>
-          </details>
-
-          {{#if backgroundSelection}}
-          {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
-          <div class="cb-background-tiles">
-            {{#each backgroundSelection.tiles}}
-            {{#if uuid}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails' label=label}}"><img src="{{img}}" alt=""><span><strong>{{label}}</strong><small>{{text}}</small></span></button>
-            {{else}}<article><i class="fa-solid {{icon}}"></i><span><strong>{{label}}</strong><small>{{text}}</small></span></article>{{/if}}
+              </div>
+            </section>
             {{/each}}
           </div>
-          <p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> {{localize "CB.CharacterBuilder.ItsProficienciesAndFeatAreConfigured"}}</p>
-
-          <details class="cb-background-description" open>
-            <summary>{{localize "CB.CharacterBuilder.BackgroundDetails"}}</summary>
-            <div>{{{backgroundSelection.description}}}</div>
-          </details>
-          {{else}}
-          <div class="cb-empty-background"><i class="fa-solid fa-scroll"></i><p>{{localize "CB.CharacterBuilder.SelectABackgroundToReviewIts"}}</p></div>
-          {{/if}}
         </section>
-      </div>
     </section>
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "species")}}
-    <section class="cb-step-content species-step">
-            <div class="cb-creation-fixed-header">
-<header class="cb-section-header">
-        <div><h2>{{localize "CB.CharacterBuilder.SelectSpecies"}}</h2><p>{{localize "CB.CharacterBuilder.ChooseOneSpeciesAndReviewIts"}}</p></div>
-      </header>
-
-      <div class="cb-step-toolbar">
-        <input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.CharacterBuilder.SearchSpecies'}}" data-filter-target="#cb-species-options">
-        {{> cbNextStep}}
-      </div>
-      </div>
-
-      <div class="cb-browser-layout">
-        <section class="cb-browser">
-          <div id="cb-species-options" class="cb-option-groups">
+    <section class="cb-step-content cb-stage-fill species-step">
+      <div class="cb-stage-card">
+        <div class="cb-stage-find"><input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.CharacterBuilder.SearchSpecies'}}" data-filter-target="#cb-species-options"></div>
+          <div id="cb-species-options" class="cb-option-groups cb-stage-scroll">
             {{#each speciesGroups}}
             <section class="cb-source-group">
               <h3>{{label}}</h3>
@@ -273,7 +247,7 @@
                 <label class="cb-primary-toggle" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.Choose' name=name}}">
                   <input type="checkbox" name="pendingSpecies" value="{{uuid}}" data-kind="species" {{checked checked}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-primary-details" data-action="preview" data-kind="species" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.ViewDetails' name=name}}">
+                <button type="button" class="cb-primary-details" data-action="preview" data-kind="species" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.ViewDetails' name=name}}">
                   <img src="{{img}}" alt="">
                   <span><strong>{{name}}</strong><small>{{sourceLabel}}</small></span>
                 </button>
@@ -282,18 +256,12 @@
             </section>
             {{/each}}
           </div>
-        </section>
-        {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
       </div>
     </section>
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "originFeatures")}}
     <section class="cb-step-content features-step">
-      <div class="cb-creation-fixed-header cb-features-header">
-        <header class="cb-section-header"><div><h2>{{localize "CB.Common.OriginFeatures"}}</h2><p>{{localize "CB.CharacterBuilder.EverythingYourBackgroundAndYourSpecies"}}</p></div></header>
-        {{> cbNextStep}}
-      </div>
       {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
       {{#if choices.nothing}}{{#unless originFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> {{localize "CB.CharacterBuilder.NothingToChooseHere"}}</p>{{/unless}}{{/if}}
       <div class="cb-features-columns">
@@ -314,21 +282,10 @@
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "class")}}
-    <section class="cb-step-content class-step">
-            <div class="cb-creation-fixed-header">
-<header class="cb-section-header">
-        <div><h2>{{localize "CB.CharacterBuilder.SelectClass"}}</h2><p>{{localize "CB.CharacterBuilder.ChooseOneClassAndReviewIts"}}</p></div>
-      </header>
-
-      <div class="cb-step-toolbar">
-        <input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.CharacterBuilder.SearchClasses'}}" value="{{classSearch}}" data-filter-target="#cb-class-options">
-        {{> cbNextStep}}
-      </div>
-      </div>
-
-      <div class="cb-browser-layout">
-        <section class="cb-browser">
-          <div id="cb-class-options" class="cb-option-groups">
+    <section class="cb-step-content cb-stage-fill class-step">
+      <div class="cb-stage-card">
+        <div class="cb-stage-find"><input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.CharacterBuilder.SearchClasses'}}" value="{{classSearch}}" data-filter-target="#cb-class-options"></div>
+          <div id="cb-class-options" class="cb-option-groups cb-stage-scroll">
             {{#each classGroups}}
             <section class="cb-source-group">
               <h3>{{label}}</h3>
@@ -338,7 +295,7 @@
                 <label class="cb-primary-toggle" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.Choose' name=name}}">
                   <input type="checkbox" aria-label="{{name}}" data-action="pick-class-identity" data-uuid="{{uuid}}" data-identity="standard" {{checked this.checked}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-primary-details" data-action="{{#if @root.stepBrowseOnly}}preview{{else}}pick-class-identity{{/if}}" data-kind="class" data-uuid="{{uuid}}" data-identity="standard" aria-expanded="{{expanded}}" aria-pressed="{{this.checked}}">
+                <button type="button" class="cb-primary-details" data-action="{{#if @root.stepBrowseOnly}}preview{{else}}pick-class-identity{{/if}}" data-kind="class" data-uuid="{{uuid}}" data-details="{{uuid}}" data-identity="standard" aria-expanded="{{expanded}}" aria-pressed="{{this.checked}}">
                   <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{sourceLabel}}</small></span>
                 </button>
               </article>
@@ -347,7 +304,7 @@
                 <label class="cb-primary-toggle" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.Choose' name=name}}">
                   <input type="checkbox" aria-label="{{name}}" data-action="pick-class-identity" data-uuid="{{uuid}}" data-identity="{{id}}" {{checked this.checked}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-primary-details" data-action="pick-class-identity" data-uuid="{{uuid}}" data-identity="{{id}}" aria-pressed="{{this.checked}}" {{#if @root.stepBrowseOnly}}disabled{{/if}}>
+                <button type="button" class="cb-primary-details" data-action="pick-class-identity" data-uuid="{{uuid}}" data-details="{{uuid}}|{{id}}" data-identity="{{id}}" aria-pressed="{{this.checked}}" {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                   <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{localize "CB.Common.WorldOfWarcraft"}}</small></span>
                 </button>
               </article>
@@ -357,7 +314,7 @@
                 <label class="cb-primary-toggle" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.Choose' name=name}}">
                   <input type="checkbox" name="pendingClass" value="{{uuid}}" data-kind="class" {{checked checked}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-primary-details" data-action="preview" data-kind="class" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.ViewDetails' name=name}}">
+                <button type="button" class="cb-primary-details" data-action="preview" data-kind="class" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.ViewDetails' name=name}}">
                   <img src="{{img}}" alt="">
                   <span><strong>{{name}}</strong><small>{{sourceLabel}}</small></span>
                 </button>
@@ -367,18 +324,12 @@
             </section>
             {{/each}}
           </div>
-        </section>
-        {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
       </div>
     </section>
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "classFeatures")}}
     <section class="cb-step-content features-step">
-      <div class="cb-creation-fixed-header cb-features-header">
-        <header class="cb-section-header"><div><h2>{{localize "CB.Common.ClassFeatures"}}</h2><p>{{localize "CB.CharacterBuilder.EverythingYourClassAsksYouTo"}}</p></div></header>
-        {{> cbNextStep}}
-      </div>
       {{#if choices.error}}<p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{choices.error}}</p>{{/if}}
       {{#if choices.nothing}}{{#unless classFeaturesConfirmed}}<p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> {{localize "CB.CharacterBuilder.NothingToChooseHere"}}</p>{{/unless}}{{/if}}
       {{#if choices.column}}
@@ -396,54 +347,36 @@
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "spells")}}
-    <section class="cb-step-content spells-step">
-            <div class="cb-creation-fixed-header">
-<header class="cb-section-header">
-        <div>
-          <h2>{{localize "CB.Common.SpellSelection"}}</h2>
-          <p>{{localize "CB.CharacterBuilder.ChooseTheSpellsThatComeFrom"}}</p>
+    <section class="cb-step-content cb-stage-fill spells-step">
+      {{#if spellAccess.asksNothing}}{{> cbSpellRules}}{{else}}
+      <div class="cb-stage-card">
+        <header><h3>{{spellAccess.className}}</h3><div class="cb-budgets">{{#each spellAccess.lists}}<span class="cb-budget" data-selection-pill>{{label}} <b></b></span>{{/each}}</div></header>
+        <div class="cb-stage-find">
+          <input type="search" class="cb-toolbar-search" placeholder="{{localize 'CB.Stage.SearchSpells'}}" aria-label="{{localize 'CB.Stage.SearchSpells'}}" value="{{spellFilter.search}}" data-filter-target="#cb-spell-lists">
+          <select data-filter-school="#cb-spell-lists" aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}">
+            <option value="">{{localize "CB.LevelUp.AllSchools"}}</option>
+            {{#each spellAccess.schools}}<option value="{{id}}" {{#if (dnd5eCharacterBuilderEq id @root.spellFilter.school)}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
         </div>
-      </header>
-
-      <div class="cb-step-toolbar">
-        <div class="cb-toolbar-context">
-          {{#if characterClass}}<span class="cb-badge">{{spellAccess.className}}</span>{{/if}}
-        </div>
-        {{> cbNextStep}}
-      </div>
-      </div>
-
-      {{#if spellAccess.rules}}
-      <div class="cb-spell-rules">
-        {{#each spellAccess.rules.cards}}
-        <article><i class="fa-solid {{icon}}"></i><span><small>{{label}}</small><strong>{{value}}</strong><em>{{detail}}</em></span></article>
-        {{/each}}
-      </div>
-      {{#if spellAccess.rules.assumed}}
-      <p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{dnd5eCharacterBuilderText "CB.CharacterBuilder.TheDataOfDoesNotSay" className=spellAccess.className}}</p>
-      {{/if}}
-      {{else}}
-      <p class="cb-spell-note">{{spellAccess.note}}</p>
-      {{/if}}
-
+        <div id="cb-spell-lists" class="cb-stage-scroll">
+      {{> cbSpellRules}}
       {{#if spellAccess.needsCantripChoice}}
       <section class="cb-spell-section" data-spell-selection data-maximum="{{spellAccess.cantripCount}}">
         <div class="cb-inline-heading">
           <h3>{{localize "CB.CharacterBuilder.ChooseCantrips"}}</h3>
           <span data-selection-count>{{spellAccess.selectedCantripCount}} / {{spellAccess.cantripCount}}</span>
         </div>
-        <input type="search" placeholder="{{localize 'CB.CharacterBuilder.SearchCantrips'}}" data-filter-target="#cb-cantrip-options">
         <div id="cb-cantrip-options" class="cb-spell-groups">
           {{#each spellAccess.cantripGroups}}
           <section class="cb-source-group">
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-spell-option title="{{disabledReason}}">
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
                   <input type="checkbox" name="spellAccess.cantrips" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
                   <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
@@ -462,18 +395,17 @@
           <h3>{{#if (dnd5eCharacterBuilderEq spellAccess.model 'spellbook')}}{{localize "CB.CharacterBuilder.ChooseStartingSpellbookSpells"}}{{else}}{{localize "CB.CharacterBuilder.ChooseClassSpells"}}{{/if}}</h3>
           <span data-selection-count>{{spellAccess.selectedSpellCount}} / {{spellAccess.spellCount}}</span>
         </div>
-        <input type="search" placeholder="{{localize 'CB.CharacterBuilder.SearchLevel1Spells'}}" data-filter-target="#cb-level-spell-options">
         <div id="cb-level-spell-options" class="cb-spell-groups">
           {{#each spellAccess.spellGroups}}
           <section class="cb-source-group">
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-spell-option title="{{disabledReason}}">
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}{{/if}}">
                   <input type="checkbox" name="spellAccess.spells" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
                   <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
@@ -495,18 +427,17 @@
           </div>
           <span data-selection-count>{{spellAccess.selectedPreparedCount}} / {{spellAccess.initialPreparedCount}}</span>
         </div>
-        <input type="search" placeholder="{{dnd5eCharacterBuilderText 'CB.CharacterBuilder.SearchEligibleSpells' className=spellAccess.className}}" data-filter-target="#cb-initial-prepared-spell-options">
         <div id="cb-initial-prepared-spell-options" class="cb-spell-groups">
           {{#each spellAccess.preparedGroups}}
           <section class="cb-source-group">
             <h4>{{label}}</h4>
             <div class="cb-spell-grid">
               {{#each items}}
-              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-spell-option title="{{disabledReason}}">
+              <article class="cb-spell-option {{#if disabled}}duplicate-disabled{{/if}}" data-search="{{search}}" data-school="{{system.school}}" data-spell-option title="{{disabledReason}}">
                 <label class="cb-spell-toggle" title="{{#if disabled}}{{disabledReason}}{{else}}{{dnd5eCharacterBuilderText 'CB.Common.Prepare' name=name}}{{/if}}">
                   <input type="checkbox" name="spellAccess.preparedSpells" value="{{identifier}}" data-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked selected}} {{#if disabled}}disabled{{/if}} {{#if @root.stepBrowseOnly}}disabled{{/if}}>
                 </label>
-                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
                   <img src="{{img}}" alt="">
                   <span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabledReason}} · {{disabledReason}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span>
                 </button>
@@ -518,38 +449,25 @@
         </div>
       </section>
       {{/if}}
+        <p class="cb-stage-empty" data-nothing-found hidden>{{localize "CB.Common.NoMatches"}}</p>
+        </div>
+      </div>
+      {{/if}}
     </section>
     {{/if}}
 
     {{#if (dnd5eCharacterBuilderEq step "equipment")}}
     <section class="cb-step-content equipment-step">
-            <div class="cb-creation-fixed-header">
-<header class="cb-section-header">
-        <div><h2>{{localize "CB.Common.StartingEquipment"}}</h2><p>{{localize "CB.CharacterBuilder.ChooseClassAndBackgroundEquipmentThen"}}</p></div>
-      </header>
-
-      <div class="cb-step-toolbar cb-equipment-toolbar">
-        <div class="cb-toolbar-context">
-          <span class="cb-toolbar-hint">{{localize "CB.CharacterBuilder.TheShopBudgetFollowsTheCurrent"}}</span>
-        </div>
-        <div class="cb-primary-actions cb-equipment-actions">
+      <section class="cb-main-shopping-cart {{#unless shoppingCart.hasCartItems}}empty{{/unless}}">
+        <header>
+          <div><h3>{{localize "CB.Common.ShoppingCart"}}</h3><small>{{localize "CB.CharacterBuilder.TheShopBudgetFollowsTheCurrent"}}</small></div>
+          {{#if shoppingCart.hasCartItems}}
+          <span>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.SpentRemaining" spentLabel=shoppingCart.spentLabel remainingLabel=shoppingCart.remainingLabel}}</span>
+          {{/if}}
           <button type="button" class="cb-primary-confirm cb-open-shop" data-action="open-shop" {{#unless equipmentPanels.length}}disabled{{/unless}} {{#if stepBrowseOnly}}disabled{{/if}}>
             <i class="fa-solid fa-cart-shopping"></i>
             <span><strong>{{localize "CB.CharacterBuilder.OpenShop"}}</strong><small>{{localize "CB.CharacterBuilder.ConfigureAdditionalEquipment"}}</small></span>
           </button>
-          <button type="button" class="cb-primary-continue cb-confirm-equipment" data-action="{{#if equipmentConfirmed}}continue{{else}}save-equipment{{/if}}" {{#if equipmentConfirmDisabled}}disabled{{/if}}>
-            <i class="fa-solid {{#if equipmentConfirmed}}fa-chevron-right{{else}}fa-circle-check{{/if}}"></i><span>{{localize "CB.CharacterBuilder.ContinueToReview"}}</span>
-          </button>
-        </div>
-      </div>
-      </div>
-
-      <section class="cb-main-shopping-cart {{#unless shoppingCart.hasCartItems}}empty{{/unless}}">
-        <header>
-          <h3>{{localize "CB.Common.ShoppingCart"}}</h3>
-          {{#if shoppingCart.hasCartItems}}
-          <span>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.SpentRemaining" spentLabel=shoppingCart.spentLabel remainingLabel=shoppingCart.remainingLabel}}</span>
-          {{/if}}
         </header>
         {{#if shoppingCart.checkoutRequired}}
         <p class="cb-shop-checkout-warning"><i class="fa-solid fa-triangle-exclamation"></i> {{localize "CB.CharacterBuilder.ReturnToTheShopAndComplete"}}</p>
@@ -615,9 +533,6 @@
 
     {{#if (dnd5eCharacterBuilderEq step "review")}}
     <section class="cb-step-content review-step">
-            <div class="cb-creation-fixed-header cb-creation-fixed-header-compact">
-<header class="cb-section-header"><div><h2>{{localize "CB.CharacterBuilder.ReviewCharacter"}}</h2><p>{{localize "CB.CharacterBuilder.TheOriginalActorRemainsUnchangedUntil"}}</p></div></header>
-      </div>
       <div class="cb-review-grid">
         <section><h3>{{localize "CB.CharacterBuilder.OriginsAndClass"}}</h3>
           <p>{{dnd5eCharacterBuilderHtml "CB.CharacterBuilder.Background3" background=review.background}}</p>
@@ -630,10 +545,10 @@
       </div>
 
       <section class="cb-summary-list"><h3>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.FeaturesAndFeats" count=review.feats.length}}</h3><div class="cb-item-grid">
-        {{#each review.feats}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
+        {{#each review.feats}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
       </div></section>
       <section class="cb-summary-list"><h3>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.Spells" count=review.spells.length}}</h3><div class="cb-item-grid">
-        {{#each review.spells}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
+        {{#each review.spells}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
       </div></section>
       {{#if review.alwaysPreparedChangeCount}}
       <section class="cb-summary-list"><h3>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.AlwaysPreparedGrants" alwaysPreparedChangeCount=review.alwaysPreparedChangeCount}}</h3><div class="cb-item-grid">
@@ -641,19 +556,37 @@
       </div></section>
       {{/if}}
       <section class="cb-summary-list"><h3>{{dnd5eCharacterBuilderText "CB.CharacterBuilder.Equipment" count=review.equipment.length}}</h3><div class="cb-item-grid">
-        {{#each review.equipment}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{#if (dnd5eCharacterBuilderGt quantity 1)}}{{quantity}}× {{/if}}{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
+        {{#each review.equipment}}<button type="button" class="cb-mini-item" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" title="{{name}}"><img src="{{img}}" alt=""><span><strong>{{#if (dnd5eCharacterBuilderGt quantity 1)}}{{quantity}}× {{/if}}{{name}}</strong><small>{{source}}</small></span></button>{{/each}}
       </div></section>
     </section>
     {{/if}}
 
-    <footer class="cb-navigation {{#if (dnd5eCharacterBuilderEq step 'review')}}review-actions{{/if}}">
-      <button type="button" data-action="back" {{#if (dnd5eCharacterBuilderEq step 'abilitiesBackground')}}disabled{{/if}}><i class="fa-solid fa-chevron-left"></i> {{localize "CB.Common.Back"}}</button>
-      {{#if (dnd5eCharacterBuilderEq step "review")}}
-      <button type="button" class="cb-finish-character" data-action="finalize" {{#unless canFinalize}}disabled{{/unless}}>
-        <i class="fa-solid fa-circle-check"></i>
-        <span><strong>{{localize "CB.CharacterBuilder.FinishCharacter"}}</strong><small>{{localize "CB.CharacterBuilder.ApplyTheCompletedDraft"}}</small></span>
-      </button>
-      {{/if}}
-    </footer>
   </main>
+
+  <aside class="cb-stage-side">
+    {{> cbCurrentBuild place="wide"}}
+    <section class="cb-stage-card cb-stage-details">
+      <header><h3>{{localize "CB.Stage.Details"}}</h3></header>
+      <div class="cb-stage-details-body" data-details-panel data-key="{{detailsKey}}">
+        {{#if (dnd5eCharacterBuilderEq step "abilitiesBackground")}}
+        {{#if backgroundSelection}}
+        {{#> "modules/dnd5e-character-builder/templates/partials/stage-details.hbs" details=backgroundSelection}}
+        <div class="cb-background-tiles">
+          {{#each backgroundSelection.tiles}}
+          {{#if uuid}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails' label=label}}"><img src="{{img}}" alt=""><span><strong>{{label}}</strong><small>{{text}}</small></span></button>
+          {{else}}<article><i class="fa-solid {{icon}}"></i><span><strong>{{label}}</strong><small>{{text}}</small></span></article>{{/if}}
+          {{/each}}
+        </div>
+        <p class="cb-next-hint"><i class="fa-solid fa-circle-info"></i> {{localize "CB.CharacterBuilder.ItsProficienciesAndFeatAreConfigured"}}</p>
+        {{/"modules/dnd5e-character-builder/templates/partials/stage-details.hbs"}}
+        {{else}}<p class="cb-stage-empty"><i class="fa-solid fa-scroll"></i> {{localize "CB.CharacterBuilder.SelectABackgroundToReviewIts"}}</p>{{/if}}
+        {{else if preview}}
+        {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
+        {{else}}
+        <p class="cb-stage-empty"><i class="fa-solid fa-hand-pointer"></i> {{localize "CB.Stage.PointAtAnOption"}}</p>
+        {{/if}}
+      </div>
+    </section>
+  </aside>
+  </div>
 </div>

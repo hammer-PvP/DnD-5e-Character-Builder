@@ -122,7 +122,7 @@ test("the place of a mark stays the same while other marks change", () => {
 
 test("each stage of creation has one button, the one that goes on", async () => {
   const html = await readFile(new URL("../templates/character-builder.hbs", import.meta.url), "utf8");
-  const stages = html.match(/\{\{> cbNextStep/g) ?? [];
-  assert.equal(stages.length, 6);
+  assert.equal((html.match(/data-save-action=/g) ?? []).length, 1);
+  assert.equal((html.match(/data-action="finalize"/g) ?? []).length, 1);
   assert.doesNotMatch(html, />\s*Confirm (Origin|Class|Ability|Species|Spell|Equipment|Starting)/);
 });

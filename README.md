@@ -1,4 +1,4 @@
-# Character Builder 0.14.0
+# Character Builder 0.99.1
 
 **[Leia-me em português aqui](Leiame.md)**
 
@@ -336,6 +336,13 @@ Game Masters also receive **Show Splash Tutorial to Everyone Once**. This one-ti
 
 ### Guided Character Creation
 
+Character creation fills the screen beside the chat, so your rolls and the conversation stay in sight. **Back** and **Continue to** are together at the top, the steps are on the left, the choices are in the middle and the details are on the right. On a small screen, the details go below the choices.
+
+- **Rest the mouse on an option** to read about it in **Details**. A click does what it always did.
+- **See the Map** hides Character Builder and keeps your choices. A button at the bottom of the screen brings it back.
+- **Window** turns the full screen into a window that you can move and resize, and **Full Screen** turns it back. Foundry remembers what you prefer on each browser.
+- Sheets, roll prompts and confirmations that open during the creation appear in front of it.
+
 The steps follow an order: **Ability Scores & Background → Species → Class → Spells → Equipment → Review**. Each step has one button, **Continue to** the next one, which says how many choices are left. You can open any step to read and search, but a step can only be completed after the ones before it. The menu marks each step as **Complete**, **Current** or **Browse Only**.
 
 Character creation includes:
@@ -353,7 +360,7 @@ The choices are drop-down lists in collapsible groups, with the spellcasting abi
 
 Every list shows the icon of each option, and the reason when an option is blocked. Type to search in a long list, or use the arrow keys, **Enter** and **Escape**.
 
-**Spell Selection** starts with three cards: which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
+**Spell Selection** has one search field and a school filter for all its lists. Its cards say which spells go to the sheet, how many start prepared, and when they change. Clerics and Druids choose their prepared spells from the full list, and Wizards from the spells they put in the spellbook. When the class data does not say how the class prepares spells, only the chosen spells are added, one can be replaced when the class gains a level, and the screen says so.
 
 Supported Ability Score methods include Point Buy, Standard Array, GM-defined Custom Array, rolled sets, and optional Manual entry. Standard, Custom, and rolled arrays use six positional slot tokens as a single source of truth. Selecting an occupied slot on another Ability moves it there and immediately returns the previous Ability to `— Select —`; the destination's former value is released rather than swapped. Every dropdown can also be cleared manually by selecting `— Select —`, and equal numeric results remain independent through unique positional slot IDs.
 

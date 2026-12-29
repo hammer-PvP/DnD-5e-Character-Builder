@@ -1,3 +1,23 @@
+## 0.99.1 — Character creation in full screen
+
+First candidate for version 1.0.0. Character creation now uses the whole screen beside the chat, with a new layout in all its steps. Level Up, Character Keeper and the shop work and look as in 0.14.0; Level Up moves to the new layout in the next candidate.
+
+**Before you update:** back up your world. Finished characters are not changed by the update. A creation that is in progress continues, and it can also continue in 0.14.0 if you go back.
+
+- **Full screen beside the chat.** Character creation fills the area beside the sidebar and follows it when it opens, closes or changes size. The chat tab opens with it, so the rolls and the conversation stay in sight.
+- **Everything around the center.** Back and Continue are together at the top. The steps are on the left, the choices in the middle and the details on the right, and the three start on the same line. On a very large screen everything grows together, so the mouse does not have to go far.
+- **Details without a click.** Rest the mouse on a background, species, class, feature, spell or item to read about it beside the list. Spells show their casting time, range, components and duration. A click does what it did before.
+- **See the Map** hides Character Builder and keeps the choices. A button at the bottom of the screen brings it back.
+- **Window** turns the full screen into a window that can be moved and resized, with the same layout. Each person's preference is remembered in their browser.
+- **Backgrounds are open cards** beside the Ability Scores, with their icons, instead of a drop-down list.
+- **Spells have one search field**, a new school filter and the counters of every list at the top.
+- **Starting Equipment** goes on with the same Continue button as the other steps, and the shop button is in the cart.
+- **Lists keep their place** after a choice.
+- **Other windows stay in front.** A sheet, a roll prompt, the shop or a confirmation that opens during the creation is not covered by a click on Character Builder. Windows that were already open stay behind it.
+- **Small screens:** the details go below the choices, and the lists scroll.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.14.0 — Brazilian Portuguese
 
 Character Builder now speaks Brazilian Portuguese. It follows the language that each person chose in Foundry, so there is nothing to turn on in the module.

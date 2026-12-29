@@ -1,4 +1,4 @@
-# Character Builder 0.14.0
+# Character Builder 0.99.1
 
 **[Read this guide in English](README.md)**
 
@@ -338,6 +338,13 @@ O Mestre também tem **Mostrar o Tutorial Inicial a Todos Uma Vez**. Essa ação
 
 ### Criação de Personagem Guiada
 
+A criação ocupa a tela ao lado do chat, então suas rolagens e a conversa continuam à vista. **Voltar** e **Continuar para** ficam juntos no alto, as etapas à esquerda, as escolhas no meio e os detalhes à direita. Em uma tela pequena, os detalhes vão para baixo das escolhas.
+
+- **Deixe o mouse sobre uma opção** para ler sobre ela em **Detalhes**. O clique faz o que sempre fez.
+- **Ver o mapa** esconde o Character Builder e guarda suas escolhas. Um botão na parte de baixo da tela o traz de volta.
+- **Janela** transforma a tela cheia em uma janela que você pode mover e redimensionar, e **Tela cheia** desfaz isso. O Foundry lembra o que você prefere em cada navegador.
+- Fichas, pedidos de rolagem e confirmações que abrem durante a criação aparecem na frente dela.
+
 As etapas seguem uma ordem: **Valores de Atributo e Antecedente → Espécie → Classe → Magias → Equipamento → Revisão**. Cada uma tem um único botão, **Continuar para** a próxima, que diz quantas escolhas faltam. Você pode abrir qualquer etapa para ler e pesquisar, mas só pode concluí-la depois das anteriores. O menu marca cada etapa como **Concluído**, **Atual** ou **Somente Consulta**.
 
 A criação inclui:
@@ -355,7 +362,7 @@ As escolhas são listas dentro de grupos que podem ser recolhidos, com o atribut
 
 Toda lista mostra o ícone de cada opção e o motivo quando ela está bloqueada. Digite para pesquisar em uma lista longa ou use as setas, **Enter** e **Escape**.
 
-A **Seleção de Magias** começa com três cartões: quais magias vão para a ficha, quantas começam preparadas e quando mudam. Clerics e Druids escolhem as magias preparadas na lista completa, e Wizards, entre as que colocaram no grimório. Quando os dados da classe não dizem como ela prepara magias, só as magias escolhidas entram, uma pode ser trocada quando a classe ganha um nível, e a tela avisa isso.
+A **Seleção de Magias** tem um campo de busca e um filtro por escola para todas as listas. Os cartões dizem quais magias vão para a ficha, quantas começam preparadas e quando mudam. Clerics e Druids escolhem as magias preparadas na lista completa, e Wizards, entre as que colocaram no grimório. Quando os dados da classe não dizem como ela prepara magias, só as magias escolhidas entram, uma pode ser trocada quando a classe ganha um nível, e a tela avisa isso.
 
 Os métodos dos Valores de Atributo são Compra de Pontos, Conjunto Padrão, Conjunto Personalizado definido pelo Mestre, conjuntos rolados e, se o Mestre permitir, Manual. Nos conjuntos, cada um dos seis valores só pode ser usado uma vez. Escolher em um atributo um valor que já está em outro o move para lá, e o atributo anterior volta para `— Selecione —`; os dois não trocam de valor entre si. Você também pode limpar um campo escolhendo `— Selecione —`. Valores iguais contam como valores separados.
 
