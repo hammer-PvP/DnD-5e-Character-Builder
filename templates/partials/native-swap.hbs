@@ -5,14 +5,14 @@
     <label>{{localize "CB.Common.Replace"}}
       <select name="{{removeField}}" data-feature-replace-remove>
         <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
-        {{#each existing}}<option value="{{value}}" data-img="{{img}}" data-spell-level="{{level}}">{{name}}{{#if level}} {{dnd5eCharacterBuilderText "CB.NativeSwap.Level" level=level}}{{/if}}</option>{{/each}}
+        {{#each existing}}<option value="{{value}}" data-details="{{uuid}}" data-img="{{img}}" data-spell-level="{{level}}">{{name}}{{#if level}} {{dnd5eCharacterBuilderText "CB.NativeSwap.Level" level=level}}{{/if}}</option>{{/each}}
       </select>
     </label>
     <i class="fa-solid fa-arrow-right"></i>
     <label>{{localize "CB.Common.With"}}
       <select name="{{addField}}" data-feature-replace-add data-native-choice-swap>
         <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
-        {{#each options}}<option value="{{value}}" data-img="{{img}}" data-spell-level="{{level}}" data-spell-identifier="{{pick}}" data-disabled-reason="{{reason}}" data-base-label="{{name}}{{#if level}} {{dnd5eCharacterBuilderText 'CB.NativeSwap.Level' level=level}}{{/if}}{{#if note}} — {{note}}{{/if}}" {{#if reason}}disabled{{/if}}>{{name}}{{#if level}} {{dnd5eCharacterBuilderText "CB.NativeSwap.Level" level=level}}{{/if}}{{#if reason}} — {{reason}}{{else if note}} — {{note}}{{/if}}</option>{{/each}}
+        {{#each options}}<option value="{{value}}" data-details="{{uuid}}" data-img="{{img}}" data-spell-level="{{level}}" data-spell-identifier="{{pick}}" data-disabled-reason="{{reason}}" data-base-label="{{name}}{{#if level}} {{dnd5eCharacterBuilderText 'CB.NativeSwap.Level' level=level}}{{/if}}{{#if note}} — {{note}}{{/if}}" {{#if reason}}disabled{{/if}}>{{name}}{{#if level}} {{dnd5eCharacterBuilderText "CB.NativeSwap.Level" level=level}}{{/if}}{{#if reason}} — {{reason}}{{else if note}} — {{note}}{{/if}}</option>{{/each}}
       </select>
     </label>
   </div>

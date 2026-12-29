@@ -23,8 +23,8 @@ function kindOf(document) {
 }
 
 /** Everything that the details column shows of a spell, feature, item or background. */
-export async function documentDetails(document, { kind = null } = {}) {
-  const description = await foundry.applications.ux.TextEditor.implementation.enrichHTML(document.system?.description?.value ?? "", {
+export async function documentDetails(document, { kind = null, description = null } = {}) {
+  description ??= await foundry.applications.ux.TextEditor.implementation.enrichHTML(document.system?.description?.value ?? "", {
     async: true, relativeTo: document, secrets: Boolean(document.isOwner)
   });
   return { name: document.name, img: document.img, kind: kind ?? kindOf(document), facts: facts(document), description };

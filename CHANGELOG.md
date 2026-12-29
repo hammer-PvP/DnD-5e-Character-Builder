@@ -1,3 +1,19 @@
+## 0.99.2 — Level Up in full screen
+
+Second candidate for version 1.0.0. Level Up now uses the whole screen beside the chat, with the layout that character creation received in 0.99.1. The rules, the steps and what is saved are the same as in 0.14.0. Character Keeper and the shop did not change.
+
+**Before you update:** back up your world. Characters are not changed by the update. A Level Up that is in progress continues, and it can also continue in 0.14.0 if you go back.
+
+- **The same screen as character creation.** Back and Continue are together at the top, the steps are on the left, the choices in the middle and the details on the right. **See the Map**, **Window** and the layout for small screens work in the same way, and the preference between full screen and window is shared.
+- **This level** is a new panel with what was already chosen: the class, the Hit Points, the subclass or feat, the features and the spells. It follows every choice.
+- **Details without a click.** Rest the mouse on a class, subclass, feat, Eldritch Invocation, beast form or spell to read about it, also inside an open list. A click does what it did before.
+- **One window for each character.** The arrow on the sheet brings back the Level Up that is already open or hidden, with its choices, instead of opening it again, and two quick clicks open only one.
+- **Class.** A new class is confirmed with the button at the top, after its text is shown in Details. A class of the character still goes on with the button on its card.
+- **Class Progression.** The Hit Points are the first block of the step. The list of subclasses or feats has its choices beside it, and the text is in Details.
+- **Class Features and Spells.** New Eldritch Invocations are side by side, and each list has its search and filters on one line below its title.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 0.99.1 — Character creation in full screen
 
 First candidate for version 1.0.0. Character creation now uses the whole screen beside the chat, with a new layout in all its steps. Level Up, Character Keeper and the shop work and look as in 0.14.0; Level Up moves to the new layout in the next candidate.

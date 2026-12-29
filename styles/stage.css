@@ -1,6 +1,6 @@
 /* The Character Builder window over the whole area beside the sidebar, and its layout.
-   Every rule stays inside .cb-stage, a class that only the creation window has: the Keeper, the shop, the settings and
-   the other windows of the module do not read this file. */
+   Every rule stays inside .cb-stage, a class that only the creation and the Level Up windows have: the Keeper, the shop,
+   the settings and the other windows of the module do not read this file. */
 
 .character-builder.cb-stage {
   min-width: 0;
@@ -324,6 +324,103 @@
   .cb-mini-item { justify-content: start; margin: 0; }
   .cb-mini-item strong { overflow: visible; white-space: normal; text-overflow: clip; }
 
+  /* ---- Level Up ---- */
+  > .cb-level-up-actor { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; }
+  .cb-level-up-actor img { width: 52px; height: 52px; }
+  > .cb-level-up-actor h1 { font-size: 20px; overflow-wrap: break-word; }
+  .cb-level-up-actor p { margin: 5px 0 0; font-size: 12px; white-space: nowrap; }
+  /* The sentence below the title has one or two lines, and the buttons stay in the same place in every step. */
+  &.cb-level-frame .cb-stage-title p { display: -webkit-box; min-height: 2.8em; margin-bottom: 8px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  &.cb-level-frame .cb-main :is(h3, h4) { border: 0; }
+
+  .cb-level-up-steps { flex: none; gap: 4px; }
+  .cb-level-up-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) 18px; gap: 8px; justify-content: stretch; min-height: 38px; margin: 0; padding: 4px 10px; font-size: 14px; border: 1px solid transparent; border-radius: 6px; background: none; line-height: 1.2; white-space: normal; }
+  .cb-level-up-step.nested { width: calc(100% - 16px); margin-inline-start: 16px; border: 1px solid transparent; }
+  .cb-level-up-step.active { border-color: #a3444a; background: rgba(142,43,49,.3); }
+  .cb-level-up-step.locked { opacity: .6; }
+  button.cb-level-up-step:hover { border-color: rgba(209,176,107,.5); }
+  .cb-danger-button { flex: none; margin: 0; padding: 7px 10px; border-color: #7d3131; background: none; color: #ffb4b4; white-space: normal; }
+
+  .cb-this-level { display: flex; flex: none; flex-direction: column; max-height: 46%; padding: 0; overflow: hidden; }
+  .cb-this-level > h3 { flex: none; margin: 0; }
+  .cb-this-level-rows { min-height: 0; padding: 7px 0 9px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #6e5d38 transparent; }
+  .cb-this-level-rows p > strong { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }
+  .cb-this-level.narrow { max-height: none; }
+  .cb-this-level.narrow .cb-this-level-rows p { display: block; }
+  .cb-this-level.narrow .cb-this-level-rows p > :is(strong, span) { display: block; max-width: none; text-align: start; }
+
+  .cb-stage-details-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 11px; }
+  .cb-stage-details-actions button { flex: 1 1 auto; width: auto; margin: 0; padding: 6px 10px; white-space: normal; }
+
+  /* A step whose list fills the height, or one that scrolls as a whole */
+  .cb-level-step { padding: 0; }
+  .cb-level-step > * { margin: 0 0 12px; }
+  .cb-level-step > :last-child { margin-bottom: 0; }
+  .cb-level-step.cb-level-fill { display: flex; flex-direction: column; }
+  .cb-level-fill > * { flex: none; }
+
+  .cb-class-advance-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; max-width: none; }
+  .cb-class-advance-row { max-width: none; margin: 0; padding: 12px; }
+  .cb-class-advance-button { justify-content: start; min-height: 50px; margin: 0; padding: 6px 13px; line-height: 1.25; white-space: normal; }
+  .cb-level-fill > .cb-multiclass-section { display: flex; flex: 1 1 0; flex-direction: column; min-height: 250px; overflow: hidden; }
+  .cb-multiclass-section .cb-block-title p { font-size: 13px; }
+  .cb-multiclass-list { height: auto; max-height: none; border: 0; background: none; }
+  .cb-multiclass-list .cb-source-heading { margin: 8px 0; border: 0; color: var(--cb-gold-bright); font-size: 14px; text-transform: none; }
+  .cb-multiclass-list .cb-multiclass-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .cb-multiclass-variants { flex-wrap: wrap; margin: 0; }
+  .cb-multiclass-variants button { flex: 0 1 auto; width: auto; margin: 0; padding: 6px 14px; }
+
+  .cb-level-hp { padding: 0 12px 12px; background: #19191d; }
+  .cb-level-hp > header { padding: 9px 14px; }
+  .cb-level-hp > button { min-height: 50px; }
+  .cb-summary-card { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); max-width: none; }
+
+  .cb-level-browser { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; height: 430px; overflow: hidden; }
+  .cb-level-fill > .cb-level-browser { flex: 1 1 0; height: auto; min-height: 250px; margin: 0; }
+  .cb-level-browser-list { border-inline-end: 1px solid rgba(255,255,255,.11); }
+  .cb-level-browser-list > header { flex: none; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.11); }
+  .cb-level-browser .cb-choice-search { margin: 0; padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.11); }
+  .cb-level-browser-rows { padding: 9px 14px 14px; scrollbar-width: thin; scrollbar-color: #6e5d38 transparent; scrollbar-gutter: auto; }
+  .cb-level-browser-detail { gap: 11px; padding: 11px 14px 14px; scrollbar-width: thin; scrollbar-color: #6e5d38 transparent; scrollbar-gutter: auto; }
+  .cb-level-option-name { display: flex; align-items: center; gap: 10px; margin: 0; border: 0; color: var(--cb-gold); font-size: 17px; }
+  .cb-level-option-name img { flex: none; width: 34px; height: 34px; border: 0; border-radius: 5px; object-fit: cover; }
+  .cb-level-browser-detail .cb-choice-section { margin: 0; }
+  .cb-level-browser-detail .cb-gives-tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .cb-level-browser-detail .cb-choice-fields > .cb-choice-field { grid-column: 1 / -1; }
+  .cb-subclass-advancement-items button { justify-content: start; }
+  .cb-level-ability .cb-bonus-stepper { grid-template-columns: minmax(0, 28px) 32px minmax(0, 28px); }
+  .cb-level-ability .cb-bonus-stepper button { width: 100%; min-width: 0; }
+
+  .cb-step-content.cb-level-up-choices { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+  .cb-level-up-choices-scroll { --cb-scroll-top: 0px; padding: 0 6px 4px 0; scrollbar-width: thin; scrollbar-color: #6e5d38 transparent; }
+  .cb-level-up-choices-scroll .cb-choice-section { margin: 0 0 14px; background: #19191d; }
+  .cb-level-up-choices-scroll .cb-choice-section > .cb-choice-section-header { background: #19191d; }
+  .cb-level-up-choices-scroll .cb-choice-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+
+  /* Title and counter on one line, and the search with its filters on the next. */
+  .cb-choice-section-header:has(> .cb-choice-search) { flex-wrap: wrap; gap: 8px 14px; }
+  .cb-choice-section-header > .cb-block-title { flex: 1 1 60%; }
+  .cb-choice-section-header > .cb-choice-search { display: flex; flex: 1 0 100%; order: 3; align-items: center; gap: 9px; width: auto; max-width: none; margin: 0; }
+  .cb-choice-section-header .cb-choice-search > input { flex: 1; width: auto; min-width: 0; height: 34px; }
+  .cb-choice-section-header .cb-choice-search > select { flex: none; width: auto; max-width: 190px; height: 34px; }
+  .cb-choice-section-header .cb-choice-search > small:empty { display: none; }
+  .cb-spell-choice-preview { justify-content: start; border: 0; background: none; text-align: start; }
+  .cb-spell-choice-preview strong { overflow: visible; white-space: normal; }
+  .cb-spell-choice-card:hover { border-color: rgba(209,176,107,.6); }
+  .cb-spell-level-toggle { display: flex; justify-content: space-between; min-height: 32px; padding: 4px 12px; }
+
+  /* New Invocations side by side, unless one of them asks for more below it. */
+  .cb-invocation-section:has(> .cb-invocation-slot + .cb-invocation-slot) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
+  .cb-invocation-section > .cb-choice-section-header { grid-column: 1 / -1; }
+  .cb-invocation-slot { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 0 6px; border: 0; }
+  .cb-invocation-slot .cb-invocation-control-grid { grid-template-columns: minmax(0, 1fr); }
+  .cb-invocation-slot:has(.cb-asks:not(.cb-invocation-target, [hidden])) { grid-column: 1 / -1; }
+  .cb-invocation-detail-card:disabled { display: none; }
+
+  .cb-level-review .cb-review-item-list { max-height: none; }
+  .cb-level-review .cb-review-diff { margin: 0 0 12px; }
+  .cb-level-review .cb-review-level-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0 0 12px; }
+
   /* Large screens: letters, pictures and buttons grow with the room. */
   @container cb-stage (min-width: 1500px) and (min-height: 900px) { & { zoom: 1.11; } }
   @container cb-stage (min-width: 1900px) and (min-height: 1200px) { & { zoom: 1.3; } }
@@ -349,6 +446,8 @@
     .cb-stage-go > .cb-stage-next { width: 345px; }
     .cb-stage-next :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cb-score-stepper { grid-template-columns: 30px 38px 30px; }
+    .cb-level-ability { padding-inline: 4px; }
+    .cb-level-ability .cb-bonus-stepper { grid-template-columns: minmax(0, 26px) 28px minmax(0, 26px); }
     .cb-ability-row .cb-bonus-stepper { grid-template-columns: 28px 36px 28px; }
     .cb-score-stepper button { width: 100%; }
     > .cb-stage-steps { grid-area: 2 / 1 / 4 / 2; }
@@ -367,8 +466,23 @@
     .cb-stage-options { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .cb-step-content.cb-stage-two { grid-template-columns: minmax(395px, 1.12fr) minmax(0, 1fr); }
     .cb-ability-table.compact .cb-ability-row { grid-template-columns: minmax(86px, 1fr) 106px 100px 42px; gap: 8px; }
+    > .cb-level-up-actor { grid-template-columns: 44px minmax(0, 1fr); gap: 9px; }
+    .cb-level-up-actor img { width: 44px; height: 44px; }
+    .cb-level-up-actor p { margin-top: 2px; font-size: 11.5px; }
+    .cb-this-level.narrow { display: block; }
+    /* The buttons of the details take the free side of the title. */
+    .cb-stage-details-title:has(~ .cb-stage-details-actions) { float: inline-start; margin-inline-end: 14px; }
+    .cb-stage-details-actions { float: inline-end; margin: 4px 0 6px 10px; }
+    .cb-stage-details-actions ~ .cb-source-description { clear: both; }
+    .cb-level-fill > .cb-level-browser { min-height: 240px; }
   }
   @container cb-stage (max-width: 1240px) and (max-height: 760px) {
+    .cb-level-up-steps { gap: 2px; }
+    .cb-level-up-step { min-height: 33px; padding-block: 2px; }
+    .cb-level-hp > button { min-height: 42px; padding-block: 4px; }
+    .cb-level-hp > header, .cb-level-browser-list > header { padding-block: 5px; }
+    .cb-level-browser .cb-choice-search { padding-block: 6px; }
+    .cb-level-step > * { margin-bottom: 8px; }
     .cb-steps { gap: 2px; }
     .cb-step { min-height: 33px; padding-block: 2px; }
     > .cb-stage-steps { gap: 8px; }

@@ -20,10 +20,10 @@ export function optionParts(text) {
 /** The empty option of a dropdown asks for a choice, unless `data-none` marks it as an answer, such as "No replacement". */
 const asksForChoice = option => option?.dataset?.none === undefined;
 
-/** A dropdown as rows. Hidden options are not in the list. */
+/** A dropdown as rows. `details` is the document that a window with a column of details shows. Hidden options are not in the list. */
 export function selectRows(select) {
   const rows = [...select.options].filter(option => option.value && !option.hidden).map(option => ({ value: option.value, ...optionParts(option.textContent),
-    img: option.dataset.img ?? "", blocked: option.disabled, selected: option.value === select.value,
+    img: option.dataset.img ?? "", details: option.dataset.details || (/^(Compendium|Item)\./.test(option.value) ? option.value : ""), blocked: option.disabled, selected: option.value === select.value,
     group: option.dataset.group ?? (option.parentElement?.matches?.("optgroup") ? option.parentElement.label : "") }));
   const blank = [...select.options].find(option => !option.value);
   if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? t("CB.IconPicker.ClearThisChoice") : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
@@ -68,7 +68,7 @@ function placeSources(section, kept) {
         const blocked = elsewhere || box.dataset.baseDisabled === "true" || !box.checked && card.classList.contains("duplicate-disabled");
         return { value: box.value, name: card.querySelector("strong").textContent, img: card.querySelector("img")?.getAttribute("src") ?? "",
           detail: elsewhere ? t("CB.Common.AlreadyChosenHere") : blocked ? card.title || card.querySelector("small").textContent : "", blocked,
-          selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
+          details: card.querySelector("[data-uuid]")?.dataset.uuid, selected: places[index] === box.value, group: box.closest("section.cb-source-group")?.querySelector("h5")?.textContent ?? "" };
       });
       if (places[index]) rows.unshift({ value: "", name: t("CB.IconPicker.ClearThisChoice"), detail: "", img: "", blocked: false, selected: false, group: "" });
       return rows;
@@ -134,6 +134,7 @@ class IconPicker {
     this.drawn = key;
     button.replaceChildren(...[current?.img && picture(document, current.img), element(document, "span", "", text),
       element(document, "i", "fa-solid fa-chevron-down")].filter(Boolean));
+    button.dataset.details = current?.details ?? "";
     button.classList.toggle("empty", !current && !locked && source.asks());
     button.disabled = locked;
     button.title = current ? text : "";
@@ -226,6 +227,7 @@ class PickerView {
       option.disabled = row.blocked;
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", String(row.selected));
+      if (row.details) option.dataset.details = row.details;
       option.dataset.search = normalize(`${row.name} ${row.detail}`);
       const text = element(document, "span");
       text.append(element(document, "strong", "", row.name));

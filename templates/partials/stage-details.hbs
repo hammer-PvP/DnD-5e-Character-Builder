@@ -5,6 +5,7 @@
   <div><h3>{{name}}</h3>{{#if kind}}<small>{{kind}}</small>{{/if}}</div>
 </header>
 {{#if facts.length}}<dl class="cb-stage-facts">{{#each facts}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/each}}</dl>{{/if}}
+{{#if actions.length}}<nav class="cb-stage-details-actions">{{#each actions}}<button type="button" data-action="{{action}}" data-uuid="{{../uuid}}"><i class="fa-solid {{icon}}"></i> {{label}}</button>{{/each}}</nav>{{/if}}
 {{/with}}
 {{#if @partial-block}}{{> @partial-block}}{{/if}}
 <div class="cb-source-description">{{{details.description}}}</div>

@@ -989,7 +989,7 @@ function openLevelUp(actor) {
   const eligibility = LevelUpService.eligibility(actor);
   if (!eligibility.ready) return ui.notifications.warn(eligibility.reason);
   minimizeTargetActorSheet(actor);
-  new LevelUpApp(actor).render({ force: true });
+  return LevelUpApp.open(actor);
 }
 
 async function promptCreationMode(actor) {

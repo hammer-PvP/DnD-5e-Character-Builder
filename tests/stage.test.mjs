@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { DetailsPanel } from "../scripts/utils/details-panel.mjs";
 import { sidebarWidth } from "../scripts/utils/stage-window.mjs";
@@ -88,7 +88,24 @@ test("the new layout reaches only the windows that ask for it", async () => {
   assert.equal(depth, 0);
   assert.ok(outer.length > 3);
   for (const selector of outer) assert.match(selector, /\.cb-stage/, selector);
-  for (const file of ["level-up-app", "character-keeper-app"]) {
-    assert.doesNotMatch(await read(`scripts/apps/${file}.mjs`).catch(() => ""), /stage-window/);
+  for (const file of await readdir(new URL("../scripts/apps/", import.meta.url))) {
+    const asks = /stage-window/.test(await read(`scripts/apps/${file}`));
+    assert.equal(asks, ["character-builder-app.mjs", "level-up-app.mjs"].includes(file), file);
+  }
+});
+
+test("the panel of the level names the saved answers", async () => {
+  const { answerText } = await import("../scripts/utils/level-summary.mjs");
+  const before = { CONFIG: globalThis.CONFIG, fromUuid: globalThis.fromUuid };
+  globalThis.CONFIG = { DND5E: { abilities: { str: { label: "Strength" }, wis: { label: "Wisdom" } } } };
+  globalThis.fromUuid = async uuid => uuid.endsWith("lantern") ? { name: "Lantern Keeper" } : null;
+  try {
+    assert.equal(await answerText(["Compendium.book.feats.Item.lantern"]), "Lantern Keeper");
+    assert.equal(await answerText(["str", "str"]), "Strength +2");
+    assert.equal(await answerText(["str", "wis"]), "Strength, Wisdom");
+    // An option of a book that is no longer there has no name to show, and does not stop the screen.
+    assert.equal(await answerText(["Compendium.gone.feats.Item.x"]), "");
+  } finally {
+    Object.assign(globalThis, before);
   }
 });

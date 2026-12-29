@@ -63,6 +63,8 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const key = actor?.uuid ?? actor?.id;
     const existing = key ? this.#instances.get(key) : null;
     if (existing) {
+      // Its first draw is still on the way: a second click has nothing more to do.
+      if (!existing.element) return existing;
       existing.stage.show();
       existing.render({ force: true });
       existing.bringToFront?.();

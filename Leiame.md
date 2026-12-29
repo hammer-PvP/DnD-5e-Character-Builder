@@ -1,4 +1,4 @@
-# Character Builder 0.99.1
+# Character Builder 0.99.2
 
 **[Read this guide in English](README.md)**
 
@@ -395,6 +395,10 @@ O rascunho recebe na hora o bônus do Mestre, soma o dinheiro da classe e do ant
 
 ### Subida de Nível
 
+A Subida de Nível ocupa a tela ao lado do chat, com o mesmo layout e os mesmos botões da criação: **Voltar** e **Continuar para** no alto, as etapas à esquerda, as escolhas no meio e **Detalhes** à direita. **Ver o mapa** e **Janela** funcionam do mesmo jeito. **Este nível**, à direita, mostra o que você já escolheu. Em uma tela pequena, ele vai para baixo das etapas.
+
+A seta na ficha abre uma única janela para cada personagem. Se a Subida de Nível já está aberta, ou escondida para mostrar o mapa, a seta a traz de volta como você a deixou.
+
 O menu à esquerda mostra só as etapas que o novo nível tem:
 
 | Etapa | O que você escolhe |
@@ -408,9 +412,9 @@ O menu à esquerda mostra só as etapas que o novo nível tem:
 Cada tela tem um único botão, **Continuar para** a próxima etapa. A nota dele diz quantas escolhas faltam. O botão **Voltar** e o menu levam a uma etapa anterior e mantêm o que você marcou. Uma escolha só é pedida de novo quando uma mudança anterior deixa de permiti-la.
 
 - **Pontos de Vida.** Fique com a média ou role, quando o Mestre permite. A rolagem fica travada: reiniciar a Subida de Nível mantém o número.
-- **Espaços de magia.** A barra no topo mostra o que muda neste nível. Com mais de uma classe conjuradora, os espaços compartilhados podem ser de um círculo maior do que as magias que esta classe pode aprender. O Pact Magic tem os próprios espaços.
-- **Subclasse.** A lista fica à esquerda. Ao lado estão o texto da subclasse, as escolhas que ela pede, o que ela dá agora e o que vem depois. **Detalhes Completos** abre a página do livro quando o módulo tem uma.
-- **Talento ou Valores de Atributo.** O aumento de atributo de um talento fica na mesma tela, ao lado do texto dele.
+- **Espaços de magia.** A barra abaixo dos Pontos de Vida mostra o que muda neste nível. Com mais de uma classe conjuradora, os espaços compartilhados podem ser de um círculo maior do que as magias que esta classe pode aprender. O Pact Magic tem os próprios espaços.
+- **Subclasse.** A lista fica à esquerda. Ao lado estão as escolhas que ela pede, o que ela dá agora e o que vem depois. O texto dela fica em **Detalhes**, onde **Detalhes Completos** abre a página do livro quando o módulo tem uma.
+- **Talento ou Valores de Atributo.** O aumento de atributo de um talento fica na mesma tela, ao lado da lista, e o texto dele fica em **Detalhes**.
 - **Magias.** Pesquise pelo nome e filtre por círculo e escola. **Você ganhou** mostra o que veio sem escolha, com a origem. Clerics, Druids, Paladins e Rangers preparam da lista da classe, e Wizards, do grimório. Bards, Sorcerers e Warlocks aprendem magias que ficam sempre prontas.
 - **Vagas vazias.** Se você ainda pode preparar magias, um aviso diz isso, e você pode continuar mesmo assim.
 - **O que uma opção pede abre logo abaixo dela.** Agonizing Blast pede o truque, Pact of the Tome pede os truques e rituais, Blessed Warrior pede os truques e Fey-Touched pede a magia, tudo no lugar em que você os escolhe.
@@ -424,7 +428,7 @@ Na **Maestria em Arma**, pesquise pelo nome e combine Corpo a corpo ou À distâ
 
 #### Compare classes antes de gravar
 
-Em **Subir de Nível → Classe → Adicionar Multiclasse**, clique em **Ver** ao lado de uma classe elegível. A lista de classes e a prévia rolam separadamente. Se houver identidades do Warcraft, use os botões abaixo da prévia para compará-las com a classe base. Quando estiver pronto, clique em **Confirmar** na classe mostrada. Um Dado de Vida rolado continua travado quando você reinicia a escolha de classe.
+Em **Subir de Nível → Classe → Adicionar Multiclasse**, clique em **Ver** ao lado de uma classe elegível. O texto dela abre em **Detalhes**, e nada é escolhido ainda. Se houver identidades do Warcraft, use os botões no alto da lista de classes para compará-las com a classe base. Quando estiver pronto, clique em **Confirmar**, no alto da tela, com o nome da classe mostrada. Para uma classe que o personagem já tem, clique em **Avançar** no cartão dela. Um Dado de Vida rolado continua travado quando você reinicia a escolha de classe.
 
 ### Identidades e magias do Warcraft
 
