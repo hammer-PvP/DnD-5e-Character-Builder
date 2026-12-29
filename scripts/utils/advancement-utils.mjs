@@ -1,3 +1,4 @@
+import { advancementError } from "./errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
 /**
@@ -107,13 +108,13 @@ export async function writeAdvancementRecords(owner, records, options = {}) {
   await owner.update({ "system.advancement": replacement }, options);
   const persisted = owner.toObject().system?.advancement ?? {};
   if (advancementRecordKey(persisted) !== expected) {
-    throw new Error(`The Advancement records on ${owner.name} could not be saved as intended.`);
+    throw advancementError(`The Advancement records on ${owner.name} could not be saved as intended.`);
   }
 }
 
 export async function writeAdvancementValue(owner, id, value, options) {
   const records = readAdvancementRecords(owner);
-  if (!records[id]) throw new Error(`The Advancement ${id} no longer exists on ${owner.name}.`);
+  if (!records[id]) throw advancementError(`The Advancement ${id} no longer exists on ${owner.name}.`);
   records[id].value = value;
   return writeAdvancementRecords(owner, records, options);
 }

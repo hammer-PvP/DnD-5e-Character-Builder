@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { byLevelThenName, levelInChoice } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName, readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
@@ -276,7 +277,7 @@ export class NativeItemChoiceService {
     const answers = this.#answers(await this.buildContext(draft, cls, registry, level), formData);
     if (!answers.size) return { createdItemIds: [], deleted: 0, choices: null };
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const rows = new Map(this.#records(draft, cls, level).map(row => [row.key, row]));
     for (const [key] of answers) {
       const { owner, id, written, level: ownLevel } = rows.get(key);

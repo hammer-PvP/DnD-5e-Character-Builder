@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { DASCompatibilityService } from "./das-compatibility-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
@@ -193,7 +194,7 @@ export class RestSuppliesService {
       const key=row.journalKey??row.id;
       const existing=session.supplyJournal?.[key];
       if(existing?.phase==="complete") continue;
-      if(existing) throw new Error("Food consumption is safety-locked after an interrupted native use. The GM must inspect the inventory and effects before resolving this session.");
+      if(existing) throw lockedError("Food consumption is safety-locked after an interrupted native use. The GM must inspect the inventory and effects before resolving this session.");
       const item=actor.items.get(row.id), info=this.inspect(item), activity=row.activityId?item?.system.activities.get(row.activityId):null;
       if(!info?.selectable || (row.activityId?activity!==info.activity:!this.plainServing(item))) throw new Error("A confirmed supply is no longer available after the rest. Ask the GM to resolve the session.");
       const before=info.capacity, quantity=Number(item.system.quantity), effects=await this.effects(item,activity);
@@ -201,7 +202,7 @@ export class RestSuppliesService {
       if(!activity) {
         await actor.performBulkUpdate(quantity===1?{delete:[item.id]}:{item:[{_id:item.id,"system.quantity":quantity-1,"system.uses.spent":0}]});
         const after=this.capacity(actor.items.get(row.id));
-        if(after!==before-1) throw new Error("Plain food consumption was not confirmed. Session safety-locked.");
+        if(after!==before-1) throw lockedError("Plain food consumption was not confirmed. Session safety-locked.");
         session=await RestSessionService.update(actor,{supplyJournal:{[key]:{phase:"complete",before,after}}}); continue;
       }
       // Preserve native postUseActivity hooks (including Item Creator). DAS's
@@ -211,7 +212,7 @@ export class RestSuppliesService {
       if (Object.keys(nativeOnly).length) useMessage.flags = nativeOnly;
       const used=await activity.use({subsequentActions:false,scaling:0,...nativeOnly},{configure:false}, {data:useMessage});
       const after=this.capacity(actor.items.get(row.id));
-      if(!used || after!==before-1) throw new Error("Food use was not confirmed exactly once. Session safety-locked for GM review.");
+      if(!used || after!==before-1) throw lockedError("Food use was not confirmed exactly once. Session safety-locked for GM review.");
       const rollActivity=used.message?.getAssociatedActivity?.({scaled:true})??activity;
       const rollMessage={data:{system:{targets:[],origin:used.message?.id}}};
       if (Object.keys(nativeOnly).length) rollMessage.data.flags = nativeOnly;

@@ -1,3 +1,4 @@
+import { isChoiceProblem, optionError } from "../utils/errors.mjs"; import { badgesToShow } from "../utils/badge-text.mjs";
 import { targetRules, bindings, manualTarget, requirements, invocationRetargets } from "./invocation-targets.mjs";
 import { ensureSteed } from "./warcraft-steed-compatibility.mjs";
 import { classListOptions } from "./warcraft-content-compatibility.mjs";
@@ -140,7 +141,7 @@ export class LevelUpRulesService {
     ).filter(row => this.#grantBelongsToSelectedProgression(draft, row, cls))
       .map(row => ({
         ...row,
-        badges: AdvancementChoiceAnnotationService.getBadges(draft.items.get(row.itemId))
+        badges: badgesToShow(AdvancementChoiceAnnotationService.getBadges(draft.items.get(row.itemId)))
       }));
     const automaticAdvancementSummaries = this.#automaticAdvancementSummaries(draft, cls, newClassLevel, state);
     const selectedCantripSet = new Set(stateChoices.cantrips ?? []);
@@ -518,10 +519,10 @@ export class LevelUpRulesService {
       throw new Error("Choose both sides of the optional spell replacement, or leave both blank.");
     }
     if (removeSpellId && !context.replacement.existing.some(item => item.id === removeSpellId)) {
-      throw new Error("The spell selected for replacement is not eligible.");
+      throw optionError("The spell selected for replacement is not eligible.");
     }
     if (addReplacementIdentifier && !context.replacement.options.some(item => item.identifier === addReplacementIdentifier)) {
-      throw new Error("The replacement spell is not eligible.");
+      throw optionError("The replacement spell is not eligible.");
     }
 
     const removeCantripId = String(formData.get("levelUp.replaceCantrip.remove") ?? "");
@@ -530,14 +531,14 @@ export class LevelUpRulesService {
       throw new Error("Choose both sides of the optional cantrip replacement, or leave both blank.");
     }
     if (removeCantripId && !context.cantripReplacement.existing.some(item => item.id === removeCantripId)) {
-      throw new Error("The cantrip selected for replacement is not eligible.");
+      throw optionError("The cantrip selected for replacement is not eligible.");
     }
     const projectedRemoveInvocationId = String(formData.get("levelUp.replaceInvocation.remove") ?? "");
     const replacementCantripOption = addCantripIdentifier
       ? context.cantripReplacement.options.find(item => item.identifier === addCantripIdentifier)
       : null;
     if (addCantripIdentifier && !replacementCantripOption) {
-      throw new Error("The replacement cantrip is not eligible.");
+      throw optionError("The replacement cantrip is not eligible.");
     }
     if (replacementCantripOption && !WarlockProjectedCantripService.replacementAvailable({
       acquisitions: replacementCantripOption.acquisitions ?? [],
@@ -573,7 +574,7 @@ export class LevelUpRulesService {
       ? context.invocations.replacement.existing.find(item => item.id === replaceInvocationId)
       : null;
     if (replaceInvocationId && (!context.invocations.replacement.available || !invocationBeingReplaced)) {
-      throw new Error("The invocation selected for replacement is not eligible.");
+      throw optionError("The invocation selected for replacement is not eligible.");
     }
     if (invocationBeingReplaced?.blocked) {
       throw new Error(`${invocationBeingReplaced.name} cannot be replaced because it is required by ${invocationBeingReplaced.dependents.join(", ")}.`);
@@ -908,7 +909,7 @@ export class LevelUpRulesService {
         throw error;
       }
       const message = String(error?.message ?? error ?? "");
-      if (/must not have taken|prerequisite|not eligible|advancement was cancelled|cannot be selected/i.test(message)) {
+      if (isChoiceProblem(error)) {
         throw new StructuralLevelUpError("A native feature Advancement could not be applied safely.", {
           reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected feature option is invalid.",
           diagnostic: message,
@@ -1918,11 +1919,11 @@ export class LevelUpRulesService {
       if (option.alreadyKnown && !option.repeatable) throw new Error(`${option.name} is already known and is not repeatable.`);
       const count = (seen.get(option.uuid) ?? 0) + 1;
       seen.set(option.uuid, count);
-      if (count > 1 && !option.repeatable) throw new Error(`${option.name} cannot be selected more than once.`);
+      if (count > 1 && !option.repeatable) throw optionError(`${option.name} cannot be selected more than once.`);
       if (option.targetCantrip) {
         if (!selection.targetIdentifier) throw new Error(`Choose the cantrip augmented by ${option.name}.`);
         if (!context.targetCantrips.some(cantrip => cantrip.identifier === selection.targetIdentifier && (!bindings.has(option.identifier) || cantrip.rules?.split("|").includes(option.identifier)))) {
-          throw new Error(`The selected cantrip is not eligible for ${option.name}.`);
+          throw optionError(`The selected cantrip is not eligible for ${option.name}.`);
         }
         const key = `${option.identifier}:${selection.targetIdentifier}`;
         if (targets.has(key)) throw new Error(`${option.name} must target a different cantrip each time it is selected.`);
@@ -2099,7 +2100,7 @@ export class LevelUpRulesService {
       const session = InvocationChoiceService.createSession(manager, registry, state, InvocationChoiceService.root(selection.slot, option.uuid)).attach();
       try {
         const result = await this.#runManager(manager);
-        if (!result.completed) throw new Error(`${option.name} Advancement was cancelled.`);
+        if (!result.completed) throw optionError(`${option.name} Advancement was cancelled.`);
       } finally {
         session.detach();
       }

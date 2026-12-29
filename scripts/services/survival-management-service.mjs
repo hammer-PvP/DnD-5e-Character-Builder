@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
@@ -139,7 +140,7 @@ export class SurvivalManagementService {
     if (actor.getFlag(MODULE_ID,this.FLAG)?.lastEventId === session.grant.eventId) return RestSessionService.update(actor,{survivalApplied:true});
     let journal = session.survivalJournal;
     if (journal) {
-      if (this.total(actor) !== journal.target) throw new Error("Survival Exhaustion update is safety-locked after an interruption. GM review is required.");
+      if (this.total(actor) !== journal.target) throw lockedError("Survival Exhaustion update is safety-locked after an interruption. GM review is required.");
     } else {
       const state = this.state(actor);
       if (state.calendarId && state.calendarId !== plan.calendarId) throw new Error("Survival ledger calendar mismatch.");

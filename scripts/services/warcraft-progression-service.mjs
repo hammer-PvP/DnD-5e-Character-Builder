@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { PreparedSpellLimitService } from "./prepared-spell-limit-service.mjs";
 import { eligibleWarcraftSpell, heroSubclass } from "./warcraft-content-compatibility.mjs";
 export { eligibleWarcraftSpell };
@@ -447,7 +448,7 @@ async function transplantHeroFeature(previous, replacement, replacementUuid) {
 
 async function createHeroReplacement(actor, cls, row, source, runManager = manager => NativeAdvancementModalGuard.run(manager)) {
   const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-  if (!Manager) throw new Error("D&D5e native AdvancementManager is required to resolve converted class features.");
+  if (!Manager) throw advancementError("D&D5e native AdvancementManager is required to resolve converted class features.");
   const data = source.toObject();
   delete data._id;
   data.flags ??= {};
@@ -468,7 +469,7 @@ async function createHeroReplacement(actor, cls, row, source, runManager = manag
     && sourceOf(item) === row.replacementUuid
     && item.flags?.dnd5e?.advancementOrigin === row.origin);
   if (created.length !== 1) {
-    throw new Error(`Cannot verify the new ${source.name} feature and its class ownership after native advancement.`);
+    throw advancementError(`Cannot verify the new ${source.name} feature and its class ownership after native advancement.`);
   }
   return created[0];
 }
@@ -610,7 +611,7 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry, choic
   if (!["keep", "pet"].includes(choice)) throw new Error("Choose either Roving or Pet Specialization.");
   const records = readAdvancementRecords(cls);
   const slot = await levelSixGrant(cls, records);
-  if (!slot) throw new Error("Cannot locate the level 6 Roving advancement in this Ranger class. Check its source or skip this finding.");
+  if (!slot) throw advancementError("Cannot locate the level 6 Roving advancement in this Ranger class. Check its source or skip this finding.");
   const { id, grant, rovingUuid, source } = slot;
   const origin = cls.id + "." + id;
   const cfg = grant.configuration;
@@ -632,7 +633,7 @@ export async function prepareHunterChoice(actor, cls, nextLevel, registry, choic
   const owned = candidates.filter(item => item.flags?.dnd5e?.advancementOrigin === origin
     || item.flags?.[MODULE_ID]?.itemGrantInstance?.advancementOrigin === origin
     || ([rovingUuid, source.uuid].includes(added[item.id]) && !item.flags?.dnd5e?.advancementOrigin));
-  if (owned.length > 1) throw new Error("Several Roving items belong to this advancement. Review those items or skip this finding.");
+  if (owned.length > 1) throw advancementError("Several Roving items belong to this advancement. Review those items or skip this finding.");
   const old = owned[0];
   if (!old && candidates.length) {
     // A receipt can be absent on an imported Actor. Only adopt an unclaimed canonical copy.
@@ -679,6 +680,6 @@ export function validateHunterChoice(actor, cls, level) {
       || !grant.configuration?.items?.some(entry => entry.uuid === PET_SPECIALIZATION)) continue;
     const choices = Object.entries(grant.value?.added ?? {}).filter(([id, uuid]) =>
       actor.items.has(id) && (uuid === PET_SPECIALIZATION || actor.items.get(id).system.identifier === "roving"));
-    if (choices.length !== 1) throw new Error("Choose either Roving or Pet Specialization in the Level 6 Hunter advancement.");
+    if (choices.length !== 1) throw advancementError("Choose either Roving or Pet Specialization in the Level 6 Hunter advancement.");
   }
 }

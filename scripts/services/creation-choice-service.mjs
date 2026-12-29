@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { byLevelThenName, levelInChoice } from "../utils/option-order.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { advancementName } from "../utils/advancement-utils.mjs";
@@ -429,6 +430,7 @@ export class CreationChoiceSession {
     const assignments = {};
     const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
       .map(value => ({ value, label: label(CONFIG.DND5E.abilities[value].label), current: current(value),
+        notOffered: locked.has(value),
         reason: locked.has(value) ? "Not offered here" : current(value) + (fixed[value] ?? 0) >= maximum(value) ? "Already at its maximum" : "" }));
     // A character with every offered ability at its maximum has fewer points to place.
     const room = options.filter(row => !row.reason)
@@ -508,7 +510,7 @@ export class CreationChoiceService {
 
   static async #run(actor, data, kind, { registry, answers, sources, species = null, later = false }) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
     const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, dry: true });
     if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);

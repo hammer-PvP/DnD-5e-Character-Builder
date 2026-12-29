@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { RestSuppliesExplorerApp } from "./rest-supplies-explorer-app.mjs";
 import { SurvivalManagementService } from "../services/survival-management-service.mjs";
 import { RestSuppliesService } from "../services/rest-supplies-service.mjs";
@@ -504,7 +505,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       }
     } catch (error) {
       console.error(`${MODULE_ID} | Character Keeper action failed.`, error);
-      ui.notifications.error(error.message, { permanent: Boolean(error.message?.includes("safety-locked")) });
+      ui.notifications.error(error.message, { permanent: Boolean(error.safetyLocked) });
       this.#setBusy(false);
       if (!this.externalMode && RestSessionService.get(this.actor)?.id !== this.session?.id) await this.close();
       else await this.render({ force: true });
@@ -608,7 +609,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       return;
     }
     if (this.actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) {
-      throw new Error("This Actor is safety-locked after a failed Character Keeper rollback. A GM must inspect it before another management transaction.");
+      throw lockedError("This Actor is safety-locked after a failed Character Keeper rollback. A GM must inspect it before another management transaction.");
     }
     const token = foundry.utils.randomID();
     if (this.operationToken) return;
@@ -619,7 +620,7 @@ export class RestManagementApp extends HandlebarsApplicationMixin(ApplicationV2)
       this.session = RestSessionService.assertCurrent(this.actor, this.session?.id);
       const grant = RestAccessService.enabled() ? RestAccessService.entry(this.actor, this.restType) : null;
       if (grant?.scope === "global" && !this.session?.nativeRestCompleted) CalendarIntegrationService.requireActive(grant.calendarId);
-      if (this.session?.nativeExecutionPending && !this.session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review the session before another rest.");
+      if (this.session?.nativeExecutionPending && !this.session.nativeRestCompleted) throw lockedError("Native rest is safety-locked after an interrupted execution. A GM must review the session before another rest.");
       const stagedOperations = RuntimeFeatureService.restOperations(this.session);
       if (!this.session?.nativeRestCompleted && stagedOperations.length) {
         const preflightActions = await RuntimeFeatureService.actions(this.actor, this.restType, this.registry, this.session);

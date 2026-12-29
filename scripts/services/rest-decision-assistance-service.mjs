@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestSessionService } from "./rest-session-service.mjs";
 
@@ -255,7 +256,7 @@ export class RestDecisionAssistanceService {
         await this.#restoreSnapshot(actor, preparation);
       } catch (rollbackError) {
         await this.#safetyLock(actor, preparation, error, rollbackError);
-        throw new Error(`Character Keeper could not verify rollback of the prepared rest decision and safety-locked this Actor for GM inspection. Original error: ${error.message}`);
+        throw lockedError(`Character Keeper could not verify rollback of the prepared rest decision and safety-locked this Actor for GM inspection. Original error: ${error.message}`);
       }
       throw error;
     }
@@ -270,7 +271,7 @@ export class RestDecisionAssistanceService {
       await this.#restoreSnapshot(actor, preparation);
     } catch (rollbackError) {
       await this.#safetyLock(actor, preparation, new Error("The authoritative rest was cancelled or failed."), rollbackError);
-      throw new Error("Character Keeper could not verify restoration of the pre-rest spell-slot/use state and safety-locked this Actor for GM inspection.");
+      throw lockedError("Character Keeper could not verify restoration of the pre-rest spell-slot/use state and safety-locked this Actor for GM inspection.");
     }
     return RestSessionService.update(actor, { restDecisionPreparation: null }, current.id);
   }

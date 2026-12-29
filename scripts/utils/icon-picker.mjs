@@ -16,13 +16,16 @@ export function optionParts(text) {
   return { name, detail: detail.join(" — ") };
 }
 
+/** The empty option of a dropdown asks for a choice, unless `data-none` marks it as an answer, such as "No replacement". */
+const asksForChoice = option => option?.dataset?.none === undefined;
+
 /** A dropdown as rows. Hidden options are not in the list. */
 export function selectRows(select) {
   const rows = [...select.options].filter(option => option.value && !option.hidden).map(option => ({ value: option.value, ...optionParts(option.textContent),
     img: option.dataset.img ?? "", blocked: option.disabled, selected: option.value === select.value,
     group: option.dataset.group ?? (option.parentElement?.matches?.("optgroup") ? option.parentElement.label : "") }));
   const blank = [...select.options].find(option => !option.value);
-  if (blank && select.value) rows.unshift({ value: "", name: /^choose/i.test(blank.textContent.trim()) ? "Clear this choice" : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
+  if (blank && select.value) rows.unshift({ value: "", name: asksForChoice(blank) ? "Clear this choice" : blank.textContent.trim(), detail: "", img: "", blocked: false, selected: false, group: "" });
   return rows;
 }
 
@@ -38,6 +41,7 @@ function selectSource(select) {
     anchor: select,
     label: select.getAttribute("aria-label") || select.closest("label")?.firstChild?.textContent.trim() || "",
     placeholder: () => [...select.options].find(option => !option.value)?.textContent.trim() ?? "Choose…",
+    asks: () => asksForChoice([...select.options].find(option => !option.value)),
     rows: () => selectRows(select),
     locked: () => select.disabled,
     choose: value => { select.value = value; return select; }
@@ -54,7 +58,7 @@ function placeSources(section, kept) {
   const sync = () => { places.splice(0, places.length, ... assignPlaces(places, count, boxes.filter(box => box.checked).map(box => box.value))); };
   const title = section.querySelector("h4")?.textContent.trim() ?? "";
   return Array.from({ length: count }, (_, index) => ({
-    anchor: null, label: `${title} ${index + 1}`, placeholder: () => "Choose…", locked: () => false,
+    anchor: null, label: `${title} ${index + 1}`, placeholder: () => "Choose…", asks: () => true, locked: () => false,
     rows: () => {
       sync();
       const rows = boxes.map(box => {
@@ -129,7 +133,7 @@ class IconPicker {
     this.drawn = key;
     button.replaceChildren(...[current?.img && picture(document, current.img), element(document, "span", "", text),
       element(document, "i", "fa-solid fa-chevron-down")].filter(Boolean));
-    button.classList.toggle("empty", !current && !locked && /^choose/i.test(placeholder));
+    button.classList.toggle("empty", !current && !locked && source.asks());
     button.disabled = locked;
     button.title = current ? text : "";
     button.setAttribute("aria-label", source.label ? `${source.label}: ${text}` : text);

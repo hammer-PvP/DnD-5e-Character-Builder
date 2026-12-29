@@ -24,9 +24,9 @@ export function abilityRows(question) {
     const added = question.selected.filter(value => value === option.value).length;
     const fixed = Number(question.fixed?.[option.value] ?? 0);
     const final = option.current + fixed + added;
-    return { key: option.value, label: option.label, current: option.current, added, total: fixed + added, final, reason: option.reason,
+    return { key: option.value, label: option.label, current: option.current, added, total: fixed + added, final, reason: option.reason, notOffered: Boolean(option.notOffered),
       canAdd: !option.reason && spent < question.count && added < question.cap && final < question.maximum[option.value], canRemove: added > 0 };
-  }).filter(row => !row.reason || row.reason !== "Not offered here");
+  }).filter(row => !row.notOffered);
 }
 
 function abilityBlock(question) {

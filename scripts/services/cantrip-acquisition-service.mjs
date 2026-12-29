@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { independentSource } from "../utils/spell-source.mjs";
@@ -112,7 +113,7 @@ export class CantripAcquisitionService {
     const {owner,record,key}=matches[0];
     const receipts=this.receipts(actor,owner,record,{level:key,nativeOnly:true});
     const covered=new Set(receipts.map(item=>this.identifier(item))).size;
-    if(covered&&covered!==delta)throw new Error(`${cls.name} has an incomplete native cantrip acquisition; reopen the Advancement rather than grant duplicate choices.`);
+    if(covered&&covered!==delta)throw advancementError(`${cls.name} has an incomplete native cantrip acquisition; reopen the Advancement rather than grant duplicate choices.`);
     return covered;
   }
 

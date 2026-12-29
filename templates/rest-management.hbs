@@ -251,7 +251,7 @@
                 <label>
                   <span>Current Mastery {{#unless ../oneChange}}{{dnd5eCharacterBuilderAdd index 1}}{{/unless}}</span>
                   <select name="keeper.mastery.oldKey">
-                    <option value="">No change</option>
+                    <option value="" data-none>No change</option>
                     {{#each ../currentChoiceGroups}}
                     <optgroup label="{{label}}">
                       {{#each items}}

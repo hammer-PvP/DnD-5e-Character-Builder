@@ -1,3 +1,4 @@
+import { optionError } from "../utils/errors.mjs";
 import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { AdvancementChoiceAnnotationService } from "./advancement-choice-annotation-service.mjs";
@@ -505,11 +506,11 @@ export class PactOfTheTomeService {
     }
     for (const identifier of cantrips) {
       const option = validCantrips.get(identifier);
-      if (!option || option.ineligible) throw new Error(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
+      if (!option || option.ineligible) throw optionError(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
     }
     for (const identifier of rituals) {
       const option = validRituals.get(identifier);
-      if (!option || option.ineligible) throw new Error(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
+      if (!option || option.ineligible) throw optionError(`${option?.name ?? identifier} is not eligible for Pact of the Tome.`);
     }
     const overlap = cantrips.find(identifier => rituals.includes(identifier));
     if (overlap) throw new Error("Pact of the Tome selections must be distinct acquisitions.");

@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { SurvivalManagementService } from "./survival-management-service.mjs";
 import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { RestAccessService } from "./rest-access-service.mjs";
@@ -45,7 +46,7 @@ export class RestExecutionHandoffService {
     const grant = managed ? RestAccessService.entry(actor, type) : null;
     const session = RestSessionService.get(actor);
     if (managed && (!grant?.available || !session?.id || session.id !== sessionId || session.grantId !== grant.grantId || session.nativeRestCompleted)) throw new Error("The rest authorization is missing, stale, or already used.");
-    if (session?.nativeExecutionPending && !session.nativeRestCompleted && !(preparedByKeeper && session.id === sessionId && session.nativeExecutionStage === "preparing")) throw new Error("Native rest is safety-locked after an interrupted execution. A GM must review it.");
+    if (session?.nativeExecutionPending && !session.nativeRestCompleted && !(preparedByKeeper && session.id === sessionId && session.nativeExecutionStage === "preparing")) throw lockedError("Native rest is safety-locked after an interrupted execution. A GM must review it.");
     if (managed && !session?.nativeExecutionPending) RestAccessService.assertMayStart(actor, type, grant.grantId);
     if (grant?.scope === "global") CalendarIntegrationService.requireActive(grant.calendarId);
     if (managed && this.restRecoveryActive()) throw new Error("Disable Rest Recovery before using GM-managed rests. Character Builder now manages rest timing directly.");

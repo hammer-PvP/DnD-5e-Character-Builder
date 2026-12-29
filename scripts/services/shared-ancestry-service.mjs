@@ -1,3 +1,4 @@
+import { advancementError, optionError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
@@ -47,7 +48,7 @@ export class SharedAncestryService {
       if (missing.length || !source.FEAT || !source.EXTRA_SKILL || !source.DRACONIC_ANCESTORS) {
         throw new Error(`Missing: ${missing.join(", ") || "catalog constants"}.`);
       }
-      if (source.extraSkillAdvancement()._id !== source.EXTRA_SKILL) throw new Error("Unexpected extra skill Advancement.");
+      if (source.extraSkillAdvancement()._id !== source.EXTRA_SKILL) throw advancementError("Unexpected extra skill Advancement.");
       this.#source = source;
     } catch (error) {
       this.#loadError = error;
@@ -286,11 +287,11 @@ export class SharedAncestryService {
     // unanswered one still there, D&D5e would restore it instead of applying the answer.
     await writeAdvancementRecords(feat, {}, { render: false });
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewAdvancement(draft, feat.id, plan.advancements.map(data =>
       new CONFIG.DND5E.advancementTypes[data.type].documentClass(data, { parent: feat })),
     { automaticApplication: true, showVisualizer: false });
-    if (!manager.steps.length) throw new Error("D&D5e did not prepare the Shared Ancestry Advancements.");
+    if (!manager.steps.length) throw advancementError("D&D5e did not prepare the Shared Ancestry Advancements.");
     // D&D5e applies answered steps without a window. Choices nested inside a
     // chosen feat keep the native window with the CB skin.
     for (const { flow } of manager.steps) {
@@ -356,7 +357,7 @@ export class SharedAncestryService {
     try {
       const result = await NativeAdvancementModalGuard.run(manager, { reservationToken });
       if (failure) throw failure;
-      if (!result.completed) throw new Error("The Shared Ancestry Advancement was cancelled.");
+      if (!result.completed) throw optionError("The Shared Ancestry Advancement was cancelled.");
     } finally {
       for (const [event, id] of hooks) Hooks.off(event, id);
     }

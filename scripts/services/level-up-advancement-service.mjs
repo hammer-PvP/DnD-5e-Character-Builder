@@ -1,3 +1,4 @@
+import { advancementError, isChoiceProblem } from "../utils/errors.mjs";
 import { isWarcraftRune, retireReplacedRunes } from "./warcraft-runeforging-service.mjs";
 import { validateHunterChoice, prepareHunterChoice, hunterGrant, selectWarcraftClass, nativeHeroChoice, resolveHeroProgression, invalidListGrant } from "./warcraft-progression-service.mjs";
 import { CreationChoiceService, CreationChoiceSession } from "./creation-choice-service.mjs";
@@ -46,7 +47,7 @@ export class LevelUpAdvancementService {
    */
   static async createManager(draft, registry, state, identity) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const options = { automaticApplication: true, showVisualizer: false };
     const hpValue = HitPointAdvancementService.advancementValue(state.hpResult);
     let classIdentifier = state.selectedClassIdentifier;
@@ -72,7 +73,7 @@ export class LevelUpAdvancementService {
       manager = Manager.forLevelChange(draft, classItem.id, 1, options);
       hero = nativeHeroChoice(manager, classItem, state.targetClassLevel, registry);
       const cloneClass = manager.clone.items.get(classItem.id);
-      if (!cloneClass) throw new Error("The native Advancement clone did not contain the selected Class.");
+      if (!cloneClass) throw advancementError("The native Advancement clone did not contain the selected Class.");
       const source = cloneClass.toObject();
       this.#setHitPointValue(source, state.targetClassLevel, hpValue);
       cloneClass.updateSource({ "system.advancement": source.system.advancement });
@@ -102,7 +103,7 @@ export class LevelUpAdvancementService {
   /** The manager for the Advancements that Class Progression left out. */
   static createFeatureManager(draft, state) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const manager = new Manager(draft, { automaticApplication: true, showVisualizer: false });
     for (const { itemId, advancementId, level } of state.pendingAdvancements ?? []) {
       const flow = Manager.flowsForLevel(manager.clone.items.get(itemId), level).find(row => row.advancement?.id === advancementId);
@@ -172,7 +173,7 @@ export class LevelUpAdvancementService {
       const classItem = state.multiclass
         ? draft.items.find(item => item.type === "class" && item.system?.identifier === classIdentifier)
         : draft.items.get(state.selectedClassId);
-      if (!classItem) throw new Error("The advanced Class was not found after native Advancement completed.");
+      if (!classItem) throw advancementError("The advanced Class was not found after native Advancement completed.");
 
       if (state.multiclass) {
         const source = await fromUuid(state.selectedClassSourceUuid);
@@ -334,7 +335,7 @@ export class LevelUpAdvancementService {
       throw error;
     }
     const message = String(error?.message ?? error ?? "");
-    if (/must not have taken|prerequisite|not eligible|cannot be selected|advancement/i.test(message)) {
+    if (isChoiceProblem(error, { advancement: true })) {
       throw new StructuralLevelUpError("A native Advancement choice could not be applied safely.", {
         reason: message.replace(/^\[[^\]]+\]\s*/, "") || "The selected native option is invalid.",
         diagnostic: message,
@@ -347,7 +348,7 @@ export class LevelUpAdvancementService {
   static #setHitPointValue(itemData, targetClassLevel, value) {
     const advancements = itemData.system?.advancement ?? {};
     const hitPoints = Object.values(advancements).find(entry => entry.type === "HitPoints");
-    if (!hitPoints) throw new Error("The selected Class does not contain a Hit Points Advancement.");
+    if (!hitPoints) throw advancementError("The selected Class does not contain a Hit Points Advancement.");
     hitPoints.value ??= {};
     hitPoints.value[String(targetClassLevel)] = value;
   }

@@ -31,7 +31,7 @@ import { CreationChoiceService } from "../services/creation-choice-service.mjs";
 import { backgroundTiles, choiceColumn } from "../utils/creation-choice-view.mjs";
 import { needsReload, StepProgress } from "../utils/step-progress.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
-import { connected, OFFLINE, workMark } from "../utils/pending-state.mjs";
+import { connected, offline, workMark } from "../utils/pending-state.mjs";
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -667,7 +667,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
     const add = value => {
       const option = question.options.find(row => row.value === value);
       const added = selected.filter(row => row === value).length;
-      if (!option || option.reason === "Not offered here" || selected.length >= question.count || added >= question.cap
+      if (!option || option.notOffered || selected.length >= question.count || added >= question.cap
         || Number(base[value] ?? 8) + Number(question.fixed?.[value] ?? 0) + added >= question.maximum[value]) return false;
       return selected.push(value) > 0;
     };
@@ -1321,7 +1321,7 @@ export class CharacterBuilderApp extends HandlebarsApplicationMixin(ApplicationV
 
   async #rollSet() {
     if (this.rollBusy) return;
-    if (!connected()) return ui.notifications.warn(OFFLINE);
+    if (!connected()) return ui.notifications.warn(offline());
     const settings = this.#settings();
     const state = this.#abilityState(DraftManager.getBuildState(this.draft), settings);
     const rollSets = foundry.utils.deepClone(state.rollSets ?? []);

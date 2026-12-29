@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { NativeSourceSelectionService } from "./native-source-selection-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LibWrapperService } from "./lib-wrapper-service.mjs";
@@ -13,6 +14,7 @@ export class NativeAdvancementBusyError extends Error {
     super(message);
     this.name = "NativeAdvancementBusyError";
     this.code = "DND5E_CHARACTER_BUILDER_ADVANCEMENT_BUSY";
+    this.choiceProblem = "advancement";
   }
 
   static is(error) {
@@ -46,7 +48,7 @@ export class NativeAdvancementModalGuard {
    * @returns {Promise<{completed: boolean, cancelled?: boolean}>}
    */
   static run(manager, { onComplete = null, reservationToken = null, beforeForward = null } = {}) {
-    if (!manager) return Promise.reject(new Error("A native AdvancementManager is required."));
+    if (!manager) return Promise.reject(advancementError("A native AdvancementManager is required."));
 
     this.#releaseStaleActive();
     if (this.#reservation && this.#reservation.token !== reservationToken) {

@@ -1,3 +1,4 @@
+import { optionError } from "../utils/errors.mjs";
 import { preferredClassSpells } from "./warcraft-content-compatibility.mjs";
 import { WildShapePresentationService } from "./wild-shape-presentation-service.mjs";
 import { WildShapeEligibilityService } from "./wild-shape-eligibility-service.mjs";
@@ -947,7 +948,7 @@ export class RuntimeFeatureService {
       }
     }
     if (new Set(projected).size !== projected.length) {
-      throw new Error("The same weapon cannot be selected more than once across the current Weapon Mastery choices.");
+      throw optionError("The same weapon cannot be selected more than once across the current Weapon Mastery choices.");
     }
     for (const [owner, records] of updates) {
       await writeAdvancementRecords(owner, records, { characterBuilderRuntimeManagement: true });
@@ -1461,7 +1462,7 @@ export class RuntimeFeatureService {
     const cr = this.#crNumber(source.system?.details?.cr);
     const fly = Number(source.system?.attributes?.movement?.speeds?.fly ?? source.system?.attributes?.movement?.fly ?? 0) > 0;
     if (!WildShapeEligibilityService.eligible(source, limits)) {
-      throw new Error("The selected Beast is not eligible for this Druid level.");
+      throw optionError("The selected Beast is not eligible for this Druid level.");
     }
     const selectedKey = this.#wildShapeKey({ name: source.name, cr, uuid: source.uuid });
     if (current.some((row, rowIndex) => rowIndex !== index

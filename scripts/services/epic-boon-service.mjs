@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { NativeAdvancementModalGuard } from "./native-advancement-modal-guard.mjs";
@@ -132,13 +133,13 @@ export class EpicBoonService {
       };
 
       const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-      if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+      if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
       const manager = Manager.forNewItem(actor, itemData, {
         window: { title: "Claim Epic Boon" },
         characterBuilderEpicBoonGift: true
       });
       if (!manager.steps.length) {
-        throw new Error("The selected Epic Boon has no native Advancement steps. The gift was not consumed.");
+        throw advancementError("The selected Epic Boon has no native Advancement steps. The gift was not consumed.");
       }
 
       return await NativeAdvancementModalGuard.run(manager, {
@@ -230,7 +231,7 @@ export class EpicBoonService {
     const item = actor.items.find(candidate =>
       candidate.getFlag(MODULE_ID, "epicBoonGift")?.transactionId === transactionId
     );
-    if (!item) throw new Error("The Epic Boon Item was not found after native Advancement completion.");
+    if (!item) throw advancementError("The Epic Boon Item was not found after native Advancement completion.");
 
     const history = foundry.utils.deepClone(actor.getFlag(MODULE_ID, this.HISTORY_FLAG) ?? []);
     const claimedAt = Date.now();

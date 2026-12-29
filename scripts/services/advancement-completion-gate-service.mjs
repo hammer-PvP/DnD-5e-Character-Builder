@@ -1,3 +1,4 @@
+import { advancementError, optionError } from "../utils/errors.mjs";
 import { AdvancementCompletionProjectionService } from "./advancement-completion-projection-service.mjs";
 import { SourceFeatChoiceService } from "./source-feat-choice-service.mjs";
 import { SourceRegistry } from "./source-registry.mjs";
@@ -27,7 +28,7 @@ const BLOCKING_KINDS = new Set([
  */
 export class AdvancementCompletionGateService {
   static async issues(draft, { registry = null, baselineActor = null } = {}) {
-    if (!draft) throw new Error("A Character Builder Draft is required for Advancement completeness validation.");
+    if (!draft) throw advancementError("A Character Builder Draft is required for Advancement completeness validation.");
 
     registry ??= new SourceRegistry();
     await registry.load();
@@ -68,8 +69,7 @@ export class AdvancementCompletionGateService {
     const labels = issues.slice(0, 3).map(issue => issue.title || issue.summary || issue.kind);
     const remainder = issues.length - labels.length;
     const suffix = remainder > 0 ? ` (+${remainder} more)` : "";
-    const error = new Error(
-      `${context} is incomplete. Resolve the required Advancement choice${issues.length === 1 ? "" : "s"} before continuing: ${labels.join("; ")}${suffix}.`
+    const error = advancementError(`${context} is incomplete. Resolve the required Advancement choice${issues.length === 1 ? "" : "s"} before continuing: ${labels.join("; ")}${suffix}.`
     );
     error.name = "AdvancementCompletionError";
     error.code = "DND5E_CHARACTER_BUILDER_ADVANCEMENT_INCOMPLETE";
@@ -81,7 +81,7 @@ export class AdvancementCompletionGateService {
     const [invalid] = newMissingItemPrerequisites([...draft.items], [...previousItems]);
     if (!invalid) return;
     const alternatives = itemPrerequisites(invalid).map(key => itemPrerequisiteLabel(key)).join(" or ");
-    throw new Error(`Missing prerequisite: ${invalid.name} requires ${alternatives}.`);
+    throw optionError(`Missing prerequisite: ${invalid.name} requires ${alternatives}.`);
   }
 
   static #blocking(issues) {

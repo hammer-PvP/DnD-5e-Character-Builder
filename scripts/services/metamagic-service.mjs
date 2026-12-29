@@ -1,3 +1,4 @@
+import { advancementError, optionError } from "../utils/errors.mjs";
 import { byLevelThenName } from "../utils/option-order.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -32,7 +33,7 @@ export class MetamagicService {
     const owner = source?.owner ?? cls;
     if (!advancement) {
       if (targetLevel >= 2) {
-        throw new Error("The Sorcerer source does not contain the Metamagic ItemChoice Advancement required for this Level Up.");
+        throw advancementError("The Sorcerer source does not contain the Metamagic ItemChoice Advancement required for this Level Up.");
       }
       return this.emptyContext();
     }
@@ -155,8 +156,8 @@ export class MetamagicService {
     for (const uuid of selectedUuids) {
       const option = byUuid.get(uuid);
       if (!option) throw new Error("A selected Metamagic option is not available from the enabled sources.");
-      if (option.alreadyKnown) throw new Error(`${option.name} is already known and cannot be selected again.`);
-      if (selectedIdentifiers.has(option.identifier)) throw new Error(`${option.name} cannot be selected more than once.`);
+      if (option.alreadyKnown) throw optionError(`${option.name} is already known and cannot be selected again.`);
+      if (selectedIdentifiers.has(option.identifier)) throw optionError(`${option.name} cannot be selected more than once.`);
       selectedIdentifiers.add(option.identifier);
     }
 
@@ -170,7 +171,7 @@ export class MetamagicService {
       ? context.replacement.existing.find(item => item.id === removeId)
       : null;
     if (removeId && (!context.replacement.available || !original)) {
-      throw new Error("The Metamagic option selected for replacement is not eligible.");
+      throw optionError("The Metamagic option selected for replacement is not eligible.");
     }
 
     const replacementOption = replacementUuid ? byUuid.get(replacementUuid) : null;
@@ -371,14 +372,14 @@ export class MetamagicService {
     let data = SourceResolver.filterAdvancementPools(document.toObject(), registry);
     delete data._id;
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const manager = Manager.forNewItem(draft, data, {
       automaticApplication: true,
       showVisualizer: false
     });
     if (manager.steps.length) {
       const result = await NativeAdvancementModalGuard.run(manager);
-      if (!result.completed) throw new Error(`${option.name} Advancement was cancelled.`);
+      if (!result.completed) throw optionError(`${option.name} Advancement was cancelled.`);
     } else {
       await draft.createEmbeddedDocuments("Item", [data]);
     }
@@ -411,7 +412,7 @@ export class MetamagicService {
   static async #writeAdvancementValue(cls, advancementId, targetLevel, itemIds, replacementRecord = null) {
     if (!advancementId || (!itemIds.length && !replacementRecord)) return;
     const advancement = readAdvancementRecords(cls)[advancementId];
-    if (!advancement) throw new Error("The Sorcerer Metamagic Advancement could not be found while saving choices.");
+    if (!advancement) throw advancementError("The Sorcerer Metamagic Advancement could not be found while saving choices.");
 
     advancement.value ??= { added: {}, replaced: {} };
     advancement.value.added ??= {};

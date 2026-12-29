@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { writeAdvancementValue, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { MODULE_ID, SPELL_ACCESS_MODELS } from "../constants.mjs";
 import { DraftManager } from "./draft-manager.mjs";
@@ -968,7 +969,7 @@ export class AlwaysPreparedSpellReconciliationService {
       throw new Error("A native Always Prepared grant could not be redirected to its canonical spell.");
     }
     const raw = readAdvancementRecords(owner)[receipt.advancementId];
-    if (!raw) throw new Error(`The ItemGrant Advancement ${receipt.advancementId} no longer exists on ${owner.name}.`);
+    if (!raw) throw advancementError(`The ItemGrant Advancement ${receipt.advancementId} no longer exists on ${owner.name}.`);
 
     const added = foundry.utils.deepClone(raw.value?.added ?? {});
     delete added[duplicateId];

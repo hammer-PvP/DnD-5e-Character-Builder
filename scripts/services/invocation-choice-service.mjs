@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { CreationChoiceSession, CreationChoiceService } from "./creation-choice-service.mjs";
 import { ManagedFeatureAdvancementBridge } from "./managed-feature-advancement-bridge.mjs";
 import { NativeFeatChoiceGuard } from "./native-feat-choice-guard.mjs";
@@ -25,7 +26,7 @@ export class InvocationChoiceService {
   /** `removed` are the choices that Character Builder handles itself, such as the spells of Pact of the Tome. */
   static createManager(draft, document, classIdentifier, registry) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const data = SourceResolver.filterAdvancementPools(document.toObject(), registry);
     delete data._id;
     const { removed } = ManagedFeatureAdvancementBridge.suppressData(data, { workflow: "levelUp", classIdentifier: String(classIdentifier ?? "") });

@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { readAdvancementRecords, writeAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
 
@@ -99,7 +100,7 @@ export class ManagedFeatureAdvancementBridge {
     if (Object.keys(removed).length) {
       const ForcedReplacement = foundry.data?.operators?.ForcedReplacement;
       if (typeof ForcedReplacement?.create !== "function") {
-        throw new Error("Cannot safely intercept managed Advancements: Foundry ForcedReplacement is unavailable.");
+        throw advancementError("Cannot safely intercept managed Advancements: Foundry ForcedReplacement is unavailable.");
       }
       // Replace the whole keyed collection, rather than merging its keys.
       // This is transient and scoped to the new Item being granted on the
@@ -112,7 +113,7 @@ export class ManagedFeatureAdvancementBridge {
       const actual = item.toObject().system?.advancement ?? {};
       const remaining = Object.keys(removed).filter(id => Object.hasOwn(actual, id));
       if (remaining.length) {
-        throw new Error(`Managed Advancement interception did not remove ${remaining.length} native choice(s) from ${item.name ?? item.system?.identifier ?? "Item"}.`);
+        throw advancementError(`Managed Advancement interception did not remove ${remaining.length} native choice(s) from ${item.name ?? item.system?.identifier ?? "Item"}.`);
       }
     }
     return { removed };

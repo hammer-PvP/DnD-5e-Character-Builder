@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../constants.mjs";
-import { connected, OFFLINE } from "./pending-state.mjs";
+import { connected, offline } from "./pending-state.mjs";
 
 /** Long enough for the browser to draw the notice. A hidden tab never gives an animation frame. */
 const painted = () => new Promise(resolve => {
@@ -10,13 +10,13 @@ const painted = () => new Promise(resolve => {
 /** After the connection is back, work that shows no sign of life for this long has lost its answer. */
 const SILENCE = 10000;
 const SIGNS = Object.freeze(["updateActor", "createItem", "updateItem", "deleteItem"]);
-const STALE = "The connection dropped while Character Builder was saving. Reload Foundry (F5) and open Character Builder again: it goes back to the last confirmed point.";
+const staleNotice = () => "The connection dropped while Character Builder was saving. Reload Foundry (F5) and open Character Builder again: it goes back to the last confirmed point.";
 /** The connection dropped in the middle of a save, so what this browser knows about the draft may be wrong. */
 let stale = false;
 
 /** Says why Character Builder waits for a reload. A window that gets `true` does not open or draw. */
 export function needsReload() {
-  if (stale) ui.notifications.error(STALE);
+  if (stale) ui.notifications.error(staleNotice());
   return stale;
 }
 
@@ -54,7 +54,7 @@ export class StepProgress {
     if (this.#active) return;
     // Nothing starts without a server. The choices stay on the screen.
     if (!connected()) {
-      ui.notifications.warn(OFFLINE);
+      ui.notifications.warn(offline());
       return;
     }
     this.#active = true;

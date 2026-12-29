@@ -379,14 +379,14 @@
         <div class="cb-replacement-row invocation">
           <label>Replace
             <select name="levelUp.replaceInvocation.remove">
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.invocations.replacement.existing}}<option value="{{id}}" data-img="{{img}}" data-identifier="{{identifier}}" data-existing-target="{{targetIdentifier}}" data-excluded-item-ids="{{excludedItemIds}}" {{#if blocked}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq @root.rules.invocations.replacement.selectedRemoveId id)}}selected{{/if}}>{{name}}{{#if blocked}} — {{disabledReason}}{{/if}}</option>{{/each}}
             </select>
           </label>
           <i class="fa-solid fa-arrow-right"></i>
           <label>With
             <select name="levelUp.replaceInvocation.add">
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.invocations.replacement.levelGroups}}
               <optgroup label="{{label}}">
                 {{#each items}}
@@ -542,7 +542,7 @@
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceMetamagic.remove" data-optional-pair-remove data-metamagic-replace-remove>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.metamagic.replacement.existing}}
               <option value="{{id}}" data-img="{{img}}"
                 data-identifier="{{identifier}}"
@@ -553,7 +553,7 @@
           <i class="fa-solid fa-arrow-right"></i>
           <label>With
             <select name="levelUp.replaceMetamagic.add" data-optional-pair-add data-metamagic-replace-add>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.metamagic.replacement.groups}}
               <optgroup label="{{label}}">
                 {{#each items}}
@@ -883,14 +883,14 @@
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceSpell.remove">
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.replacement.existing}}<option value="{{id}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../rules.replacement.removeId id)}}selected{{/if}}>{{name}}</option>{{/each}}
             </select>
           </label>
           <i class="fa-solid fa-arrow-right"></i>
           <label>With
             <select name="levelUp.replaceSpell.add">
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.replacement.options}}<option value="{{identifier}}" data-img="{{img}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{else if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
             </select>
           </label>
@@ -909,14 +909,14 @@
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.replaceCantrip.remove" data-optional-pair-remove>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.cantripReplacement.existing}}<option value="{{id}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../rules.cantripReplacement.removeId id)}}selected{{/if}}>{{name}}</option>{{/each}}
             </select>
           </label>
           <i class="fa-solid fa-arrow-right"></i>
           <label>With
             <select name="levelUp.replaceCantrip.add" data-optional-pair-add>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each rules.cantripReplacement.options}}<option value="{{identifier}}" data-img="{{img}}"
                 data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
                 data-static-disabled="{{#if staticDisabled}}true{{else}}false{{/if}}"
@@ -950,14 +950,14 @@
         <div class="cb-replacement-row">
           <label>Replace
             <select name="levelUp.featureReplace.{{id}}.remove" data-feature-replace-remove>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each existing}}<option value="{{id}}" data-img="{{img}}" data-spell-level="{{level}}" {{#if (dnd5eCharacterBuilderEq ../selectedRemoveId id)}}selected{{/if}}>{{name}} — Level {{level}}</option>{{/each}}
             </select>
           </label>
           <i class="fa-solid fa-arrow-right"></i>
           <label>With
             <select name="levelUp.featureReplace.{{id}}.add" data-feature-replace-add>
-              <option value="">No replacement</option>
+              <option value="" data-none>No replacement</option>
               {{#each options}}<option value="{{identifier}}" data-img="{{img}}" data-spell-level="{{level}}" data-base-label="{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}" {{#if (dnd5eCharacterBuilderEq ../selectedAddValue identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
             </select>
           </label>

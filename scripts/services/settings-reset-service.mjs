@@ -107,8 +107,7 @@ export class SettingsResetService {
   static #prepareConfirmationControls(root) {
     const input = root.querySelector('[name="cbResetConfirmation"]');
     const confirmButton = root.querySelector('[data-action="yes"]')
-      ?? [...root.querySelectorAll("footer button, .form-footer button")]
-        .find(button => button.textContent?.includes?.("Reset Settings"));
+      ?? root.querySelector('[data-button="reset"]');
     if (!input || !confirmButton) return;
 
     const sync = () => {

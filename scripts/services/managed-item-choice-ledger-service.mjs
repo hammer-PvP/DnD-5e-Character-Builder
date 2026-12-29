@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { writeAdvancementRecords, readAdvancementRecords } from "../utils/advancement-utils.mjs";
 import { ManagedAdvancementRegistry } from "./managed-advancement-registry.mjs";
 import { MODULE_ID } from "../constants.mjs";
@@ -177,7 +178,7 @@ export class ManagedItemChoiceLedgerService {
       const origin = `${owner.id}.${advancementId}`;
       const previous = item.getFlag("dnd5e", "advancementOrigin");
       if (previous && previous !== origin) {
-        throw new Error(`A selected spell already belongs to another native Advancement on ${owner.name}.`);
+        throw advancementError(`A selected spell already belongs to another native Advancement on ${owner.name}.`);
       }
       return previous !== origin || item.getFlag("dnd5e", "advancementRoot") !== (root || origin);
     }).map(({ itemId, advancementId }) => ({
@@ -204,12 +205,12 @@ export class ManagedItemChoiceLedgerService {
         || Object.keys(actualReplaced).length !== replacementKeys.length
         || replacementKeys.some(key => ["level", "original", "replacement"]
           .some(field => actualReplaced[key]?.[field] !== expectedReplaced[key][field]))) {
-        throw new Error(`The native Advancement ledger did not retain the CB selection for ${owner.name}.`);
+        throw advancementError(`The native Advancement ledger did not retain the CB selection for ${owner.name}.`);
       }
     }
     for (const { itemId, advancementId } of plan.mapped) {
       if (String(actor.items.get(itemId)?.getFlag("dnd5e", "advancementOrigin") ?? "") !== `${owner.id}.${advancementId}`) {
-        throw new Error(`The selected spell ${itemId} lost its native Advancement origin.`);
+        throw advancementError(`The selected spell ${itemId} lost its native Advancement origin.`);
       }
     }
     return { reconciled: plan.mapped.length, advancementIds: [...new Set(plan.mapped.map(row => row.advancementId))] };

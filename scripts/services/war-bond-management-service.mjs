@@ -1,3 +1,4 @@
+import { optionError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
 /**
@@ -153,7 +154,7 @@ export class WarBondManagementService {
     }
 
     const errors = this.enchantmentErrors(activity, weapon);
-    if (errors.length) throw new Error(errors.map(error => error?.message ?? String(error)).filter(Boolean).join(" ") || "That weapon is not eligible for War Bond.");
+    if (errors.length) throw optionError(errors.map(error => error?.message ?? String(error)).filter(Boolean).join(" ") || "That weapon is not eligible for War Bond.");
     const profile = activity.availableEnchantments?.[0]?._id ?? activity.availableEnchantments?.[0]?.id ?? null;
     if (!profile) throw new Error("The source-native War Bond enchantment profile could not be resolved.");
 

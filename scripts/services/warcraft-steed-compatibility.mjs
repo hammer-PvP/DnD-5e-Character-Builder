@@ -8,7 +8,7 @@ const from = doc => doc.flags?.dnd5e?.sourceId ?? doc._stats?.compendiumSource;
 const summons = spell => Object.values(spell.system.activities ?? {}).filter(a => a.type === "summon");
 const undead = a => a.profiles?.some(profile => profile.uuid === UNDEAD);
 const hasForward = (data,id) => Object.values(data.system.activities).some(a => a.type === "forward"
-  && a.activity?.id === id && a.consumption?.targets?.some(t => t.type === "itemUses" && !t.target));
+  && a.activity?.id === id && a.consumption?.targets?.some(target => target.type === "itemUses" && !target.target));
 const modifier = data => Object.values(data.system.advancement ?? {}).find(a => a.type === "ModifyItem"
   && a.configuration?.changes?.length === 1 && a.configuration.changes[0]._id === "a9UkeALMYUyKMyXi");
 
@@ -101,7 +101,7 @@ export async function projectSteed(actor, issue = steedIssue(actor)) {
     // independent resource. Register it for native reversal with the same effect.
     const activities = updatedSpell.system.activities;
     const free = Object.values(activities).find(a => a.type === "forward" && a.activity?.id === base
-      && a.consumption?.targets?.some(t => t.type === "itemUses" && !t.target));
+      && a.consumption?.targets?.some(target => target.type === "itemUses" && !target.target));
     if (!free) return null;
     const id = foundry.utils.randomID();
     const forward = foundry.utils.deepClone(free);

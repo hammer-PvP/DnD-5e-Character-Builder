@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { RestAccessService } from "./rest-access-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 
@@ -121,7 +122,7 @@ export class RestSessionService {
   static async discardChanges(actor, { preserveRollLocks = true, expectedId = null } = {}) {
     const current = expectedId ? this.assertCurrent(actor, expectedId) : this.get(actor);
     if (!current?.id) throw new Error("No Character Keeper rest session is active.");
-    if (current.nativeExecutionPending && !current.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution.");
+    if (current.nativeExecutionPending && !current.nativeRestCompleted) throw lockedError("Native rest is safety-locked after an interrupted execution.");
     if (current.nativeRestCompleted) {
       throw new Error("The native rest already completed. Use recovery to discard only the pending Character Keeper changes.");
     }
@@ -160,7 +161,7 @@ export class RestSessionService {
   static async cancel(actor, expectedId = null) {
     const session = expectedId ? this.assertCurrent(actor, expectedId) : this.get(actor);
     if (!session?.id) return;
-    if (session.nativeExecutionPending && !session.nativeRestCompleted) throw new Error("Native rest is safety-locked after an interrupted execution.");
+    if (session.nativeExecutionPending && !session.nativeRestCompleted) throw lockedError("Native rest is safety-locked after an interrupted execution.");
     if (session.nativeRestCompleted) throw new Error("This rest has already completed and its pending Character Keeper changes must be applied or recovered.");
     await this.clear(actor, session.id);
   }
@@ -203,7 +204,7 @@ export class RestSessionService {
     if (!session.nativeRestCompleted) throw new Error("This Character Keeper session can still be cancelled normally.");
     if (session.survivalPlan && (!session.suppliesApplied || !session.survivalApplied)) throw new Error("Mandatory survival operations remain pending.");
     if (actor.getFlag(MODULE_ID, "runtimeManagementSafetyLock")) {
-      throw new Error("This Actor is safety-locked after a failed Character Keeper rollback. A GM must inspect it before the session can be cleared.");
+      throw lockedError("This Actor is safety-locked after a failed Character Keeper rollback. A GM must inspect it before the session can be cleared.");
     }
     // Discarding optional Keeper work must never re-authorize an already
     // completed native rest.

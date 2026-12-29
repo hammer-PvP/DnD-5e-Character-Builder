@@ -1,3 +1,4 @@
+import { lockedError } from "../utils/errors.mjs";
 import { reconcileEmbeddedDocuments } from "../utils/embedded-document-utils.mjs";
 import { MODULE_ID, MODULE_VERSION } from "../constants.mjs";
 
@@ -54,7 +55,7 @@ export class RuntimeTransactionService {
           error: String(error?.message ?? error),
           rollbackError: String(rollbackError?.message ?? rollbackError)
         });
-        throw new Error(`Character Keeper failed and could not verify a complete rollback. The Actor has been safety-locked for GM inspection. Original error: ${error.message}`);
+        throw lockedError(`Character Keeper failed and could not verify a complete rollback. The Actor has been safety-locked for GM inspection. Original error: ${error.message}`);
       }
       throw error;
     } finally {

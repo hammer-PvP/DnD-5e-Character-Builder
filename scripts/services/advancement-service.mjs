@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { selectWarcraftClass } from "./warcraft-progression-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { HitPointService } from "./hit-point-service.mjs";
@@ -30,7 +31,7 @@ export class AdvancementService {
   } = {}) {
     NativeAdvancementModalGuard.assertAvailable(reservationToken);
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
-    if (!Manager) throw new Error("D&D5e AdvancementManager is unavailable.");
+    if (!Manager) throw advancementError("D&D5e AdvancementManager is unavailable.");
     const beforeItemIds = new Set(draft.items.map(item => item.id));
 
     const data = await this.prepareItemData(document, type, { preparedClass, registry });

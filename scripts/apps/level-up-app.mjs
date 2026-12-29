@@ -14,7 +14,8 @@ import { abilityRows, invocationAsks, pendingView, progressionView } from "../ut
 import { bindIconPickers, focusField, refreshIconPickers } from "../utils/icon-picker.mjs";
 import { needsReload, StepProgress } from "../utils/step-progress.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
-import { connected, OFFLINE, workMark } from "../utils/pending-state.mjs";
+import { badgesToShow } from "../utils/badge-text.mjs";
+import { connected, offline, workMark } from "../utils/pending-state.mjs";
 import { captureForm, formSource, restoreForm, swapReason } from "../utils/level-up-form.mjs";
 import { isSpellQuestion, LevelUpStageService } from "../services/level-up-stage-service.mjs";
 import { LevelUpRulesService } from "../services/level-up-rules-service.mjs";
@@ -738,7 +739,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Written at once, not on Continue: leaving the game must not give another roll. */
   async #resolveHitPoints(method) {
-    if (!connected()) return ui.notifications.warn(OFFLINE);
+    if (!connected()) return ui.notifications.warn(offline());
     this.busy = true;
     this.render({ force: true });
     await HitPointAdvancementService.resolve(this.draft, this.registry, method);
@@ -1180,7 +1181,7 @@ export class LevelUpApp extends HandlebarsApplicationMixin(ApplicationV2) {
         id: selectedClass.id,
         name: selectedClass.name,
         img: selectedClass.img,
-        badges: AdvancementChoiceAnnotationService.getBadges(selectedClass)
+        badges: badgesToShow(AdvancementChoiceAnnotationService.getBadges(selectedClass))
       } : null,
       added,
       removed,

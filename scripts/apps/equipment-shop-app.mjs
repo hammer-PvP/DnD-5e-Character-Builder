@@ -2,7 +2,7 @@ import { MODULE_ID } from "../constants.mjs";
 import { ShopService } from "../services/shop-service.mjs";
 import { ModalStackService } from "../services/modal-stack-service.mjs";
 import { ScreenHold } from "../utils/screen-hold.mjs";
-import { connected, OFFLINE } from "../utils/pending-state.mjs";
+import { connected, offline } from "../utils/pending-state.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -50,7 +50,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.localCart = foundry.utils.deepClone(shop.cartRows);
     this.categories = shop.categories;
     const categoryPath = this.#categoryPath(this.categories, this.selectedCategory);
-    if (categoryPath === "All Items") this.selectedCategory = "all";
+    if (!this.#categoryPath(this.categories, this.selectedCategory, null)) this.selectedCategory = "all";
     return {
       shop,
       checkoutBusy: this.checkoutBusy,
@@ -160,7 +160,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
   async #checkout(event) {
     event.preventDefault();
     if (this.checkoutBusy) return;
-    if (!connected()) return ui.notifications.warn(OFFLINE);
+    if (!connected()) return ui.notifications.warn(offline());
     this.checkoutBusy = true;
     this.#rememberScroll();
     try {
@@ -200,8 +200,8 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
     this.cartScroll = cart?.scrollTop ?? 0;
   }
 
-  #categoryPath(categories, selectedId) {
-    if (!selectedId || selectedId === "all") return "All Items";
+  #categoryPath(categories, selectedId, missing = "All Items") {
+    if (!selectedId || selectedId === "all") return missing;
     const visit = (rows, trail = []) => {
       for (const row of rows ?? []) {
         const next = [...trail, row.label];
@@ -211,7 +211,7 @@ export class EquipmentShopApp extends HandlebarsApplicationMixin(ApplicationV2) 
       }
       return null;
     };
-    return visit(categories) ?? "All Items";
+    return visit(categories) ?? missing;
   }
 
   #applyFilters({ resetScroll = false } = {}) {

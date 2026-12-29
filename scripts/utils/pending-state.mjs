@@ -99,4 +99,4 @@ export function interrupted(mark) {
 /** False while the browser knows that the server cannot be reached. */
 export const connected = () => globalThis.game?.socket?.connected !== false;
 
-export const OFFLINE = "There is no connection to the server. Your choices are still on this screen: try again when the connection is back.";
+export const offline = () => "There is no connection to the server. Your choices are still on this screen: try again when the connection is back.";

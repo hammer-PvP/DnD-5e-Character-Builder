@@ -179,8 +179,8 @@ export class RestAccessService {
     if (replacing) {
       if (this.globalReplacementBlocked(actor)) return null;
       const now = Date.now();
-      for (const t of ["short", "long"]) if (state[t]?.available) {
-        state[t] = { ...state[t], available: false, revokedAt: now, revokedBy: game.user.id };
+      for (const kind of ["short", "long"]) if (state[kind]?.available) {
+        state[kind] = { ...state[kind], available: false, revokedAt: now, revokedBy: game.user.id };
       }
     } else {
       if (state.short?.available || state.long?.available) throw new Error("A rest is already granted. Complete or revoke it first.");

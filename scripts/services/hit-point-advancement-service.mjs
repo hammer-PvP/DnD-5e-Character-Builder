@@ -1,3 +1,4 @@
+import { advancementError } from "../utils/errors.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { LevelUpService } from "./level-up-service.mjs";
 import { LevelUpDraftManager } from "./level-up-draft-manager.mjs";
@@ -313,7 +314,7 @@ export class HitPointAdvancementService {
       : allowed.includes(settings.hitPointAdvancement?.defaultMethod)
         ? settings.hitPointAdvancement.defaultMethod
         : allowed[0];
-    if (!selected) throw new Error("No Hit Point advancement method is enabled.");
+    if (!selected) throw advancementError("No Hit Point advancement method is enabled.");
 
     const hitDie = await this.classHitDie(draft, state, registry);
     const actor = this.sourceActor(draft);

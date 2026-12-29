@@ -1,3 +1,4 @@
+import { advancementError, lockedError } from "../utils/errors.mjs";
 import { CalendarIntegrationService } from "./calendar-integration-service.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { RestAccessService } from "./rest-access-service.mjs";
@@ -23,7 +24,7 @@ export class GlobalRestService {
   static plan(type, mode, worldTime, settings, calendar) {
     if (!["short", "long"].includes(type)) throw new Error("Invalid rest type.");
     const allowed = type === "short" ? ["duration", "none"] : ["duration", "newDay", "none"];
-    if (!allowed.includes(mode)) throw new Error("Invalid time advancement mode.");
+    if (!allowed.includes(mode)) throw advancementError("Invalid time advancement mode.");
     if (!Number.isFinite(worldTime)) throw new Error("World Time is unavailable.");
     const duration = type === "short" ? settings.shortMinutes : settings.longMinutes;
     if (!Number.isInteger(duration) || duration <= 0) throw new Error("Invalid rest duration.");
@@ -62,7 +63,7 @@ export class GlobalRestService {
       const beforeAdvance = CalendarIntegrationService.requireActive(event.calendarId);
       if (beforeAdvance.worldTime !== event.from) throw new Error("World Time changed while preparing the global rest. No additional advance was made.");
       if (plan.seconds) await game.time.advance(plan.seconds);
-      if (Number(game.time.worldTime) !== plan.to) throw new Error("World Time did not reach the planned value. Global rest is safety-locked for GM review.");
+      if (Number(game.time.worldTime) !== plan.to) throw lockedError("World Time did not reach the planned value. Global rest is safety-locked for GM review.");
       event = { ...event, phase: "granting" };
       await this.#save(event);
       return await this.#finish(event);

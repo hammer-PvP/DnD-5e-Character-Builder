@@ -238,7 +238,7 @@
                       <img src="{{img}}" alt="">
                       <span>{{name}}</span>
                       <select data-spellcasting-rule="{{identifier}}">
-                        <option value="">From the book</option>
+                        <option value="" data-none>From the book</option>
                         {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
                       </select>
                     </label>

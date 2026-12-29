@@ -1,3 +1,4 @@
+import { badgeText } from "./utils/badge-text.mjs";
 import { CharacterFixesApp } from "./apps/character-fixes-app.mjs";
 import { CharacterDataNormalizerApp } from "./apps/character-data-normalizer-app.mjs";
 import { SurvivalStatusApp } from "./apps/survival-status-app.mjs";
@@ -126,11 +127,6 @@ Hooks.once("init", async () => {
     default: 0
   });
 
-  const localizedSettingText = (key, fallback) => {
-    const localized = game.i18n.localize(key);
-    return localized && localized !== key ? localized : fallback;
-  };
-
   game.settings.registerMenu(MODULE_ID, "supportCreator", {
     name: "Support the Creator",
     label: "Buy Me a Coffee",
@@ -159,12 +155,9 @@ Hooks.once("init", async () => {
   });
 
   game.settings.registerMenu(MODULE_ID, "configuration", {
-    name: localizedSettingText("CB.Settings.Title", "Character Builder Settings"),
-    label: localizedSettingText("CB.Settings.Button", "Configure Character Builder"),
-    hint: localizedSettingText(
-      "CB.Settings.Hint",
-      "Configure content sources, Ability Score methods, the Starting Equipment Shop, Level Up availability, Epic Boon grants, multiclassing, and Hit Point advancement."
-    ),
+    name: "CB.Settings.Title",
+    label: "CB.Settings.Button",
+    hint: "CB.Settings.Hint",
     icon: "fa-solid fa-arrow-up-right-dots",
     type: CharacterBuilderSettingsApp,
     restricted: false
@@ -874,11 +867,11 @@ function injectAdvancementChoiceAnnotations(actor, root) {
     for (const data of badges) {
       const badge = document.createElement("span");
       badge.className = `cb-advancement-choice-badge cb-badge-${data.kind ?? "choice"}`;
-      badge.dataset.tooltip = data.tooltip ?? data.label;
+      badge.dataset.tooltip = badgeText(data.tooltip ?? data.label);
       const icon = document.createElement("i");
       icon.className = data.icon ?? "fa-solid fa-tag";
       icon.setAttribute("inert", "");
-      badge.append(icon, document.createTextNode(data.label));
+      badge.append(icon, document.createTextNode(badgeText(data.label)));
       group.append(badge);
     }
     const destination = row.querySelector(".item-name, .name, .item-summary") ?? row;
