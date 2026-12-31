@@ -65,11 +65,12 @@ export async function choiceGroups(kind, questions, rootName) {
   for (const question of questions) {
     const [root, feature] = question.owners;
     // A chosen feat or feature stays with the question that offered it.
-    const parent = feature && roots.find(row => row.kind === "item" && feature.via === row.key.split("/").slice(0, -2).join("/") + "/");
+    const parent = feature && roots.find(row => row.kind === "item" && feature.via === (row.origin ?? row.key).split("/").slice(0, -2).join("/") + "/");
     const holder = question.owners.length === 1 ? (question.kind === "item" ? question : null) : parent;
-    const id = holder ? holder.key : feature ? `${feature.via}${feature.uuid}` : `${root.uuid ?? kind}/own`;
+    const id = holder ? holder.key : feature ? `${feature.via}${feature.uuid}` : `${question.origin ? root.type : root.uuid ?? kind}/own`;
     if (!map.has(id)) map.set(id, { id, holder, feature: holder ? null : feature, img: holder ? root.img : (feature ?? root).img,
-      title: holder ? holder.title : feature?.name ?? STAGE_ROOT[kind ?? root.type] ?? t("CB.CreationChoiceView.Traits", { rootName: rootName ?? root.name }), questions: [] });
+      title: holder ? holder.title : feature?.name ?? (question.origin ? null : STAGE_ROOT[kind ?? root.type])
+        ?? t("CB.CreationChoiceView.Traits", { rootName: (question.origin ? null : rootName) ?? root.name }), questions: [] });
     map.get(id).questions.push(question);
   }
   return Promise.all([...map.values()].map(async group => {

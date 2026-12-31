@@ -1,3 +1,21 @@
+## 1.0.1 — Choices of the species at level 1
+
+A fix for species that carry their own choices at level 1, as some books and translated compendiums build them. Nothing else changes: species that already worked ask the same choices as before.
+
+**Before you update:** back up your world. Characters are not changed by the update, and a creation that is in progress continues.
+
+**Fixed: some species stopped Class Features with a choice that was never shown**
+
+- **What happened.** Origin Features did not see what the species itself gives at level 1. It asked nothing and let the player go on. Class Features then refused to continue with "Complete this choice", under a class that was already complete. The species of the Player's Handbook were not affected, because their lineages are features of their own. It was reported with the High Elf and the Drow of a Brazilian Portuguese compendium, which ask for the Spellcasting Ability at level 1.
+- **Now.** Origin Features also reads level 1 of the species. The choice appears there with the others, and Continue waits for it. What the species gives at that level, such as a cantrip or a resistance, is listed there too.
+- **A character that was stopped can go on.** Open the creation again: Class Features shows the missing choice. Going back to Origin Features to answer it there also works.
+
+**Changed**
+
+- **Nothing of the species or background stays hidden.** If one of their choices is still open when the class is chosen, Class Features shows it under the name of the species or background instead of only refusing to continue. The confirmed origin stays as it is.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer.
+
 ## 1.0.0 — Full screen
 
 Character creation and Level Up now use the whole screen beside the chat, every list looks and works the same, and choices answer at once. The steps, the rules and what is saved are the same as in 0.14.0, except for the fix below.

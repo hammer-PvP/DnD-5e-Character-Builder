@@ -125,7 +125,7 @@ export class CreationReader {
         ?? this.#memory(draft, CreationPlanService.record(draft, BASELINE), CreationPlanService.baseAbilities(state));
       const options = { registry, answers: CreationPlanService.answers(state), sources: CreationPlanService.sources(state) };
       const reading = await CreationChoiceService.read(actor, document, "species", options);
-      return { ...reading, firstLevel: await CreationChoiceService.readFirstLevel(reading.actor, options) };
+      return { ...reading, firstLevel: await CreationChoiceService.readFirstLevel(reading.actor, { ...options, abilities: reading.abilities }) };
     });
   }
 

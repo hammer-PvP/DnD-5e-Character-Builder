@@ -1,4 +1,4 @@
-# Character Builder 1.0.0 — Complete Manual
+# Character Builder 1.0.1 — Complete Manual
 
 This manual describes every screen and setting. For a guided start, read the [README](https://github.com/hammer-PvP/DnD-5e-Character-Builder#readme).
 
@@ -165,7 +165,7 @@ Character creation includes:
 - Character Name;
 - **Ability Scores & Background**: base scores, Background and its bonus, assigned with + and − next to each eligible Ability;
 - **Species**, and inside it **Origin Features**: every choice of the Background (left) and of the Species (right), such as skills, tools, languages, feats, lineages and their spells;
-- **Class**, and inside it **Class Features**: every level 1 choice of the class (left) and what the class gives without a choice (right);
+- **Class**, and inside it **Class Features**: every level 1 choice of the class (left) and what the class gives without a choice (right). A choice of the species or background that is still open appears here too, under its own name;
 - Spell Selection;
 - Starting Equipment and Shop;
 - Review;

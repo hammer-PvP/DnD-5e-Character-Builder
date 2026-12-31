@@ -330,6 +330,104 @@ test("another species reads the background again", async () => {
   } finally { Choices.read = read; }
 });
 
+/** Runs `body` with a D&D5e that finds the steps of a species only through `system.details.race`, as the real one does. */
+async function withSpeciesSteps(body) {
+  const { Hooks: hooksBefore } = globalThis;
+  const abilitiesBefore = CONFIG.DND5E.abilities;
+  const listeners = new Map();
+  let next = 0;
+  globalThis.Hooks = {
+    on: (name, call) => { listeners.set(++next, { name, call }); return next; },
+    off: (name, id) => listeners.delete(id),
+    call: (name, ...args) => [...listeners.values()].filter(row => row.name === name).every(row => row.call(...args) !== false)
+  };
+  CONFIG.DND5E.abilities = { int: { label: "Intelligence" }, wis: { label: "Wisdom" } };
+  const memory = items => {
+    const list = [...items];
+    list.get = id => list.find(row => row.id === id);
+    return { items: list, system: { details: { race: null } }, updateSource(changes) { this.system.details.race = list.get(changes["system.details.race"]); } };
+  };
+  const grant = (id, level) => ({ id, level, type: "ItemGrant", configuration: { items: [], spell: { ability: new Set(["int", "wis"]) } }, value: {} });
+  const document = (id, type, levels = []) => {
+    const made = { id, type, name: id, system: {}, getFlag: () => null };
+    made.advancement = { byId: Object.fromEntries(levels.map(level => [`at${level}`, { ...grant(`at${level}`, level), item: made }])) };
+    return made;
+  };
+  class Manager {
+    static forNewItem(actor, data) {
+      const added = document(data.name, data.type, data.levels);
+      const clone = memory([...actor.items, added]);
+      clone.system.details.race = actor.system.details.race;
+      const source = data.type === "class" ? clone.system.details.race : added;
+      const steps = Object.values(source?.advancement.byId ?? {}).filter(row => row.level === (data.type === "class" ? 1 : 0))
+        .map(advancement => ({ type: "forward", flow: { level: advancement.level, advancement, getAutomaticApplicationValue: async () => ({}) } }));
+      return Object.assign(new Manager(), { clone, steps, index: 0 });
+    }
+    get step() { return this.steps[this.index]; }
+    async render() {
+      if (Hooks.call("dnd5e.preAdvancementManagerRender", this) === false) return;
+      const { ability } = await this.step.flow.getAutomaticApplicationValue();
+      if (ability) this.step.flow.advancement.value.ability = ability;
+      this.index += 1;
+      return this.render();
+    }
+    async close() {}
+  }
+  globalThis.dnd5e.applications = { advancement: { AdvancementManager: Manager } };
+  const source = (name, type, levels) => ({ uuid: name, toObject: () => ({ name, type, system: {}, levels }) });
+  const sources = { species: "reed", class: "guide" };
+  const options = answers => ({ answers: new Map(answers), sources, registry: null });
+  try {
+    await body({ memory, document, options, species: async (levels, answers = []) => {
+      const reading = await Choices.read(memory([]), source("Reedfolk", "race", levels), "species", options(answers));
+      return { reading, first: await Choices.readFirstLevel(reading.actor, { ...options(answers), abilities: reading.abilities }) };
+    } });
+  } finally {
+    globalThis.Hooks = hooksBefore;
+    CONFIG.DND5E.abilities = abilitiesBefore;
+    delete globalThis.dnd5e.applications;
+  }
+}
+
+test("what the species itself gives at level 1 is asked with the species", async () => {
+  await withSpeciesSteps(async ({ species }) => {
+    const { reading, first } = await species([1]);
+    assert.deepEqual(reading.questions, []);
+    assert.deepEqual(first.questions.map(row => [row.key, row.complete]), [["species:reed/at1/1/ability", false]]);
+    // An answered question is complete, and the class has nothing to add.
+    const [key] = first.questions.map(row => row.key);
+    assert.equal((await species([1], [[key, ["wis"]]])).first.questions[0].complete, true);
+    // One ability for all spells of the species: asked once, answered or not.
+    const both = await species([0, 1]);
+    assert.deepEqual([both.reading.questions.length, both.first.questions.length], [1, 0]);
+  });
+});
+
+test("something of the species that is still open with the class is asked in Class Features", async () => {
+  await withSpeciesSteps(async ({ memory, document, options }) => {
+    const open = async answers => {
+      const folk = document("Reedfolk", "race", [1]);
+      const session = new Session({ clone: memory([folk]), steps: [] }, { kind: "class", dry: true, ...options(answers) });
+      const { ability } = await session._ItemGrant({ advancement: folk.advancement.byId.at1, level: 1, base: "species:reed/at1/1" });
+      return { ability, question: [...session.questions.values()][0] };
+    };
+    const { question: asked } = await open([]);
+    assert.deepEqual([asked.key, asked.complete], ["class:guide/species:reed/at1/1/ability", false]);
+    const answered = await open([[asked.key, ["wis"]]]);
+    assert.deepEqual([answered.ability, answered.question.complete], ["wis", true]);
+    // The confirmed origin does not change with that answer, and an answer given with the species still counts.
+    const state = { selectedSpeciesUuid: "reed", selectedClassUuid: "guide", choiceAnswers: [[asked.key, ["wis"]]] };
+    assert.equal(Plan.originSignature(state), Plan.originSignature({ ...state, choiceAnswers: [] }));
+    assert.notEqual(Plan.classSignature(state), Plan.classSignature({ ...state, choiceAnswers: [] }));
+    assert.equal((await open([["species:reed/at1/1/ability", ["int"]]])).question.key, "species:reed/at1/1/ability");
+    // The screen names the species, apart from the choices of the class.
+    const own = { ...asked, key: "class:guide/a/1/t0", origin: undefined, title: "Skills", owners: [{ type: "class", name: "Guide", uuid: null }] };
+    const column = await choiceColumn({ kind: "class", root: { type: "class", name: "Guide" }, questions: [asked, own], items: [], traits: [] });
+    assert.deepEqual(column.groups.map(group => [group.title, group.fields.length]), [["Reedfolk Traits", 1], ["Proficiencies", 1]]);
+    assert.equal(column.complete, false);
+  });
+});
+
 /* ---------------- Screen ---------------- */
 
 const option = (value, extra = {}) => ({ value, label: value, ...extra });

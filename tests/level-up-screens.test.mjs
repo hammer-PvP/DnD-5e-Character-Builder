@@ -165,7 +165,7 @@ test("a lineage that names its ability only at a later level is asked with the s
     };
     return { draft, lineage };
   };
-  const ask = (draft, answers) => { const session = new CreationChoiceSession({ clone: draft }, { kind: "class", dry: true, answers }); session.laterAbilities(); return [...session.questions.values()]; };
+  const ask = (draft, answers) => { const session = new CreationChoiceSession({ clone: draft }, { kind: "class", firstLevel: true, dry: true, answers }); session.laterAbilities(); return [...session.questions.values()]; };
   const { draft, lineage } = build(3);
   const [question, ...rest] = ask(draft, new Map());
   assert.deepEqual([question.kind, question.owners.map(row => row.name), rest.length], ["ability", ["Marshfolk", "Marsh Line"], 0]);

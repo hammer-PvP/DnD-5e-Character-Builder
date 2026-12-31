@@ -1,4 +1,4 @@
-# Character Builder 1.0.0
+# Character Builder 1.0.1
 
 **[Read this guide in English](README.md)**
 

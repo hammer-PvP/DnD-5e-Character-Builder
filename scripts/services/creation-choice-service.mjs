@@ -97,8 +97,11 @@ export class CreationChoiceSession {
   #forgetSpecies = null;
 
   constructor(manager, { kind, sources = {}, registry, answers = new Map(), dry = false, only = null, settings = null, level = null,
-    onSubclass = null, onGrant = null, species = null, root = null }) {
+    onSubclass = null, onGrant = null, species = null, root = null, firstLevel = false, abilities = [] }) {
     Object.assign(this, { manager, kind, sources, registry, dry, settings, level, onSubclass, onGrant, species, root, only: only && new Set(only) });
+    // The first level asks nothing that the species itself has just asked.
+    this.#abilities = new Map(abilities);
+    this.firstLevel = firstLevel;
     this.deferred = [];
     this.answers = answers instanceof Map ? answers : new Map(answers);
     this.questions = new Map();
@@ -135,6 +138,11 @@ export class CreationChoiceSession {
       };
     });
     return this;
+  }
+
+  /** Spellcasting abilities that were already asked here, with their answers. */
+  get abilities() {
+    return this.#abilities;
   }
 
   detach() {
@@ -224,15 +232,27 @@ export class CreationChoiceSession {
   #besideChoice(item) {
     const picks = [...this.questions.values()].filter(question => question.kind === "item" && question.itemType !== "subclass");
     return this.root !== null || this.chain(item).some(owner => owner.via
-      && picks.some(question => question.selected.includes(owner.uuid) && owner.via === `${question.key.split("/").slice(0, -2).join("/")}/`));
+      && picks.some(question => question.selected.includes(owner.uuid) && owner.via === `${(question.origin ?? question.key).split("/").slice(0, -2).join("/")}/`));
   }
 
-  #ask({ base, key, kind, advancement, level, count, options, optional = false, preset = [], title = null, hint = "", ...rest }) {
+  /**
+   * The key of a question. When the class is applied, something of the species or the background can still be open:
+   * Origin Features did not see it, and there is no way back to it. The question then belongs to the class, so that
+   * Class Features shows it and its answer leaves the confirmed origin as it is.
+   */
+  #place(key, item, answered) {
+    if (this.kind !== "class" || this.firstLevel || this.chain(item)[0].type === ROOT_TYPES.class || answered(this.answers.get(key))) return { key };
+    return { key: `class:${this.sources.class}/${key}`, origin: key };
+  }
+
+  #ask({ base, key: path, kind, advancement, level, count, options, optional = false, preset = [], title = null, hint = "", ...rest }) {
     const open = options.filter(option => !option.reason);
     const required = optional ? 0 : Math.min(count, open.length);
-    const saved = this.answers.get(key);
-    const selected = [...new Set(saved ?? preset)].filter(value => open.some(option => option.value === value)).slice(0, count);
-    const question = { base, key, kind, level, count: optional ? count : required, optional, options, selected, title: title ?? this.#title(advancement, rest.trait), advancementId: advancement.id,
+    const valid = saved => [...new Set(saved ?? preset)].filter(value => open.some(option => option.value === value)).slice(0, count);
+    const { key, origin } = this.#place(path, advancement.item, saved => kind === "native"
+      || (kind === "asi" && saved?.length) || valid(saved).length >= required);
+    const selected = valid(this.answers.get(key));
+    const question = { base, key, origin, kind, level, count: optional ? count : required, optional, options, selected, title: title ?? this.#title(advancement, rest.trait), advancementId: advancement.id,
       hint: hint || String(advancement.hint ?? ""), owners: this.chain(advancement.item),
       beside: this.#besideChoice(advancement.item), error: "", ...rest };
     question.complete = kind === "native" || !question.error && selected.length >= required;
@@ -456,7 +476,7 @@ export class CreationChoiceSession {
     const { abilities } = this.manager.clone.system;
     const current = key => Number(this.manager.clone.system._source?.abilities?.[key]?.value ?? abilities[key]?.value ?? 0);
     const maximum = key => Math.max(Number(abilities[key]?.max ?? 20), Number(configuration.max ?? 0));
-    const key = `${base}/asi`;
+    const { key } = this.#place(`${base}/asi`, advancement.item, saved => saved?.length);
     const assignments = {};
     const options = Object.keys(CONFIG.DND5E.abilities).filter(value => advancement.canImprove(value))
       .map(value => ({ value, label: systemText(label(CONFIG.DND5E.abilities[value].label)), current: current(value),
@@ -478,7 +498,7 @@ export class CreationChoiceSession {
     if (this.settings && points && open.length === 1 && Math.min(cap, points) === points) assignments[open[0].value] = points;
     const selected = Object.entries(assignments).flatMap(([value, amount]) => Array(amount).fill(value));
     if (configuration.points) {
-      const question = this.#ask({ base, key, kind: "asi", advancement, level, count: points, options, cap, fixed,
+      const question = this.#ask({ base, key: `${base}/asi`, kind: "asi", advancement, level, count: points, options, cap, fixed,
         maximum: Object.fromEntries(options.map(option => [option.value, maximum(option.value)])) });
       question.selected = selected;
       question.count = points;
@@ -531,24 +551,27 @@ export class CreationChoiceService {
    * its first level, together with the class. An empty class in memory brings
    * those questions forward, to the screen where the species is configured.
    */
-  static async readFirstLevel(actor, { registry, answers, sources }) {
+  static async readFirstLevel(actor, { registry, answers, sources, abilities = [] }) {
     const data = { name: t("CB.CreationChoice.Level1"), type: "class", system: { identifier: "character-builder-first-level", levels: 1, advancement: {} } };
     const owned = new Set(actor.items.map(item => item.id));
-    const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources, later: true });
+    const { questions, traits, granted } = await this.#run(actor, data, "class", { registry, answers, sources, abilities, firstLevel: true });
     return { questions, traits, items: granted.filter(row => !owned.has(row.id)) };
   }
 
-  static async #run(actor, data, kind, { registry, answers, sources, species = null, later = false }) {
+  static async #run(actor, data, kind, { registry, answers, sources, species = null, abilities = [], firstLevel = false }) {
     const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
     if (!Manager) throw advancementError(t("CB.Common.DD5eAdvancementManagerIsUnavailable"));
     const manager = Manager.forNewItem(actor, data, { automaticApplication: true, showVisualizer: false });
-    const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, dry: true });
+    const session = new CreationChoiceSession(manager, { kind, sources, registry, answers, species, abilities, firstLevel, dry: true });
     if (manager.steps.length) await this.drain(manager, session, kind === "class" ? String(data.system?.identifier ?? "") : null);
-    if (later) session.laterAbilities();
+    if (firstLevel) session.laterAbilities();
     const root = manager.clone.items.find(item => item.type === ROOT_TYPES[kind]);
+    // D&D5e finds the Advancements of the species itself through this field, and fills it only when the Item is saved.
+    // Without it, what the species gives at level 1 was missing on an actor in memory, and so was its question.
+    if (kind === "species" && root) manager.clone.updateSource({ "system.details.race": root.id });
     const granted = this.granted(manager.clone, session);
     return { kind, actor: manager.clone, root, questions: [...session.questions.values()], traits: session.traits,
-      fixedAbilities: session.fixedAbilities ?? {}, granted, items: granted.filter(row => row.owners[0].id === root?.id) };
+      fixedAbilities: session.fixedAbilities ?? {}, abilities: session.abilities, granted, items: granted.filter(row => row.owners[0].id === root?.id) };
   }
 
   /** Keep the answers of `laterAbilities` on the features that will ask for them. */
