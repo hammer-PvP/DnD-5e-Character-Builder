@@ -1,4 +1,4 @@
-# Character Builder 1.0.1
+# Character Builder 1.0.2
 
 **[Read this guide in English](README.md)**
 
@@ -67,7 +67,7 @@ O libWrapper coordena com outros pacotes as funções do D&D5e que o módulo pre
 
 ### Conduza a campanha
 
-1. Crie uma ficha de personagem para cada jogador e torne o jogador dono dela. O botão dourado do **Character Builder** aparece na ficha vazia.
+1. Crie uma ficha de personagem para cada jogador e torne o jogador dono dela. O botão dourado do **Character Builder** aparece na ficha vazia, no lugar onde depois aparece a seta da Subida de Nível. Os botões também aparecem na ficha de personagem do Tidy 5e Sheets.
 2. Quando o grupo avançar, abra a **Ferramenta do Character Builder** e conceda o nível a um personagem ou ao grupo. Se o mundo usa fichas de Grupo nativas do D&D5e, defina um **Grupo Padrão** e use o **Grupo de Trabalho** para uma seleção temporária.
 3. Conceda os descansos na mesma ferramenta quando você os controla, ou individualmente nos controles do Mestre na ficha.
 4. Mantenha um Mestre conectado enquanto os jogadores criam ou evoluem personagens. É o navegador do Mestre ativo que cria e apaga os rascunhos protegidos, então os jogadores não precisam de permissão para criar fichas.

@@ -1,4 +1,4 @@
-# Character Builder 1.0.1
+# Character Builder 1.0.2
 
 **[Leia-me em português aqui](Leiame.md)**
 
@@ -63,7 +63,7 @@ libWrapper coordinates the module's required D&D5e method wrapper with other pac
 
 ### Run the campaign
 
-1. Create a Player Character Actor for each player and make the player its owner. The gold **Character Builder** button appears on an empty sheet.
+1. Create a Player Character Actor for each player and make the player its owner. The gold **Character Builder** button appears on an empty sheet, in the place where the Level Up arrow appears later. The buttons are also on the character sheet of Tidy 5e Sheets.
 2. When the party advances, open **Character Builder Tool** and grant the Level Up to one character or to the group. When the world uses native D&D5e Group Actors, set a **Default Group**, and use **Working Group** for a temporary selection.
 3. Grant rests in the same tool when you manage them, or individually from the GM controls of the sheet.
 4. Keep a GM connected while players create or advance characters. The active GM's client creates and removes the protected drafts, so players do not need permission to create Actors.

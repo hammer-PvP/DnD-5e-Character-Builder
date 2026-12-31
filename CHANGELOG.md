@@ -1,3 +1,22 @@
+## 1.0.2 — The buttons of the sheet
+
+The buttons of Character Builder now also appear on the character sheet of Tidy 5e Sheets, and the button that starts a character has the size of the others. The steps, the rules and what is saved are the same as in 1.0.1.
+
+**Before you update:** back up your world. Characters are not changed by the update, and a creation or a Level Up that is in progress continues.
+
+**Added: Tidy 5e Sheets**
+
+- **The same buttons, in the same order.** Short Rest, Long Rest and Start Character Builder or Level Up are side by side. Survival Status and Scribe Spell are above them when the character has them. Before, Character Builder added no button to this sheet.
+- **The look of Tidy.** The buttons use the style of its own rest buttons, in the light and dark themes. The glow of what is available and the colors of Survival Status stay.
+- **GM-Managed Rest Availability** shows on the rest buttons of Tidy which rest is granted and which is locked.
+- **The class area** offers Start Character Builder in place of Add Class, and hides the native buttons that add a class or subclass, as on the D&D5e sheet.
+
+**Changed: both sheets**
+
+- **Start Character Builder is a square button.** It takes the place and the size of the Level Up button, because a character uses only one of them at a time. Only the icon changes.
+
+Requires Foundry VTT 14.367 or newer, D&D5e 6.0.0 to 6.1.999 and libWrapper 1.13.5.1 or newer. Tidy 5e Sheets is optional.
+
 ## 1.0.1 — Choices of the species at level 1
 
 A fix for species that carry their own choices at level 1, as some books and translated compendiums build them. Nothing else changes: species that already worked ask the same choices as before.
