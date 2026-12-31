@@ -1,0 +1,85 @@
+<section class="cb-war-bond-manager {{#if busy}}busy{{/if}}">
+  <header class="cb-app-header cb-war-bond-header">
+    <img src="{{featureImg}}" alt="" draggable="false">
+    <div>
+      <span class="cb-kicker">{{localize "CB.WarBond.EldritchKnightFeatureMaintenance"}}</span>
+      <h1>{{localize "CB.Common.WarBond"}}</h1>
+      <p>{{dnd5eCharacterBuilderText "CB.WarBond.ManageTheSourceNativeWeaponBonds" actorName=actorName}}</p>
+    </div>
+    <div class="cb-war-bond-capacity">
+      <span>{{localize "CB.WarBond.BondCapacity"}}</span>
+      <strong>{{capacityLabel}}</strong>
+    </div>
+  </header>
+
+  <div class="cb-war-bond-body">
+    {{#if outOfSync}}
+    <p class="cb-notice warning"><i class="fa-solid fa-triangle-exclamation"></i> {{localize "CB.WarBond.MoreValidWarBondEnchantmentsExist"}}</p>
+    {{/if}}
+
+    <section class="cb-war-bond-slots-section">
+      <header class="cb-choice-section-header">
+        <div><h2>{{localize "CB.WarBond.BoundWeapons"}}</h2><p>{{localize "CB.WarBond.DragAnEligibleInventoryWeaponOnto"}}</p></div>
+      </header>
+      <div class="cb-war-bond-slots">
+        {{#each slots}}
+        <article class="cb-war-bond-slot {{kind}}" data-war-bond-slot data-slot-kind="{{kind}}" data-slot-index="{{index}}">
+          {{#if bound}}
+            <img src="{{img}}" alt="">
+            <div class="cb-war-bond-slot-copy">
+              <span>{{dnd5eCharacterBuilderText "CB.WarBond.WarBond" index=(dnd5eCharacterBuilderAdd index 1)}}</span>
+              <strong>{{name}}</strong>
+              <small>{{localize "CB.WarBond.NativeEnchantmentActive"}}</small>
+            </div>
+            <button type="button" data-action="break-war-bond" data-effect-uuid="{{effectUuid}}" {{#if ../busy}}disabled{{/if}}>
+              <i class="fa-solid fa-link-slash"></i> {{localize "CB.WarBond.BreakBond"}}
+            </button>
+          {{else if broken}}
+            <div class="cb-war-bond-slot-icon blocked"><i class="fa-solid fa-ban"></i></div>
+            <div class="cb-war-bond-slot-copy">
+              <span>{{dnd5eCharacterBuilderText "CB.WarBond.WarBond" index=(dnd5eCharacterBuilderAdd index 1)}}</span>
+              <strong>{{localize "CB.Common.BrokenBond"}}</strong>
+              <small>{{localize "CB.WarBond.ANativeUseIsSpentBut"}}</small>
+            </div>
+            <button type="button" data-action="release-broken-war-bond" {{#if ../busy}}disabled{{/if}}>
+              <i class="fa-solid fa-unlock"></i> {{localize "CB.WarBond.ReleaseBond"}}
+            </button>
+            <div class="cb-war-bond-drop-hint"><i class="fa-solid fa-arrow-down"></i> {{localize "CB.WarBond.DropAWeaponHereToReplace"}}</div>
+          {{else}}
+            <div class="cb-war-bond-slot-icon"><i class="fa-solid fa-link"></i></div>
+            <div class="cb-war-bond-slot-copy">
+              <span>{{dnd5eCharacterBuilderText "CB.WarBond.WarBond" index=(dnd5eCharacterBuilderAdd index 1)}}</span>
+              <strong>{{localize "CB.Common.FreeSlot"}}</strong>
+              <small>{{localize "CB.WarBond.NoWeaponIsCurrentlyBoundTo"}}</small>
+            </div>
+            <div class="cb-war-bond-drop-hint"><i class="fa-solid fa-arrow-down"></i> {{localize "CB.WarBond.DropAnEligibleWeaponHere"}}</div>
+          {{/if}}
+        </article>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="cb-war-bond-weapons-section">
+      <header class="cb-choice-section-header">
+        <div><h2>{{localize "CB.WarBond.AvailableWeapons"}}</h2><p>{{dnd5eCharacterBuilderHtml "CB.WarBond.OnlyWeaponsAcceptedByTheSource"}}</p></div>
+        <label class="cb-war-bond-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-war-bond-search placeholder="{{localize 'CB.Common.SearchWeapons'}}"></label>
+      </header>
+      <div class="cb-war-bond-weapon-list">
+        {{#each availableWeapons}}
+        <article class="cb-war-bond-weapon" draggable="true" data-war-bond-weapon data-weapon-id="{{id}}" data-search="{{search}}">
+          <img src="{{img}}" alt="">
+          <div><strong>{{name}}</strong><small>{{typeLabel}}{{#if magical}} {{localize "CB.WarBond.Magical"}}{{/if}}</small></div>
+          <span class="cb-war-bond-drag"><i class="fa-solid fa-grip-vertical"></i> {{localize "CB.WarBond.Drag"}}</span>
+        </article>
+        {{else}}
+        <p class="cb-notice"><i class="fa-solid fa-circle-info"></i> {{localize "CB.WarBond.NoAdditionalEligibleInventoryWeaponIs"}}</p>
+        {{/each}}
+      </div>
+    </section>
+  </div>
+
+  <footer class="cb-footer cb-war-bond-footer">
+    <p><i class="fa-solid fa-hourglass-half"></i> {{localize "CB.WarBond.WarBondsOneHourRitualTiming"}}</p>
+    <button type="button" data-action="close-war-bond-manager" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-check"></i> {{localize "CB.Common.Done"}}</button>
+  </footer>
+</section>

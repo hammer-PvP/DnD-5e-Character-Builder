@@ -1,0 +1,1042 @@
+<div class="cb-shell cb-stage-shell {{#if commitDialog.open}}cb-commit-modal-open{{/if}}">
+  {{#*inline "cbLevelSearch"}}
+    <div class="cb-choice-search">
+      <input type="search" data-choice-search aria-label="{{placeholder}}" placeholder="{{placeholder}}" autocomplete="off">
+      <select data-choice-level data-icon="fa-layer-group" aria-label="{{localize 'CB.LevelUp.FilterByLevel'}}" hidden><option value="" data-none>{{localize "CB.LevelUp.AllLevels"}}</option></select>
+      <select data-choice-school data-icon="fa-filter" aria-label="{{localize 'CB.LevelUp.FilterBySchool'}}" hidden><option value="" data-none>{{localize "CB.LevelUp.AllSchools"}}</option></select>
+      <small role="status" aria-live="polite"></small>
+    </div>
+  {{/inline}}
+  {{!-- The title of a block: the picture of what gives the choice, and the text beside it. --}}
+  {{#*inline "cbBlockTitle"}}
+    <div class="cb-block-title">{{#if img}}<img src="{{img}}" alt="">{{/if}}<div>{{> @partial-block}}</div></div>
+  {{/inline}}
+  {{!-- What an option asks, below the option: `asks` has its name, its picture and its questions. --}}
+  {{#*inline "cbAsks"}}
+    <div class="cb-asks">
+      <h4>{{#if asks.img}}<img src="{{asks.img}}" alt="">{{/if}} {{dnd5eCharacterBuilderText "CB.LevelUp.From" name=asks.name}}</h4>
+      {{#each asks.groups}}
+      <div class="cb-choice-fields">{{#each fields}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
+      {{#if nested.length}}
+      <div class="cb-asks">
+        <h4>{{#if nestedImg}}<img src="{{nestedImg}}" alt="">{{/if}} {{dnd5eCharacterBuilderText "CB.Common.From" nestedTitle=nestedTitle}}</h4>
+        <div class="cb-choice-fields">{{#each nested}}{{> "modules/dnd5e-character-builder/templates/partials/creation-choice-field.hbs" locked=@root.busy}}{{/each}}</div>
+      </div>
+      {{/if}}
+      {{/each}}
+    </div>
+  {{/inline}}
+  {{!-- The cantrip that an Invocation improves, below that Invocation. A cantrip swap on Spells can bring it there. --}}
+  {{#*inline "cbInvocationTarget"}}
+    <div data-invocation-target-place="{{slot}}">
+    <div class="cb-asks cb-invocation-target" data-invocation-target-row="{{slot}}" hidden>
+      <h4><img src="icons/svg/book.svg" alt="" data-invocation-target-img> <span>{{localize "CB.LevelUp.From2"}} <span data-invocation-target-name></span></span></h4>
+      <div class="cb-choice-fields">
+        <div class="cb-choice-field" style="--cb-span:3">
+          <span class="cb-choice-label">{{localize "CB.LevelUp.WhichCantripDoesItImprove"}} <em data-invocation-target-count>0 / 1</em></span>
+          <div class="cb-choice-selects">
+            <select name="{{field}}" data-invocation-target-select aria-label="{{localize 'CB.LevelUp.WhichCantripDoesItImprove'}}">
+              <option value="">{{localize "CB.LevelUp.ChooseAnEligibleWarlockCantrip"}}</option>
+              {{#each rules.invocations.targetCantrips}}
+              <option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}"
+                data-cantrip-identifier="{{identifier}}" data-target-rules="{{rules}}"
+                data-pending-channels="{{pendingChannelsString}}"
+                data-has-existing-acquisition="{{hasExistingAcquisition}}"
+                data-acquisition-bindings="{{acquisitionBindingsString}}"
+                data-base-label="{{name}}"
+                {{#unless eligible}}disabled{{/unless}}
+                {{#if (dnd5eCharacterBuilderEq ../selected identifier)}}selected{{/if}}>{{name}}</option>
+              {{/each}}
+            </select>
+          </div>
+        </div>
+      </div>
+      <p class="cb-notice" data-invocation-target-notice hidden><i class="fa-solid fa-triangle-exclamation"></i> <span></span></p>
+    </div>
+    </div>
+    <div data-pact-tome-place="{{slot}}"></div>
+    {{#if asks}}{{> cbAsks}}{{/if}}
+  {{/inline}}
+  {{!-- What this level already has. The choices of the open screen are filled in while the player marks them. --}}
+  {{#*inline "cbThisLevel"}}
+  <section class="cb-draft-summary cb-this-level {{place}}">
+    <h3>{{localize "CB.Stage.ThisLevel"}}</h3>
+    <div class="cb-this-level-rows">
+      {{#each thisLevel}}<p><strong>{{label}}</strong><span>{{#if text}}{{text}}{{else}}—{{/if}}</span></p>{{/each}}
+      <div data-level-choices></div>
+    </div>
+  </section>
+  {{/inline}}
+  {{#if commitDialog.open}}
+  <div class="cb-commit-transaction-backdrop" aria-hidden="false">
+    <section class="cb-commit-transaction-dialog {{commitDialog.mode}}" role="dialog" aria-modal="true" aria-labelledby="cb-commit-title" tabindex="-1">
+      <header>
+        <span class="cb-kicker">{{localize "CB.Common.ProtectedTransaction"}}</span>
+        <h2 id="cb-commit-title">{{commitDialog.title}}</h2>
+      </header>
+
+      {{#if (dnd5eCharacterBuilderEq commitDialog.mode "confirmation")}}
+      <div class="cb-commit-confirmation-copy">
+        <i class="fa-solid fa-arrow-up-right-dots cb-commit-confirm-icon" aria-hidden="true"></i>
+        <p>{{dnd5eCharacterBuilderHtml "CB.LevelUp.ApplyCharacterLevelTo" targetLevel=commitDialog.targetLevel actorName=commitDialog.actorName}}</p>
+        <p>{{localize "CB.LevelUp.TheLiveActorChangesOnlyAfter"}}</p>
+      </div>
+      <footer>
+        <button type="button" data-action="cancel-commit"><i class="fa-solid fa-xmark"></i> {{localize "CB.LevelUp.ReturnToLevelUp"}}</button>
+        <button type="button" class="cb-primary-confirm" data-action="confirm-commit"><i class="fa-solid fa-check"></i> {{localize "CB.LevelUp.CommitLevelUp"}}</button>
+      </footer>
+      {{else}}
+      <div class="cb-commit-progress-copy">
+        {{#if (dnd5eCharacterBuilderEq commitDialog.mode "success")}}
+        <i class="fa-solid fa-circle-check cb-commit-state-icon success" aria-hidden="true"></i>
+        {{else if (dnd5eCharacterBuilderEq commitDialog.mode "error")}}
+        <i class="fa-solid fa-rotate-left cb-commit-state-icon error" aria-hidden="true"></i>
+        {{else if (dnd5eCharacterBuilderEq commitDialog.mode "critical")}}
+        <i class="fa-solid fa-triangle-exclamation cb-commit-state-icon critical" aria-hidden="true"></i>
+        {{else}}
+        <i class="fa-solid fa-gears cb-commit-state-icon working" aria-hidden="true"></i>
+        {{/if}}
+        <strong data-commit-progress-stage>{{commitDialog.stage}}</strong>
+        <p data-commit-progress-detail>{{commitDialog.detail}}</p>
+        {{#if commitDialog.error}}<p class="cb-commit-error-detail">{{commitDialog.error}}</p>{{/if}}
+        <div class="cb-commit-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{commitDialog.percent}}">
+          <span data-commit-progress-fill style="width: {{commitDialog.percent}}%"></span>
+        </div>
+        <small data-commit-progress-value>{{commitDialog.percent}}%</small>
+      </div>
+      {{#if (dnd5eCharacterBuilderEq commitDialog.mode "error")}}
+      <footer>
+        <button type="button" class="cb-primary-confirm" data-action="restart-after-failed-commit"><i class="fa-solid fa-rotate-left"></i> {{localize "CB.LevelUp.RestartLevelUp"}}</button>
+      </footer>
+      {{/if}}
+      {{#if (dnd5eCharacterBuilderEq commitDialog.mode "critical")}}
+      <footer>
+        <button type="button" class="cb-danger-button" data-action="close-critical-commit"><i class="fa-solid fa-lock"></i> {{localize "CB.Common.CloseCharacterBuilder"}}</button>
+      </footer>
+      {{/if}}
+      {{/if}}
+    </section>
+  </div>
+  {{/if}}
+  <div class="cb-stage-frame cb-level-frame" data-step="{{state.step}}">
+  <header class="cb-stage-head cb-level-up-actor">
+    <img src="{{actor.img}}" alt="">
+    <div>
+      <h1>{{actor.name}}</h1>
+      <p>{{dnd5eCharacterBuilderText "CB.LevelUp.CharacterLevel" level=actor.level targetLevel=actor.targetLevel}}</p>
+    </div>
+  </header>
+
+  {{!-- Back and Continue of every step. On Class Features and Spells the note and the state of Continue follow the choices. --}}
+  <div class="cb-stage-bar">
+    <div class="cb-stage-title"><h2>{{bar.title}}</h2><p title="{{bar.intro}}">{{bar.intro}}</p></div>
+    <div class="cb-stage-go">
+      {{#with bar.back}}
+      <button type="button" class="cb-stage-previous" data-action="{{action}}" data-step="{{step}}" title="{{title}}" {{#if disabled}}disabled{{/if}}><i class="fa-solid fa-chevron-left"></i> {{localize "CB.Common.Back"}}</button>
+      {{/with}}
+      {{#with bar.next}}
+      <button type="button" class="cb-stage-next {{style}}" data-action="{{action}}" {{#if uuid}}data-uuid="{{uuid}}"{{/if}} data-pending-left="{{pendingLeft}}" data-busy="{{#if @root.busy}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}}>
+        <i class="fa-solid {{#if disabled}}fa-circle-half-stroke{{else}}fa-circle-check{{/if}}"></i>
+        <span><strong>{{label}}</strong><small data-confirm-note>{{note}}</small></span>
+      </button>
+      {{/with}}
+    </div>
+  </div>
+
+  <aside class="cb-stage-steps">
+    <nav class="cb-level-up-steps" aria-label="{{localize 'CB.LevelUp.LevelUpSteps'}}">
+      {{#each steps}}
+      <{{#if reopen}}button type="button" data-action="go-step" data-step="{{id}}"{{else}}div{{/if}} class="cb-level-up-step {{#if nested}}nested{{/if}} {{#if active}}active{{/if}} {{#if complete}}complete{{/if}} {{#if locked}}locked{{/if}}" {{#if active}}aria-current="step"{{/if}}>
+        <i class="{{icon}}"></i>
+        <span>{{label}}</span>
+        {{#if complete}}<i class="fa-solid fa-check cb-step-check"></i>{{/if}}
+      </{{#if reopen}}button{{else}}div{{/if}}>
+      {{/each}}
+    </nav>
+    {{> cbThisLevel place="narrow"}}
+    <button type="button" class="cb-danger-button" data-action="restart-class" {{#if busy}}disabled{{/if}}>
+      <i class="fa-solid fa-rotate-left"></i> {{localize "CB.LevelUp.RestartClassSelection"}}
+    </button>
+  </aside>
+
+  <main data-level-step="{{state.step}}{{#if choices}}-{{choices.screen}}{{/if}}" class="cb-main cb-level-up-main">
+    {{#if (dnd5eCharacterBuilderEq state.step "class")}}
+    <section class="cb-step-content cb-level-step {{#if multiclassAvailable}}cb-level-fill{{/if}}">
+      <div class="cb-class-advance-list">
+        {{#each classes}}
+        <article class="cb-class-advance-row {{#if original}}original{{/if}}" data-details="{{uuid}}">
+          <div class="cb-class-advance-header">
+            <img src="{{img}}" alt="{{name}}">
+            <div class="cb-class-advance-copy">
+              <h3>{{name}} {{#if original}}<span class="cb-badge">{{localize "CB.LevelUp.OriginalClass"}}</span>{{/if}}</h3>
+              <p>{{dnd5eCharacterBuilderText "CB.LevelUp.ClassLevel" level=level level2=(dnd5eCharacterBuilderAdd level 1)}}</p>
+            </div>
+          </div>
+          <button type="button" class="cb-primary-confirm cb-class-advance-button" data-action="select-class" data-item-id="{{id}}" {{#if disabled}}disabled{{/if}}>
+            <i class="fa-solid fa-arrow-up"></i>
+            <span><strong>{{dnd5eCharacterBuilderText "CB.LevelUp.Advance" name=name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.ContinueToHitPointsAndLevel" level=(dnd5eCharacterBuilderAdd level 1)}}</small></span>
+          </button>
+        </article>
+        {{/each}}
+      </div>
+
+      {{#if hpRollLocked}}
+      <p class="cb-notice"><i class="fa-solid fa-lock"></i> {{localize "CB.LevelUp.AHitDieResultIsAlready"}}</p>
+      {{/if}}
+
+      {{#if multiclassAvailable}}
+      <section class="cb-stage-card cb-multiclass-section">
+        <header>
+          <div class="cb-block-title"><div>
+            <h3>{{localize "CB.LevelUp.AddMulticlass"}}</h3>
+            <p>{{localize "CB.LevelUp.ANewClassUsesItsMulticlass"}}</p>
+            {{#unless multiclassRequirementsEnforced}}<p><i class="fa-solid fa-unlock"></i> {{localize "CB.LevelUp.OfficialMulticlassAbilityScoreRequirementsAre"}}</p>{{/unless}}
+          </div></div>
+        </header>
+        {{#if previewClass.variants.length}}
+        <div class="cb-stage-find cb-multiclass-variants" role="group" aria-label="{{localize 'CB.Common.ClassIdentity'}}">
+          <button type="button" data-action="preview-multiclass" data-uuid="{{previewClass.uuid}}" data-identity="standard" data-details="{{previewClass.uuid}}" aria-pressed="{{previewClass.baseSelected}}">{{previewClass.name}}</button>
+          {{#each previewClass.variants}}
+          <button type="button" data-action="preview-multiclass" data-uuid="{{../previewClass.uuid}}" data-identity="{{id}}" data-details="{{../previewClass.uuid}}|{{id}}" aria-pressed="{{checked}}">
+            <i class="fa-regular {{#if checked}}fa-square-check{{else}}fa-square{{/if}}" aria-hidden="true"></i> {{name}}
+          </button>
+          {{/each}}
+        </div>
+        {{/if}}
+        <div class="cb-stage-scroll cb-multiclass-list" aria-label="{{localize 'CB.LevelUp.AvailableMulticlasses'}}">
+        {{#each multiclassGroups}}
+        <h4 class="cb-source-heading">{{label}}</h4>
+        <div class="cb-multiclass-grid">
+          {{#each items}}
+          <button type="button" class="cb-multiclass-card {{#if expanded}}selected{{/if}} {{#unless qualified}}unqualified{{/unless}}" data-class-row="{{uuid}}" data-uuid="{{uuid}}" data-details="{{uuid}}"
+            {{#if qualified}}data-action="preview-multiclass" aria-pressed="{{expanded}}"{{else}}aria-disabled="true"{{/if}}>
+            <img src="{{img}}" alt="">
+            <span><strong>{{name}}</strong><small>{{prerequisiteMessage}}</small></span>
+            {{#if expanded}}<i class="fa-solid fa-circle-check"></i>{{else unless qualified}}<i class="fa-solid fa-lock"></i>{{/if}}
+          </button>
+          {{/each}}
+        </div>
+        {{/each}}
+        </div>
+      </section>
+      {{else}}
+        {{#unless settings.allowMulticlassing}}
+        <p class="cb-notice"><i class="fa-solid fa-lock"></i> {{localize "CB.LevelUp.MulticlassingIsDisabledByTheGM"}}</p>
+        {{/unless}}
+      {{/if}}
+    </section>
+    {{/if}}
+
+    {{#if (dnd5eCharacterBuilderEq state.step "advancements")}}
+    <section class="cb-step-content cb-level-step cb-level-progression {{#if (dnd5eCharacterBuilderEq progression.browsers.length 1)}}cb-level-fill{{/if}}">
+      <section class="cb-level-hp {{#if state.hpResult}}complete{{/if}}" aria-label="{{localize 'CB.LevelUp.HitPoints'}}">
+        <header>
+          <div class="cb-block-title"><i class="fa-solid fa-heart-pulse"></i><div><h3>{{localize "CB.LevelUp.HitPoints"}}</h3><p>{{localize "CB.LevelUp.ChooseHowThisLevelAddsTo"}}</p></div></div>
+          <strong>{{#if state.hpResult}}<i class="fa-solid fa-circle-check"></i> {{hpSummary}}{{else}}{{localize "CB.Common.ChooseOne"}}{{/if}}</strong>
+        </header>
+        {{#each hpMethods}}
+        <button type="button" class="{{#if selected}}selected{{/if}}" data-action="resolve-hp" data-method="{{id}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if ../busy}}disabled{{/if}}>
+          <i class="{{icon}}"></i>
+          <span><strong>{{label}}</strong><small>{{description}}</small></span>
+        </button>
+        {{/each}}
+      </section>
+
+      {{#if spellPreview.length}}
+      <div class="cb-summary-card">
+        {{#each spellPreview}}
+        <div class="{{#if changed}}cb-slot-change{{/if}}"><span>{{label}}</span><strong>{{from}}{{#if changed}} → {{to}}{{/if}}</strong></div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/warcraft-class-options.hbs"}}
+      {{> "modules/dnd5e-character-builder/templates/partials/level-up-progression.hbs"}}
+      {{#if progressionError}}
+      <p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{dnd5eCharacterBuilderText "CB.LevelUp.CharacterBuilderCouldNotReadThe" progressionError=progressionError}}</p>
+      {{/if}}
+    </section>
+    {{/if}}
+
+    {{#if choices}}
+    <section class="cb-step-content cb-level-up-choices" data-spell-selection-root data-screen-active="{{choices.screen}}" data-required="{{rules.requiredSpellSelections}}" data-invocation-target-class-level="{{rules.invocations.targetClassLevel}}" data-prerequisite-items="{{rules.prerequisiteItems}}">
+      <div class="cb-open-places" data-open-places role="alert" hidden>
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span data-open-places-text></span>
+        <button type="button" data-action="keep-choosing">{{localize "CB.LevelUp.KeepChoosing"}}</button>
+        <button type="button" data-action="continue-open-places">{{localize "CB.LevelUp.ContinueAnyway"}}</button>
+      </div>
+
+      {{!-- Both screens are one form, because a choice in one can open, close or limit a choice in the other. --}}
+      <div class="cb-level-up-choices-scroll">
+      <div data-screen="features" {{#unless (dnd5eCharacterBuilderEq choices.screen "features")}}class="cb-off-screen"{{/unless}}>
+      {{#if rules.invocations.owned.length}}
+      <section class="cb-choice-section" data-owned-invocations>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.invocations.img}}<h3>{{localize "CB.LevelUp.YourInvocations"}}</h3><p>{{localize "CB.LevelUp.WhatYouAlreadyHaveAndThe"}}</p>{{/cbBlockTitle}}<strong>{{rules.invocations.owned.length}}</strong></header>
+        <div class="cb-owned-invocations">
+          {{#each rules.invocations.owned}}
+          <article data-owned-invocation="{{id}}" data-details="{{uuid}}">
+            <img src="{{img}}" alt="">
+            <div>
+              <button type="button" class="cb-text-button" data-action="open-document" data-uuid="{{uuid}}">{{name}}</button>
+              {{#if cantrip}}<small><img src="{{cantrip.img}}" alt=""> {{dnd5eCharacterBuilderText "CB.LevelUp.Improves" name=cantrip.name}}</small>
+              {{else if stale}}<small class="missing">{{localize "CB.LevelUp.ItHasNoCantripToImprove"}}</small>
+              {{else if gave}}<small>{{dnd5eCharacterBuilderText "CB.LevelUp.Gives" gave=gave}}</small>
+              {{else}}<small>{{localize "CB.LevelUp.EldritchInvocation"}}</small>{{/if}}
+            </div>
+            <em data-owned-leaving hidden>{{localize "CB.LevelUp.BeingReplaced"}}</em>
+            {{#if changeTo}}<button type="button" data-action="change-invocation-cantrip" data-invocation-id="{{id}}" data-uuid="{{changeTo}}" title="{{localize 'CB.LevelUp.ThisUsesTheInvocationThatYou'}}">{{localize "CB.LevelUp.ChangeCantrip"}}</button>{{/if}}
+          </article>
+          {{/each}}
+        </div>
+        <div data-invocation-retarget-place="owned">{{> "modules/dnd5e-character-builder/templates/partials/invocation-targets.hbs" targetRows=rules.invocations.targetRows}}</div>
+        <div data-pact-tome-place="owned"></div>
+      </section>
+      {{/if}}
+
+      {{#if rules.invocations.count}}
+      <section class="cb-choice-section cb-invocation-section" data-invocation-selection-section data-required="{{rules.invocations.count}}" data-target-class-level="{{rules.invocations.targetClassLevel}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.invocations.img}}<h3>{{localize "CB.LevelUp.EldritchInvocations"}}</h3><p>{{rules.invocations.note}}</p>{{/cbBlockTitle}}<strong data-invocation-count>0 / {{rules.invocations.count}}</strong></header>
+        {{#each rules.invocations.slots}}
+        <div class="cb-invocation-slot" data-invocation-slot="{{index}}">
+          <div class="cb-invocation-control-grid">
+            <label>{{dnd5eCharacterBuilderText "CB.LevelUp.Invocation" index=(dnd5eCharacterBuilderAdd index 1)}}
+              <select name="levelUp.invocation.{{index}}.uuid" data-img="{{@root.rules.invocations.img}}" data-invocation-select required>
+                <option value="">{{localize "CB.LevelUp.ChooseAnInvocation"}}</option>
+                {{#each levelGroups}}
+                <optgroup label="{{label}}">
+                  {{#each items}}
+                  <option value="{{uuid}}"
+                    data-identifier="{{identifier}}"
+                    data-target-cantrip="{{targetCantrip}}"
+                    data-asks="{{asks}}"
+                    data-minimum-level="{{minimumLevel}}"
+                    data-prerequisite-keys="{{prerequisiteKeysString}}"
+                    data-prerequisites="{{prerequisiteIdentifiersString}}"
+                    data-prerequisite-labels="{{prerequisiteLabelsString}}"
+                    data-repeatable="{{repeatable}}"
+                    data-already-known="{{alreadyKnown}}"
+                    data-base-label="{{displayLabel}}"
+                    data-name="{{name}}"
+                    data-img="{{img}}"
+                    data-detail-meta="{{detailMeta}}"
+                    {{#if disabled}}disabled{{/if}}
+                    {{#if (dnd5eCharacterBuilderEq ../../selectedUuid uuid)}}selected{{/if}}>{{displayLabel}}{{#if disabled}} — {{disabledReason}}{{/if}}{{#if repeatable}} {{localize "CB.LevelUp.Repeatable"}}{{/if}}</option>
+                  {{/each}}
+                </optgroup>
+                {{/each}}
+              </select>
+            </label>
+          </div>
+          <button type="button" class="cb-invocation-detail-card" data-action="open-document" data-invocation-detail disabled>
+            <span data-invocation-detail-placeholder><i class="fa-solid fa-book-open"></i> {{localize "CB.LevelUp.SelectAnInvocationToViewIts"}}</span>
+            <span class="cb-invocation-detail-content" data-invocation-detail-content hidden><img src="icons/svg/book.svg" alt=""><span><strong data-invocation-detail-name></strong><small data-invocation-detail-meta></small></span><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+          </button>
+          <div class="cb-invocation-below">{{> cbInvocationTarget slot=index field=(dnd5eCharacterBuilderConcat "levelUp.invocation." index ".target") selected=selectedTarget asks=(lookup @root.choices.asks index) rules=@root.rules}}</div>
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.invocations.replacement.available}}
+      <section class="cb-choice-section cb-invocation-section" data-invocation-replacement data-target-class-level="{{rules.invocations.targetClassLevel}}">
+        {{#> cbBlockTitle img=rules.invocations.img}}<h3>{{localize "CB.LevelUp.OptionalInvocationReplacement"}}</h3>{{/cbBlockTitle}}
+        <div class="cb-replacement-row invocation">
+          <label>{{localize "CB.Common.Replace"}}
+            <select name="levelUp.replaceInvocation.remove">
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.invocations.replacement.existing}}<option value="{{id}}" data-details="{{uuid}}" data-img="{{img}}" data-identifier="{{identifier}}" data-existing-target="{{targetIdentifier}}" data-excluded-item-ids="{{excludedItemIds}}" {{#if blocked}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq @root.rules.invocations.replacement.selectedRemoveId id)}}selected{{/if}}>{{name}}{{#if blocked}} — {{disabledReason}}{{/if}}</option>{{/each}}
+            </select>
+          </label>
+          <i class="fa-solid fa-arrow-right"></i>
+          <label>{{localize "CB.Common.With"}}
+            <select name="levelUp.replaceInvocation.add">
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.invocations.replacement.levelGroups}}
+              <optgroup label="{{label}}">
+                {{#each items}}
+                <option value="{{uuid}}"
+                  {{#if (dnd5eCharacterBuilderEq @root.rules.invocations.replacement.selectedUuid uuid)}}selected{{/if}}
+                  data-identifier="{{identifier}}"
+                  data-target-cantrip="{{targetCantrip}}"
+                  data-asks="{{asks}}"
+                  data-minimum-level="{{minimumLevel}}"
+                  data-prerequisite-keys="{{prerequisiteKeysString}}"
+                  data-prerequisites="{{prerequisiteIdentifiersString}}"
+                  data-prerequisite-labels="{{prerequisiteLabelsString}}"
+                  data-repeatable="{{repeatable}}"
+                  data-already-known="{{alreadyKnown}}"
+                  data-base-label="{{displayLabel}}"
+                  data-name="{{name}}"
+                  data-img="{{img}}"
+                  data-detail-meta="{{detailMeta}}"
+                  {{#if disabled}}disabled{{/if}}>{{displayLabel}}{{#if disabled}} — {{disabledReason}}{{/if}}</option>
+                {{/each}}
+              </optgroup>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        <div data-invocation-retarget-place="invocation"></div>
+        <button type="button" class="cb-invocation-detail-card" data-action="open-document" data-invocation-detail disabled>
+          <span data-invocation-detail-placeholder><i class="fa-solid fa-book-open"></i> {{localize "CB.LevelUp.SelectAnInvocationToViewIts"}}</span>
+          <span class="cb-invocation-detail-content" data-invocation-detail-content hidden><img src="icons/svg/book.svg" alt=""><span><strong data-invocation-detail-name></strong><small data-invocation-detail-meta></small></span><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+        </button>
+        {{> cbInvocationTarget slot="replacement" field="levelUp.replaceInvocation.target" selected=rules.invocations.replacement.selectedTarget asks=choices.asks.replacement}}
+      </section>
+      {{/if}}
+
+      {{#if rules.pactOfTheTome.active}}
+      <section class="cb-asks cb-pact-tome-asks"
+        data-pact-tome-level-up
+        data-existing-tome-invocation="{{rules.pactOfTheTome.existingInvocationItemId}}"
+        data-needs-initial="{{#if rules.pactOfTheTome.needsInitialConfiguration}}true{{else}}false{{/if}}"
+        {{#unless rules.pactOfTheTome.visible}}hidden{{/unless}}>
+        <h4><img src="{{rules.pactOfTheTome.invocationImg}}" alt=""> {{localize "CB.LevelUp.FromPactOfTheTome"}}</h4>
+        {{> "modules/dnd5e-character-builder/templates/partials/pact-of-the-tome-selection.hbs"
+          pact=rules.pactOfTheTome
+          fieldPrefix="levelUp.pactOfTheTome"
+          idPrefix="cb-level-up-pact-tome"
+          managed=true
+          places=true}}
+      </section>
+      {{/if}}
+
+        {{#if (dnd5eCharacterBuilderEq choices.screen "features")}}
+        {{#if choices.pending.groups.length}}
+        <div class="cb-level-pending">{{> "modules/dnd5e-character-builder/templates/partials/creation-choices.hbs" column=choices.pending}}</div>
+        {{/if}}
+        {{/if}}
+      {{#each rules.features.optionSections}}
+      <section class="cb-choice-section cb-managed-select-section" data-managed-select-section>
+        {{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
+        <label>{{title}}
+          <select name="levelUp.featureOption.{{id}}" data-img="{{img}}" data-managed-required-select required>
+            <option value="">{{localize "CB.Common.ChooseAnOption"}}</option>
+            {{#each options}}<option value="{{value}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../selected value)}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        </label>
+      </section>
+      {{/each}}
+
+      {{#if rules.features.land.required}}
+        <section class="cb-choice-section cb-managed-select-section cb-land-selection" data-managed-select-section data-land-selection>
+          {{#> cbBlockTitle img=rules.features.land.img}}<h3>{{localize "CB.LevelUp.CircleOfTheLand"}}</h3><p>{{rules.features.land.note}}</p>{{/cbBlockTitle}}
+          <label>{{localize "CB.LevelUp.Land"}}
+            <select name="levelUp.land" data-img="{{rules.features.land.img}}" data-managed-required-select data-land-select required>
+              <option value="">{{localize "CB.LevelUp.ChooseALand"}}</option>
+              {{#each rules.features.land.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          </label>
+          <div class="cb-land-preview-empty" data-land-preview-empty {{#if rules.features.land.selected}}hidden{{/if}}>
+            <i class="fa-solid fa-leaf"></i><span>{{localize "CB.LevelUp.SelectALandToPreviewIts"}}</span>
+          </div>
+          {{#each rules.features.land.previews}}
+          <div class="cb-land-preview" data-land-preview="{{value}}" {{#unless selected}}hidden{{/unless}}>
+            <header><strong>{{dnd5eCharacterBuilderText "CB.LevelUp.CircleSpells" label=label}}</strong><small>{{localize "CB.LevelUp.CompleteSubclassProgression"}}</small></header>
+            {{#each levels}}
+            <details class="cb-land-level" open>
+              <summary>{{label}}</summary>
+              <div class="cb-choice-grid">
+                {{#each spells}}
+                <button type="button" class="cb-automatic-grant-preview" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                  <img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}</small></span><i class="fa-solid fa-arrow-up-right-from-square"></i>
+                </button>
+                {{/each}}
+              </div>
+            </details>
+            {{/each}}
+          </div>
+          {{/each}}
+        </section>
+      {{/if}}
+
+      {{#if rules.metamagic.active}}
+      {{#if rules.metamagic.count}}
+      <section class="cb-choice-section cb-managed-selection-section cb-metamagic-section"
+        data-managed-selection-section
+        data-metamagic-selection-section
+        data-target-level="{{rules.metamagic.targetLevel}}"
+        data-required="{{rules.metamagic.count}}">
+        <header class="cb-choice-section-header">
+          {{#> cbBlockTitle img=rules.metamagic.img}}<h3>{{localize "CB.LevelUp.NewMetamagicOptions"}}</h3><p>{{rules.metamagic.note}}</p>{{/cbBlockTitle}}
+          <strong data-managed-selection-count>{{rules.metamagic.selectedCount}} / {{rules.metamagic.count}}</strong>
+        </header>
+        {{#each rules.metamagic.groups}}
+        <h5 class="cb-source-heading">{{label}}</h5>
+        <div class="cb-choice-grid">
+          {{#each items}}
+          <article data-details="{{uuid}}" class="cb-choice-card cb-spell-choice-card cb-metamagic-card {{#if disabled}}duplicate-disabled{{/if}}"
+            data-metamagic-option
+            data-spell-option
+            data-reason="{{disabledReason}}"
+            title="{{disabledReason}}">
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}"
+                name="levelUp.metamagic"
+                value="{{uuid}}"
+                data-managed-selection-control
+                data-metamagic-control
+                data-metamagic-uuid="{{uuid}}"
+                data-metamagic-identifier="{{identifier}}"
+                data-already-known="{{alreadyKnown}}"
+                data-minimum-level="{{minimumLevel}}"
+                data-prerequisites="{{prerequisitesString}}"
+                data-prerequisite-keys="{{prerequisiteKeysString}}"
+                data-prerequisite-labels="{{prerequisiteLabels}}"
+                {{checked checked}}
+                {{#if disabled}}disabled{{/if}}>
+            </label>
+            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+              <img src="{{img}}" alt="">
+              <span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.Metamagic" sourceLabel=sourceLabel}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span>
+            </button>
+          </article>
+          {{/each}}
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.metamagic.replacement.available}}
+      <section class="cb-choice-section cb-metamagic-section"
+        data-metamagic-replacement
+        data-target-level="{{rules.metamagic.targetLevel}}"
+        data-optional-pair>
+        {{#> cbBlockTitle img=rules.metamagic.img}}<h3>{{localize "CB.LevelUp.OptionalMetamagicReplacement"}}</h3>
+        <p>{{localize "CB.LevelUp.ReplaceOneMetamagicOptionYouKnow"}}</p>{{/cbBlockTitle}}
+        <div class="cb-replacement-row">
+          <label>{{localize "CB.Common.Replace"}}
+            <select name="levelUp.replaceMetamagic.remove" data-optional-pair-remove data-metamagic-replace-remove>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.metamagic.replacement.existing}}
+              <option value="{{id}}" data-details="{{uuid}}" data-img="{{img}}"
+                data-identifier="{{identifier}}"
+                {{#if (dnd5eCharacterBuilderEq ../rules.metamagic.replacement.selectedRemoveId id)}}selected{{/if}}>{{name}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <i class="fa-solid fa-arrow-right"></i>
+          <label>{{localize "CB.Common.With"}}
+            <select name="levelUp.replaceMetamagic.add" data-optional-pair-add data-metamagic-replace-add>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.metamagic.replacement.groups}}
+              <optgroup label="{{label}}">
+                {{#each items}}
+                <option value="{{uuid}}" data-img="{{img}}"
+                  data-identifier="{{identifier}}"
+                  data-already-known="{{alreadyKnown}}"
+                  data-minimum-level="{{minimumLevel}}"
+                  data-prerequisites="{{prerequisitesString}}"
+                  data-prerequisite-keys="{{prerequisiteKeysString}}"
+                  data-prerequisite-labels="{{prerequisiteLabels}}"
+                  data-base-label="{{name}}"
+                  {{#if disabled}}disabled{{/if}}
+                  {{#if (dnd5eCharacterBuilderEq ../../rules.metamagic.replacement.selectedUuid uuid)}}selected{{/if}}>{{name}}{{#if disabledReason}} — {{disabledReason}}{{/if}}</option>
+                {{/each}}
+              </optgroup>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+
+        <div class="cb-metamagic-replacement-details" data-metamagic-replacement-details hidden>
+          <div class="cb-metamagic-replacement-detail-column" data-metamagic-remove-detail-column hidden>
+            <h4>{{localize "CB.LevelUp.MetamagicBeingReplaced"}}</h4>
+            {{#each rules.metamagic.replacement.existing}}
+            <article class="cb-spell-choice-card cb-metamagic-replacement-detail-card"
+              data-metamagic-remove-detail
+              data-detail-key="{{id}}"
+              hidden>
+              <button type="button" class="cb-metamagic-replacement-detail-header" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUp.OpenSourceDetails' name=name}}">
+                <img src="{{img}}" alt="">
+                <span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.Metamagic" sourceLabel=sourceLabel}}</small></span>
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </button>
+              <div class="cb-metamagic-replacement-detail-description">{{{description}}}</div>
+            </article>
+            {{/each}}
+          </div>
+
+          <div class="cb-metamagic-replacement-detail-column" data-metamagic-add-detail-column hidden>
+            <h4>{{localize "CB.LevelUp.ReplacementMetamagic"}}</h4>
+            {{#each rules.metamagic.replacement.options}}
+            <article class="cb-spell-choice-card cb-metamagic-replacement-detail-card"
+              data-metamagic-add-detail
+              data-detail-key="{{uuid}}"
+              hidden>
+              <button type="button" class="cb-metamagic-replacement-detail-header" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.LevelUp.OpenSourceDetails' name=name}}">
+                <img src="{{img}}" alt="">
+                <span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.Metamagic" sourceLabel=sourceLabel}}</small></span>
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </button>
+              <div class="cb-metamagic-replacement-detail-description">{{{description}}}</div>
+            </article>
+            {{/each}}
+          </div>
+        </div>
+      </section>
+      {{/if}}
+      {{/if}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/native-item-choices.hbs" nativeChoices=choices.native.features}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/source-feat-choices.hbs" sourceFeats=rules.sourceFeats}}
+
+      {{#if rules.features.wildShape.count}}
+      <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{rules.features.wildShape.count}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.features.wildShape.img}}<h3>{{localize "CB.Common.KnownWildShapeForms"}}</h3><p>{{rules.features.wildShape.note}}</p>{{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchBeastForms')}}
+          <strong data-managed-selection-count>{{rules.features.wildShape.selectedCount}} / {{rules.features.wildShape.count}}</strong></header>
+        {{#each rules.features.wildShape.groups}}
+        <h5 class="cb-source-heading">{{label}}</h5>
+        <div class="cb-choice-grid">
+          {{#each items}}
+          <article data-choice-name="{{name}}" data-details="{{uuid}}" class="cb-choice-card cb-spell-choice-card">
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.wildShapeForms" value="{{uuid}}" data-managed-selection-control {{checked checked}}>
+            </label>
+            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.Common.CR" crLabel=crLabel}}{{#if fly}} {{localize "CB.Common.Fly"}}{{/if}} · {{sourceLabel}}</small></span></button>
+          </article>
+          {{/each}}
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+        {{#if choices.next}}<p class="cb-next-hint"><i class="fa-solid fa-arrow-right"></i> {{dnd5eCharacterBuilderText "CB.LevelUp.NextInSpells" next=choices.next}}</p>{{/if}}
+      </div>
+      <div data-screen="spells" {{#unless (dnd5eCharacterBuilderEq choices.screen "spells")}}class="cb-off-screen"{{/unless}}>
+      {{#if rules.spellListIssue}}
+      <p class="cb-notice"><i class="fa-solid fa-triangle-exclamation"></i> {{rules.spellListIssue}}</p>
+      {{/if}}
+
+      {{#if choices.gained.length}}
+      <section class="cb-choice-section">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.classImg}}<h3>{{localize "CB.LevelUp.YouGained"}}</h3><p>{{localize "CB.LevelUp.TheseSpellsCameWithTheLevel"}}</p>{{/cbBlockTitle}}</header>
+        <div class="cb-gives-tiles">
+          {{#each choices.gained}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{text}}</small></span></button>{{/each}}
+        </div>
+      </section>
+      {{/if}}
+      {{#if rules.features.land.required}}
+      {{#each rules.features.land.gains}}
+      <section class="cb-choice-section" data-land-gain="{{value}}" hidden>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=../rules.features.land.img}}<h3>{{dnd5eCharacterBuilderText "CB.LevelUp.YouGainedSpells" label=label}}</h3><p>{{localize "CB.LevelUp.FromTheLandThatYouChose"}}</p>{{/cbBlockTitle}}</header>
+        <div class="cb-gives-tiles">
+          {{#each spells}}<button type="button" data-action="open-document" data-uuid="{{uuid}}" data-details="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}</small></span></button>{{/each}}
+        </div>
+      </section>
+      {{/each}}
+      {{/if}}
+
+        {{#if (dnd5eCharacterBuilderEq choices.screen "spells")}}
+        {{#if choices.pending.groups.length}}
+        <div class="cb-level-pending">{{> "modules/dnd5e-character-builder/templates/partials/creation-choices.hbs" column=choices.pending}}</div>
+        {{/if}}
+        {{/if}}
+      {{#if rules.cantripCount}}
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.cantripCount}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}<h3>{{dnd5eCharacterBuilderPlural "CB.LevelUp.ChooseCantrips" rules.cantripCount cantripCount=rules.cantripCount}}</h3><p>{{localize "CB.LevelUp.CantripsAreSpellLevel0"}}</p>{{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchCantrips')}}
+          <strong data-selection-count>{{rules.selectedCantripCount}} / {{rules.cantripCount}}</strong></header>
+        {{#each rules.cantripLevelGroups}}
+        <div class="cb-spell-level-group" data-spell-level-group>
+          <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
+            <span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i>
+          </button>
+          <div class="cb-spell-level-content">
+            {{#each groups}}
+            <h5 class="cb-source-heading">{{label}}</h5>
+            <div class="cb-choice-grid">
+              {{#each items}}
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.cantrips" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="cantrip" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+                </label>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
+              </article>
+              {{/each}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.hasSpellSelection}}
+      <section data-choice-list class="cb-choice-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.spellCount}}" {{#unless (dnd5eCharacterBuilderEq rules.model "spellbook")}}data-bonus-owner="{{rules.preparationBonus.ownerId}}" data-bonus-count="{{rules.preparationBonus.conditional}}"{{/unless}} {{#if rules.isFullListPreparationIncrease}}{{#if rules.placesAreOptional}}data-open-places-allowed{{/if}}{{/if}}>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}
+          <h3>{{#if rules.isFullListPreparationIncrease}}{{#if rules.spellCount}}{{dnd5eCharacterBuilderPlural "CB.LevelUp.PrepareSpells" rules.spellCount spellCount=rules.spellCount className=rules.className}}{{else}}{{dnd5eCharacterBuilderText "CB.LevelUp.PrepareSpells2" className=rules.className}}{{/if}}{{else if (dnd5eCharacterBuilderEq rules.model "spellbook")}}{{#if rules.spellCount}}{{dnd5eCharacterBuilderPlural "CB.LevelUp.AddSpellsToTheBook" rules.spellCount spellCount=rules.spellCount className=rules.className}}{{else}}{{dnd5eCharacterBuilderText "CB.LevelUp.AddSpellsToTheBook2" className=rules.className}}{{/if}}{{else}}{{#if rules.spellCount}}{{dnd5eCharacterBuilderPlural "CB.LevelUp.LearnSpells" rules.spellCount spellCount=rules.spellCount className=rules.className}}{{else}}{{dnd5eCharacterBuilderText "CB.LevelUp.LearnSpells2" className=rules.className}}{{/if}}{{/if}}</h3>
+          <p>{{#if rules.isFullListPreparationIncrease}}{{#if rules.preparedLimit}}{{dnd5eCharacterBuilderText "CB.LevelUp.YourSheetHasTheWholeList" className=rules.className preparedLimit=rules.preparedLimit}}{{else}}{{dnd5eCharacterBuilderText "CB.LevelUp.YourSheetHasTheWholeListThese" className=rules.className}}{{/if}}{{#if rules.placesAreOptional}} {{localize "CB.LevelUp.YouCanChangeThemAfterA"}}{{/if}}{{else if (dnd5eCharacterBuilderEq rules.model "spellbook")}}{{localize "CB.LevelUp.TheNewSpellsGoIntoYour"}}{{else}}{{localize "CB.LevelUp.ALearnedSpellIsAlwaysReady"}}{{/if}}</p>
+          {{#unless (dnd5eCharacterBuilderEq rules.model "spellbook")}}
+          {{#if rules.preparationBonus.count}}<p>{{dnd5eCharacterBuilderPlural "CB.LevelUp.OfThePlacesComeFromA" rules.preparationBonus.count count=rules.preparationBonus.count}}</p>{{/if}}
+          {{#if rules.preparationBonus.conditional}}<p>{{dnd5eCharacterBuilderText "CB.LevelUp.ChooseMoreIfTheFeatsPrepared" conditional=rules.preparationBonus.conditional}}</p>{{/if}}
+          {{#if rules.releasedPreparedSpellCount}}<p>{{dnd5eCharacterBuilderPlural "CB.LevelUp.SpellsAreNowAlwaysPreparedBy" rules.releasedPreparedSpellCount releasedPreparedSpellCount=rules.releasedPreparedSpellCount}}</p>{{/if}}
+          {{/unless}}
+        {{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchSpells')}}
+          <strong data-selection-count>{{rules.selectedSpellCount}} / {{rules.spellCount}}</strong></header>
+        {{#each rules.spellLevelGroups}}
+        <div class="cb-spell-level-group" data-spell-level-group>
+          <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
+            <span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i>
+          </button>
+          <div class="cb-spell-level-content">
+            {{#each groups}}
+            <h5 class="cb-source-heading">{{label}}</h5>
+            <div class="cb-choice-grid">
+              {{#each items}}
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.spells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="class-spell" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+                </label>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
+              </article>
+              {{/each}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.savant.count}}
+      <section data-choice-list class="cb-choice-section cb-savant-section cb-spell-selection-section" data-spell-selection-section data-required="{{rules.savant.count}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.savant.img}}<h3>{{dnd5eCharacterBuilderText "CB.LevelUp.Savant" schoolName=rules.savant.schoolName}}</h3><p>{{rules.savant.note}}</p>{{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchSavantSpells')}}
+          <strong data-selection-count>{{rules.savant.selectedCount}} / {{rules.savant.count}}</strong></header>
+        {{#each rules.savant.levelGroups}}
+        <div class="cb-spell-level-group" data-spell-level-group>
+          <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
+            <span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i>
+          </button>
+          <div class="cb-spell-level-content">
+            {{#each groups}}
+            <h5 class="cb-source-heading">{{label}}</h5>
+            <div class="cb-choice-grid">
+              {{#each items}}
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card {{#if disabled}}duplicate-disabled{{/if}}" data-spell-option data-reason="{{disabledReason}}" title="{{disabledReason}}">
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.savantSpells" value="{{identifier}}" data-spell-selection-control data-spell-identifier="{{identifier}}" data-selection-channel="savant" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+                </label>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if eligibilityBadge}} · <em class="cb-eligibility-badge">{{eligibilityBadge}}</em>{{/if}}{{#unless disabledReason}}{{#if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}{{/unless}}</small>{{dnd5eCharacterBuilderBlockTag disabledReason}}</span></button>
+              </article>
+              {{/each}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.preparation.active}}
+      <section data-choice-list class="cb-choice-section cb-spell-preparation-section" data-spell-preparation-section data-required="{{rules.preparation.places}}" data-bonus-owner="{{rules.preparationBonus.ownerId}}" data-bonus-count="{{rules.preparationBonus.conditional}}" data-open-places-allowed>
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=rules.spellImg}}
+          <h3>{{#if rules.preparation.places}}{{dnd5eCharacterBuilderPlural "CB.LevelUp.PrepareSpells3" rules.preparation.places places=rules.preparation.places className=rules.className}}{{else}}{{dnd5eCharacterBuilderText "CB.LevelUp.PrepareSpells2" className=rules.className}}{{/if}}</h3>
+          <p>{{#if rules.preparedLimit}}{{dnd5eCharacterBuilderText "CB.LevelUp.TheseAreTheFreePlacesAmong" preparedLimit=rules.preparedLimit}}{{else}}{{localize "CB.LevelUp.TheseAreTheFreePlacesAmongThe"}}{{/if}} {{localize "CB.LevelUp.ChooseFromYourSpellbookASpell"}}</p>
+          {{#if rules.preparationBonus.conditional}}<p>{{dnd5eCharacterBuilderText "CB.LevelUp.ChooseMoreIfTheFeatsPrepared" conditional=rules.preparationBonus.conditional}}</p>{{/if}}
+        {{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchYourSpellbook')}}
+          <strong data-selection-count>{{rules.preparation.selectedCount}} / {{rules.preparation.places}}</strong></header>
+        {{#each rules.preparation.levelGroups}}
+        <div class="cb-spell-level-group" data-spell-level-group data-preparation-group>
+          <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true">
+            <span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i>
+          </button>
+          <div class="cb-spell-level-content">
+            {{#each groups}}
+            <div data-preparation-group>
+            <h5 class="cb-source-heading">{{label}}</h5>
+            <div class="cb-choice-grid">
+              {{#each items}}
+              <div class="cb-preparation-option" data-preparation-option {{#if pending}}data-pending hidden{{/if}}>
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card">
+                <label class="cb-choice-toggle" title="{{dnd5eCharacterBuilderText 'CB.Common.Prepare' name=name}}">
+                  <input type="checkbox" name="levelUp.preparedSpells" value="{{identifier}}" data-prepare-control {{checked checked}}>
+                </label>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if pending}} · <em class="cb-eligibility-badge">{{localize "CB.LevelUp.NewInYourBook"}}</em>{{/if}}</small></span></button>
+              </article>
+              </div>
+              {{/each}}
+            </div>
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </section>
+      {{/if}}
+
+      {{#each rules.features.spellSections}}
+      <section data-choice-list {{#if settled}}hidden{{/if}} class="cb-choice-section cb-spell-selection-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchSpells')}}
+          <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
+        {{#each levelGroups}}
+        <div class="cb-spell-level-group" data-spell-level-group>
+          <button type="button" class="cb-spell-level-toggle" data-action="toggle-spell-level" aria-expanded="true"><span>{{label}}</span><i class="fa-solid fa-chevron-up" data-collapse-icon></i></button>
+          <div class="cb-spell-level-content">
+            {{#each groups}}
+            <h5 class="cb-source-heading">{{label}}</h5>
+            <div class="cb-choice-grid">
+              {{#each items}}
+              <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
+                <label class="cb-choice-toggle">
+                  <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" {{#if ../../../settled}}data-spell-identifier="{{identifier}}"{{else}}name="levelUp.featureSpell.{{../../../id}}"{{/if}} value="{{identifier}}" data-managed-selection-control data-managed-spell-identifier="{{identifier}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{checked checked}} {{#if disabled}}disabled{{/if}}>
+                </label>
+                <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if disabled}} {{localize "CB.LevelUp.YouAlreadyHaveIt"}}{{else if knownNote}} · <em class="cb-known-note">{{knownNote}}</em>{{/if}}</small></span></button>
+              </article>
+              {{/each}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </section>
+      {{/each}}
+
+      {{#each rules.features.targetSpellSections}}
+      <section data-choice-list class="cb-choice-section cb-managed-selection-section" data-managed-selection-section data-required="{{count}}">
+        <header class="cb-choice-section-header">{{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchTargetSpells')}}
+          <strong data-managed-selection-count>{{selectedCount}} / {{count}}</strong></header>
+        <div class="cb-choice-grid">
+          {{#each items}}
+          <article data-choice-name="{{name}}" data-details="{{sourceUuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-choice-card cb-spell-choice-card" data-spell-option>
+            <label class="cb-choice-toggle">
+              <input type="checkbox" aria-label="{{dnd5eCharacterBuilderText 'CB.Common.Select' name=name}}" name="levelUp.featureTarget.{{../id}}" value="{{id}}" data-managed-selection-control data-feature-target="{{../id}}" data-managed-target-identifier="{{identifier}}" data-pending="{{pending}}" {{checked checked}}>
+            </label>
+            <button type="button" class="cb-spell-choice-preview" data-action="open-document" data-uuid="{{sourceUuid}}" {{#unless sourceUuid}}disabled{{/unless}}><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{levelLabel}}{{#if pending}} {{localize "CB.LevelUp.SelectedAbove"}}{{/if}}</small>{{dnd5eCharacterBuilderBlockTag ""}}</span></button>
+          </article>
+          {{/each}}
+        </div>
+      </section>
+      {{/each}}
+
+      {{> "modules/dnd5e-character-builder/templates/partials/native-item-choices.hbs" nativeChoices=choices.native.spells}}
+
+      {{#if rules.automaticCount}}
+      <section class="cb-choice-section">
+        {{#> cbBlockTitle img=rules.spellImg}}<h3>{{localize "CB.LevelUp.AutomaticClassListAccess"}}</h3>
+        <p>{{dnd5eCharacterBuilderPlural "CB.LevelUp.NewlyAccessibleLeveledSpellsWillBe" rules.automaticCount automaticCount=rules.automaticCount}}</p>{{/cbBlockTitle}}
+        <details data-choice-list>
+          <summary>{{localize "CB.LevelUp.ShowAutomaticSpells"}}</summary>
+          {{> cbLevelSearch placeholder=(localize 'CB.LevelUp.SearchAutomaticSpells')}}
+          {{#each rules.automaticGroups}}
+          <h4 class="cb-source-heading">{{label}}</h4>
+          <div class="cb-spell-grid cb-readonly-spell-grid">
+            {{#each items}}
+            <article data-choice-name="{{name}}" data-details="{{uuid}}" data-level="{{system.level}}" data-school="{{system.school}}" class="cb-spell-option readonly">
+              <button type="button" class="cb-spell-details" data-action="open-document" data-uuid="{{uuid}}" title="{{dnd5eCharacterBuilderText 'CB.Common.OpenDetails2' name=name}}">
+                <img src="{{img}}" alt="">
+                <span><strong>{{name}}</strong><small>{{levelLabel}}</small></span>
+              </button>
+            </article>
+            {{/each}}
+          </div>
+          {{/each}}
+        </details>
+      </section>
+      {{/if}}
+
+      {{#if rules.replacement.available}}
+      <section class="cb-choice-section">
+        {{#> cbBlockTitle img=rules.spellImg}}<h3>{{localize "CB.LevelUp.OptionalSpellReplacement"}}</h3>{{/cbBlockTitle}}
+        <div class="cb-replacement-row">
+          <label>{{localize "CB.Common.Replace"}}
+            <select name="levelUp.replaceSpell.remove">
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.replacement.existing}}<option value="{{id}}" data-details="{{uuid}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../rules.replacement.removeId id)}}selected{{/if}}>{{name}}</option>{{/each}}
+            </select>
+          </label>
+          <i class="fa-solid fa-arrow-right"></i>
+          <label>{{localize "CB.Common.With"}}
+            <select name="levelUp.replaceSpell.add">
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.replacement.options}}<option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}" data-disabled-reason="{{disabledReason}}" data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}" {{#if disabled}}disabled{{/if}} {{#if (dnd5eCharacterBuilderEq ../rules.replacement.addIdentifier identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if disabled}} — {{disabledReason}}{{else if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
+            </select>
+          </label>
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if rules.hasCantripSwap}}
+      <section class="cb-choice-section cb-cantrip-swaps">
+        {{#> cbBlockTitle img=rules.classImg}}<h3>{{localize "CB.LevelUp.SwapCantrips"}}</h3>
+        <p>{{localize "CB.LevelUp.OptionalEachRowNamesWhatAllows"}}</p>{{/cbBlockTitle}}
+      {{#if rules.cantripReplacement.available}}
+      <article class="cb-cantrip-swap" data-optional-pair>
+        <header><strong>{{rules.cantripReplacement.reason}}</strong><small>{{rules.cantripReplacement.note}}</small></header>
+        {{#if rules.cantripReplacement.conflictNote}}<p class="hint">{{rules.cantripReplacement.conflictNote}}</p>{{/if}}
+        <div class="cb-replacement-row">
+          <label>{{localize "CB.Common.Replace"}}
+            <select name="levelUp.replaceCantrip.remove" data-optional-pair-remove>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.cantripReplacement.existing}}<option value="{{id}}" data-details="{{uuid}}" data-img="{{img}}" {{#if (dnd5eCharacterBuilderEq ../rules.cantripReplacement.removeId id)}}selected{{/if}}>{{name}}</option>{{/each}}
+            </select>
+          </label>
+          <i class="fa-solid fa-arrow-right"></i>
+          <label>{{localize "CB.Common.With"}}
+            <select name="levelUp.replaceCantrip.add" data-optional-pair-add>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each rules.cantripReplacement.options}}<option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}"
+                data-base-disabled="{{#if disabled}}true{{else}}false{{/if}}"
+                data-static-disabled="{{#if staticDisabled}}true{{else}}false{{/if}}"
+                data-projectable-ownership="{{#if projectableOwnership}}true{{else}}false{{/if}}"
+                data-acquisition-bindings="{{acquisitionBindingsString}}"
+                data-base-label="{{displayLabel}}"
+                data-disabled-reason="{{disabledReason}}"
+                {{#if disabled}}disabled{{/if}}
+                {{#if (dnd5eCharacterBuilderEq ../rules.cantripReplacement.addIdentifier identifier)}}selected{{/if}}>{{displayLabel}}{{#if disabled}} — {{disabledReason}}{{/if}}</option>{{/each}}
+            </select>
+          </label>
+        </div>
+      </article>
+      {{/if}}
+      <div data-invocation-retarget-place="cantrip"></div>
+      {{#each rules.nativeChoices.cantripSwaps}}{{> "modules/dnd5e-character-builder/templates/partials/native-swap.hbs"}}{{/each}}
+      </section>
+      {{/if}}
+
+      {{#if rules.invocations.advancementId}}
+      <section class="cb-choice-section" data-invocation-targets hidden>
+        {{#> cbBlockTitle img=rules.invocations.img}}<h3>{{localize "CB.LevelUp.InvocationCantrips"}}</h3><p>{{localize "CB.LevelUp.ChooseTheWarlockCantripThatEach"}}</p>{{/cbBlockTitle}}
+        <div data-invocation-retarget-place="targets"></div>
+      </section>
+      {{/if}}
+
+      {{#each rules.features.replacementSections}}
+      {{#if available}}
+      <section class="cb-choice-section" data-feature-replacement data-same-level="{{sameLevel}}">
+        {{#> cbBlockTitle img=img}}<h3>{{title}}</h3><p>{{note}}</p>{{/cbBlockTitle}}
+        <div class="cb-replacement-row">
+          <label>{{localize "CB.Common.Replace"}}
+            <select name="levelUp.featureReplace.{{id}}.remove" data-feature-replace-remove>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each existing}}<option value="{{id}}" data-details="{{uuid}}" data-img="{{img}}" data-spell-level="{{level}}" {{#if (dnd5eCharacterBuilderEq ../selectedRemoveId id)}}selected{{/if}}>{{dnd5eCharacterBuilderText "CB.LevelUp.Level2" name=name level=level}}</option>{{/each}}
+            </select>
+          </label>
+          <i class="fa-solid fa-arrow-right"></i>
+          <label>{{localize "CB.Common.With"}}
+            <select name="levelUp.featureReplace.{{id}}.add" data-feature-replace-add>
+              <option value="" data-none>{{localize "CB.Common.NoReplacement"}}</option>
+              {{#each options}}<option value="{{identifier}}" data-details="{{uuid}}" data-img="{{img}}" data-spell-level="{{level}}" data-base-label="{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}" {{#if (dnd5eCharacterBuilderEq ../selectedAddValue identifier)}}selected{{/if}}>{{name}} — {{levelLabel}}{{#if knownNote}} — {{knownNote}}{{/if}}</option>{{/each}}
+            </select>
+          </label>
+        </div>
+      </section>
+      {{/if}}
+      {{/each}}
+
+      </div>
+      </div>
+    </section>
+    {{/if}}
+
+    {{#if (dnd5eCharacterBuilderEq state.step "review")}}
+    <section class="cb-step-content cb-level-step cb-level-review">
+      <div class="cb-review-level-grid">
+        <article><span>{{localize "CB.LevelUp.CharacterLevel2"}}</span><strong>{{review.sourceCharacterLevel}} → {{review.targetCharacterLevel}}</strong></article>
+        <article><span>{{review.className}}</span><strong>{{review.sourceClassLevel}} → {{review.targetClassLevel}}</strong>{{#if review.classItem.badges.length}}<div class="cb-review-choice-badges">{{#each review.classItem.badges}}<span title="{{tooltip}}"><i class="{{icon}}"></i>{{label}}</span>{{/each}}</div>{{/if}}</article>
+        <article><span>{{localize "CB.LevelUp.HitPoints"}}</span><strong>{{review.hpSummary}}</strong></article>
+        <article><span>{{localize "CB.LevelUp.Advancement"}}</span><strong>{{#if review.multiclass}}{{localize "CB.LevelUp.NewMulticlass"}}{{else}}{{localize "CB.LevelUp.ExistingClass"}}{{/if}}</strong></article>
+      </div>
+
+      <section class="cb-review-diff">
+        <div>
+          <h3>{{localize "CB.LevelUp.AddedItems"}} <span>{{review.addedCount}}</span></h3>
+          {{#if review.added.length}}
+          <div class="cb-review-item-list">
+            {{#each review.added}}<article data-details="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{type}}</small>{{#if badges.length}}<span class="cb-review-choice-badges">{{#each badges}}<span title="{{tooltip}}"><i class="{{icon}}"></i>{{label}}</span>{{/each}}</span>{{/if}}</span></article>{{/each}}
+          </div>
+          {{else}}<p class="hint">{{localize "CB.LevelUp.NoNewEmbeddedItemDocuments"}}</p>{{/if}}
+        </div>
+        <div>
+          <h3>{{localize "CB.LevelUp.RemovedOrReplaced"}} <span>{{review.removedCount}}</span></h3>
+          {{#if review.removed.length}}
+          <div class="cb-review-item-list">
+            {{#each review.removed}}<article data-details="{{uuid}}"><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{type}}</small></span></article>{{/each}}
+          </div>
+          {{else}}<p class="hint">{{localize "CB.LevelUp.NoEmbeddedItemsRemoved"}}</p>{{/if}}
+        </div>
+      </section>
+
+      {{#if review.retiredSpellBenefits.length}}
+      <section class="cb-review-diff">
+        <div>
+          <h3>{{localize "CB.LevelUp.SpellGrantBenefitChanges"}} <span>{{review.retiredSpellBenefits.length}}</span></h3>
+          <div class="cb-review-item-list">
+            {{#each review.retiredSpellBenefits}}
+            <article><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{detail}}</small><small>{{localize "CB.LevelUp.TheSpellRemainsOnTheCharacter"}}</small></span></article>
+            {{/each}}
+          </div>
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if review.alwaysPreparedChangeCount}}
+      <section class="cb-review-diff">
+        <div>
+          <h3>{{localize "CB.LevelUp.AlwaysPreparedReconciliation"}} <span>{{review.alwaysPreparedChangeCount}}</span></h3>
+          <div class="cb-review-item-list">
+            {{#each review.alwaysPreparedChanges}}
+            <article>
+              <img src="{{img}}" alt="">
+              <span>
+                <strong>{{name}}</strong>
+                <small>{{dnd5eCharacterBuilderText "CB.LevelUp.AlwaysPrepared" source=source}}</small>
+                {{#if normalSelectionReleased}}<small>{{localize "CB.LevelUp.ItsPreviousNormalSpellChoiceWas"}}</small>{{/if}}
+              </span>
+            </article>
+            {{/each}}
+          </div>
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if review.readiedSpells.length}}
+      <section class="cb-review-diff">
+        <div>
+          <h3>{{localize "CB.LevelUp.LearnedSpellsReadyAgain"}} <span>{{review.readiedSpells.length}}</span></h3>
+          <div class="cb-review-item-list">
+            {{#each review.readiedSpells}}
+            <article><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{dnd5eCharacterBuilderText "CB.LevelUp.ItWasOffOnTheSheet" className=className}}</small></span></article>
+            {{/each}}
+          </div>
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if review.cantripAugmentChanges.length}}
+      <section class="cb-choice-section cb-invocation-section">
+        <h3>{{localize "CB.LevelUp.EldritchInvocationAugmentChanges"}}</h3>
+        <div class="cb-review-item-list">
+          {{#each review.cantripAugmentChanges}}<article><img src="{{img}}" alt=""><span><strong>{{name}}</strong><small>{{change}} — {{invocation}}</small><small>{{detail}}</small></span></article>{{/each}}
+        </div>
+      </section>
+      {{/if}}
+    </section>
+    {{/if}}
+  </main>
+
+  <aside class="cb-stage-side">
+    {{> cbThisLevel place="wide"}}
+    <section class="cb-stage-card cb-stage-details">
+      <header><h3>{{localize "CB.Stage.Details"}}</h3></header>
+      <div class="cb-stage-details-body" data-details-panel data-key="{{detailsKey}}">
+        {{#if preview}}
+        {{> "modules/dnd5e-character-builder/templates/partials/source-preview.hbs"}}
+        {{else if details}}
+        {{> "modules/dnd5e-character-builder/templates/partials/stage-details.hbs"}}
+        {{else}}
+        <p class="cb-stage-empty">{{localize "CB.Stage.PointAtAnOption"}}</p>
+        {{/if}}
+      </div>
+    </section>
+  </aside>
+  </div>
+</div>

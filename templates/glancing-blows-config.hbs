@@ -1,0 +1,49 @@
+<section class="cb-glancing-config">
+  <header class="cb-app-header cb-glancing-header">
+    <i class="fa-solid fa-shield-halved"></i>
+    <div>
+      <h1>{{localize "CB.Common.GlancingBlows"}}</h1>
+      <p>{{localize "CB.GlancingBlowsConfig.MapFixedAttackMarginsAroundTarget"}}</p>
+    </div>
+  </header>
+
+  <div class="cb-glancing-config-body">
+    <div class="cb-glancing-native-note">
+      <i class="fa-solid fa-circle-info"></i>
+      <span>{{localize "CB.GlancingBlowsConfig.UncheckedRowsUseNormalDD5e"}}</span>
+    </div>
+
+    <div class="cb-glancing-table" role="table" aria-label="{{localize 'CB.GlancingBlowsConfig.GlancingBlowMargins'}}">
+      <div class="cb-glancing-table-head" role="row">
+        <span>{{localize "CB.Common.Active"}}</span>
+        <span>{{localize "CB.GlancingBlowsConfig.MarginVsAC"}}</span>
+        <span>{{localize "CB.Common.Result"}}</span>
+        <span>{{localize "CB.Common.Damage"}}</span>
+      </div>
+      {{#each rows}}
+      <div class="cb-glancing-row {{#unless enabled}}disabled{{/unless}}" data-glancing-band="{{key}}" role="row">
+        <label class="cb-glancing-enabled" aria-label="{{dnd5eCharacterBuilderText 'CB.GlancingBlowsConfig.Enable' margin=margin}}">
+          <input type="checkbox" {{checked enabled}}>
+        </label>
+        <strong class="cb-glancing-margin">{{margin}}</strong>
+        <span data-glancing-result>{{result}}</span>
+        <select data-icon="fa-shield-halved" aria-label="{{dnd5eCharacterBuilderText 'CB.GlancingBlowsConfig.DamageMultiplierFor' margin=margin}}">
+          {{#each options}}
+          <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      {{/each}}
+    </div>
+
+    <p class="cb-glancing-example">{{dnd5eCharacterBuilderHtml "CB.GlancingBlowsConfig.DefaultAboveAC1ExactAC"}}</p>
+  </div>
+
+  <footer class="cb-footer cb-glancing-footer">
+    <button type="button" data-action="cancel"><i class="fa-solid fa-arrow-left"></i> {{localize "CB.Common.Back"}}</button>
+    <div>
+      <button type="button" data-action="reset"><i class="fa-solid fa-arrow-rotate-left"></i> {{localize "CB.GlancingBlowsConfig.ResetToDefaults"}}</button>
+      <button type="button" class="gold-button" data-action="save" {{#if busy}}disabled{{/if}}><i class="fa-solid fa-floppy-disk"></i> {{localize "CB.GlancingBlowsConfig.Save"}}</button>
+    </div>
+  </footer>
+</section>
