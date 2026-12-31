@@ -514,7 +514,8 @@ function renderCharacterActorSheetControls(app, element) {
   if (!root) return;
 
   const progressionControls = sheetProgressionContainer(root);
-  progressionControls?.classList.toggle("cb-sheet-control-grid", actor.isOwner && actor.items.some(item => item.type === "class"));
+  progressionControls?.classList.toggle("cb-sheet-control-grid", isCreationEligible(actor)
+    || Boolean(actor.isOwner && actor.items.some(item => item.type === "class")));
   if (isCreationEligible(actor)) injectCreationButton(actor, root);
   else if (actor.isOwner && actor.items.some(item => item.type === "class")) injectLevelUpButton(actor, root);
   replaceNativeClassEntryControls(actor, root);
@@ -564,7 +565,7 @@ function configureManagedRestButtons(actor, root) {
       if (!container) continue;
       button = document.createElement("button");
       button.type = "button";
-      button.className = `${type}-rest gold-button`;
+      button.className = `${type}-rest ${sheetButtonClass(container)}`;
       button.dataset.action = "rest";
       button.dataset.type = type;
       button.dataset.cbGrantedRestFallback = "true";
@@ -616,15 +617,15 @@ function configureManagedRestButtons(actor, root) {
 }
 
 function injectSurvivalStatusButton(actor, root) {
-  const container = root?.querySelector?.(".sheet-header-buttons.cb-sheet-control-grid");
-  if (!container) return;
+  const container = sheetProgressionContainer(root);
+  if (!container?.classList.contains("cb-sheet-control-grid")) return;
   let button = container.querySelector(".cb-survival-sheet-button");
-  if (!actor.isOwner || !RestAccessService.eligibleActor(actor) || !Object.values(SurvivalManagementService.settings()).some(rule => rule.enabled)) {
+  if (!actor.isOwner || isCreationEligible(actor) || !RestAccessService.eligibleActor(actor) || !Object.values(SurvivalManagementService.settings()).some(rule => rule.enabled)) {
     button?.remove(); return;
   }
   if (!button) {
     button = document.createElement("button"); button.type = "button";
-    button.className = "cb-survival-sheet-button gold-button";
+    button.className = `cb-survival-sheet-button ${sheetButtonClass(container)}`;
     button.innerHTML = '<i class="fa-solid fa-utensils" inert></i>';
     button.addEventListener("click", event => {
       event.preventDefault(); event.stopPropagation();
@@ -657,7 +658,7 @@ function injectScribeSpellButton(actor, root) {
   if (!button) {
     button = document.createElement("button");
     button.type = "button";
-    button.className = "cb-scribe-spell-sheet-button gold-button";
+    button.className = `cb-scribe-spell-sheet-button ${sheetButtonClass(container)}`;
     button.innerHTML = '<img class="cb-scribe-spell-sheet-icon" src="systems/dnd5e/icons/svg/ink-pot.svg" alt="" draggable="false" inert>';
     button.dataset.tooltip = t("CB.Common.ScribeSpellToSpellbook");
     button.setAttribute("aria-label", t("CB.Common.ScribeSpellToSpellbook"));
@@ -697,6 +698,14 @@ async function resolveScribeSpellIcon() {
   return scribeIconPromise;
 }
 
+// Tidy 5e Sheets names the parts of its sheet for other modules with this attribute.
+const TIDY_HEADER_ACTIONS = '[data-tidy-sheet-part="sheet-header-actions-container"]';
+
+/** The classes that make a button look like the rest buttons beside it. */
+function sheetButtonClass(container) {
+  return container.matches(TIDY_HEADER_ACTIONS) ? "button button-icon-only button-gold" : "gold-button";
+}
+
 function findSheetHeader(root) {
   if (root.matches?.(".sheet-header")) return root;
   return root.querySelector?.(".sheet-header") ?? null;
@@ -705,7 +714,7 @@ function findSheetHeader(root) {
 function sheetProgressionContainer(root) {
   const header = findSheetHeader(root);
   if (!header) return null;
-  const existing = header.querySelector(".sheet-header-buttons");
+  const existing = header.querySelector(`.sheet-header-buttons, ${TIDY_HEADER_ACTIONS}`);
   if (existing) return existing;
   const rightColumn = header.querySelector(":scope > .right > div:last-child") ?? header.querySelector(".right");
   if (!rightColumn) return null;
@@ -719,12 +728,11 @@ function injectCreationButton(actor, root) {
   const container = sheetProgressionContainer(root);
   if (!container) return;
   container.querySelector(".cb-level-up-sheet-button")?.remove();
-  container.classList.add("cb-start-slot-active");
   let button = container.querySelector(".cb-start-sheet-button");
   if (!button) {
     button = document.createElement("button");
     button.type = "button";
-    button.className = "cb-start-sheet-button gold-button cb-proc-button";
+    button.className = `cb-start-sheet-button ${sheetButtonClass(container)}`;
     button.innerHTML = '<i class="fa-solid fa-arrow-up-right-dots" inert></i>';
     button.addEventListener("click", event => {
       event.preventDefault();
@@ -741,7 +749,6 @@ function injectLevelUpButton(actor, root) {
   const container = sheetProgressionContainer(root);
   if (!container) return;
   container.querySelector(".cb-start-sheet-button")?.remove();
-  container.classList.remove("cb-start-slot-active");
 
   const settings = LevelUpService.settings();
   const eligibility = LevelUpService.eligibility(actor);
@@ -751,7 +758,7 @@ function injectLevelUpButton(actor, root) {
   if (!button) {
     button = document.createElement("button");
     button.type = "button";
-    button.className = "cb-level-up-sheet-button gold-button";
+    button.className = `cb-level-up-sheet-button ${sheetButtonClass(container)}`;
     button.innerHTML = '<i class="fa-solid fa-arrow-up" inert></i>';
     button.addEventListener("click", async event => {
       event.preventDefault();
@@ -789,6 +796,7 @@ function injectLevelUpButton(actor, root) {
 }
 
 function replaceNativeClassEntryControls(actor, root) {
+  if (root.classList.contains("tidy5e-sheet")) return replaceTidyClassEntryControls(actor, root);
   const classSection = root.querySelector("section.classes");
   if (!classSection) return;
 
@@ -830,6 +838,37 @@ function replaceNativeClassEntryControls(actor, root) {
   };
   slot.onclick = activate;
   slot.onkeydown = activate;
+}
+
+/**
+ * The same replacement on a Tidy sheet. Svelte owns these controls and updates them in place,
+ * so they are hidden and never removed.
+ */
+function replaceTidyClassEntryControls(actor, root) {
+  const eligible = isCreationEligible(actor);
+  let slot = root.querySelector(".cb-start-character-builder-class-slot");
+  if (!eligible) slot?.remove();
+  for (const control of root.querySelectorAll('.character-traits [data-action="findItem"]:is([data-item-type="class"], [data-item-type="subclass"])')) {
+    const content = control.closest(".list-content");
+    if (!content) continue;
+    const replace = eligible && control.dataset.itemType === "class";
+    content.closest(".list-entry")?.classList.toggle("cb-native-class-entry", !replace);
+    if (!replace) continue;
+    for (const child of content.children) child.classList.toggle("cb-native-class-entry", child !== slot);
+    if (!slot) {
+      slot = document.createElement("button");
+      slot.type = "button";
+      slot.className = "button button-primary cb-start-character-builder-class-slot";
+      slot.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openBuilder(actor);
+      });
+      content.append(slot);
+    }
+    const label = actor.getFlag(MODULE_ID, "draftActorId") ? t("CB.Main.ResumeCharacterBuilder") : t("CB.Main.StartCharacterBuilder");
+    slot.innerHTML = `<i class="fa-solid fa-arrow-up-right-dots" inert></i> ${label}`;
+  }
 }
 
 function injectCantripAugmentAnnotations(actor, root) {
